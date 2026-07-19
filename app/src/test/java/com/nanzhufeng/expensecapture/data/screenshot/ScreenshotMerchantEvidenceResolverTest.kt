@@ -1,0 +1,312 @@
+package com.nanzhufeng.expensecapture.data.screenshot
+
+import com.nanzhufeng.expensecapture.data.importexport.OcrPreprocessKind
+import com.nanzhufeng.expensecapture.data.importexport.OcrRecognitionEvidence
+import com.nanzhufeng.expensecapture.data.importexport.OcrLineBox
+import com.nanzhufeng.expensecapture.data.importexport.OcrTextCandidate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ScreenshotMerchantEvidenceResolverTest {
+    @Test
+    fun pageActionNeverCompetesWithQualifiedMerchant() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(candidate("商品费用\n满佳喜超市(相城中心店)>\n查看权益>\n实付款 ¥27.25"))
+        )
+
+        assertEquals("满佳喜超市(相城中心店)", result.evidence?.value)
+        assertFalse(result.conflict)
+        assertTrue(result.rejectedEvidence.any { it.contains("查看权益") })
+    }
+
+    @Test
+    fun unlabeledMerchantNeedsTwoIndependentSupportDimensions() {
+        val randomTitle = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(candidate("今日特惠>\n实付款 ¥27.25"))
+        )
+        assertNull(randomTitle.evidence)
+
+        val corroborated = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate("商品费用\n小王手作>"),
+                candidate("商品费用\n小王手作>", OcrPreprocessKind.HIGH_CONTRAST)
+            )
+        )
+        assertEquals("小王手作", corroborated.evidence?.value)
+    }
+
+    @Test
+    fun duplicatedFeeOcrStillUsesOrderAndSettlementContextToQualifyMerchant() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate(
+                    "订单已完成\n商品费費用\n喜茶(苏州北高铁站吾悦店) 〉\n合计\n已优惠5.6元¥17.5"
+                )
+            )
+        )
+
+        assertEquals("喜茶(苏州北高铁站吾悦店)", result.evidence?.value)
+        assertFalse(result.conflict)
+    }
+
+    @Test
+    fun orderStoreOutranksSecondaryPaymentPayeeWithoutCreatingConflict() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate(
+                    """
+                    订单信息
+                    商品费用
+                    山野小馆(中心店)>
+                    合计 ¥32.93
+                    收款方：城市网络科技有限公司
+                    """.trimIndent()
+                )
+            )
+        )
+
+        assertEquals("山野小馆(中心店)", result.evidence?.value)
+        assertFalse(result.conflict)
+        assertTrue(result.rejectedEvidence.any { it.contains("城市网络科技有限公司") })
+    }
+
+    @Test
+    fun lowerPriorityCropVariantCannotTurnPrimarySourceMerchantIntoConflict() {
+        val source = candidate(
+            text = "订单信息\n商品费用\n小满屋>\n合计 ¥18.00",
+            preprocessKind = OcrPreprocessKind.SOURCE,
+            lines = listOf(
+                OcrLineBox("商品费用", 40, 100, 180, 140),
+                OcrLineBox("小满屋>", 40, 150, 220, 196)
+            )
+        )
+        val crop = candidate(
+            text = "订单信息\n商品费用\n木蒲星>\n合计 ¥18.00",
+            preprocessKind = OcrPreprocessKind.LONG_ORDER_HEADER,
+            lines = listOf(
+                OcrLineBox("商品费用", 40, 100, 180, 140),
+                OcrLineBox("木蒲星>", 40, 150, 220, 196)
+            )
+        )
+
+        val result = ScreenshotMerchantEvidenceResolver.resolve(listOf(source, crop))
+
+        assertEquals("小满屋", result.evidence?.value)
+        assertFalse(result.conflict)
+        assertTrue(result.acceptedEvidence.any { it.contains("木蒲星") })
+    }
+
+    @Test
+    fun distinctPrimaryMerchantsAtSameTrustLevelRemainARealConflict() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate("订单信息\n商品费用\n甲餐厅>\n合计 ¥18.00"),
+                candidate("订单信息\n商品费用\n乙餐厅>\n合计 ¥18.00")
+            )
+        )
+
+        assertNull(result.evidence)
+        assertTrue(result.conflict)
+    }
+
+    @Test
+    fun orderStatusAndPageActionsNeverCompeteWithTheStoreHeader() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate(
+                    """
+                    商家正在备餐>
+                    【1对1急送已开启】>
+                    闪购喜茶(苏州北高铁站吾悦店)>
+                    订单信息
+                    总优惠¥19.7 实付¥4
+                    查看全部>
+                    """.trimIndent()
+                )
+            )
+        )
+
+        assertEquals("闪购喜茶(苏州北高铁站吾悦店)", result.evidence?.value)
+        assertFalse(result.conflict)
+        assertTrue(result.rejectedEvidence.any { it.contains("正在备餐") })
+        assertTrue(result.rejectedEvidence.any { it.contains("已开启") })
+        assertTrue(result.rejectedEvidence.any { it.contains("查看全部") })
+    }
+
+    @Test
+    fun `recommendation navigation cannot become a merchant beside the order store`() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate(
+                    """
+                    闪购用户专享推荐查看全部>
+                    闪购喜茶(苏州北高铁站吾悦店)>
+                    订单信息
+                    实付 ¥15.30
+                    """.trimIndent()
+                )
+            )
+        )
+
+        assertEquals("闪购喜茶(苏州北高铁站吾悦店)", result.evidence?.value)
+        assertFalse(result.conflict)
+        assertTrue(result.rejectedEvidence.any { it.contains("用户专享推荐") })
+    }
+
+    @Test
+    fun `taobao flash sale platform title never competes with the actual store`() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate(
+                    """
+                    淘宝闪购>
+                    商家正在备货>
+                    鲜邻优选超市(高铁新城店)>
+                    订单信息
+                    商品总额 ¥38.60
+                    优惠 ¥12.00
+                    实付
+                    ¥26.60
+                    """.trimIndent()
+                )
+            )
+        )
+
+        assertEquals("鲜邻优选超市(高铁新城店)", result.evidence?.value)
+        assertFalse(result.conflict)
+        assertTrue(result.rejectedEvidence.any { it.contains("淘宝闪购") })
+    }
+
+    @Test
+    fun `only the order subject above settlement competes as merchant on a dense order page`() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate(
+                    text = """
+                        订单已送达
+                        闪购 喜茶(苏州北高铁站吾悦店)>
+                        价格明细
+                        总优惠¥19.7 实付¥4
+                        发票 未添加开票信息>
+                        食无忧 去申请>
+                        查看全部>
+                    """.trimIndent(),
+                    lines = listOf(
+                        OcrLineBox("订单已送达", 40, 100, 330, 155),
+                        OcrLineBox("闪购 喜茶(苏州北高铁站吾悦店)>", 40, 240, 760, 310),
+                        OcrLineBox("价格明细", 40, 610, 280, 670),
+                        OcrLineBox("总优惠¥19.7 实付¥4", 480, 610, 1080, 680),
+                        OcrLineBox("未添加开票信息>", 650, 1040, 1080, 1100),
+                        OcrLineBox("去申请>", 360, 1720, 600, 1780),
+                        OcrLineBox("查看全部>", 790, 1650, 1080, 1710)
+                    )
+                )
+            )
+        )
+
+        assertEquals("闪购 喜茶(苏州北高铁站吾悦店)", result.evidence?.value)
+        assertFalse(result.conflict)
+        assertEquals(listOf("闪购 喜茶(苏州北高铁站吾悦店)"), result.candidateValues)
+    }
+
+    @Test
+    fun `structured invoice and courier values below settlement never become merchants`() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate(
+                    text = """
+                        个订单已送达
+                        闪购喜茶(苏州北高铁站吾悦店)>
+                        价格明细
+                        总优惠¥19.7 实付¥4
+                        收货信息
+                        发票
+                        配送骑士
+                        订单号
+                        未添加开票信息>
+                        赵硕>
+                        8099400353259411720 复制
+                    """.trimIndent(),
+                    lines = listOf(
+                        OcrLineBox("闪购喜茶(苏州北高铁站吾悦店)>", 42, 250, 815, 318),
+                        OcrLineBox("价格明细", 42, 610, 310, 672),
+                        OcrLineBox("总优惠¥19.7 实付¥4", 520, 610, 1080, 680),
+                        OcrLineBox("发票", 42, 1030, 190, 1092),
+                        OcrLineBox("未添加开票信息>", 610, 1030, 1080, 1092),
+                        OcrLineBox("配送骑士", 42, 1120, 280, 1182),
+                        OcrLineBox("赵硕>", 850, 1120, 1080, 1182)
+                    )
+                )
+            )
+        )
+
+        assertEquals("闪购喜茶(苏州北高铁站吾悦店)", result.evidence?.value)
+        assertFalse(result.conflict)
+        assertEquals(listOf("闪购喜茶(苏州北高铁站吾悦店)"), result.candidateValues)
+        assertTrue(result.rejectedEvidence.any { it.contains("未添加开票信息") })
+        assertTrue(result.rejectedEvidence.any { it.contains("赵硕") })
+    }
+
+    @Test
+    fun `repeated terminal store suffix from OCR is normalized without a merchant whitelist`() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(candidate("订单信息\n闪购喜茶(苏州北高铁站吾悦店店)>\n实付¥4"))
+        )
+
+        assertEquals("闪购喜茶(苏州北高铁站吾悦店)", result.evidence?.value)
+        assertFalse(result.conflict)
+    }
+
+    @Test
+    fun `foldable split view scopes merchant adjudication to the active order detail pane`() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate(
+                    text = """
+                        全部订单
+                        闪购用户专享推荐 查看全部
+                        闪购喜茶 苏州北高铁站
+                        实付款 ¥15.30
+                        闪购喜茶 苏州北高铁站
+                        实付款 ¥4.00
+                        订单已送达
+                        闪购喜茶(苏州北高铁站吾悦店)>
+                        价格明细
+                        总优惠 ¥8.40 实付 ¥15.30
+                        订单号 8099400353779349896
+                    """.trimIndent(),
+                    lines = listOf(
+                        OcrLineBox("闪购用户专享推荐 查看全部", 36, 260, 720, 330),
+                        OcrLineBox("闪购喜茶 苏州北高铁站>", 36, 480, 690, 550),
+                        OcrLineBox("实付款 ¥15.30", 430, 850, 720, 920),
+                        OcrLineBox("闪购喜茶 苏州北高铁站>", 36, 1030, 690, 1100),
+                        OcrLineBox("实付款 ¥4.00", 450, 1370, 720, 1440),
+                        OcrLineBox("订单已送达", 790, 180, 1320, 260),
+                        OcrLineBox("闪购喜茶(苏州北高铁站吾悦店)>", 790, 1190, 1760, 1270),
+                        OcrLineBox("价格明细", 790, 1370, 1120, 1440),
+                        OcrLineBox("总优惠 ¥8.40 实付 ¥15.30", 1510, 1370, 2210, 1440),
+                        OcrLineBox("订单号 8099400353779349896", 790, 2190, 2180, 2260)
+                    )
+                )
+            )
+        )
+
+        assertEquals(result.toString(), "闪购喜茶(苏州北高铁站吾悦店)", result.evidence?.value)
+        assertFalse(result.conflict)
+        assertEquals(listOf("闪购喜茶(苏州北高铁站吾悦店)"), result.candidateValues)
+    }
+
+    private fun candidate(
+        text: String,
+        preprocessKind: OcrPreprocessKind = OcrPreprocessKind.SOURCE,
+        lines: List<OcrLineBox> = emptyList()
+    ): OcrTextCandidate = OcrTextCandidate(
+        text = text,
+        spatialText = "",
+        lines = lines,
+        origin = OcrRecognitionEvidence(preprocessKind = preprocessKind)
+    )
+}

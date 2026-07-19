@@ -1,0 +1,178 @@
+package com.nanzhufeng.expensecapture.data.db
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.RawQuery
+import androidx.sqlite.db.SupportSQLiteQuery
+import com.nanzhufeng.expensecapture.domain.model.EventType
+import com.nanzhufeng.expensecapture.domain.model.L1Category
+import com.nanzhufeng.expensecapture.domain.model.Region
+import com.nanzhufeng.expensecapture.domain.model.SourceType
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ExpenseDao {
+    @Query("SELECT COUNT(*) FROM expenses")
+    suspend fun countAll(): Int
+
+    @Query("DELETE FROM expenses")
+    suspend fun deleteAll(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(expense: ExpenseEntity): Long
+
+    @Query("SELECT * FROM expenses WHERE id = :id LIMIT 1")
+    suspend fun findById(id: Long): ExpenseEntity?
+
+    @Query(
+        "UPDATE expenses SET rawText = :rawText, updatedAt = :updatedAt " +
+            "WHERE id = :id AND userCorrected = 0"
+    )
+    suspend fun updateRawTextIfUncorrected(id: Long, rawText: String, updatedAt: Long): Int
+
+    @Query("SELECT * FROM expenses WHERE importEvidence = :importEvidence LIMIT 1")
+    suspend fun findByImportEvidence(importEvidence: String): ExpenseEntity?
+
+    @Delete
+    suspend fun delete(expense: ExpenseEntity)
+
+    @Query(
+        """
+        UPDATE expenses SET
+            cnyRate = :cnyRate,
+            rateReferenceEpochDay = :referenceEpochDay,
+            rateSource = :source,
+            rateStatus = :resolvedStatus,
+            updatedAt = :updatedAt
+        WHERE currencyCode = :currencyCode
+          AND timestamp >= :startInclusive
+          AND timestamp < :endExclusive
+          AND rateStatus = :pendingStatus
+        """
+    )
+    suspend fun resolvePendingRate(
+        currencyCode: String,
+        startInclusive: Long,
+        endExclusive: Long,
+        cnyRate: Double,
+        referenceEpochDay: Long,
+        source: RateSource,
+        resolvedStatus: RateStatus,
+        pendingStatus: RateStatus,
+        updatedAt: Long
+    ): Int
+
+    @Query("SELECT * FROM expenses WHERE timestamp BETWEEN :start AND :end AND includedInSpending = 1 ORDER BY timestamp DESC")
+    suspend fun listIncludedExpenses(start: Long, end: Long): List<ExpenseEntity>
+
+    @Query("SELECT * FROM expenses WHERE source = :source AND timestamp >= :start AND timestamp < :end ORDER BY timestamp DESC")
+    suspend fun listBySourceAndPeriod(source: SourceType, start: Long, end: Long): List<ExpenseEntity>
+
+    @Query("DELETE FROM expenses WHERE source = :source AND userCorrected = 0 AND timestamp >= :start AND timestamp < :end")
+    suspend fun deleteUncorrectedBySourceAndPeriod(
+        source: SourceType,
+        start: Long,
+        end: Long
+    ): Int
+
+    @Query("SELECT * FROM expenses ORDER BY timestamp DESC LIMIT :limit")
+    fun observeRecent(limit: Int): Flow<List<ExpenseEntity>>
+
+    @RawQuery(observedEntities = [ExpenseEntity::class])
+    fun observeLedgerPage(query: SupportSQLiteQuery): Flow<List<ExpenseEntity>>
+
+    @RawQuery(observedEntities = [ExpenseEntity::class])
+    fun observeLedgerAmountFacts(query: SupportSQLiteQuery): Flow<List<LedgerAmountFact>>
+
+    @RawQuery(observedEntities = [ExpenseEntity::class])
+    fun observeLedgerCategoryFacts(query: SupportSQLiteQuery): Flow<List<LedgerCategoryFact>>
+
+    @RawQuery(observedEntities = [ExpenseEntity::class])
+    fun observeLedgerSummary(query: SupportSQLiteQuery): Flow<List<LedgerSummaryRow>>
+
+    @Query(
+        "SELECT source, COUNT(*) AS recordCount, MAX(timestamp) AS latestTimestamp " +
+            "FROM expenses GROUP BY source"
+    )
+    fun observeLedgerSourceStatuses(): Flow<List<LedgerSourceStatusRow>>
+
+    @Query("SELECT * FROM expenses ORDER BY timestamp DESC")
+    suspend fun listAll(): List<ExpenseEntity>
+
+    @Query("SELECT * FROM expenses WHERE dedupGroupId = :dedupGroupId LIMIT 1")
+    suspend fun findByDedupGroupId(dedupGroupId: String): ExpenseEntity?
+
+    @Query(
+        """
+        SELECT * FROM expenses
+        WHERE normalizedMerchant = :normalizedMerchant
+          AND amount BETWEEN :minAmount AND :maxAmount
+          AND timestamp BETWEEN :start AND :end
+          AND eventType = :eventType
+        ORDER BY timestamp DESC
+        LIMIT 1
+        """
+    )
+    suspend fun findSimilar(
+        normalizedMerchant: String,
+        minAmount: Double,
+        maxAmount: Double,
+        start: Long,
+        end: Long,
+        eventType: EventType
+    ): ExpenseEntity?
+
+    @Query(
+        """
+        SELECT * FROM expenses
+        WHERE userCorrected = 0
+          AND source = 'IMAGE'
+          AND amount BETWEEN :minAmount AND :maxAmount
+          AND timestamp BETWEEN :start AND :end
+        ORDER BY ABS(timestamp - :targetTimestamp) ASC, id DESC
+        LIMIT 2
+        """
+    )
+    suspend fun findUncorrectedAmountTimeCandidates(
+        minAmount: Double,
+        maxAmount: Double,
+        start: Long,
+        end: Long,
+        targetTimestamp: Long
+    ): List<ExpenseEntity>
+
+    @Query("SELECT * FROM expenses WHERE source = :source AND userCorrected = 0 AND timestamp BETWEEN :start AND :end AND rawText LIKE '%' || :merchant || '%' ORDER BY timestamp DESC")
+    suspend fun findAutomaticImageCandidatesByMerchantEvidence(
+        source: SourceType,
+        merchant: String,
+        start: Long,
+        end: Long
+    ): List<ExpenseEntity>
+
+    @Query(
+        """
+        SELECT * FROM expenses
+        WHERE eventType = :eventType
+          AND includedInSpending = 1
+          AND l1Category = :l1Category
+          AND region = :region
+          AND timestamp BETWEEN :start AND :end
+          AND amount >= :minAmount
+          AND (:normalizedMerchant = '' OR normalizedMerchant = :normalizedMerchant OR normalizedMerchant = '')
+        ORDER BY ABS(amount - :minAmount) ASC, timestamp DESC
+        LIMIT 1
+        """
+    )
+    suspend fun findRefundTarget(
+        l1Category: L1Category,
+        region: Region,
+        normalizedMerchant: String,
+        minAmount: Double,
+        start: Long,
+        end: Long,
+        eventType: EventType
+    ): ExpenseEntity?
+}

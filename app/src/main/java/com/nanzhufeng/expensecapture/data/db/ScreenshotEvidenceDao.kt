@@ -1,0 +1,61 @@
+package com.nanzhufeng.expensecapture.data.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import com.nanzhufeng.expensecapture.data.evidence.HistoricalEvidenceSource
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ScreenshotEvidenceDao : HistoricalEvidenceSource {
+    @Query("SELECT * FROM screenshot_evidence ORDER BY capturedAt DESC, id DESC")
+    fun observeAll(): Flow<List<ScreenshotEvidenceEntity>>
+
+    @Query("SELECT * FROM screenshot_evidence ORDER BY id")
+    suspend fun listAll(): List<ScreenshotEvidenceEntity>
+
+    @Query("SELECT * FROM screenshot_evidence ORDER BY capturedAt DESC, id DESC LIMIT 1")
+    fun observeLatest(): Flow<ScreenshotEvidenceEntity?>
+
+    @Query("SELECT * FROM screenshot_evidence WHERE mediaStoreId = :mediaStoreId LIMIT 1")
+    suspend fun findByMediaStoreId(mediaStoreId: Long): ScreenshotEvidenceEntity?
+
+    suspend fun findById(evidenceId: Long): ScreenshotEvidenceEntity? =
+        listAll().firstOrNull { it.id == evidenceId }
+
+    @Query("SELECT * FROM screenshot_evidence WHERE linkedExpenseId IS NOT NULL AND decision IN ('IMPORTED', 'DUPLICATE') ORDER BY id DESC LIMIT :limit")
+    suspend fun listAutomaticLedgerCandidates(limit: Int): List<ScreenshotEvidenceEntity>
+
+    @Query("SELECT * FROM screenshot_evidence WHERE capturedAt BETWEEN :start AND :end AND linkedExpenseId IS NOT NULL AND decision IN ('IMPORTED', 'DUPLICATE') ORDER BY capturedAt DESC, id DESC")
+    suspend fun listRecentResolvedEvidence(start: Long, end: Long): List<ScreenshotEvidenceEntity>
+
+    @Query(
+        """
+        SELECT * FROM screenshot_evidence
+        WHERE decision IN ('IMPORTED', 'DUPLICATE')
+           OR (decision = 'REQUIRES_REVIEW' AND decisionReason LIKE '%关联流水已删除%')
+        ORDER BY capturedAt DESC, id DESC
+        """
+    )
+    suspend fun listDedupHistory(): List<ScreenshotEvidenceEntity>
+
+    @Query("SELECT * FROM screenshot_evidence WHERE assetId IS NULL ORDER BY id LIMIT :limit")
+    override suspend fun listWithoutAsset(limit: Int): List<ScreenshotEvidenceEntity>
+
+    @Query("UPDATE screenshot_evidence SET assetId = :assetId WHERE id = :evidenceId AND assetId IS NULL")
+    override suspend fun linkAsset(evidenceId: Long, assetId: String): Int
+
+    @Query("SELECT COUNT(*) FROM screenshot_evidence WHERE assetId IS NULL")
+    override suspend fun countWithoutAsset(): Int
+
+    @Query("DELETE FROM screenshot_evidence")
+    suspend fun deleteAll(): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(evidence: ScreenshotEvidenceEntity): Long
+
+    @Update
+    suspend fun update(evidence: ScreenshotEvidenceEntity)
+}

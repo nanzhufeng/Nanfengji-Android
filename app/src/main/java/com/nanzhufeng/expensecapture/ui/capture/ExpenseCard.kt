@@ -1,0 +1,206 @@
+package com.nanzhufeng.expensecapture.ui.capture
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nanzhufeng.expensecapture.data.db.ExpenseEntity
+import com.nanzhufeng.expensecapture.domain.ledger.LedgerRemarkPolicy
+import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
+import com.nanzhufeng.expensecapture.domain.model.EventType
+import com.nanzhufeng.expensecapture.ui.common.whiteCardShadow
+import com.nanzhufeng.expensecapture.ui.presentation.toLedgerItemPresentation
+import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
+import kotlin.math.roundToInt
+
+@Composable
+fun ExpenseCard(
+    expense: ExpenseEntity,
+    onClick: () -> Unit,
+    onCopy: () -> Unit,
+    onRefund: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalAppSkinTokens.current
+    val density = LocalDensity.current
+    var offsetX by remember(expense.id) { mutableFloatStateOf(0f) }
+    val maxOffset = with(density) { 198.dp.toPx() }
+    val presentation = expense.toLedgerItemPresentation()
+    val accent = if (expense.eventType == EventType.INCOME) {
+        colors.primaryAccent
+    } else {
+        colors.secondaryAccent
+    }
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        if (offsetX < -1f) {
+            Row(
+                modifier = Modifier.matchParentSize(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                SwipeAction("复制", colors.secondaryAccent) {
+                    offsetX = 0f
+                    onCopy()
+                }
+                SwipeAction("退款", colors.primaryAccent) {
+                    offsetX = 0f
+                    onRefund()
+                }
+                SwipeAction("删除", colors.error) {
+                    offsetX = 0f
+                    onDelete()
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .whiteCardShadow(RoundedCornerShape(16.dp))
+                .offset { IntOffset(offsetX.roundToInt(), 0) }
+                .pointerInput(expense.id) {
+                    detectHorizontalDragGestures(
+                        onHorizontalDrag = { _, dragAmount ->
+                            offsetX = (offsetX + dragAmount).coerceIn(-maxOffset, 0f)
+                        },
+                        onDragEnd = {
+                            offsetX = if (offsetX < -maxOffset * 0.22f) -maxOffset else 0f
+                        }
+                    )
+                }
+                .clickable(onClick = onClick),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.surface),
+            border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.72f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .background(accent.copy(alpha = 0.085f), RoundedCornerShape(12.dp))
+                        .padding(6.dp)
+                ) {
+                    FlatIcon(
+                        kind = iconKindForCategorySummary(presentation.category.l1, presentation.category.l2),
+                        color = accent,
+                        modifier = Modifier.size(18.dp),
+                        useIntrinsicPalette = false
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = presentation.title,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = presentation.metaLine,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 13.sp),
+                        color = colors.textSecondary.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = presentation.amountText,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = accent
+                    )
+                    presentation.refundSummary?.let { refundSummary ->
+                        Text(
+                            text = refundSummary,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+fun ledgerDisplayCategoryForLedger(expense: ExpenseEntity): CategoryChoice {
+    return LedgerRemarkPolicy.displayCategoryFor(expense)
+}
+
+internal fun ledgerRemarkForDisplay(
+    expense: ExpenseEntity,
+    category: CategoryChoice = ledgerDisplayCategoryForLedger(expense)
+): String? = LedgerRemarkPolicy.resolve(expense, category).ifBlank { null }
+
+/** 编辑框与流水第二行使用同一备注事实。 */
+internal fun ledgerRemarkForEditing(expense: ExpenseEntity): String =
+    LedgerRemarkPolicy.resolve(expense)
+
+@Composable
+private fun SwipeAction(
+    label: String,
+    color: Color,
+    onClick: () -> Unit
+) {
+    val colors = LocalAppSkinTokens.current
+    val textShadow = Shadow(
+        color = colors.heavySurface.copy(alpha = 0.24f),
+        offset = Offset(0f, 1.1f),
+        blurRadius = 2.4f
+    )
+    Box(
+        modifier = Modifier
+            .width(66.dp)
+            .fillMaxHeight()
+            .background(color)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = colors.textOnHeavy,
+            style = MaterialTheme.typography.labelSmall.copy(shadow = textShadow),
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}

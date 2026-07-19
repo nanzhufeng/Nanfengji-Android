@@ -1,0 +1,16 @@
+.kotlin/
+.superpowers/
+signing.properties
+*.keystore
+*.jks
+.gradle/
+.idea/
+*.iml
+local.properties
+build/
+**/build/
+*.apk
+*.aab
+.DS_Store
+artifacts/
+verification/

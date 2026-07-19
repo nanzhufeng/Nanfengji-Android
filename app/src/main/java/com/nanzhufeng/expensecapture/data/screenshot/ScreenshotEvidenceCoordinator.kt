@@ -1,0 +1,459 @@
+package com.nanzhufeng.expensecapture.data.screenshot
+
+import com.nanzhufeng.expensecapture.data.db.ScreenshotEvidenceEntity
+import com.nanzhufeng.expensecapture.data.backup.LedgerMutationGate
+import com.nanzhufeng.expensecapture.data.db.EvidenceAssetSource
+import com.nanzhufeng.expensecapture.data.importexport.OcrTextCandidate
+import com.nanzhufeng.expensecapture.data.notification.NotificationLedgerWriteResult
+import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewCase
+import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewDraft
+import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewIssue
+import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewIssueCode
+import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewRepository
+import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewSourceKind
+import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewState
+import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewSuggestion
+import com.nanzhufeng.expensecapture.domain.engine.MerchantNormalizer
+import com.nanzhufeng.expensecapture.domain.model.EventType
+import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
+import kotlin.math.abs
+
+interface ScreenshotCapturePersistence {
+    suspend fun insertEvidence(evidence: ScreenshotEvidenceEntity): Long
+    suspend fun findEvidenceByMediaStoreId(mediaStoreId: Long): ScreenshotEvidenceEntity? = null
+    suspend fun updateEvidence(evidence: ScreenshotEvidenceEntity)
+    suspend fun saveParsedEvent(
+        event: ParsedExpenseEvent,
+        provenDistinctOrder: Boolean = false,
+        hasExplicitOrderTime: Boolean = false
+    ): NotificationLedgerWriteResult
+    suspend fun listRecentResolvedEvidence(start: Long, end: Long): List<ScreenshotEvidenceEntity> = emptyList()
+    suspend fun listDedupHistory(): List<ScreenshotEvidenceEntity> = emptyList()
+    suspend fun listAutomaticLedgerCandidates(): List<ScreenshotEvidenceEntity> = emptyList()
+    suspend fun repairLinkedAutomaticExpense(
+        evidence: ScreenshotEvidenceEntity,
+        event: ParsedExpenseEvent
+    ): Boolean = false
+}
+
+data class ScreenshotCaptureFeedback(
+    val decision: ScreenshotCaptureDecision,
+    val userFacingReason: String,
+    val reviewTaskKey: String? = null
+)
+
+class ScreenshotEvidenceCoordinator(
+    private val persistence: ScreenshotCapturePersistence,
+    private val nowMillis: () -> Long = System::currentTimeMillis,
+    private val mutationGate: LedgerMutationGate = LedgerMutationGate(),
+    private val reviewRepository: CaptureReviewRepository? = null
+) {
+    internal fun analyze(
+        candidates: List<OcrTextCandidate>,
+        capturedAt: Long,
+        historicalOrders: List<HistoricalOrderFacts> = emptyList()
+    ): ScreenshotAnalysisResult = ScreenshotAnalysisEngine.analyze(candidates, capturedAt, historicalOrders)
+
+    fun isLikelyTransaction(recognizedCandidates: List<OcrTextCandidate>): Boolean {
+        val analysis = analyze(recognizedCandidates, nowMillis())
+        return analysis.decision != ScreenshotAnalysisDecision.IRRELEVANT ||
+            analysis.rawText.isPotentialTransactionScreenshot()
+    }
+
+    suspend fun revalidateAutomaticLedger() = mutationGate.withWritePermit {
+        persistence.listAutomaticLedgerCandidates().forEach { evidence ->
+            val storedSummary = ScreenshotAnalysisSummaryCodec.decode(evidence.analysisSummary)
+            if (!storedSummary?.reasonCode.isNullOrBlank()) return@forEach
+            val analysis = ScreenshotAnalysisEngine.analyzeRawText(evidence.rawText, evidence.capturedAt)
+            if (analysis.orderDecision.reasonCode != ScreenshotDecisionReason.READY ||
+                analysis.orderDecision.eventDecisions.size != 1
+            ) return@forEach
+            val corrected = analysis.event
+                ?: return@forEach
+            val amountChanged = evidence.parsedAmount?.let { abs(it - corrected.amount) > 0.01 } ?: true
+            val existingMerchant = evidence.parsedMerchant.orEmpty()
+            val merchantChanged = MerchantNormalizer.normalize(existingMerchant) != corrected.normalizedMerchant
+            if (!amountChanged && !merchantChanged) return@forEach
+            if (merchantChanged && existingMerchant.isNotBlank() && !existingMerchant.isLegacyPlaceholderMerchant()) {
+                return@forEach
+            }
+            if (persistence.repairLinkedAutomaticExpense(evidence, corrected)) {
+                persistence.updateEvidence(
+                    evidence.copy(
+                        parsedAmount = corrected.amount,
+                        parsedMerchant = corrected.merchant,
+                        decision = ScreenshotCaptureDecision.IMPORTED,
+                        decisionReason = "已用更完整的截图证据修正金额和商户"
+                    )
+                )
+            }
+        }
+    }
+
+    private fun String.isLegacyPlaceholderMerchant(): Boolean {
+        val normalized = trim().replace("：", "").replace(":", "")
+        return normalized in setOf("旧商户", "说明", "零钱", "去开柜", "未知商户") ||
+            normalized.startsWith("全称") ||
+            normalized.startsWith("商户全称")
+    }
+
+    suspend fun capture(
+        candidate: ScreenshotMediaCandidate,
+        recognizedCandidates: List<OcrTextCandidate>,
+        assetId: String? = null,
+        sourceKind: EvidenceAssetSource = EvidenceAssetSource.AUTO_SCREENSHOT
+    ): ScreenshotCaptureDecision = captureWithFeedback(
+        candidate = candidate,
+        recognizedCandidates = recognizedCandidates,
+        assetId = assetId,
+        sourceKind = sourceKind
+    ).decision
+
+    suspend fun captureWithFeedback(
+        candidate: ScreenshotMediaCandidate,
+        recognizedCandidates: List<OcrTextCandidate>,
+        assetId: String? = null,
+        sourceKind: EvidenceAssetSource = EvidenceAssetSource.AUTO_SCREENSHOT
+    ): ScreenshotCaptureFeedback = mutationGate.withWritePermit {
+        val historicalRows = persistence.listDedupHistory()
+        val historicalOrders = historicalRows.map { evidence ->
+            val summaryEvent = ScreenshotAnalysisSummaryCodec.decode(evidence.analysisSummary)?.events?.firstOrNull()
+            HistoricalOrderFacts(
+                evidenceId = evidence.id,
+                linkedExpenseId = evidence.linkedExpenseId,
+                capturedAt = evidence.capturedAt,
+                rawText = evidence.rawText,
+                parsedAmount = evidence.parsedAmount ?: summaryEvent?.amount,
+                parsedMerchant = evidence.parsedMerchant ?: summaryEvent?.merchant,
+                analysisSummary = evidence.analysisSummary,
+                repairEligible = evidence.decision == ScreenshotCaptureDecision.IMPORTED &&
+                    evidence.sourceKind == EvidenceAssetSource.AUTO_SCREENSHOT
+            )
+        }
+        val analysis = analyze(recognizedCandidates, candidate.createdAtMillis, historicalOrders)
+        val rawText = analysis.rawText
+        if (analysis.decision == ScreenshotAnalysisDecision.IRRELEVANT && !rawText.isPotentialTransactionScreenshot()) {
+            return@withWritePermit ScreenshotCaptureFeedback(ScreenshotCaptureDecision.IGNORED, "")
+        }
+        val eventDecisions = analysis.orderDecision.eventDecisions
+        val events = eventDecisions.map(ScreenshotEventDecision::event)
+        val singleEvent = events.singleOrNull()
+        val initial = ScreenshotEvidenceEntity(
+            mediaStoreId = candidate.id,
+            contentUri = candidate.contentUri,
+            capturedAt = candidate.createdAtMillis,
+            observedAt = nowMillis(),
+            rawText = rawText,
+            parsedAmount = singleEvent?.amount,
+            parsedMerchant = singleEvent?.merchant,
+            decision = ScreenshotCaptureDecision.REQUIRES_REVIEW,
+            decisionReason = "正在核对截图证据",
+            analysisSummary = ScreenshotAnalysisSummaryCodec.encode(
+                analysis = analysis,
+                capturedAt = candidate.createdAtMillis,
+                candidates = recognizedCandidates
+            ),
+            assetId = assetId,
+            sourceKind = sourceKind
+        )
+        val evidenceId = persistence.insertEvidence(initial)
+        if (evidenceId <= 0L) {
+            val existing = persistence.findEvidenceByMediaStoreId(candidate.id)
+            val confirmedSameAsset = assetId != null &&
+                existing?.assetId == assetId &&
+                existing.decision in setOf(
+                    ScreenshotCaptureDecision.IMPORTED,
+                    ScreenshotCaptureDecision.DUPLICATE
+                )
+            return@withWritePermit if (confirmedSameAsset) {
+                ScreenshotCaptureFeedback(ScreenshotCaptureDecision.DUPLICATE, "同一截图已完成入账，未重复入账")
+            } else {
+                ScreenshotCaptureFeedback(ScreenshotCaptureDecision.REQUIRES_REVIEW, "截图证据写入冲突，已保留待核对")
+            }
+        }
+
+        if (analysis.decision != ScreenshotAnalysisDecision.READY_TO_WRITE || eventDecisions.isEmpty()) {
+            val suggestion = analysis.orderDecision.reviewSuggestion
+            val reviewReason = analysis.reason
+            persistence.updateEvidence(
+                initial.copy(
+                    id = evidenceId,
+                    decision = ScreenshotCaptureDecision.REQUIRES_REVIEW,
+                    decisionReason = reviewReason
+                )
+            )
+            val reviewTaskKey = createScreenshotReviewTask(evidenceId, suggestion)
+            return@withWritePermit ScreenshotCaptureFeedback(
+                ScreenshotCaptureDecision.REQUIRES_REVIEW,
+                reviewReason,
+                reviewTaskKey
+            )
+        }
+
+        val ledgerResults = eventDecisions.map { eventDecision ->
+            when (eventDecision.ledgerAction) {
+                ScreenshotLedgerAction.NEW_ORDER -> persistence.saveParsedEvent(
+                    event = eventDecision.event,
+                    provenDistinctOrder = eventDecision.provenDistinctOrder,
+                    hasExplicitOrderTime = analysis.orderDecision.facts?.timeSource == ScreenshotTransactionTimeSource.ORDER_TIME
+                )
+                ScreenshotLedgerAction.DUPLICATE_ORDER -> {
+                    if (eventDecision.repairMatchedExpense) {
+                        historicalRows.firstOrNull { it.id == eventDecision.matchedEvidenceId }
+                            ?.let { matched -> persistence.repairLinkedAutomaticExpense(matched, eventDecision.event) }
+                    }
+                    NotificationLedgerWriteResult(
+                        expenseId = eventDecision.matchedExpenseId ?: 0L,
+                        inserted = false
+                    )
+                }
+                ScreenshotLedgerAction.REVIEW_REQUIRED,
+                ScreenshotLedgerAction.EXTRACTION_DEFECT,
+                ScreenshotLedgerAction.NOT_TRANSACTION -> error(
+                    "不可写动作不得进入协调器执行：${eventDecision.ledgerAction}"
+                )
+            }
+        }
+        ledgerResults.indexOfFirst { it.requiresReview }.takeIf { it >= 0 }?.let { index ->
+            val ledgerResult = ledgerResults[index]
+            val event = eventDecisions[index].event
+            val reason = ledgerResult.reviewReason.ifBlank { "现有流水匹配不唯一，请确认后再写入" }
+            persistence.updateEvidence(
+                initial.copy(
+                    id = evidenceId,
+                    parsedAmount = event.amount,
+                    parsedMerchant = event.merchant,
+                    decision = ScreenshotCaptureDecision.REQUIRES_REVIEW,
+                    decisionReason = reason
+                )
+            )
+            val reviewTaskKey = createScreenshotReviewTask(
+                evidenceId,
+                CaptureReviewSuggestion(
+                    draft = CaptureReviewDraft(
+                        amount = event.amount,
+                        merchant = event.merchant,
+                        timestamp = event.timestamp,
+                        l1Category = event.l1Category,
+                        l2Category = event.l2Category,
+                        sourceType = event.sourceType,
+                        region = event.region,
+                        eventType = event.eventType,
+                        rawText = analysis.rawText
+                    ),
+                    issues = listOf(
+                        CaptureReviewIssue(CaptureReviewIssueCode.EXTRACTION_DEFECT, reason)
+                    )
+                )
+            )
+            return@withWritePermit ScreenshotCaptureFeedback(
+                ScreenshotCaptureDecision.REQUIRES_REVIEW,
+                reason,
+                reviewTaskKey
+            )
+        }
+        if (events.size > 1) {
+            val writtenCount = ledgerResults.count(NotificationLedgerWriteResult::inserted)
+            val duplicateCount = ledgerResults.size - writtenCount
+            val decision = if (writtenCount > 0) ScreenshotCaptureDecision.IMPORTED else ScreenshotCaptureDecision.DUPLICATE
+            val reason = if (writtenCount > 0) {
+                "已取得多笔订单明细，本图写入 $writtenCount 条流水、重复 $duplicateCount 条；证据保持未伪关联"
+            } else {
+                "本图多笔订单明细均已存在，未重复入账；证据保持未伪关联"
+            }
+            persistence.updateEvidence(
+                initial.copy(
+                    id = evidenceId,
+                    parsedAmount = null,
+                    parsedMerchant = null,
+                    linkedExpenseId = null,
+                    decision = decision,
+                    decisionReason = reason
+                )
+            )
+            return@withWritePermit ScreenshotCaptureFeedback(decision, reason)
+        }
+
+        val eventDecision = eventDecisions.single()
+        val event = eventDecision.event
+        val ledgerResult = ledgerResults.single()
+        val finalDecision = if (ledgerResult.inserted) ScreenshotCaptureDecision.IMPORTED else ScreenshotCaptureDecision.DUPLICATE
+        val reason = when {
+            ledgerResult.matchedSubscriptionPlan -> "已关联订阅计划流水，未重复入账"
+            ledgerResult.repairedExisting -> "已用更完整的截图证据修正现有流水"
+            eventDecision.ledgerAction == ScreenshotLedgerAction.DUPLICATE_ORDER && eventDecision.matchedExpenseId == null ->
+                "订单事实与历史截图一致，关联流水已删除，未重新入账"
+            eventDecision.ledgerAction == ScreenshotLedgerAction.DUPLICATE_ORDER -> "订单事实与已入账截图一致，未重复入账"
+            !ledgerResult.inserted -> "重复截图，未重复入账"
+            event.eventType == EventType.TRANSFER -> "已记录储值或充值，不计入生活支出"
+            else -> "已取得金额和商户"
+        }
+        persistence.updateEvidence(
+            initial.copy(
+                id = evidenceId,
+                linkedExpenseId = ledgerResult.expenseId,
+                decision = finalDecision,
+                decisionReason = reason
+            )
+        )
+        return@withWritePermit ScreenshotCaptureFeedback(finalDecision, reason)
+    }
+
+    suspend fun beginManualEvidence(assetId: String, capturedAt: Long): ScreenshotEvidenceEntity {
+        val initial = ScreenshotEvidenceEntity(
+            mediaStoreId = null,
+            contentUri = "",
+            capturedAt = capturedAt,
+            observedAt = nowMillis(),
+            rawText = "",
+            decision = ScreenshotCaptureDecision.REQUIRES_REVIEW,
+            decisionReason = "手动图片原图已保存，等待识别",
+            assetId = assetId,
+            sourceKind = EvidenceAssetSource.MANUAL_IMPORT
+        )
+        val id = persistence.insertEvidence(initial)
+        check(id > 0L) { "手动图片证据记录写入失败" }
+        return initial.copy(id = id)
+    }
+
+    suspend fun updateManualRecognition(
+        evidence: ScreenshotEvidenceEntity,
+        recognizedCandidates: List<OcrTextCandidate>,
+        failureReason: String = ""
+    ): ScreenshotEvidenceEntity {
+        val analysis = analyze(recognizedCandidates, evidence.capturedAt)
+        val rawText = analysis.rawText
+        val decidedEvents = analysis.orderDecision.eventDecisions.map(ScreenshotEventDecision::event)
+        val single = decidedEvents.singleOrNull()
+        val reason = when {
+            failureReason.isNotBlank() -> "手动图片识别失败：$failureReason，原图已保留待核对"
+            decidedEvents.isEmpty() -> "未解析出可导入流水，原图已保留待核对"
+            decidedEvents.size == 1 -> "已识别 1 条流水，等待用户确认"
+            else -> "已识别 ${decidedEvents.size} 条流水，等待用户确认；不建立伪一对一关联"
+        }
+        val updated = evidence.copy(
+            rawText = rawText,
+            parsedAmount = single?.amount,
+            parsedMerchant = single?.merchant,
+            linkedExpenseId = null,
+            decision = ScreenshotCaptureDecision.REQUIRES_REVIEW,
+            decisionReason = reason,
+            analysisSummary = ScreenshotAnalysisSummaryCodec.encode(
+                analysis = analysis,
+                capturedAt = evidence.capturedAt,
+                candidates = recognizedCandidates
+            )
+        )
+        persistence.updateEvidence(updated)
+        return updated
+    }
+
+    suspend fun finalizeManualEvidence(
+        evidence: ScreenshotEvidenceEntity,
+        writtenCount: Int,
+        duplicateCount: Int = 0
+    ): ScreenshotEvidenceEntity {
+        val decision = if (writtenCount > 0) ScreenshotCaptureDecision.IMPORTED else ScreenshotCaptureDecision.DUPLICATE
+        val reason = if (writtenCount > 0 && duplicateCount > 0) {
+            "用户已确认导入，本图实际写入 $writtenCount 条、重复 $duplicateCount 条；证据保持未伪关联"
+        } else if (writtenCount > 0) {
+            "用户已确认导入，写入 $writtenCount 条流水；证据保持未伪关联"
+        } else {
+            "用户已确认导入，本图实际写入 0 条、重复 $duplicateCount 条；证据保持未伪关联"
+        }
+        val updated = evidence.copy(linkedExpenseId = null, decision = decision, decisionReason = reason)
+        persistence.updateEvidence(updated)
+        return updated
+    }
+
+    suspend fun retainManualEvidenceForReview(
+        evidence: ScreenshotEvidenceEntity,
+        writtenCount: Int = 0,
+        duplicateCount: Int = 0,
+        reason: String
+    ): ScreenshotEvidenceEntity {
+        val summary = buildString {
+            if (writtenCount > 0 || duplicateCount > 0) {
+                append("可信明细已入账 $writtenCount 条、重复 $duplicateCount 条；")
+            }
+            append(reason.ifBlank { "剩余图片证据需要人工复核" })
+        }
+        val updated = evidence.copy(
+            linkedExpenseId = null,
+            decision = ScreenshotCaptureDecision.REQUIRES_REVIEW,
+            decisionReason = summary
+        )
+        persistence.updateEvidence(updated)
+        return updated
+    }
+
+    suspend fun finalizeManualIgnored(
+        evidence: ScreenshotEvidenceEntity,
+        reason: String
+    ): ScreenshotEvidenceEntity {
+        val updated = evidence.copy(
+            linkedExpenseId = null,
+            decision = ScreenshotCaptureDecision.IGNORED,
+            decisionReason = reason.ifBlank { "未识别为交易图片，未写入账本" }
+        )
+        persistence.updateEvidence(updated)
+        return updated
+    }
+
+    suspend fun cancelManualEvidence(evidence: ScreenshotEvidenceEntity): ScreenshotEvidenceEntity {
+        val updated = evidence.copy(
+            linkedExpenseId = null,
+            decision = ScreenshotCaptureDecision.REQUIRES_REVIEW,
+            decisionReason = "用户取消手动图片导入，原图已保留待核对"
+        )
+        persistence.updateEvidence(updated)
+        return updated
+    }
+
+    private suspend fun createScreenshotReviewTask(
+        evidenceId: Long,
+        suggestion: CaptureReviewSuggestion?
+    ): String? {
+        val repository = reviewRepository ?: return null
+        val issue = suggestion?.issues?.firstOrNull() ?: return null
+        val now = nowMillis()
+        val taskKey = "screenshot:$evidenceId"
+        repository.createPending(
+            CaptureReviewCase(
+                taskKey = taskKey,
+                sourceKind = CaptureReviewSourceKind.SCREENSHOT,
+                sourceEvidenceId = evidenceId,
+                state = CaptureReviewState.PENDING,
+                reasonCode = issue.code,
+                reasonMessage = issue.message,
+                draft = suggestion.draft,
+                issues = suggestion.issues,
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+        return taskKey
+    }
+
+    private fun String.isPotentialTransactionScreenshot(): Boolean {
+        val normalized = normalizeCaptureLabels()
+        val paymentDetailSignal = listOf("收款方", "付款给", "商户", "支付详情", "支付金额", "付款金额", "交易金额", "实付")
+            .any(normalized::contains)
+        val signedAmountSignal = Regex("[-−–—]\\s*\\d+(?:[.．]\\d{1,2})?").containsMatchIn(normalized)
+        val amountSignal = Regex("(?:[¥￥Yy]\\s*)?\\d+(?:[.．]\\d{1,2})?")
+            .findAll(normalized)
+            .any { match ->
+                match.value.any(Char::isDigit) &&
+                    (match.value.contains('¥') || match.value.contains('￥') ||
+                        Regex("(?:支付金额|付款金额|交易金额|实付|金额).{0,8}${Regex.escape(match.value)}")
+                            .containsMatchIn(normalized))
+            }
+        // 金额文本必须带明确小数或货币上下文，不据此推测整数或小数点。
+        val directYuanAmountSignal = Regex("\\d+(?:[.．]\\d{1,2})\\s*元").containsMatchIn(normalized)
+        return (paymentDetailSignal && (amountSignal || signedAmountSignal || directYuanAmountSignal)) ||
+            ScreenshotCompactOrderEvidenceExtractor.isOrderPage(this)
+    }
+
+    private fun String.normalizeCaptureLabels(): String =
+        replace('費', '费').replace('計', '计')
+}

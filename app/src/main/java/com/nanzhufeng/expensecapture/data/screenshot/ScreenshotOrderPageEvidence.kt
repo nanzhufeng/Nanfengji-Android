@@ -1,0 +1,141 @@
+package com.nanzhufeng.expensecapture.data.screenshot
+
+import com.nanzhufeng.expensecapture.data.importexport.OcrTextCandidate
+
+/** 一个可追溯字段值及支撑它的 OCR 片段。 */
+internal data class ScreenshotFieldEvidence<T>(
+    val value: T,
+    val snippets: List<String>,
+    val confidence: Int
+)
+
+/** 截图订单页的语义字段。缺字段时保留原因，协调器据此决定待核对而不是猜测。 */
+internal data class ScreenshotOrderPageEvidence(
+    val completion: ScreenshotFieldEvidence<Boolean>?,
+    val merchant: ScreenshotFieldEvidence<String>?,
+    val settlementAmount: ScreenshotFieldEvidence<Double>?,
+    val timestamp: ScreenshotTransactionTimestamp,
+    val platform: ScreenshotFieldEvidence<ScreenshotPlatform>?,
+    val productHints: List<String>,
+    val merchantCandidateEvidence: List<String> = emptyList(),
+    val settlementCandidateEvidence: List<String> = emptyList(),
+    val merchantConflict: Boolean = false,
+    val settlementAmountConflict: Boolean = false
+) {
+    val isCertified: Boolean
+        get() = merchant != null && settlementAmount != null
+
+    val blockingReason: String
+        get() = when {
+            merchantConflict -> "商户证据冲突"
+            settlementAmountConflict -> "结算金额证据冲突"
+            merchant == null -> "缺少可确认商户"
+            settlementAmount == null -> "缺少唯一结算总额"
+            else -> ""
+        }
+
+}
+
+/**
+ * 将多轮 OCR 结果压缩为订单字段，而不是把整页文字交给某个平台的单条正则。
+ * 相同字段可由多个裁剪相互支持；冲突金额始终保持为待核对。
+ */
+internal object ScreenshotOrderPageEvidenceExtractor {
+    fun extract(
+        candidates: List<OcrTextCandidate>,
+        capturedAt: Long
+    ): ScreenshotOrderPageEvidence {
+        val lines = candidates
+            .flatMap(OcrTextCandidate::textVariants)
+            .flatMap(String::lines)
+            .map(::normalizeLine)
+            .filter(String::isNotBlank)
+            .distinct()
+        val rawText = lines.joinToString("\n")
+        val merchant = ScreenshotMerchantEvidenceResolver.resolve(candidates)
+        val settlement = ScreenshotSettlementEvidenceResolver.resolve(candidates)
+        return ScreenshotOrderPageEvidence(
+            completion = null,
+            merchant = merchant.evidence,
+            settlementAmount = settlement.evidence,
+            timestamp = rawText.extractScreenshotTransactionTimestamp(capturedAt),
+            platform = platformEvidence(lines),
+            productHints = productHints(lines),
+            merchantCandidateEvidence = merchant.candidateValues,
+            settlementCandidateEvidence = settlement.candidateValues,
+            merchantConflict = merchant.conflict,
+            settlementAmountConflict = settlement.conflict
+        )
+    }
+
+    private fun platformEvidence(lines: List<String>): ScreenshotFieldEvidence<ScreenshotPlatform>? {
+        val decision = ScreenshotPlatformEvidenceClassifier.classify(
+            lines.map { line -> PlatformEvidenceLine(line, platformEvidenceArea(line)) }
+        )
+        val platform = decision.platform.takeUnless { it == ScreenshotPlatform.OTHER } ?: return null
+        return ScreenshotFieldEvidence(
+            value = platform,
+            snippets = decision.matchedEvidence.map(PlatformEvidenceLine::text).distinct(),
+            confidence = when (decision.tier) {
+                PlatformDecisionTier.STRONG -> 8
+                PlatformDecisionTier.IMPORTANT_COMBINATION -> 5
+                PlatformDecisionTier.OTHER -> 0
+            }
+        )
+    }
+
+    /** 只有当前订单的结构化区块可参与平台识别；无锚点文本一律视为排除。 */
+    private fun platformEvidenceArea(line: String): PlatformEvidenceArea {
+        val normalized = normalizeLine(line)
+        return when {
+            excludedPlatformText.any(normalized::contains) -> PlatformEvidenceArea.EXCLUDED
+            merchantHeaderPattern.containsMatchIn(normalized) || merchantLabelPattern.containsMatchIn(normalized) ->
+                PlatformEvidenceArea.MERCHANT
+            paymentLabels.any(normalized::contains) || directPaymentPlatformLabels.any(normalized::contains) ->
+                PlatformEvidenceArea.PAYMENT
+            settlementPattern.containsMatchIn(normalized) || settlementLabels.any(normalized::contains) ->
+                PlatformEvidenceArea.SETTLEMENT
+            headerLabels.any(normalized::contains) -> PlatformEvidenceArea.ORDER_HEADER
+            orderDetailLabels.any(normalized::contains) || directPlatformLabels.any(normalized::contains) ->
+                PlatformEvidenceArea.ORDER_DETAIL
+            else -> PlatformEvidenceArea.EXCLUDED
+        }
+    }
+
+    private fun productHints(lines: List<String>): List<String> = lines.filter { line ->
+        line.length in 3..80 &&
+            !summaryOrMetadataLabels.any(line::contains) &&
+            !merchantHeaderPattern.containsMatchIn(line) &&
+            !merchantLabelPattern.containsMatchIn(line) &&
+            !line.containsAmount()
+    }
+
+    private fun normalizeLine(value: String): String = value
+        .replace('費', '费')
+        .replace('計', '计')
+        .trim()
+
+    private fun String.containsAmount(): Boolean =
+        Regex("[¥￥Yy]\\s*\\d|\\d+(?:[.．]\\d{1,2})?\\s*元").containsMatchIn(this)
+
+    private val merchantHeaderPattern = Regex("^\\s*(?:[<←]\\s*)?([^>＞〉|｜]{2,48})[>＞〉]")
+    private val merchantLabelPattern = Regex("^\\s*(?:商家|收款方|商户)\\s*[:：]\\s*([^\\n|｜]{2,48})")
+    private val settlementPattern = Regex(
+        "(?:实付款|合计|台计|合計|台計|支付金额|付款金额|交易金额)\\s*[|｜:：]?\\s*[¥￥Yy]?\\s*(\\d+(?:[.．,，]\\d{1,2}))"
+    )
+    private val statusOrNonMerchantLabels = listOf("订单", "实付款", "合计", "支付", "期望时间", "订单信息", "展开商品")
+    private val returnPolicyLabels = listOf("退货", "免运费", "保障")
+    private val summaryOrMetadataLabels = statusOrNonMerchantLabels + listOf("黑金会员", "安心闪购", "规格", "数量", "商品")
+    private val excludedPlatformText = listOf("猜你喜欢", "推荐", "广告", "相似好物", "好物推荐", "为你推荐", "评价", "评论")
+    private val paymentLabels = listOf("支付方式", "付款方式", "付款渠道", "退款方式")
+    private val directPaymentPlatformLabels = listOf("花呗", "白条", "信用卡", "银行卡", "零钱", "财付通")
+    private val settlementLabels = listOf("实付款", "合计", "支付金额", "付款金额", "交易金额", "实付")
+    private val headerLabels = listOf("账单详情", "全部账单", "订单信息", "支付详情", "商品费用", "配送地址", "收款方", "支付方式", "实付款")
+    private val orderDetailLabels = listOf(
+        "订单信息", "订单号", "订单编号", "商品费用", "商品快照", "服务保障", "交易快照",
+        "配送", "黑金会员", "安心闪购", "拼单", "拼小圈", "再次拼单", "账单服务",
+        "行程", "全程", "费用说明", "实时单", "再来一单", "高德打车", "退货包运费",
+        "退款成功", "售后", "账单分类", "账单管理", "支付时间", "商品说明"
+    )
+    private val directPlatformLabels = listOf("支付宝", "京东", "微信支付", "高德打车", "美团", "淘宝闪购", "淘宝", "拼多多")
+}

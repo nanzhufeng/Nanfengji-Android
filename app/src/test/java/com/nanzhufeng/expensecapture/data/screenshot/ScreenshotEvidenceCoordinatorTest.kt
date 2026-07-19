@@ -1,0 +1,1670 @@
+package com.nanzhufeng.expensecapture.data.screenshot
+
+import com.nanzhufeng.expensecapture.data.db.ScreenshotEvidenceEntity
+import com.nanzhufeng.expensecapture.data.backup.LedgerMutationGate
+import com.nanzhufeng.expensecapture.data.importexport.OcrTextCandidate
+import com.nanzhufeng.expensecapture.data.importexport.OcrLineBox
+import com.nanzhufeng.expensecapture.data.importexport.OcrPreprocessKind
+import com.nanzhufeng.expensecapture.data.importexport.OcrRecognizerKind
+import com.nanzhufeng.expensecapture.data.importexport.OcrRecognitionEvidence
+import com.nanzhufeng.expensecapture.data.notification.NotificationLedgerWriteResult
+import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewCase
+import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewRepository
+import com.nanzhufeng.expensecapture.domain.model.EventType
+import com.nanzhufeng.expensecapture.domain.model.L1Category
+import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
+import com.nanzhufeng.expensecapture.domain.model.Region
+import com.nanzhufeng.expensecapture.domain.model.SourceType
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.yield
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+class ScreenshotEvidenceCoordinatorTest {
+    @Test
+    fun `manual image evidence persists the same screenshot analysis summary as automatic capture`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val candidates = listOf(
+            candidateText(
+                "尊敬的黑金会员，本单已提前2分钟送达\n满佳喜超市(相城中心店)>\n实付款\n¥27.65\n安心闪购"
+            ).copy(
+                lines = listOf(
+                    com.nanzhufeng.expensecapture.data.importexport.OcrLineBox("尊敬的黑金会员，本单已提前2分钟送达", 40, 100, 800, 150),
+                    com.nanzhufeng.expensecapture.data.importexport.OcrLineBox("满佳喜超市(相城中心店)>", 64, 505, 685, 556),
+                    com.nanzhufeng.expensecapture.data.importexport.OcrLineBox("实付款", 83, 941, 266, 1003),
+                    com.nanzhufeng.expensecapture.data.importexport.OcrLineBox("¥27.65", 1225, 928, 1525, 1003),
+                    com.nanzhufeng.expensecapture.data.importexport.OcrLineBox("安心闪购", 70, 1100, 280, 1150)
+                )
+            )
+        )
+        val initial = coordinator.beginManualEvidence(assetId = "manual-asset", capturedAt = 2_000L)
+        val updated = coordinator.updateManualRecognition(
+            evidence = initial,
+            recognizedCandidates = candidates
+        )
+
+        val summary = ScreenshotAnalysisSummaryCodec.decode(updated.analysisSummary)
+        assertEquals(ScreenshotAnalysisDecision.READY_TO_WRITE.name, summary?.decision)
+        assertEquals(27.65, summary?.settlementAmount ?: 0.0, 0.001)
+    }
+
+    @Test
+    fun `automatic evidence preserves replayable OCR candidate topology`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val candidate = OcrTextCandidate(
+            text = "订单已完成\n商品费用\n喜茶(苏州北高铁站吾悦店)>\n实付款\n¥17.50",
+            spatialText = "订单已完成\n商品费用\n喜茶(苏州北高铁站吾悦店)>\n实付款 | ¥17.50",
+            lines = listOf(
+                OcrLineBox("实付款", left = 80, top = 120, right = 240, bottom = 168),
+                OcrLineBox("¥17.50", left = 860, top = 120, right = 1_000, bottom = 168)
+            ),
+            origin = OcrRecognitionEvidence(
+                recognizerKind = OcrRecognizerKind.CHINESE,
+                preprocessKind = OcrPreprocessKind.PAYMENT_TOTAL_CROP,
+                segmentIndex = 2,
+                segmentCount = 4,
+                segmentTop = 120,
+                segmentBottom = 480,
+                sourceImageWidth = 1_080,
+                sourceImageHeight = 2_400
+            )
+        )
+
+        coordinator.capture(candidate(35L), recognizedCandidates = listOf(candidate))
+
+        val storedSummary = store.evidenceRows.single().analysisSummary
+        assertTrue(storedSummary.contains("\"ocrCandidates\""))
+        assertTrue(storedSummary.contains("\"PAYMENT_TOTAL_CROP\""))
+        assertTrue(storedSummary.contains("\"segmentTop\":120"))
+        assertTrue(storedSummary.contains("\"left\":80"))
+    }
+
+    @Test
+    fun `capture coordinator exposes the same coordinate aware analysis used before persistence`() {
+        val coordinator = ScreenshotEvidenceCoordinator(FakeScreenshotCapturePersistence())
+
+        val analysis = coordinator.analyze(
+            candidates = listOf(
+                candidateText(
+                    "尊敬的黑金会员，本单已提前2分钟送达\n满佳喜超市(相城中心店)>\n实付款\n¥27.65\n订单信息\n期望时间 7月12日19:56-20:11"
+                ).copy(
+                    lines = listOf(
+                        com.nanzhufeng.expensecapture.data.importexport.OcrLineBox("尊敬的黑金会员，本单已提前2分钟送达", 40, 100, 800, 150),
+                        com.nanzhufeng.expensecapture.data.importexport.OcrLineBox("满佳喜超市(相城中心店)>", 64, 505, 685, 556),
+                        com.nanzhufeng.expensecapture.data.importexport.OcrLineBox("实付款", 83, 941, 266, 1003),
+                        com.nanzhufeng.expensecapture.data.importexport.OcrLineBox("¥27.65", 1225, 928, 1525, 1003),
+                        com.nanzhufeng.expensecapture.data.importexport.OcrLineBox("订单信息", 70, 1200, 280, 1250),
+                        com.nanzhufeng.expensecapture.data.importexport.OcrLineBox("期望时间 7月12日19:56-20:11", 70, 1300, 900, 1350)
+                    )
+                )
+            ),
+            capturedAt = 2_000L
+        )
+
+        assertEquals(ScreenshotAnalysisDecision.READY_TO_WRITE, analysis.decision)
+        assertEquals(27.65, analysis.orderEvidence.settlementAmount?.value ?: 0.0, 0.001)
+    }
+
+    @Test
+    fun `automatic ledger revalidation keeps one write permit from candidate read through evidence update`() = runTest {
+        val gate = LedgerMutationGate()
+        val persistence = BlockingRevalidationScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(persistence, mutationGate = gate)
+
+        val revalidate = async { coordinator.revalidateAutomaticLedger() }
+        persistence.firstCandidateRead.await()
+        persistence.repairStarted.await()
+
+        val pause = async { gate.pauseAndAwaitIdle() }
+        yield()
+        assertTrue("恢复不得在重校验仍可能使用旧 local ID 时取得 lease", !pause.isCompleted)
+
+        persistence.allowRepair.complete(Unit)
+        revalidate.await()
+        val lease = pause.await()
+        assertEquals(1, persistence.repairCalls)
+        assertEquals(1, persistence.updateCalls)
+
+        val revalidateWhilePaused = async { coordinator.revalidateAutomaticLedger() }
+        yield()
+        assertTrue("恢复 lease 期间不得读取旧 evidence", !persistence.secondCandidateRead.isCompleted)
+        assertEquals("恢复 lease 期间不得修正旧流水", 1, persistence.repairCalls)
+        assertEquals("恢复 lease 期间不得回写旧 evidence", 1, persistence.updateCalls)
+
+        lease.close()
+        revalidateWhilePaused.await()
+        persistence.secondCandidateRead.await()
+    }
+
+    @Test
+    fun `automatic ledger revalidation never replaces a credible merchant with worse OCR`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        store.automaticLedgerCandidates += ScreenshotEvidenceEntity(
+            id = 227L,
+            mediaStoreId = 227L,
+            contentUri = "content://media/227",
+            capturedAt = 1_784_005_370_935L,
+            observedAt = 1_784_005_370_935L,
+            rawText = "订单信息\n商品费用\n凉皮大王肉史慎(奉元商业街店)>\n共7件\n合计¥32.93",
+            parsedAmount = 32.93,
+            parsedMerchant = "福来魏·凉皮大王肉夹馍(泰元商业街店)",
+            linkedExpenseId = 13_229L,
+            decision = ScreenshotCaptureDecision.IMPORTED,
+            decisionReason = "历史正确账目"
+        )
+
+        ScreenshotEvidenceCoordinator(store).revalidateAutomaticLedger()
+
+        assertEquals(0, store.repairCalls)
+    }
+
+    @Test
+    fun `automatic capture keeps one write permit from evidence through ledger completion`() = runTest {
+        val gate = LedgerMutationGate()
+        val persistence = BlockingScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(persistence, mutationGate = gate)
+
+        val capture = async {
+            coordinator.capture(
+                candidate = candidate(700L),
+                recognizedCandidates = listOf(candidateText("交易成功\\n商户：美团外卖\\n实付：¥17.50"))
+            )
+        }
+        persistence.evidenceWritten.await()
+
+        val pause = async { gate.pauseAndAwaitIdle() }
+        yield()
+        assertTrue("恢复不得在旧截图尚未完成流水与 evidence 更新时取得 lease", !pause.isCompleted)
+
+        persistence.allowLedger.complete(Unit)
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, capture.await())
+        val lease = pause.await()
+        assertEquals(1, persistence.evidenceRows.size)
+        assertEquals(1L, persistence.evidenceRows.single().linkedExpenseId)
+        lease.close()
+    }
+
+    @Test
+    fun insertConflictWithoutSameResolvedAssetRequiresReview() = runTest {
+        val store = FakeScreenshotCapturePersistence().apply {
+            insertResult = -1L
+            existingByMediaStoreId = ScreenshotEvidenceEntity(
+                id = 99L,
+                mediaStoreId = 77L,
+                contentUri = "legacy",
+                capturedAt = 1L,
+                observedAt = 1L,
+                rawText = "legacy",
+                decision = ScreenshotCaptureDecision.IMPORTED,
+                decisionReason = "legacy",
+                assetId = null
+            )
+        }
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(77L),
+            recognizedCandidates = listOf(candidateText("交易成功\n商户：美团外卖\n实付：¥17.50")),
+            assetId = "new-asset"
+        )
+
+        assertEquals(ScreenshotCaptureDecision.REQUIRES_REVIEW, decision)
+        assertTrue(store.savedEvents.isEmpty())
+    }
+
+    @Test
+    fun insertConflictWithSameResolvedAssetIsConfirmedDuplicate() = runTest {
+        val store = FakeScreenshotCapturePersistence().apply {
+            insertResult = -1L
+            existingByMediaStoreId = ScreenshotEvidenceEntity(
+                id = 99L,
+                mediaStoreId = 78L,
+                contentUri = "same",
+                capturedAt = 1L,
+                observedAt = 1L,
+                rawText = "same",
+                decision = ScreenshotCaptureDecision.DUPLICATE,
+                decisionReason = "same",
+                assetId = "same-asset"
+            )
+        }
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(78L),
+            recognizedCandidates = listOf(candidateText("交易成功\n商户：美团外卖\n实付：¥17.50")),
+            assetId = "same-asset"
+        )
+
+        assertEquals(ScreenshotCaptureDecision.DUPLICATE, decision)
+        assertTrue(store.savedEvents.isEmpty())
+    }
+
+    @Test
+    fun statusTextWithoutOrderFieldsIsIgnored() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(7L),
+            recognizedCandidates = listOf(candidateText("交易成功 ¥17.50\n支付方式 美团月付"))
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IGNORED, decision)
+        assertEquals(0, store.savedEvents.size)
+        assertTrue(store.evidenceRows.isEmpty())
+    }
+
+    @Test
+    fun completeSingleOrderScreenshotCanUseExistingDedupedLedgerWrite() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(8L),
+            recognizedCandidates = listOf(candidateText("交易成功\n商户：美团外卖\n实付：¥17.50"))
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(1, store.savedEvents.size)
+        assertEquals("美团外卖", store.savedEvents.single().merchant)
+    }
+
+    @Test
+    fun statusTextWithDirectYuanAmountIsNotUsedAsTransactionEvidence() {
+        val coordinator = ScreenshotEvidenceCoordinator(FakeScreenshotCapturePersistence())
+
+        assertTrue(
+            !
+            coordinator.isLikelyTransaction(
+                listOf(
+                    candidateText(
+                        """
+                        里程+1
+                        支付成功
+                        风韵-特快车1李师傅·苏EBT6755
+                        12.93元动态调价2.59元
+                        全程1公里,5分钟实时单
+                        """.trimIndent()
+                    )
+                )
+            )
+        )
+    }
+
+    @Test
+    fun refundWithAmbiguousAmountsIsRetainedForReviewWithoutExpense() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(93L),
+            recognizedCandidates = listOf(
+                candidateText(
+                    """
+                    退款成功
+                    IPASON攀升官方旗舰店
+                    微星RTX4090 SUPRIM超龙X 24G
+                    订单号:230303-385110568620337
+                    ¥45599 实付15598 (免运费)
+                    """.trimIndent()
+                )
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.REQUIRES_REVIEW, decision)
+        assertTrue(store.savedEvents.isEmpty())
+        assertEquals("缺少可确认商户", store.evidenceRows.single().decisionReason)
+    }
+
+    @Test
+    fun `capture feedback exposes the same specific reason persisted for review`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val feedback = coordinator.captureWithFeedback(
+            candidate = candidate(94L),
+            recognizedCandidates = listOf(
+                candidateText(
+                    """
+                    退款成功
+                    IPASON攀升官方旗舰店
+                    微星RTX4090 SUPRIM超龙X 24G
+                    订单号:230303-385110568620337
+                    ¥45599 实付15598 (免运费)
+                    """.trimIndent()
+                )
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.REQUIRES_REVIEW, feedback.decision)
+        assertEquals("缺少可确认商户", feedback.userFacingReason)
+        assertEquals(feedback.userFacingReason, store.evidenceRows.single().decisionReason)
+    }
+
+    @Test
+    fun `qualified category conflict persists one review task after its evidence`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val reviews = RecordingCaptureReviewRepository()
+        val coordinator = ScreenshotEvidenceCoordinator(store, reviewRepository = reviews)
+        val order = "订单信息\\n商品费用\\n满佳喜超市(相城中心店)>\\nQQ糖\\n抽纸巾\\n实付款 ¥27.25"
+
+        val feedback = coordinator.captureWithFeedback(
+            candidate = candidate(251L),
+            recognizedCandidates = listOf(candidateText(order))
+        )
+
+        assertEquals(ScreenshotCaptureDecision.REQUIRES_REVIEW, feedback.decision)
+        assertEquals("screenshot:1", feedback.reviewTaskKey)
+        assertEquals(1, store.evidenceRows.size)
+        assertEquals(1, reviews.created.size)
+        assertEquals(1L, reviews.created.single().sourceEvidenceId)
+    }
+
+    @Test
+    fun `ambiguous ledger match creates a fully prefilled review instead of an empty form`() = runTest {
+        val store = FakeScreenshotCapturePersistence().apply {
+            forcedLedgerResult = NotificationLedgerWriteResult(
+                expenseId = 0L,
+                inserted = false,
+                requiresReview = true,
+                reviewReason = "同额同时间存在两条候选"
+            )
+        }
+        val reviews = RecordingCaptureReviewRepository()
+        val coordinator = ScreenshotEvidenceCoordinator(store, reviewRepository = reviews)
+        val rawText = """
+            苏州供电公司
+            -10.00
+            交易成功
+            支付时间 2026-07-11 18:10:53
+            缴费说明 电费
+        """.trimIndent()
+
+        val feedback = coordinator.captureWithFeedback(candidate(253L), listOf(candidateText(rawText)))
+
+        assertEquals(ScreenshotCaptureDecision.REQUIRES_REVIEW, feedback.decision)
+        val draft = reviews.created.single().draft
+        assertEquals(10.0, draft.amount ?: 0.0, 0.001)
+        assertEquals("苏州供电公司", draft.merchant)
+        assertNotNull(draft.timestamp)
+        assertNotNull(draft.l1Category)
+        assertTrue(!draft.l2Category.isNullOrBlank())
+    }
+
+    @Test
+    fun `ordinary image is ignored without creating a review task`() = runTest {
+        val reviews = RecordingCaptureReviewRepository()
+        val coordinator = ScreenshotEvidenceCoordinator(
+            FakeScreenshotCapturePersistence(),
+            reviewRepository = reviews
+        )
+
+        val feedback = coordinator.captureWithFeedback(
+            candidate = candidate(252L),
+            recognizedCandidates = listOf(candidateText("今日天气晴，适合出行"))
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IGNORED, feedback.decision)
+        assertEquals(null, feedback.reviewTaskKey)
+        assertTrue(reviews.created.isEmpty())
+    }
+
+    @Test
+    fun completedMarketplaceOrderUsesFlagshipMerchantInsteadOfStatusBarAppName() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val order = """
+            交易完成
+            美团
+            龙太姜食官方旗舰店 料音旗直播
+            【龙大姜食】轻卤肥肠猪大肠... ¥97.90
+            实付款 | 97.90
+            订单編号
+            6949348199250138872复制
+        """.trimIndent()
+
+        val first = coordinator.capture(candidate = candidate(94L), recognizedCandidates = listOf(candidateText(order)))
+        val second = coordinator.capture(candidate = candidate(95L), recognizedCandidates = listOf(candidateText(order)))
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, first)
+        assertEquals(ScreenshotCaptureDecision.DUPLICATE, second)
+        assertEquals(1, store.savedEvents.size)
+        assertEquals(97.90, store.savedEvents.single().amount, 0.001)
+        assertEquals("龙太姜食官方旗舰店", store.savedEvents.single().merchant)
+        assertEquals(order, store.savedEvents.single().rawText)
+        assertEquals("龙大姜食 轻卤肥肠猪大肠", store.savedEvents.single().ledgerNote)
+    }
+
+    @Test
+    fun completedJdOrderWithActualPaymentAndOrderNumberImportsExpense() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val jdOrder = """
+            完成
+            三星京东自营官方旗舰店 >
+            三星(SAMSUNG) 45W充电器
+            实付款
+            共减¥10 合计¥269
+            订单编号
+            2600875663921
+            支付万式
+            银行卡支付
+        """.trimIndent()
+
+        val decision = coordinator.capture(
+            candidate = candidate(91L),
+            recognizedCandidates = listOf(candidateText(jdOrder))
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(269.0, store.savedEvents.single().amount, 0.001)
+        assertEquals("三星京东自营官方旗舰店", store.savedEvents.single().merchant)
+        assertEquals(jdOrder, store.savedEvents.single().rawText)
+        assertEquals("三星(SAMSUNG) 45W充电器", store.savedEvents.single().ledgerNote)
+
+        val duplicate = coordinator.capture(
+            candidate = candidate(92L),
+            recognizedCandidates = listOf(candidateText(jdOrder))
+        )
+
+        assertEquals(ScreenshotCaptureDecision.DUPLICATE, duplicate)
+        assertEquals(1, store.savedEvents.size)
+    }
+
+    @Test
+    fun completedMeituanOrderPageWithMerchantAndTotalImportsExpense() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(9L),
+            recognizedCandidates = listOf(
+                candidateText("商品待取件\n订单信息\n商品费用\n喜茶(苏州北高铁站吾悦店) >\n共4件\n合计¥17.5")
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(17.5, store.savedEvents.single().amount, 0.001)
+        assertEquals("喜茶(苏州北高铁站吾悦店)", store.savedEvents.single().merchant)
+    }
+
+    @Test
+    fun `long Meituan detail uses explicit paid total and expected time when order time is absent`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val capturedAt = LocalDateTime.of(2026, 7, 13, 12, 23)
+            .atZone(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
+
+        val decision = coordinator.capture(
+            candidate = ScreenshotMediaCandidate(
+                id = 109L,
+                contentUri = "content://media/109",
+                relativePath = "Pictures/Screenshots/",
+                createdAtMillis = capturedAt
+            ),
+            recognizedCandidates = listOf(
+                candidateText(
+                    "尊敬的黑金会员，本单已提前21分钟送达\n" +
+                        "星马快送超市（相城店） >\n共15件\n" +
+                        "实付款 ¥33.09\n订单信息\n期望时间 6月30日16:21-16:36\n" +
+                        "配送服务 美团快送\n配送骑手 李教里"
+                )
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(33.09, store.savedEvents.single().amount, 0.001)
+        assertEquals("星马快送超市（相城店）", store.savedEvents.single().merchant)
+        assertEquals(SourceType.MEITUAN_MONTHLY_PAY, store.savedEvents.single().sourceType)
+        val summary = ScreenshotAnalysisSummaryCodec.decode(store.evidenceRows.single().analysisSummary)
+        assertEquals(ScreenshotAnalysisDecision.READY_TO_WRITE.name, summary?.decision)
+        assertEquals(33.09, summary?.settlementAmount ?: 0.0, 0.001)
+        assertEquals(
+            LocalDateTime.of(2026, 6, 30, 16, 21)
+                .atZone(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli(),
+            store.savedEvents.single().timestamp
+        )
+    }
+
+    @Test
+    fun `real Meituan detail imports when delivery-service line is outside the screenshot`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val capturedAt = LocalDateTime.of(2026, 7, 13, 12, 52)
+            .atZone(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
+
+        val decision = coordinator.capture(
+            candidate = ScreenshotMediaCandidate(
+                id = 110L,
+                contentUri = "content://media/110",
+                relativePath = "Pictures/Screenshots/",
+                createdAtMillis = capturedAt
+            ),
+            recognizedCandidates = listOf(
+                candidateText(
+                    "尊敬的黑金会员，本单已提前21分钟送达\n" +
+                        "星马快送超市（相城店） >\n" +
+                        "奇多 妙脆角魔力烧烤味玉米角 40g/袋\n" +
+                        "实付款 ¥33.09\n安心闪购\n订单信息\n期望时间 6月30日16:21-16:36\n" +
+                        "配送地址 天成时代商务广场"
+                )
+            )
+        )
+
+        assertEquals("已取得金额和商户", store.evidenceRows.last().decisionReason)
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(33.09, store.savedEvents.single().amount, 0.001)
+        assertEquals("星马快送超市（相城店）", store.savedEvents.single().merchant)
+        assertEquals(SourceType.MEITUAN_MONTHLY_PAY, store.savedEvents.single().sourceType)
+        assertEquals(
+            LocalDateTime.of(2026, 6, 30, 16, 21)
+                .atZone(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli(),
+            store.savedEvents.single().timestamp
+        )
+    }
+
+    @Test
+    fun `Meituan dairy branch with high speed rail location imports as food`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(111L),
+            recognizedCandidates = listOf(
+                candidateText(
+                    "尊敬的黑金会员，本单已送达\n" +
+                        "艾炒酸奶（苏州高铁吾悦店） >\n" +
+                        "商品费用\n实付款 ¥24.70\n安心闪购\n订单信息"
+                )
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(SourceType.MEITUAN_MONTHLY_PAY, store.savedEvents.single().sourceType)
+        assertEquals(L1Category.FOOD, store.savedEvents.single().l1Category)
+        assertEquals("饮料咖啡", store.savedEvents.single().l2Category)
+    }
+
+    @Test
+    fun `Meituan restaurant page does not become ecommerce from product fee label`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(119L),
+            recognizedCandidates = listOf(
+                candidateText(
+                    "订单己完成\n订单信息\n配送服务美团快送\n" +
+                        "商品费用\n福来魏·凉皮大王肉夹馍(泰元业街店) >\n台计¥24.80"
+                )
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(SourceType.MEITUAN_MONTHLY_PAY, store.savedEvents.single().sourceType)
+        assertEquals(L1Category.FOOD, store.savedEvents.single().l1Category)
+        assertEquals("外卖聚餐", store.savedEvents.single().l2Category)
+    }
+
+    @Test
+    fun `Meituan order with rail words never imports as transport`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(112L),
+            recognizedCandidates = listOf(
+                candidateText(
+                    "尊敬的黑金会员，本单已送达\n" +
+                        "闪购测试商户 >\n" +
+                        "高铁票 G1234 车次 乘车\n" +
+                        "实付款 ¥24.70\n安心闪购\n订单信息"
+                )
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(SourceType.MEITUAN_MONTHLY_PAY, store.savedEvents.single().sourceType)
+        assertEquals(L1Category.FOOD, store.savedEvents.single().l1Category)
+        assertEquals("零食水果", store.savedEvents.single().l2Category)
+    }
+
+    @Test
+    fun `real Meituan completed order OCR with order completed header imports expense`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(105L),
+            recognizedCandidates = listOf(
+                candidateText(
+                    "尊敬的黑金会员,订单己完成\n订单信息\n期望时间立即配送\n配送服务美团快送\n" +
+                        "订单号码 30220835 1711 1722 60\n下单时间 2026-07-12 13:52:00\n" +
+                        "支付万式美团月付(实付¥41.1)\n商品费用\n牛约堡-牛内汉堡(高铁新城店) >\n共4件\n台计¥41.1"
+                )
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(41.1, store.savedEvents.single().amount, 0.001)
+        assertEquals("牛约堡-牛内汉堡(高铁新城店)", store.savedEvents.single().merchant)
+        assertEquals("外卖聚餐", store.savedEvents.single().l2Category)
+    }
+
+    @Test
+    fun `Meituan screenshot keeps full OCR as evidence and leaves unknown product remark blank`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val rawOcr = """
+            尊敬的黑金会员,订单己完成
+            订单信息
+            配送服务美团快送
+            订单号码 30220835 1711 1722 60
+            下单时间 2026-07-12 13:52:00
+            商品费用
+            牛约堡-牛内汉堡(高铁新城店) >
+            共4件
+            台计¥41.1
+        """.trimIndent()
+
+        val decision = coordinator.capture(
+            candidate = candidate(226L),
+            recognizedCandidates = listOf(candidateText(rawOcr))
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(rawOcr, store.evidenceRows.single().rawText)
+        assertEquals(rawOcr, store.savedEvents.single().rawText)
+        assertEquals("", store.savedEvents.single().ledgerNote)
+    }
+
+    @Test
+    fun `later Meituan order detail deduplicates by capture window and upgrades the recorded time`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val first = coordinator.capture(
+            candidate = candidate(101L),
+            recognizedCandidates = listOf(
+                candidateText("支付成功\n美团外卖\n商户：牛约堡(富铁新城店)\n实付：¥41.1")
+            )
+        )
+        val detail = coordinator.capture(
+            candidate = candidate(102L),
+            recognizedCandidates = listOf(
+                candidateText(
+                    "订单已完成\n美团\n订单信息\n商品费用\n牛约堡(富铁新城店) >\n共4件\n合计¥41.1\n" +
+                        "订单号码 302208351711172260\n下单时间 2026-07-12 13:52:00"
+                )
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, first)
+        assertEquals(ScreenshotCaptureDecision.DUPLICATE, detail)
+        assertEquals(1, store.savedEvents.size)
+        assertEquals(
+            LocalDateTime.of(2026, 7, 12, 13, 52)
+                .atZone(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli(),
+            store.savedEvents.single().timestamp
+        )
+    }
+
+    @Test
+    fun `Meituan traditional merchant OCR deduplicates simplified merchant`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val first = coordinator.capture(
+            candidate = candidate(106L),
+            recognizedCandidates = listOf(
+                candidateText("支付成功\n美团外卖\n商户：牛约堡-牛内汉堡(高铁新城店)\n实付：¥41.1")
+            )
+        )
+        val detail = coordinator.capture(
+            candidate = candidate(107L),
+            recognizedCandidates = listOf(
+                candidateText(
+                    "订单己完成\n订单信息\n配送服务美团快送\n订单号码 30220835 1711 1722 60\n" +
+                        "下单时间 2026-07-12 13:52:00\n商品费用\n牛約堡-牛内汉堡(高铁新城店) >\n共4件\n台计¥41.1"
+                )
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, first)
+        assertEquals(ScreenshotCaptureDecision.DUPLICATE, detail)
+        assertEquals(1, store.savedEvents.size)
+    }
+
+    @Test
+    fun `Meituan screenshot records the platform instead of generic image import`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(108L),
+            recognizedCandidates = listOf(
+                candidateText(
+                    "订单己完成\n订单信息\n配送服务美团快送\n订单号码 30220835 1711 1722 60\n" +
+                        "下单时间 2026-07-12 13:52:00\n商品费用\n" +
+                        "牛約堡-牛内汉堡(高铁新城店) >\n共4件\n台计¥41.1"
+                )
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(SourceType.MEITUAN_MONTHLY_PAY, store.savedEvents.single().sourceType)
+    }
+
+    @Test
+    fun completedOrderWithTraditionalOcrLabelsImportsExpense() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(90L),
+            recognizedCandidates = listOf(
+                candidateText("商品待取件\n订单信息\n商品費用\n喜茶(苏州北高铁站吾悦店) >\n共4件\n台計¥17.5")
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(17.5, store.savedEvents.single().amount, 0.001)
+        assertEquals("喜茶(苏州北高铁站吾悦店)", store.savedEvents.single().merchant)
+    }
+
+    @Test
+    fun completedOrderUsesDecimalTotalFromDedicatedOcrCropInsteadOfAmbiguousWholeNumber() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(10L),
+            recognizedCandidates = listOf(
+                candidateText("商品待取件\n商品费用\n喜茶(苏州北高铁站吾悦店) >\n合计¥175"),
+                candidateText("Btt5.6 ¥17.5", OcrPreprocessKind.PAYMENT_TOTAL_CROP)
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(17.5, store.savedEvents.single().amount, 0.001)
+        assertEquals("喜茶(苏州北高铁站吾悦店)", store.savedEvents.single().merchant)
+    }
+
+    @Test
+    fun completedOrderWithOnlyAmbiguousWholeNumberDoesNotCreateWrongExpense() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(11L),
+            recognizedCandidates = listOf(
+                candidateText("商品待取件\n商品费用\n喜茶(苏州北高铁站吾悦店) >\n合计¥175")
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.REQUIRES_REVIEW, decision)
+        assertEquals(0, store.savedEvents.size)
+        assertEquals("缺少唯一结算总额", store.evidenceRows.single().decisionReason)
+    }
+
+    @Test
+    fun sameCompletedOrderWithMerchantOcrTypoIsRecordedOnlyOnce() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val first = coordinator.capture(
+            candidate = candidate(12L),
+            recognizedCandidates = listOf(
+                candidateText("商品待取件\n订单信息\n商品费用\n泰记(苏州北高铁站吾悦店) >\n共4件\n合计¥17.5")
+            )
+        )
+        val second = coordinator.capture(
+            candidate = candidate(13L),
+            recognizedCandidates = listOf(
+                candidateText("商品待取件\n订单信息\n商品费用\n奏记(苏州北高铁站吾悦店) >\n共4件\n合计¥17.5")
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, first)
+        assertEquals(ScreenshotCaptureDecision.DUPLICATE, second)
+        assertEquals(1, store.savedEvents.size)
+        assertEquals(ScreenshotCaptureDecision.DUPLICATE, store.evidenceRows.last().decision)
+    }
+
+    @Test
+    fun alipayPaymentPageWithoutPlatformNameImportsWhenMerchantAndAmountAreExplicit() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(14L),
+            recognizedCandidates = listOf(
+                candidateText("付款成功\n收款方：苏州供电公司\n支付金额：¥10.00")
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(10.0, store.savedEvents.single().amount, 0.001)
+        assertEquals("苏州供电公司", store.savedEvents.single().merchant)
+    }
+
+    @Test
+    fun alipayPaymentDetailsWithoutCurrencySymbolAreNotSilentlyIgnored() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(17L),
+            recognizedCandidates = listOf(
+                candidateText("付款完成\n收款方：苏州供电公司\n支付金额 10.00")
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(10.0, store.savedEvents.single().amount, 0.001)
+    }
+
+    @Test
+    fun alipayBillDetailWithSignedAmountIsRecognizedAsATransactionScreenshot() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val candidates = listOf(
+            candidateText("苏州供电公司\n-10.00\n交易成功\n付款方式 花呗\n缴费说明 电费")
+        )
+
+        assertEquals(true, coordinator.isLikelyTransaction(candidates))
+        assertEquals(
+            ScreenshotCaptureDecision.IMPORTED,
+            coordinator.capture(candidate = candidate(18L), recognizedCandidates = candidates)
+        )
+        assertEquals(10.0, store.savedEvents.single().amount, 0.001)
+        assertEquals("苏州供电公司", store.savedEvents.single().merchant)
+    }
+
+    @Test
+    fun fragmentedRealAlipayOcrUsesCombinedPaymentDetailEvidence() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val candidates = listOf(
+            candidateText("账单详情\n苏州供电公司\n-10.00\n电费\n付款方式\n花呗"),
+            candidateText("交易成功\n支付时间\n2026-07-11 18:10:53\n缴费说明\n电费"),
+            candidateText("账单管理\n账单分类\n充值缴费\n计入收支")
+        )
+
+        assertEquals(
+            ScreenshotCaptureDecision.IMPORTED,
+            coordinator.capture(candidate = candidate(21L), recognizedCandidates = candidates)
+        )
+        assertEquals(10.0, store.savedEvents.single().amount, 0.001)
+        assertEquals("苏州供电公司", store.savedEvents.single().merchant)
+    }
+
+    @Test
+    fun alipayAppleGiftCardBillIsRecordedAsStoredValueTransfer() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val candidates = listOf(
+            candidateText(
+                "账单详情\nPockyt Shop\n-681.39\n交易成功\n" +
+                    "订单金额 681.39元(100.00美元)\n支付时间 2026-07-08 22:15:31\n" +
+                    "付款方式 北京银行信用购\n商品说明 Apple Gift Card US - Pockyt GiftCard"
+            )
+        )
+
+        assertEquals(
+            ScreenshotCaptureDecision.IMPORTED,
+            coordinator.capture(candidate = candidate(22L), recognizedCandidates = candidates)
+        )
+        val event = store.savedEvents.single()
+        assertEquals(681.39, event.amount, 0.001)
+        assertEquals("Pockyt Shop", event.merchant)
+        assertEquals(EventType.TRANSFER, event.eventType)
+        assertEquals(false, event.includedInSpending)
+        assertEquals(Region.US, event.region)
+        assertTrue(event.rawText.contains("Apple Gift Card"))
+        assertTrue(event.rawText.contains("100.00美元"))
+    }
+
+    @Test
+    fun repeatedAlipayBillUsesNormalLedgerDedupInsteadOfOrderAmbiguity() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val candidates = listOf(
+            candidateText("苏州供电公司\n-10.00\n交易成功\n付款方式 花呗\n缴费说明 电费")
+        )
+
+        val first = coordinator.capture(candidate = candidate(19L), recognizedCandidates = candidates)
+        val second = coordinator.capture(candidate = candidate(20L), recognizedCandidates = candidates)
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, first)
+        assertEquals(ScreenshotCaptureDecision.DUPLICATE, second)
+        assertEquals(1, store.savedEvents.size)
+        assertEquals(ScreenshotCaptureDecision.DUPLICATE, store.evidenceRows.last().decision)
+    }
+
+    @Test
+    fun completedOrdersWithDifferentItemCountsRemainSeparateExpenses() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val first = coordinator.capture(
+            candidate = candidate(15L),
+            recognizedCandidates = listOf(
+                candidateText("商品待取件\n订单信息\n商品费用\n泰记奶茶店 >\n共2件\n合计¥17.5")
+            )
+        )
+        val second = coordinator.capture(
+            candidate = candidate(16L),
+            recognizedCandidates = listOf(
+                candidateText("商品待取件\n订单信息\n商品费用\n泰记奶茶店 >\n共4件\n合计¥17.5")
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, first)
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, second)
+        assertEquals(2, store.savedEvents.size)
+    }
+
+    @Test
+    fun `Meituan coupon package is written beside its meal instead of being dropped`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(31L),
+            recognizedCandidates = listOf(
+                candidateText(
+                    """
+                    尊敬的黑金会员，订单已完成
+                    订单信息
+                    下单时间2026-07-13 13:15:42
+                    支付方式美团月付(实付¥36.8)
+                    商品费用
+                    福来魏·凉皮大王肉夹馍(奉元商业街店)>
+                    |共6件 | 合计¥24.8
+                    随单购买
+                    |神券包查看> | 合计¥12
+                    """
+                )
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(SourceType.MEITUAN_MONTHLY_PAY, store.savedEvents.first().sourceType)
+        assertEquals(listOf(24.8, 12.0), store.savedEvents.map(ParsedExpenseEvent::amount))
+        assertEquals("神券包", store.savedEvents.last().merchant)
+        assertEquals(L1Category.OTHER_ABNORMAL, store.savedEvents.last().l1Category)
+        assertEquals(null, store.evidenceRows.single().linkedExpenseId)
+    }
+
+    @Test
+    fun `Meituan coupon package writes a separately recognized coupon total only when it reconciles`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val decision = ScreenshotEvidenceCoordinator(store).capture(
+            candidate = candidate(2_071L),
+            recognizedCandidates = listOf(
+                candidateText(
+                    """
+                    订单已完成
+                    下单时间 2026-07-13 13:15:42
+                    支付方式美团月付(实付¥36.8)
+                    商品费用
+                    福来魏·凉皮大王肉夹馍(泰元商业街店)>
+                    随单购买
+                    神券包查看>
+                    点击收起
+                    台计¥24.8
+                    台计¥12
+                    """
+                )
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(listOf(24.8, 12.0), store.savedEvents.map(ParsedExpenseEvent::amount))
+        assertEquals("神券包", store.savedEvents.last().merchant)
+    }
+
+    @Test
+    fun `captured Meituan coupon OCR keeps the product-section merchant and its corrupted yuan amount`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(32L),
+            recognizedCandidates = listOf(
+                candidateText(
+                    """
+                    尊敬的黑金会员，订单已完成
+                    青山基金本次消费将助力商家捐赠青山公益
+                    下单时间 2026-07-13 13:15:42
+                    支付方式美团月付(实付¥36.8)
+                    商品费用
+                    福来魏·凉皮大王肉夹馍(泰元商业街店)>
+                    进商家粉丝群
+                    已优惠30.6元¥24.8
+                    Ai-!
+                    随单购买
+                    神券包 查看> | *12
+                    """
+                    ,
+                    lines = listOf(
+                        OcrLineBox("支付方式美团月付(实付¥36.8)", left = 80, top = 0, right = 800, bottom = 48)
+                    )
+                )
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(listOf(24.8, 12.0), store.savedEvents.map(ParsedExpenseEvent::amount))
+        assertEquals("福来魏·凉皮大王肉夹馍(泰元商业街店)", store.savedEvents.first().merchant)
+        assertEquals(L1Category.FOOD, store.savedEvents.first().l1Category)
+        assertEquals("外卖聚餐", store.savedEvents.first().l2Category)
+        assertEquals("神券包", store.savedEvents.last().merchant)
+    }
+
+    @Test
+    fun `captured Meituan coupon OCR keeps its split across text variants`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(33L),
+            recognizedCandidates = listOf(
+                candidateText(
+                    text = """
+                    尊敬的黑金会员，订单已完成
+                    青山基金本次消费将助力商家捐赠青山公益
+                    支付方式美团月付(实付¥36.8)
+                    商品费用
+                    福来魏·凉皮大王肉夹馍(泰元商业街店)>
+                    随单购买
+                    神券包 查看>
+                    已优惠30.6元¥24.8
+                    *12
+                    """,
+                    spatialText = """
+                    尊敬的黑金会员，订单已完成
+                    支付方式美团月付(实付¥36.8)
+                    商品费用
+                    福来魏·凉皮大王肉夹馍(泰元商业街店)> | 进商家粉丝群
+                    已优惠30.6元¥24.8
+                    随单购买
+                    神券包 查看> | *12
+                    """,
+                    lines = listOf(
+                        OcrLineBox("支付方式美团月付(实付¥36.8)", left = 80, top = 0, right = 800, bottom = 48)
+                    )
+                )
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(listOf(24.8, 12.0), store.savedEvents.map(ParsedExpenseEvent::amount))
+    }
+
+    @Test
+    fun `captured Meituan tea order imports its merchant and direct total despite OCR label variants`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate = candidate(34L),
+            recognizedCandidates = listOf(
+                candidateText(
+                    text = """
+                    尊敬的黑金会员，订单已完成
+                    青山基金本次消费将助力商家捐赠青山公益
+                    下单时间 2026-07-11 15:25:27
+                    支付方式姜团月付(实付17.5)
+                    商品费費用
+                    喜茶(苏州北高铁站吾悦店) 〉
+                    已用1张美团红包
+                    合计
+                    已优惠5.6元¥17.5
+                    """,
+                    spatialText = """
+                    尊敬的黑金会员，订单已完成
+                    支付方式姜团月付(实付17.5)
+                    商品费費用
+                    喜茶(苏州北高铁站吾悦店) 〉
+                    合计 | 已优惠5.6元¥17.5
+                    已用1张美团红包 | -¥5
+                    """,
+                    lines = listOf(
+                        OcrLineBox("合计", left = 80, top = 100, right = 180, bottom = 148),
+                        OcrLineBox("已优惠5.6元¥17.5", left = 580, top = 100, right = 1_000, bottom = 148)
+                    )
+                )
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(17.5, store.savedEvents.single().amount, 0.0)
+        assertEquals("喜茶(苏州北高铁站吾悦店)", store.savedEvents.single().merchant)
+        assertEquals(L1Category.FOOD, store.savedEvents.single().l1Category)
+    }
+
+    @Test
+    fun `Find N5 Fulaiwei candidate topology writes meal and coupon without AI noise`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val decision = ScreenshotEvidenceCoordinator(store).capture(
+            candidate = candidate(2_051L),
+            recognizedCandidates = ScreenshotFindN5OrderFixtures.fulaiweiCouponCandidates()
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(listOf(24.8, 12.0), store.savedEvents.map(ParsedExpenseEvent::amount))
+        assertEquals(L1Category.FOOD, store.savedEvents.first().l1Category)
+        assertEquals("外卖聚餐", store.savedEvents.first().l2Category)
+    }
+
+    @Test
+    fun `Find N5 evidence 208 candidate topology writes the coupon amount`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+
+        val decision = ScreenshotEvidenceCoordinator(store).capture(
+            candidate = candidate(2_081L),
+            recognizedCandidates = ScreenshotFindN5OrderFixtures.fulaiweiEvidence208Candidates()
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(listOf(24.8, 12.0), store.savedEvents.map(ParsedExpenseEvent::amount))
+        assertEquals("神券包", store.savedEvents.last().merchant)
+    }
+
+    @Test
+    fun `coupon package keeps the coupon but deduplicates its main order by order number`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val orderId = "302209751577983448"
+
+        assertEquals(
+            ScreenshotCaptureDecision.IMPORTED,
+            coordinator.capture(
+                candidate(2_091L),
+                listOf(
+                    candidateText(
+                        """
+                        订单信息
+                        订单号码 $orderId
+                        支付方式美团月付(实付¥36.8)
+                        商品费用
+                        福来魏·凉皮大王肉史馍(泰元商业街店)>
+                        共6件
+                        合计¥24.8
+                        """.trimIndent()
+                    )
+                )
+            )
+        )
+
+        val couponCandidates = ScreenshotFindN5OrderFixtures.fulaiweiEvidence208Candidates().mapIndexed { index, candidate ->
+            if (index == 0) {
+                candidate.copy(
+                    text = "订单号码 $orderId\n${candidate.text}",
+                    spatialText = "订单号码 $orderId\n${candidate.spatialText}"
+                )
+            } else {
+                candidate
+            }
+        }
+        val decision = coordinator.capture(candidate(2_092L), couponCandidates)
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(listOf(24.8, 12.0), store.savedEvents.map(ParsedExpenseEvent::amount))
+        assertEquals("神券包", store.savedEvents.last().merchant)
+    }
+
+    @Test
+    fun `Find N5 evidence 211 writes without an order number or status`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val candidatesWithoutStatus = ScreenshotFindN5OrderFixtures.fulaiweiEvidence211Candidates()
+            .map { candidate ->
+                candidate.copy(
+                    text = candidate.text.replace("尊敬的黑金会员,骑手正在为您送货", "尊敬的黑金会员"),
+                    spatialText = candidate.spatialText.replace("骑手正在为您送货", "")
+                )
+            }
+
+        val decision = ScreenshotEvidenceCoordinator(store).capture(
+            candidate = candidate(2_111L),
+            recognizedCandidates = candidatesWithoutStatus
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        assertEquals(32.93, store.savedEvents.single().amount, 0.001)
+        assertEquals(SourceType.MEITUAN_MONTHLY_PAY, store.savedEvents.single().sourceType)
+    }
+
+    @Test
+    fun `same Find N5 delivery order without order number is deduplicated within one hour`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val firstOrder = """
+            尊敬的黑金会员，骑手正在为您送货
+            11:52-12:07
+            订单信息
+            配送地址天成时代商务广场(1号楼一单元914)
+            南**(先生)152****7648
+            商品费用
+            福来魏·凉皮大王肉夹馍(泰元商业街店)>
+            共7件
+            美团快送
+            合计¥32.93
+        """.trimIndent()
+        val repeatedOrder = """
+            尊敬的黑金会员，订单已完成
+            更多 申请售后 联系骑手
+            订单信息
+            配送地址天成时代商务广场(1号楼一单元914)
+            南**(先生)152****7648
+            商品费用
+            福来魏·凉涼皮大王肉夹馍(泰元商业街店)>
+            避风塘堡
+            共7件
+            费用明细
+            合计¥32.93
+        """.trimIndent()
+
+        assertEquals(
+            ScreenshotCaptureDecision.IMPORTED,
+            coordinator.capture(candidate(2_121L, createdAtMillis = 1_000L), listOf(candidateText(firstOrder)))
+        )
+
+        val repeatedDecision = coordinator.capture(
+                candidate(2_122L, createdAtMillis = 1_000L + 26 * 60_000L),
+                listOf(candidateText(repeatedOrder))
+            )
+        assertEquals(
+            "events=${store.savedEvents.map { it.merchant to it.timestamp }}; summary=${store.evidenceRows.last().analysisSummary}",
+            ScreenshotCaptureDecision.DUPLICATE,
+            repeatedDecision
+        )
+        assertEquals(1, store.savedEvents.size)
+    }
+
+    @Test
+    fun `completed order deduplicates an earlier delivery page using the visible order time`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val zone = ZoneId.systemDefault()
+        val deliveryCaptureAt = LocalDateTime.of(2026, 7, 14, 11, 55)
+            .atZone(zone)
+            .toInstant()
+            .toEpochMilli()
+        val completedCaptureAt = LocalDateTime.of(2026, 7, 14, 13, 2)
+            .atZone(zone)
+            .toInstant()
+            .toEpochMilli()
+        val deliveryPageWithoutOrderNumber = """
+            骑手正在为您送货
+            订单信息
+            配送地址天成时代商务广场(1号楼一单元914)
+            商品费用
+            福来魏·凉皮大王肉夹馍(泰元商业街店)>
+            共7件
+            合计¥32.93
+        """.trimIndent()
+        val completedPageWithOrderNumber = """
+            尊敬的黑金会员，订单已完成
+            订单信息
+            订单号码 30221107 05364624 93
+            下单时间 2026-07-14 11:18:29
+            配送迷她址天成时代商务广场(1号楼一单元914)
+            商品费用
+            福来魏·凉皮大王肉夹馍(泰元商业街衔店)>
+            共7件
+            合计¥32.93
+        """.trimIndent()
+
+        assertEquals(
+            ScreenshotCaptureDecision.IMPORTED,
+            coordinator.capture(
+                candidate(2_141L, createdAtMillis = deliveryCaptureAt),
+                listOf(candidateText(deliveryPageWithoutOrderNumber))
+            )
+        )
+        assertEquals(
+            ScreenshotCaptureDecision.DUPLICATE,
+            coordinator.capture(
+                candidate(2_142L, createdAtMillis = completedCaptureAt),
+                listOf(candidateText(completedPageWithOrderNumber))
+            )
+        )
+        assertEquals(1, store.savedEvents.size)
+    }
+
+    @Test
+    fun `same order remains deduplicated after its prior automatic ledger row was deleted`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val firstOrder = """
+            商品费用
+            满住喜超市(相城中心店)>
+            展开商品(共18件)
+            配送地址天成时代商务广场(1号楼一单元914)
+            期望时间7月12日19:56-20:11
+            实付款¥27.65
+        """.trimIndent()
+        val repeatedOrder = """
+            商品费用
+            満往喜超市(相城中心心店)>
+            展开商品(共18件)
+            配送地址天成时代商务广场(1号楼一单元914)
+            期望时间7月12日19:56-20:11
+            实付款¥27.65
+        """.trimIndent()
+
+        assertEquals(
+            ScreenshotCaptureDecision.IMPORTED,
+            coordinator.capture(candidate(2_131L, createdAtMillis = 1_000L), listOf(candidateText(firstOrder)))
+        )
+        // 用户删掉误入的流水后，原始截图证据仍须在一小时窗口内阻止同单重入账。
+        store.savedEvents.clear()
+        store.evidenceRows[0] = store.evidenceRows.single().copy(
+            id = 1L,
+            linkedExpenseId = null,
+            decision = ScreenshotCaptureDecision.REQUIRES_REVIEW,
+            decisionReason = "关联流水已删除，需重新核对"
+        )
+
+        assertEquals(
+            ScreenshotCaptureDecision.DUPLICATE,
+            coordinator.capture(candidate(2_132L, createdAtMillis = 1_000L + 28_000L), listOf(candidateText(repeatedOrder)))
+        )
+        assertTrue(store.savedEvents.isEmpty())
+    }
+
+    @Test
+    fun `exact Meituan order replay outside capture window is duplicate and refreshes automatic category`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val orderOcr = """
+            订单已完成
+            美团
+            订单信息
+            订单号码 30220700 3980 1026 54
+            下单时间 2026-07-11 15:25:27
+            支付方式 美团月付(实付¥17.5)
+            商品费用
+            喜茶(苏州北高铁站吾悦店) >
+            鸭喜香轻柠茶(超大杯)
+            共1件
+            合计¥17.5
+        """.trimIndent()
+
+        assertEquals(
+            ScreenshotCaptureDecision.IMPORTED,
+            coordinator.capture(candidate(401L), listOf(candidateText(orderOcr)))
+        )
+        store.savedEvents[0] = store.savedEvents.single().copy(l2Category = "外卖聚餐")
+
+        val replay = coordinator.capture(
+            candidate(402L, createdAtMillis = 2_000L + 20 * 60_000L),
+            listOf(candidateText(orderOcr))
+        )
+
+        assertEquals(ScreenshotCaptureDecision.DUPLICATE, replay)
+        assertEquals(1, store.savedEvents.size)
+        assertEquals("饮料咖啡", store.savedEvents.single().l2Category)
+    }
+
+    @Test
+    fun `Find N5 213 then 225 and 226 leaves one ledger event through the decision core`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        assertEquals(
+            ScreenshotCaptureDecision.IMPORTED,
+            coordinator.capture(
+                candidate(3_213L, createdAtMillis = 1_784_001_338_397L),
+                ScreenshotFindN5OrderFixtures.fulaiweiDelivery213Candidates()
+            )
+        )
+        assertEquals(
+            ScreenshotCaptureDecision.DUPLICATE,
+            coordinator.capture(
+                candidate(3_225L, createdAtMillis = 1_784_005_370_935L),
+                ScreenshotFindN5OrderFixtures.fulaiweiCompleted225Candidates()
+            )
+        )
+        assertEquals(
+            ScreenshotCaptureDecision.DUPLICATE,
+            coordinator.capture(
+                candidate(3_226L, createdAtMillis = 1_784_005_749_152L),
+                ScreenshotFindN5OrderFixtures.fulaiweiTruncated226Candidates()
+            )
+        )
+        assertEquals(1, store.savedEvents.size)
+        assertEquals(3, store.evidenceRows.size)
+    }
+
+    private fun candidate(id: Long, createdAtMillis: Long = 2_000L) = ScreenshotMediaCandidate(
+        id = id,
+        contentUri = "content://media/$id",
+        relativePath = "Pictures/Screenshots/",
+        createdAtMillis = createdAtMillis
+    )
+
+    private fun candidateText(
+        text: String,
+        preprocessKind: OcrPreprocessKind = OcrPreprocessKind.UNKNOWN,
+        lines: List<OcrLineBox> = emptyList(),
+        spatialText: String = text
+    ) = OcrTextCandidate(
+        text = text,
+        spatialText = spatialText,
+        lines = lines,
+        origin = OcrRecognitionEvidence(preprocessKind = preprocessKind)
+    )
+
+    private class FakeScreenshotCapturePersistence : ScreenshotCapturePersistence {
+        val evidenceRows = mutableListOf<ScreenshotEvidenceEntity>()
+        val savedEvents = mutableListOf<ParsedExpenseEvent>()
+        var forcedLedgerResult: NotificationLedgerWriteResult? = null
+        val automaticLedgerCandidates = mutableListOf<ScreenshotEvidenceEntity>()
+        var repairCalls = 0
+        var insertResult: Long? = null
+        var existingByMediaStoreId: ScreenshotEvidenceEntity? = null
+
+        override suspend fun insertEvidence(evidence: ScreenshotEvidenceEntity): Long {
+            insertResult?.let { return it }
+            evidenceRows += evidence
+            return evidenceRows.size.toLong()
+        }
+
+        override suspend fun findEvidenceByMediaStoreId(mediaStoreId: Long): ScreenshotEvidenceEntity? =
+            existingByMediaStoreId
+
+        override suspend fun updateEvidence(evidence: ScreenshotEvidenceEntity) {
+            evidenceRows[evidenceRows.indexOfFirst { it.id == 0L || it.id == evidence.id }] = evidence
+        }
+
+        override suspend fun saveParsedEvent(
+            event: ParsedExpenseEvent,
+            provenDistinctOrder: Boolean,
+            hasExplicitOrderTime: Boolean
+        ): NotificationLedgerWriteResult {
+            forcedLedgerResult?.let { return it }
+            if (!provenDistinctOrder) {
+                val existingIndex = savedEvents.indexOfFirst { existing ->
+                    existing.normalizedMerchant == event.normalizedMerchant &&
+                        kotlin.math.abs(existing.amount - event.amount) <= 0.01 &&
+                        kotlin.math.abs(existing.timestamp - event.timestamp) <= 600_000 &&
+                        existing.eventType == event.eventType
+                }
+                if (existingIndex >= 0) {
+                    return NotificationLedgerWriteResult(
+                        expenseId = existingIndex + 1L,
+                        inserted = false
+                    )
+                }
+            }
+            savedEvents += event
+            return NotificationLedgerWriteResult(expenseId = savedEvents.size.toLong(), inserted = true)
+        }
+
+        override suspend fun listRecentResolvedEvidence(start: Long, end: Long): List<ScreenshotEvidenceEntity> =
+            evidenceRows.filter {
+                it.linkedExpenseId != null &&
+                    it.decision in setOf(ScreenshotCaptureDecision.IMPORTED, ScreenshotCaptureDecision.DUPLICATE) &&
+                    it.capturedAt in start..end
+            }
+
+        override suspend fun listDedupHistory(): List<ScreenshotEvidenceEntity> = evidenceRows.filter { evidence ->
+            evidence.decision in setOf(
+                ScreenshotCaptureDecision.IMPORTED,
+                ScreenshotCaptureDecision.DUPLICATE
+            ) || (
+                evidence.decision == ScreenshotCaptureDecision.REQUIRES_REVIEW &&
+                    evidence.decisionReason.contains("关联流水已删除")
+                )
+        }
+
+        override suspend fun listAutomaticLedgerCandidates(): List<ScreenshotEvidenceEntity> = automaticLedgerCandidates
+
+        override suspend fun repairLinkedAutomaticExpense(
+            evidence: ScreenshotEvidenceEntity,
+            event: ParsedExpenseEvent
+        ): Boolean {
+            repairCalls++
+            val index = (evidence.linkedExpenseId?.toInt() ?: 0) - 1
+            if (index !in savedEvents.indices) return false
+            savedEvents[index] = event
+            return true
+        }
+    }
+
+    private class RecordingCaptureReviewRepository : CaptureReviewRepository {
+        val created = mutableListOf<CaptureReviewCase>()
+
+        override fun observePending(): Flow<List<CaptureReviewCase>> = flowOf(created)
+
+        override fun observePendingCount(): Flow<Int> = flowOf(created.size)
+
+        override suspend fun get(taskKey: String): CaptureReviewCase? =
+            created.firstOrNull { it.taskKey == taskKey }
+
+        override suspend fun createPending(case: CaptureReviewCase): Boolean {
+            if (created.any { it.sourceKind == case.sourceKind && it.sourceEvidenceId == case.sourceEvidenceId }) {
+                return false
+            }
+            created += case
+            return true
+        }
+
+        override suspend fun completeImported(
+            taskKey: String,
+            edited: Boolean,
+            expenseId: Long,
+            duplicate: Boolean,
+            reason: String,
+            now: Long
+        ) = Unit
+
+        override suspend fun markUserRejected(taskKey: String, now: Long) = Unit
+    }
+
+    private class BlockingScreenshotCapturePersistence : ScreenshotCapturePersistence {
+        val evidenceWritten = CompletableDeferred<Unit>()
+        val allowLedger = CompletableDeferred<Unit>()
+        val evidenceRows = mutableListOf<ScreenshotEvidenceEntity>()
+
+        override suspend fun insertEvidence(evidence: ScreenshotEvidenceEntity): Long {
+            evidenceRows += evidence.copy(id = evidenceRows.size + 1L)
+            evidenceWritten.complete(Unit)
+            return evidenceRows.size.toLong()
+        }
+
+        override suspend fun updateEvidence(evidence: ScreenshotEvidenceEntity) {
+            evidenceRows[evidenceRows.indexOfFirst { it.id == evidence.id }] = evidence
+        }
+
+        override suspend fun saveParsedEvent(
+            event: ParsedExpenseEvent,
+            provenDistinctOrder: Boolean,
+            hasExplicitOrderTime: Boolean
+        ): NotificationLedgerWriteResult {
+            allowLedger.await()
+            return NotificationLedgerWriteResult(expenseId = 1L, inserted = true)
+        }
+    }
+
+    private class BlockingRevalidationScreenshotCapturePersistence : ScreenshotCapturePersistence {
+        val firstCandidateRead = CompletableDeferred<Unit>()
+        val secondCandidateRead = CompletableDeferred<Unit>()
+        val repairStarted = CompletableDeferred<Unit>()
+        val allowRepair = CompletableDeferred<Unit>()
+        var listCalls = 0
+        var repairCalls = 0
+        var updateCalls = 0
+
+        override suspend fun insertEvidence(evidence: ScreenshotEvidenceEntity): Long = 0L
+
+        override suspend fun saveParsedEvent(
+            event: ParsedExpenseEvent,
+            provenDistinctOrder: Boolean,
+            hasExplicitOrderTime: Boolean
+        ): NotificationLedgerWriteResult = error("重校验不应创建新流水")
+
+        override suspend fun listAutomaticLedgerCandidates(): List<ScreenshotEvidenceEntity> {
+            listCalls++
+            return if (listCalls == 1) {
+                firstCandidateRead.complete(Unit)
+                listOf(
+                    ScreenshotEvidenceEntity(
+                        id = 41L,
+                        mediaStoreId = 41L,
+                        contentUri = "content://media/41",
+                        capturedAt = 2_000L,
+                        observedAt = 2_000L,
+                        rawText = "商品待取件\n订单信息\n商品费用\n喜茶(苏州北高铁站吾悦店) >\n共4件\n合计¥17.5",
+                        parsedAmount = 9.0,
+                        parsedMerchant = "旧商户",
+                        linkedExpenseId = 7L,
+                        decision = ScreenshotCaptureDecision.IMPORTED,
+                        decisionReason = "待重校验"
+                    )
+                )
+            } else {
+                secondCandidateRead.complete(Unit)
+                emptyList()
+            }
+        }
+
+        override suspend fun repairLinkedAutomaticExpense(
+            evidence: ScreenshotEvidenceEntity,
+            event: ParsedExpenseEvent
+        ): Boolean {
+            repairCalls++
+            repairStarted.complete(Unit)
+            allowRepair.await()
+            return true
+        }
+
+        override suspend fun updateEvidence(evidence: ScreenshotEvidenceEntity) {
+            updateCalls++
+        }
+    }
+}

@@ -1,0 +1,26 @@
+package com.nanzhufeng.expensecapture.domain.model
+
+/** 只把商品与商户语义转换为证据；最终优先级与冲突由 [AutomaticCategoryDecisionCore] 统一裁决。 */
+internal object CategorySemanticCatalog {
+    fun evidenceFor(merchant: String, productTexts: List<String>): List<CategoryEvidence> = buildList {
+        productTexts.filter(String::isNotBlank).forEach { product ->
+            productRules.filter { rule -> rule.keywords.any(product::contains) }
+                .forEach { rule -> add(CategoryEvidence(rule.choice, CategoryEvidenceKind.PRODUCT, product)) }
+        }
+        merchantRules.firstOrNull { rule -> rule.keywords.any(merchant::contains) }
+            ?.let { rule -> add(CategoryEvidence(rule.choice, CategoryEvidenceKind.MERCHANT_TYPE, merchant)) }
+    }
+
+    private data class SemanticRule(val choice: CategoryChoice, val keywords: Set<String>)
+
+    private val productRules = listOf(
+        SemanticRule(CategoryChoice(L1Category.FOOD, "零食水果"), setOf("QQ糖", "辣条", "雪糕", "零食", "水果")),
+        SemanticRule(CategoryChoice(L1Category.HEALTH, "药品"), setOf("处方药", "感冒药", "退烧药", "胃药", "药品")),
+        SemanticRule(CategoryChoice(L1Category.SHOPPING, "个护清洁"), setOf("洗发水", "护发素", "沐浴露", "牙膏")),
+        SemanticRule(CategoryChoice(L1Category.SHOPPING, "日用百货"), setOf("抽纸", "纸巾", "垃圾袋", "保鲜袋"))
+    )
+
+    private val merchantRules = listOf(
+        SemanticRule(CategoryChoice(L1Category.HEALTH, "药品"), setOf("药店", "药房"))
+    )
+}

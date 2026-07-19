@@ -1,0 +1,145 @@
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Properties
+
+val signingPropertiesFile = rootProject.file("signing.properties")
+val signingProperties = Properties().apply {
+    check(signingPropertiesFile.isFile) {
+        "Missing signing.properties. Copy signing.properties.example and configure the stable Nanfengji signing identity."
+    }
+    signingPropertiesFile.inputStream().use(::load)
+}
+
+fun requiredSigningProperty(name: String): String =
+    signingProperties.getProperty(name)?.trim()?.takeIf(String::isNotEmpty)
+        ?: error("signing.properties is missing required property: $name")
+
+val nanfengjiSigningStore = file(requiredSigningProperty("storeFile")).also {
+    check(it.isFile) { "Nanfengji keystore does not exist: $it" }
+}
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
+    id("com.google.devtools.ksp")
+}
+
+android {
+    namespace = "com.nanzhufeng.expensecapture"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.nanzhufeng.expensecapture"
+        minSdk = 29
+        targetSdk = 35
+        versionCode = 2
+        versionName = "1.0.0"
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        create("nanfengjiStable") {
+            storeFile = nanfengjiSigningStore
+            storePassword = requiredSigningProperty("storePassword")
+            keyAlias = requiredSigningProperty("keyAlias")
+            keyPassword = requiredSigningProperty("keyPassword")
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("nanfengjiStable")
+        }
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("nanfengjiStable")
+            isDebuggable = false
+            // The first formal build prioritizes byte-for-byte behavior parity with the
+            // already accepted package. Shrinking can be introduced as a separate task.
+            isMinifyEnabled = false
+        }
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    sourceSets {
+        getByName("androidTest").assets.srcDir("../verification/image_import_samples")
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+dependencies {
+    val roomVersion = "2.6.1"
+    val lifecycleVersion = "2.8.4"
+    val navVersion = "2.7.7"
+    val workVersion = "2.10.5"
+
+    implementation(platform("androidx.compose:compose-bom:2024.06.00"))
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.activity:activity-compose:1.9.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:$lifecycleVersion")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:$lifecycleVersion")
+    implementation("androidx.navigation:navigation-compose:$navVersion")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+
+    implementation("androidx.room:room-runtime:$roomVersion")
+    implementation("androidx.room:room-ktx:$roomVersion")
+    ksp("androidx.room:room-compiler:$roomVersion")
+
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    implementation("net.lingala.zip4j:zip4j:2.11.5")
+    implementation("androidx.work:work-runtime-ktx:$workVersion")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+    testImplementation("androidx.work:work-testing:$workVersion")
+
+    androidTestImplementation(platform("androidx.compose:compose-bom:2024.06.00"))
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-tooling")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+// AGP 8.5.2 does not expose a stable APK filename setter. Keep its internal
+// artifacts untouched, then publish user-facing packages with the final product name.
+val deliveryDate = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
+tasks.configureEach {
+    if (name == "assembleDebug") {
+        doLast {
+            project.copy {
+                from(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
+                into(layout.buildDirectory.dir("outputs/apk/nanfeng"))
+                rename { "${deliveryDate}_南枫记-Android_v1.0.0_验收版.apk" }
+            }
+        }
+    }
+    if (name == "assembleRelease") {
+        doLast {
+            project.copy {
+                from(layout.buildDirectory.file("outputs/apk/release/app-release.apk"))
+                into(layout.buildDirectory.dir("outputs/apk/nanfeng"))
+                rename { "${deliveryDate}_南枫记-Android_v1.0.0_正式版.apk" }
+            }
+        }
+    }
+}

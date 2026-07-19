@@ -1,0 +1,161 @@
+package com.nanzhufeng.expensecapture.data.screenshot
+
+import com.nanzhufeng.expensecapture.domain.model.SourceType
+import java.util.Locale
+
+/** 实际消费发生的平台；第一阶段不直接映射到数据库中的 SourceType。 */
+internal enum class ScreenshotPlatform(
+    /** 截图平台没有独立账源时显式保留 IMAGE，不能因枚举遗漏静默改变来源。 */
+    val sourceType: SourceType
+) {
+    ALIPAY(SourceType.ALIPAY),
+    DIDI(SourceType.IMAGE),
+    JD(SourceType.JD_BAITIAO),
+    GAODE(SourceType.IMAGE),
+    WECHAT_PAY(SourceType.WECHAT_PAY),
+    TAOBAO(SourceType.TAOBAO),
+    PINDUODUO(SourceType.PINDUODUO),
+    MEITUAN(SourceType.MEITUAN_MONTHLY_PAY),
+    BANK_CARD(SourceType.BANK_CARD),
+    OTHER(SourceType.IMAGE)
+}
+
+/** 只有当前订单的结构化区域可参与平台判断。 */
+internal enum class PlatformEvidenceArea {
+    ORDER_HEADER,
+    MERCHANT,
+    PAYMENT,
+    ORDER_DETAIL,
+    SETTLEMENT,
+    EXCLUDED
+}
+
+internal enum class PlatformDecisionTier {
+    STRONG,
+    IMPORTANT_COMBINATION,
+    OTHER
+}
+
+internal data class PlatformEvidenceLine(
+    val text: String,
+    val area: PlatformEvidenceArea
+)
+
+internal data class ScreenshotPlatformDecision(
+    val platform: ScreenshotPlatform,
+    val tier: PlatformDecisionTier,
+    val matchedEvidence: List<PlatformEvidenceLine>
+)
+
+/**
+ * 只执行已确认的平台规则，不提取金额、时间、商家或交易类型。
+ * 广告和推荐区必须由调用方标为 EXCLUDED，分类器不会读取这些文字。
+ */
+internal object ScreenshotPlatformEvidenceClassifier {
+    fun classify(lines: List<PlatformEvidenceLine>): ScreenshotPlatformDecision {
+        val orderLines = lines.filter { it.area != PlatformEvidenceArea.EXCLUDED && it.text.isNotBlank() }
+        val merchantLines = orderLines.filter { it.area == PlatformEvidenceArea.MERCHANT }
+        val paymentLines = orderLines.filter { it.area == PlatformEvidenceArea.PAYMENT }
+        val pageLines = orderLines.filter {
+            it.area != PlatformEvidenceArea.MERCHANT && it.area != PlatformEvidenceArea.PAYMENT
+        }
+
+        directDecision(merchantLines)?.let { return it }
+        directDecision(paymentLines)?.let { return it }
+        directDecision(pageLines)?.let { return it }
+        strongCombinationDecision(orderLines)?.let { return it }
+        importantCombinationDecision(orderLines)?.let { return it }
+        return other()
+    }
+
+    private fun directDecision(lines: List<PlatformEvidenceLine>): ScreenshotPlatformDecision? {
+        val matches = directRules.flatMap { rule ->
+            lines.filter { it.normalized().containsAny(rule.labels) }.map { rule.platform to it }
+        }
+        val platforms = matches.map { it.first }.distinct()
+        return when (platforms.size) {
+            0 -> null
+            1 -> strong(platforms.single(), matches.map { it.second }.distinct())
+            else -> other(matches.map { it.second }.distinct())
+        }
+    }
+
+    private fun strongCombinationDecision(lines: List<PlatformEvidenceLine>): ScreenshotPlatformDecision? {
+        val matches = strongCombinationRules.mapNotNull { rule ->
+            val matched = rule.labels.mapNotNull { label ->
+                lines.firstOrNull { it.normalized().contains(label) }
+            }
+            if (matched.size == rule.labels.size) rule.platform to matched else null
+        }
+        val platforms = matches.map { it.first }.distinct()
+        return when (platforms.size) {
+            0 -> null
+            1 -> strong(platforms.single(), matches.flatMap { it.second }.distinct())
+            else -> other(matches.flatMap { it.second }.distinct())
+        }
+    }
+
+    private fun importantCombinationDecision(lines: List<PlatformEvidenceLine>): ScreenshotPlatformDecision? {
+        val matches = importantRules.mapNotNull { rule ->
+            val matched = rule.labels.mapNotNull { label ->
+                lines.firstOrNull { it.normalized().contains(label) }
+            }
+            if (matched.size >= 2) rule.platform to matched else null
+        }
+        val platforms = matches.map { it.first }.distinct()
+        return when (platforms.size) {
+            0 -> null
+            1 -> ScreenshotPlatformDecision(
+                platform = platforms.single(),
+                tier = PlatformDecisionTier.IMPORTANT_COMBINATION,
+                matchedEvidence = matches.flatMap { it.second }.distinct()
+            )
+            else -> other(matches.flatMap { it.second }.distinct())
+        }
+    }
+
+    private fun strong(
+        platform: ScreenshotPlatform,
+        matchedEvidence: List<PlatformEvidenceLine>
+    ) = ScreenshotPlatformDecision(platform, PlatformDecisionTier.STRONG, matchedEvidence)
+
+    private fun other(matchedEvidence: List<PlatformEvidenceLine> = emptyList()) =
+        ScreenshotPlatformDecision(ScreenshotPlatform.OTHER, PlatformDecisionTier.OTHER, matchedEvidence)
+
+    private fun PlatformEvidenceLine.normalized(): String =
+        text.replace(Regex("\\s+"), "").lowercase(Locale.ROOT)
+
+    private fun String.containsAny(labels: Set<String>): Boolean = labels.any(::contains)
+
+    private data class PlatformRule(
+        val platform: ScreenshotPlatform,
+        val labels: Set<String>
+    )
+
+    private val directRules = listOf(
+        PlatformRule(ScreenshotPlatform.ALIPAY, setOf("支付宝", "花呗", "北京银行信用购")),
+        PlatformRule(ScreenshotPlatform.DIDI, setOf("滴滴出行", "滴滴", "全程")),
+        PlatformRule(ScreenshotPlatform.JD, setOf("京东", "京东白条", "白条", "自营", "plus专属客服")),
+        PlatformRule(ScreenshotPlatform.GAODE, setOf("高德打车")),
+        PlatformRule(ScreenshotPlatform.WECHAT_PAY, setOf("微信支付", "零钱", "商家小程序", "财付通支付", "微信转账")),
+        PlatformRule(ScreenshotPlatform.TAOBAO, setOf("淘宝闪购", "淘宝订单")),
+        PlatformRule(ScreenshotPlatform.PINDUODUO, setOf("拼单", "拼小圈", "再次拼单")),
+        PlatformRule(ScreenshotPlatform.MEITUAN, setOf("美团")),
+        PlatformRule(ScreenshotPlatform.BANK_CARD, setOf("银行卡", "信用卡"))
+    )
+
+    private val strongCombinationRules = listOf(
+        PlatformRule(ScreenshotPlatform.ALIPAY, setOf("账单详情", "全部账单")),
+        PlatformRule(ScreenshotPlatform.WECHAT_PAY, setOf("商户全称", "账单服务")),
+        PlatformRule(ScreenshotPlatform.PINDUODUO, setOf("订单号", "联系商家")),
+        PlatformRule(ScreenshotPlatform.MEITUAN, setOf("黑金会员", "安心闪购")),
+        PlatformRule(ScreenshotPlatform.MEITUAN, setOf("黑金会员", "美团快送"))
+    )
+
+    private val importantRules = listOf(
+        PlatformRule(ScreenshotPlatform.ALIPAY, setOf("账单分类", "账单管理", "付款方式", "支付时间")),
+        PlatformRule(ScreenshotPlatform.JD, setOf("合计", "售后", "支付方式")),
+        PlatformRule(ScreenshotPlatform.GAODE, setOf("费用说明", "实时单", "再来一单", "呼叫返程")),
+        PlatformRule(ScreenshotPlatform.PINDUODUO, setOf("实付", "退货包运费", "商品快照", "退款成功"))
+    )
+}

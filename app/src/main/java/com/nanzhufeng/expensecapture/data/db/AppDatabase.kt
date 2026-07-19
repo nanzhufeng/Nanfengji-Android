@@ -1,0 +1,572 @@
+package com.nanzhufeng.expensecapture.data.db
+
+import androidx.room.Database
+import androidx.room.migration.Migration
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+@Database(
+    entities = [
+        ExpenseEntity::class,
+        NotificationEvidenceEntity::class,
+        ScreenshotEvidenceEntity::class,
+        EvidenceAssetEntity::class,
+        SubscriptionPlanEntity::class,
+        SubscriptionOccurrenceEntity::class,
+        MerchantProfileEntity::class,
+        MerchantCategoryWeightEntity::class,
+        ManagedCategoryEntity::class,
+        CaptureReviewEntity::class,
+        DailyExchangeRateEntity::class
+    ],
+    version = 21,
+    exportSchema = false
+)
+@TypeConverters(Converters::class)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun expenseDao(): ExpenseDao
+    abstract fun notificationEvidenceDao(): NotificationEvidenceDao
+    abstract fun screenshotEvidenceDao(): ScreenshotEvidenceDao
+    abstract fun evidenceAssetDao(): EvidenceAssetDao
+    abstract fun subscriptionDao(): SubscriptionDao
+    abstract fun merchantLearningDao(): MerchantLearningDao
+    abstract fun categoryDao(): CategoryDao
+    abstract fun captureReviewDao(): CaptureReviewDao
+    abstract fun dailyExchangeRateDao(): DailyExchangeRateDao
+
+    companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE expenses ADD COLUMN refundAmount REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE expenses ADD COLUMN refundNote TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE expenses ADD COLUMN refundUpdatedAt INTEGER")
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE expenses ADD COLUMN l2Category TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS managed_categories (
+                        `key` TEXT NOT NULL PRIMARY KEY,
+                        level INTEGER NOT NULL,
+                        parentKey TEXT NOT NULL,
+                        l1Category TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        sortOrder INTEGER NOT NULL,
+                        enabled INTEGER NOT NULL,
+                        builtIn INTEGER NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_managed_categories_parentKey ON managed_categories(parentKey)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_managed_categories_l1Category ON managed_categories(l1Category)")
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    UPDATE expenses
+                    SET includedInSpending = 0,
+                        updatedAt = strftime('%s','now') * 1000
+                    WHERE source = 'IMAGE'
+                      AND eventType = 'EXPENSE'
+                      AND includedInSpending = 1
+                      AND (
+                        merchant IN ('图片识别消费', '图片识别')
+                        OR normalizedMerchant IN ('图片识别消费', '图片识别')
+                      )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    UPDATE expenses
+                    SET includedInSpending = 0,
+                        updatedAt = strftime('%s','now') * 1000
+                    WHERE source = 'IMAGE'
+                      AND eventType = 'EXPENSE'
+                      AND includedInSpending = 1
+                      AND (
+                        (merchant <> '' AND merchant NOT GLOB '*[^0-9]*')
+                        OR merchant = '自动记'
+                        OR rawText LIKE '%缴费机构处理中%'
+                        OR rawText LIKE '%处理中%'
+                      )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    UPDATE expenses
+                    SET l2Category = '其他会员',
+                        updatedAt = strftime('%s','now') * 1000
+                    WHERE l1Category = 'MEMBERSHIP'
+                      AND l2Category = '数字平台会员'
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    DELETE FROM managed_categories
+                    WHERE l1Category = 'MEMBERSHIP'
+                      AND name = '数字平台会员'
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    UPDATE managed_categories
+                    SET `key` = 'l2:MEMBERSHIP:default:1',
+                        sortOrder = 1,
+                        updatedAt = strftime('%s','now') * 1000
+                    WHERE l1Category = 'MEMBERSHIP'
+                      AND name = '其他会员'
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE expenses ADD COLUMN currencyCode TEXT NOT NULL DEFAULT 'CNY'")
+                db.execSQL("ALTER TABLE expenses ADD COLUMN accountName TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE expenses ADD COLUMN importEvidence TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    "UPDATE expenses SET currencyCode = CASE region " +
+                        "WHEN 'HK' THEN 'HKD' WHEN 'US' THEN 'USD' ELSE 'CNY' END"
+                )
+            }
+        }
+
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE merchant_profiles " +
+                        "ADD COLUMN consistentCorrections INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+        }
+
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE notification_evidence ADD COLUMN notificationKey TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE notification_evidence ADD COLUMN channelId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE notification_evidence ADD COLUMN channelName TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    "ALTER TABLE notification_evidence ADD COLUMN decision TEXT NOT NULL DEFAULT 'REQUIRES_REVIEW'"
+                )
+                db.execSQL("ALTER TABLE notification_evidence ADD COLUMN decisionReason TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS screenshot_evidence (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        mediaStoreId INTEGER NOT NULL,
+                        contentUri TEXT NOT NULL,
+                        capturedAt INTEGER NOT NULL,
+                        observedAt INTEGER NOT NULL,
+                        rawText TEXT NOT NULL,
+                        parsedAmount REAL,
+                        parsedMerchant TEXT,
+                        linkedExpenseId INTEGER,
+                        decision TEXT NOT NULL,
+                        decisionReason TEXT NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_screenshot_evidence_mediaStoreId " +
+                        "ON screenshot_evidence (mediaStoreId)"
+                )
+            }
+        }
+
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS subscription_plans (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        planKey TEXT NOT NULL,
+                        displayName TEXT NOT NULL,
+                        merchant TEXT NOT NULL,
+                        normalizedMerchant TEXT NOT NULL,
+                        amount REAL NOT NULL,
+                        region TEXT NOT NULL,
+                        currencyCode TEXT NOT NULL,
+                        accountName TEXT NOT NULL,
+                        l2Category TEXT NOT NULL,
+                        note TEXT NOT NULL,
+                        cadence TEXT NOT NULL,
+                        billingMonth INTEGER,
+                        billingDay INTEGER NOT NULL,
+                        effectiveStartEpochDay INTEGER NOT NULL,
+                        paused INTEGER NOT NULL,
+                        archivedAt INTEGER,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_subscription_plans_planKey ON subscription_plans (planKey)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS subscription_occurrences (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        planId INTEGER NOT NULL,
+                        periodKey TEXT NOT NULL,
+                        scheduledAt INTEGER NOT NULL,
+                        expenseId INTEGER NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_subscription_occurrences_planId_periodKey " +
+                        "ON subscription_occurrences (planId, periodKey)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_subscription_occurrences_expenseId ON subscription_occurrences (expenseId)")
+            }
+        }
+
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE subscription_plans " +
+                        "ADD COLUMN l1Category TEXT NOT NULL DEFAULT 'MEMBERSHIP'"
+                )
+            }
+        }
+
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS evidence_assets (
+                        assetId TEXT NOT NULL PRIMARY KEY,
+                        sha256 TEXT,
+                        relativePath TEXT NOT NULL,
+                        mimeType TEXT NOT NULL,
+                        extension TEXT NOT NULL,
+                        byteSize INTEGER NOT NULL,
+                        width INTEGER NOT NULL,
+                        height INTEGER NOT NULL,
+                        source TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        statusReason TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_evidence_assets_sha256 " +
+                        "ON evidence_assets (sha256)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE screenshot_evidence_new (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        mediaStoreId INTEGER,
+                        contentUri TEXT NOT NULL,
+                        capturedAt INTEGER NOT NULL,
+                        observedAt INTEGER NOT NULL,
+                        rawText TEXT NOT NULL,
+                        parsedAmount REAL,
+                        parsedMerchant TEXT,
+                        linkedExpenseId INTEGER,
+                        decision TEXT NOT NULL,
+                        decisionReason TEXT NOT NULL,
+                        assetId TEXT,
+                        sourceKind TEXT NOT NULL DEFAULT 'AUTO_SCREENSHOT'
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO screenshot_evidence_new (
+                        id,
+                        mediaStoreId,
+                        contentUri,
+                        capturedAt,
+                        observedAt,
+                        rawText,
+                        parsedAmount,
+                        parsedMerchant,
+                        linkedExpenseId,
+                        decision,
+                        decisionReason,
+                        assetId,
+                        sourceKind
+                    )
+                    SELECT
+                        id,
+                        mediaStoreId,
+                        contentUri,
+                        capturedAt,
+                        observedAt,
+                        rawText,
+                        parsedAmount,
+                        parsedMerchant,
+                        linkedExpenseId,
+                        decision,
+                        decisionReason,
+                        NULL,
+                        'AUTO_SCREENSHOT'
+                    FROM screenshot_evidence
+                    """.trimIndent()
+                )
+                db.execSQL("DROP TABLE screenshot_evidence")
+                db.execSQL("ALTER TABLE screenshot_evidence_new RENAME TO screenshot_evidence")
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_screenshot_evidence_mediaStoreId " +
+                        "ON screenshot_evidence (mediaStoreId)"
+                )
+            }
+        }
+
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE evidence_assets_new (
+                        assetId TEXT NOT NULL PRIMARY KEY,
+                        sha256 TEXT,
+                        relativePath TEXT NOT NULL,
+                        mimeType TEXT NOT NULL,
+                        extension TEXT NOT NULL,
+                        byteSize INTEGER NOT NULL,
+                        width INTEGER NOT NULL,
+                        height INTEGER NOT NULL,
+                        source TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        statusReason TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO evidence_assets_new (
+                        assetId, sha256, relativePath, mimeType, extension, byteSize,
+                        width, height, source, status, statusReason, createdAt, updatedAt
+                    )
+                    SELECT
+                        assetId, sha256, relativePath, mimeType, extension, byteSize,
+                        width, height, source, status, statusReason, createdAt, updatedAt
+                    FROM evidence_assets
+                    """.trimIndent()
+                )
+                db.execSQL("DROP TABLE evidence_assets")
+                db.execSQL("ALTER TABLE evidence_assets_new RENAME TO evidence_assets")
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_evidence_assets_sha256 " +
+                        "ON evidence_assets (sha256)"
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE screenshot_evidence_new (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        mediaStoreId INTEGER,
+                        contentUri TEXT NOT NULL,
+                        capturedAt INTEGER NOT NULL,
+                        observedAt INTEGER NOT NULL,
+                        rawText TEXT NOT NULL,
+                        parsedAmount REAL,
+                        parsedMerchant TEXT,
+                        linkedExpenseId INTEGER,
+                        decision TEXT NOT NULL,
+                        decisionReason TEXT NOT NULL,
+                        assetId TEXT,
+                        sourceKind TEXT NOT NULL DEFAULT 'AUTO_SCREENSHOT'
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO screenshot_evidence_new (
+                        id, mediaStoreId, contentUri, capturedAt, observedAt, rawText,
+                        parsedAmount, parsedMerchant, linkedExpenseId, decision, decisionReason,
+                        assetId, sourceKind
+                    )
+                    SELECT
+                        id, mediaStoreId, contentUri, capturedAt, observedAt, rawText,
+                        parsedAmount, parsedMerchant, linkedExpenseId, decision, decisionReason,
+                        assetId, sourceKind
+                    FROM screenshot_evidence
+                    """.trimIndent()
+                )
+                db.execSQL("DROP TABLE screenshot_evidence")
+                db.execSQL("ALTER TABLE screenshot_evidence_new RENAME TO screenshot_evidence")
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_screenshot_evidence_mediaStoreId " +
+                        "ON screenshot_evidence (mediaStoreId)"
+                )
+            }
+        }
+
+        val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE screenshot_evidence ADD COLUMN analysisSummary TEXT NOT NULL DEFAULT ''"
+                )
+            }
+        }
+
+        val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "UPDATE expenses SET l2Category = 'AI' " +
+                        "WHERE l1Category = 'MEMBERSHIP' AND l2Category = 'AI 工具会员'"
+                )
+                db.execSQL(
+                    "UPDATE subscription_plans SET l2Category = 'AI' " +
+                        "WHERE l1Category = 'MEMBERSHIP' AND l2Category = 'AI 工具会员'"
+                )
+                db.execSQL(
+                    "UPDATE managed_categories SET name = 'AI' " +
+                        "WHERE l1Category = 'MEMBERSHIP' AND name = 'AI 工具会员'"
+                )
+            }
+        }
+
+        val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE expenses ADD COLUMN userRemark TEXT")
+            }
+        }
+
+        val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_expenses_timestamp_id` " +
+                        "ON `expenses` (`timestamp`, `id`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_expenses_source_timestamp_id` " +
+                        "ON `expenses` (`source`, `timestamp`, `id`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_expenses_l1Category_timestamp_id` " +
+                        "ON `expenses` (`l1Category`, `timestamp`, `id`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS " +
+                        "`index_expenses_eventType_includedInSpending_timestamp_id` " +
+                        "ON `expenses` (`eventType`, `includedInSpending`, `timestamp`, `id`)"
+                )
+            }
+        }
+
+        val MIGRATION_19_20 = object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `capture_review_cases` (
+                        `taskKey` TEXT NOT NULL,
+                        `sourceKind` TEXT NOT NULL,
+                        `sourceEvidenceId` INTEGER NOT NULL,
+                        `state` TEXT NOT NULL,
+                        `reasonCode` TEXT NOT NULL,
+                        `reasonMessage` TEXT NOT NULL,
+                        `draftJson` TEXT NOT NULL,
+                        `issuesJson` TEXT NOT NULL,
+                        `linkedExpenseId` INTEGER,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`taskKey`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_capture_review_cases_sourceKind_sourceEvidenceId` " +
+                        "ON `capture_review_cases` (`sourceKind`, `sourceEvidenceId`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_capture_review_cases_state_createdAt` " +
+                        "ON `capture_review_cases` (`state`, `createdAt`)"
+                )
+            }
+        }
+
+        val MIGRATION_20_21 = object : Migration(20, 21) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE expenses ADD COLUMN cnyRate REAL")
+                db.execSQL("ALTER TABLE expenses ADD COLUMN rateReferenceEpochDay INTEGER")
+                db.execSQL("ALTER TABLE expenses ADD COLUMN rateSource TEXT")
+                db.execSQL(
+                    "ALTER TABLE expenses ADD COLUMN rateStatus TEXT NOT NULL DEFAULT 'PENDING'"
+                )
+                db.execSQL(
+                    "UPDATE expenses SET cnyRate = 1.0, " +
+                        "rateReferenceEpochDay = CAST(strftime('%s', datetime(timestamp / 1000, " +
+                        "'unixepoch', 'localtime', 'start of day')) / 86400 AS INTEGER), " +
+                        "rateSource = 'CNY_SELF', rateStatus = 'RESOLVED' " +
+                        "WHERE currencyCode = 'CNY'"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS daily_exchange_rates (
+                        currencyCode TEXT NOT NULL,
+                        requestedEpochDay INTEGER NOT NULL,
+                        referenceEpochDay INTEGER,
+                        rateToCny REAL,
+                        source TEXT,
+                        fetchedAt INTEGER NOT NULL,
+                        status TEXT NOT NULL,
+                        lastError TEXT NOT NULL,
+                        PRIMARY KEY(currencyCode, requestedEpochDay)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATIONS: Array<Migration> = arrayOf(
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+            MIGRATION_6_7,
+            MIGRATION_7_8,
+            MIGRATION_8_9,
+            MIGRATION_9_10,
+            MIGRATION_10_11,
+            MIGRATION_11_12,
+            MIGRATION_12_13,
+            MIGRATION_13_14,
+            MIGRATION_14_15,
+            MIGRATION_15_16,
+            MIGRATION_16_17,
+            MIGRATION_17_18,
+            MIGRATION_18_19,
+            MIGRATION_19_20,
+            MIGRATION_20_21
+        )
+    }
+}

@@ -1,0 +1,153 @@
+package com.nanzhufeng.expensecapture.architecture
+
+import java.io.File
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ScreenshotBackgroundLifecycleContractTest {
+    private val sourceRoot = File("src/main/java/com/nanzhufeng/expensecapture")
+
+    @Test
+    fun `media store changes wake screenshot capture without opening the app`() {
+        val scheduler = sourceRoot.resolve(
+            "data/screenshot/ScreenshotCaptureTriggerScheduler.kt"
+        ).readText()
+        val job = sourceRoot.resolve(
+            "data/screenshot/ScreenshotCaptureJobService.kt"
+        ).readText()
+
+        assertTrue(scheduler.contains("JobInfo.TriggerContentUri"))
+        assertTrue(scheduler.contains("MediaStore.Images.Media.EXTERNAL_CONTENT_URI"))
+        assertTrue(scheduler.contains("MediaStore.VOLUME_EXTERNAL_PRIMARY"))
+        assertTrue(scheduler.contains("mediaStoreTriggerUris"))
+        assertTrue(scheduler.contains("contentTriggerSpecMatches"))
+        assertTrue(scheduler.contains("contentJobIds.forEach(scheduler::cancel)"))
+        val manager = sourceRoot.resolve(
+            "data/screenshot/ScreenshotAutoCaptureManager.kt"
+        ).readText()
+        assertTrue(manager.contains("MediaStore.Images.Media.IS_PENDING"))
+        assertTrue(manager.contains("awaitPublishedCandidate"))
+        assertTrue(manager.contains("ScreenshotMediaReadinessPolicy.isReady"))
+        assertTrue(job.contains("rearmBeforeProcessing"))
+        assertTrue(job.contains("handleSystemMediaSignal"))
+    }
+
+    @Test
+    fun `persisted health job rearms lost content listeners and catches up from watermark`() {
+        val scheduler = sourceRoot.resolve(
+            "data/screenshot/ScreenshotCaptureTriggerScheduler.kt"
+        ).readText()
+        val health = sourceRoot.resolve(
+            "data/screenshot/ScreenshotCaptureHealthJobService.kt"
+        ).readText()
+
+        assertTrue(scheduler.contains("setPersisted(true)"))
+        assertTrue(scheduler.contains("setPeriodic(HEALTH_CHECK_INTERVAL_MS)"))
+        assertTrue(health.contains("ScreenshotCaptureTriggerScheduler.ensureScheduled"))
+        assertTrue(health.contains("screenshotAutoCaptureManager.reconcileNow"))
+    }
+
+    @Test
+    fun `boot and package replacement restore primary listener and fallback jobs`() {
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        val receiver = sourceRoot.resolve(
+            "data/screenshot/ScreenshotCaptureRecoveryReceiver.kt"
+        ).readText()
+
+        assertTrue(manifest.contains("android.permission.RECEIVE_BOOT_COMPLETED"))
+        assertTrue(manifest.contains("ScreenshotCaptureRecoveryReceiver"))
+        assertTrue(manifest.contains("android.intent.action.BOOT_COMPLETED"))
+        assertTrue(manifest.contains("android.intent.action.USER_UNLOCKED"))
+        assertTrue(manifest.contains("android.intent.action.MY_PACKAGE_REPLACED"))
+        assertFalse(manifest.contains("com.nanzhufeng.expensecapture.action.RECONCILE_SCREENSHOT_CAPTURE"))
+        assertFalse(receiver.contains("ACTION_RECONCILE_SCREENSHOT_CAPTURE"))
+        assertTrue(receiver.contains("ScreenshotCaptureTriggerScheduler.reconcileDesiredState"))
+        assertTrue(receiver.contains("ScreenshotCaptureForegroundService.startIfEnabled"))
+    }
+
+    @Test
+    fun `special use foreground listener is primary and data sync service never returns`() {
+        val application = sourceRoot.resolve("ExpenseCaptureApplication.kt").readText()
+        val activity = sourceRoot.resolve("MainActivity.kt").readText()
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        val service = sourceRoot.resolve(
+            "data/screenshot/ScreenshotCaptureForegroundService.kt"
+        ).readText()
+
+        assertTrue(application.contains("ScreenshotCaptureForegroundService.startIfEnabled"))
+        assertTrue(activity.contains("ScreenshotCaptureForegroundService.startIfEnabled"))
+        assertTrue(manifest.contains("ScreenshotCaptureForegroundService"))
+        assertTrue(manifest.contains("android:foregroundServiceType=\"specialUse\""))
+        assertTrue(manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE"))
+        assertTrue(service.contains("START_STICKY"))
+        assertTrue(service.contains("startObserving"))
+        assertTrue(service.contains("ScreenshotCaptureTriggerScheduler.ensureScheduled"))
+        assertFalse(manifest.contains("android:foregroundServiceType=\"dataSync\""))
+        assertFalse(sourceRoot.resolve("data/screenshot/ScreenshotAutoCaptureService.kt").exists())
+    }
+
+    @Test
+    fun `every system wake path heals the primary listener without activity`() {
+        val job = sourceRoot.resolve(
+            "data/screenshot/ScreenshotCaptureJobService.kt"
+        ).readText()
+        val health = sourceRoot.resolve(
+            "data/screenshot/ScreenshotCaptureHealthJobService.kt"
+        ).readText()
+
+        assertTrue(job.contains("ScreenshotCaptureForegroundService.startIfEnabled(this)"))
+        assertTrue(job.contains("handleSystemMediaSignal"))
+        assertTrue(health.contains("ScreenshotCaptureForegroundService.startIfEnabled(this)"))
+        assertTrue(health.contains("screenshotAutoCaptureManager.reconcileNow"))
+    }
+
+    @Test
+    fun `ColorOS cold start prerequisite is explicit and never hidden behind image permission`() {
+        val support = sourceRoot.resolve(
+            "data/screenshot/ScreenshotBackgroundStartupSupport.kt"
+        ).readText()
+        val settings = sourceRoot.resolve("ui/settings/SettingsScreen.kt").readText()
+        val activity = sourceRoot.resolve("MainActivity.kt").readText()
+
+        assertTrue(support.contains("否则进程被回收后，截图会等到打开 App 才处理"))
+        assertTrue(support.contains("按钮会优先打开自启动页"))
+        assertTrue(support.contains("进入“耗电管理”允许后台运行"))
+        assertTrue(settings.contains("backgroundStartupGuidance.required"))
+        assertTrue(settings.contains("onOpenScreenshotBackgroundSettings"))
+        assertTrue(activity.contains("ScreenshotBackgroundStartupSupport.openSystemSettings"))
+    }
+
+    @Test
+    fun `release device QA simulates process death without debug identity or hard stop`() {
+        val projectRules = File("../AGENTS.md").readText()
+
+        assertTrue(projectRules.contains("cmd activity stop-app com.nanzhufeng.expensecapture"))
+        assertFalse(projectRules.contains("`am kill com.nanzhufeng.expensecapture`"))
+        assertTrue(projectRules.contains("正式 Release"))
+        assertFalse(projectRules.contains("run-as com.nanzhufeng.expensecapture kill -9 <pid>"))
+        assertTrue(projectRules.contains("严禁用 `am force-stop`"))
+        assertTrue(projectRules.contains("stopped=false"))
+    }
+
+    @Test
+    fun `background prompt survives notification permission race`() {
+        val presenter = sourceRoot.resolve(
+            "ui/capture/review/CaptureReviewPromptPresenter.kt"
+        ).readText()
+
+        assertTrue(presenter.contains("catch (_: SecurityException)"))
+    }
+
+    @Test
+    fun `android ten never calls android eleven storage API without version guard`() {
+        val activity = sourceRoot.resolve("MainActivity.kt").readText()
+        val manager = sourceRoot.resolve(
+            "data/screenshot/ScreenshotAutoCaptureManager.kt"
+        ).readText()
+
+        assertTrue(activity.contains("hasAllFilesAccess()"))
+        assertTrue(manager.contains("hasAllFilesAccess()"))
+        assertTrue(manager.contains("Build.VERSION.SDK_INT >= Build.VERSION_CODES.R"))
+    }
+}
