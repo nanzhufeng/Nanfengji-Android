@@ -4,7 +4,6 @@ import android.content.Context
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
-import android.view.HapticFeedbackConstants
 import android.view.Gravity
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -103,10 +102,12 @@ import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.Region
 import com.nanzhufeng.expensecapture.domain.model.SourceType
 import com.nanzhufeng.expensecapture.ui.common.SuishoujiColors
+import com.nanzhufeng.expensecapture.ui.common.AppHapticEvent
 import com.nanzhufeng.expensecapture.ui.common.accessibleContentColor
 import com.nanzhufeng.expensecapture.ui.common.AppDatePickerHost
 import com.nanzhufeng.expensecapture.ui.common.appDatePickerColors
 import com.nanzhufeng.expensecapture.ui.common.rememberAppDatePickerState
+import com.nanzhufeng.expensecapture.ui.common.rememberAppHapticFeedback
 import com.nanzhufeng.expensecapture.ui.common.showAppDatePicker
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 import com.nanzhufeng.expensecapture.ui.common.NativeFormTextField
@@ -141,6 +142,7 @@ fun ExpenseEditScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppSkinTokens.current
+    val haptics = rememberAppHapticFeedback()
     val draftKey = draft.expenseId ?: -1L
     var amountText by rememberSaveable(draftKey) { mutableStateOf(ExpenseAmountInputPolicy.format(draft.amount)) }
     var merchant by rememberSaveable(draftKey) { mutableStateOf(draft.merchant) }
@@ -204,7 +206,6 @@ fun ExpenseEditScreen(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .background(colors.entryBackground)
     ) {
         val fieldColumnCount = editFieldColumnCountFor(maxWidth)
         val readingMaxWidth = readingMaxWidthFor(maxWidth)
@@ -258,6 +259,7 @@ fun ExpenseEditScreen(
                     EntryTypeTabs(
                 selected = entryType,
                 onSelect = {
+                    if (entryType != it) haptics.perform(AppHapticEvent.SELECTION)
                     entryType = it
                     if (it == EditEntryType.INCOME) {
                         category = L1Category.FOOD
@@ -319,6 +321,7 @@ fun ExpenseEditScreen(
                         .ifBlank { effectiveL2 }
                         .ifBlank { entryType.defaultMerchant }
                     val saveTimestamp = LedgerEditDateTime.parseEditedOrOriginal(selectedDate, draft.timestamp)
+                    haptics.perform(AppHapticEvent.CONFIRM)
                     onSave(
                         draft.copy(
                             amount = amount,
@@ -449,10 +452,12 @@ fun ExpenseEditScreen(
                         group = incomeGroup,
                         selectedL2 = effectiveL2,
                         onGroup = {
+                            if (incomeGroup != it) haptics.perform(AppHapticEvent.SELECTION)
                             incomeGroup = it
                             l2Category = CategoryCatalog.incomeGroups[it]?.firstOrNull().orEmpty()
                         },
                         onL2 = {
+                            haptics.perform(AppHapticEvent.CONFIRM)
                             l2Category = it
                             closeSheet()
                         }
@@ -463,6 +468,7 @@ fun ExpenseEditScreen(
                         selectedL2 = effectiveL2,
                         categoryGroups = managedGroups,
                         onCategory = {
+                            if (category != it) haptics.perform(AppHapticEvent.SELECTION)
                             category = it
                             val availableOptions = managedGroups
                                 .firstOrNull { group -> group.l1 == it }
@@ -478,6 +484,7 @@ fun ExpenseEditScreen(
                             )
                         },
                         onL2 = {
+                            haptics.perform(AppHapticEvent.CONFIRM)
                             l2Category = it
                             closeSheet()
                         },
@@ -487,6 +494,7 @@ fun ExpenseEditScreen(
                 EditSheet.SOURCE -> SourcePicker(
                     source = source,
                     onSource = {
+                        haptics.perform(AppHapticEvent.CONFIRM)
                         source = it
                         closeSheet()
                     }
@@ -494,6 +502,7 @@ fun ExpenseEditScreen(
                 EditSheet.REGION -> RegionPicker(
                     region = region,
                     onRegion = {
+                        haptics.perform(AppHapticEvent.CONFIRM)
                         region = it
                         closeSheet()
                     }
@@ -502,6 +511,7 @@ fun ExpenseEditScreen(
                     value = selectedDate,
                     accent = SuishoujiColors.MistBlue,
                     onValueChange = {
+                        haptics.perform(AppHapticEvent.CONFIRM)
                         selectedDate = it
                         closeSheet()
                     },
@@ -568,6 +578,7 @@ private fun AmountNumberPad(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppSkinTokens.current
+    val haptics = rememberAppHapticFeedback()
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(22.dp))
@@ -589,11 +600,19 @@ private fun AmountNumberPad(
                         accent = accent,
                         modifier = Modifier.weight(1f),
                         onClick = {
-                            when (key) {
-                                "⌫" -> onValueChange(value.dropLast(1))
-                                "清空" -> onValueChange("")
-                                "完成" -> onDone()
-                                else -> onValueChange(ExpenseAmountInputPolicy.append(value, key))
+                            if (key == "完成") {
+                                haptics.perform(AppHapticEvent.CONFIRM)
+                                onDone()
+                            } else {
+                                val nextValue = when (key) {
+                                    "⌫" -> value.dropLast(1)
+                                    "清空" -> ""
+                                    else -> ExpenseAmountInputPolicy.append(value, key)
+                                }
+                                if (nextValue != value) {
+                                    haptics.perform(AppHapticEvent.KEY_PRESS)
+                                    onValueChange(nextValue)
+                                }
                             }
                         }
                     )
@@ -1534,7 +1553,7 @@ private fun TimeWheelColumn(
     val flingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
     val currentValue by rememberUpdatedState(value)
     val currentOnValueChange by rememberUpdatedState(onValueChange)
-    val view = LocalView.current
+    val haptics = rememberAppHapticFeedback()
     var lastCenteredIndex by remember { mutableStateOf(initialIndex) }
 
     LaunchedEffect(listState, range.first, range.last) {
@@ -1550,7 +1569,7 @@ private fun TimeWheelColumn(
                     lastCenteredIndex = centeredIndex
                     val nextValue = range.first + centeredIndex % itemCount
                     if (nextValue != currentValue) {
-                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        haptics.perform(AppHapticEvent.SNAP)
                         currentOnValueChange(nextValue)
                     }
                 }

@@ -53,7 +53,6 @@ fun CaptureReviewScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.background)
             .statusBarsPadding()
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)

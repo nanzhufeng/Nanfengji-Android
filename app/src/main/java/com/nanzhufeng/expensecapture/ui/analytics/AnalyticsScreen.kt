@@ -63,6 +63,7 @@ import com.nanzhufeng.expensecapture.ui.common.rememberAppDatePickerState
 import com.nanzhufeng.expensecapture.ui.common.showAppDatePicker
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 import com.nanzhufeng.expensecapture.ui.presentation.MoneyText
+import com.nanzhufeng.expensecapture.ui.navigation.MainBottomNavigationContentInset
 import com.nanzhufeng.expensecapture.viewmodel.AnalyticsUiState
 import com.nanzhufeng.expensecapture.viewmodel.AnalyticsReadStatus
 import com.nanzhufeng.expensecapture.viewmodel.BarMode
@@ -124,7 +125,6 @@ fun AnalyticsScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.background)
     ) {
         Column(
             modifier = Modifier
@@ -135,7 +135,7 @@ fun AnalyticsScreen(
                 )
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
-                .padding(top = 40.dp, bottom = 58.dp),
+                .padding(top = 40.dp, bottom = MainBottomNavigationContentInset + 58.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text("图表", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
@@ -205,7 +205,7 @@ fun AnalyticsScreen(
                     edgeTreatment = BlurredEdgeTreatment.Unbounded
                 )
                 .padding(horizontal = 16.dp)
-                .padding(top = 7.dp, bottom = 15.dp),
+                .padding(top = 7.dp, bottom = MainBottomNavigationContentInset + 11.dp),
             onOpen = {
                 activeSheet = it
                 sheetBackdropVisible = true
@@ -494,7 +494,6 @@ fun ReportDetailScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.background)
             .statusBarsPadding()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)

@@ -2,6 +2,8 @@ package com.nanzhufeng.expensecapture.ui.theme
 
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import com.nanzhufeng.expensecapture.R
@@ -18,6 +20,9 @@ enum class HeaderMaterial {
 @Immutable
 data class AppSkinTokens(
     val background: Color,
+    val backgroundTop: Color,
+    val backgroundWatermark: Color,
+    val backgroundWatermarkAlpha: Float,
     val entryBackground: Color,
     val entrySurface: Color,
     val surface: Color,
@@ -52,7 +57,8 @@ data class AppSkinVisualRecipe(
     val headerContentColor: Color,
     val headerChromeColor: Color,
     val headerTextScrimColor: Color,
-    val headerTextScrimAlpha: Float
+    val headerTextScrimAlpha: Float,
+    val stripPreviewAlignment: Alignment = Alignment.Center
 )
 
 enum class AppSkin(
@@ -199,7 +205,11 @@ enum class AppSkin(
             headerContentColor = Color(0xFF203330),
             headerChromeColor = Color(0xFF018B8D),
             headerTextScrimColor = Color(0xFFFAFBF7),
-            headerTextScrimAlpha = 0.48f
+            headerTextScrimAlpha = 0.48f,
+            stripPreviewAlignment = BiasAlignment(
+                horizontalBias = 0f,
+                verticalBias = -0.22f
+            )
         ),
         tokens = skinTokens(
             background = Color(0xFFEAF3F0),
@@ -240,6 +250,9 @@ private fun skinTokens(
     backgroundDecorationAlpha: Float
 ): AppSkinTokens = AppSkinTokens(
     background = background,
+    backgroundTop = lerp(background, heavySurface, 0.24f),
+    backgroundWatermark = lerp(lerp(background, heavySurface, 0.24f), Color.White, 0.55f),
+    backgroundWatermarkAlpha = 0.34f,
     entryBackground = entryBackground,
     entrySurface = Color.White,
     surface = surface,

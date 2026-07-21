@@ -87,6 +87,7 @@ fun FileOperationDialog(
     onDismiss: () -> Unit
 ) {
     val colors = LocalAppSkinTokens.current
+    val haptics = rememberAppHapticFeedback()
     val motion = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val close: () -> Unit = remember(state.dismissible, onDismiss) {
@@ -107,6 +108,14 @@ fun FileOperationDialog(
             targetValue = 1f,
             animationSpec = tween(durationMillis = 240, easing = MODAL_EASING)
         )
+    }
+    androidx.compose.runtime.LaunchedEffect(state.status) {
+        when (state.status) {
+            FileOperationStatus.SUCCESS -> haptics.perform(AppHapticEvent.SUCCESS)
+            FileOperationStatus.FAILURE -> haptics.perform(AppHapticEvent.REJECT)
+            FileOperationStatus.RUNNING,
+            FileOperationStatus.CANCELLED -> Unit
+        }
     }
     Dialog(
         onDismissRequest = close,
@@ -235,22 +244,25 @@ private fun OperationStatusMark(status: FileOperationStatus) {
     }
 }
 
-/** Android 12+ 使用系统背景模糊；压暗始终是中性灰黑，不跟随皮肤色相。 */
+/** Android 12+ 可使用系统背景模糊；压暗始终是中性灰黑，不跟随皮肤色相。 */
 @Composable
-fun ModalWindowBlurBehindEffect(progress: Float = 1f) {
+fun ModalWindowBlurBehindEffect(
+    progress: Float = 1f,
+    usePlatformWindowBlur: Boolean = true
+) {
     val view = LocalView.current
     val maxBlurRadiusPx = with(LocalDensity.current) { 2.dp.roundToPx() }
     val window = (view.parent as? DialogWindowProvider)?.window
     val sameWindowProgress = LocalModalBackdropProgressSink.current
     DisposableEffect(view, window) {
         window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (usePlatformWindowBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             window?.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
         }
         onDispose {
             sameWindowProgress(0f)
             window?.setDimAmount(0f)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (usePlatformWindowBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 window?.setBackgroundBlurRadius(0)
             }
         }
@@ -258,7 +270,7 @@ fun ModalWindowBlurBehindEffect(progress: Float = 1f) {
     SideEffect {
         sameWindowProgress(progress.coerceIn(0f, 1f))
         window?.setDimAmount(0.38f * progress.coerceIn(0f, 1f))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (usePlatformWindowBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             window?.setBackgroundBlurRadius((maxBlurRadiusPx * progress.coerceIn(0f, 1f)).toInt())
         }
     }

@@ -48,7 +48,9 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nanzhufeng.expensecapture.ui.common.FluidSpring
+import com.nanzhufeng.expensecapture.ui.common.AppHapticEvent
 import com.nanzhufeng.expensecapture.ui.common.accessibleContentColor
+import com.nanzhufeng.expensecapture.ui.common.rememberAppHapticFeedback
 import com.nanzhufeng.expensecapture.ui.common.softLayerShadow
 import com.nanzhufeng.expensecapture.ui.presentation.MoneyText
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
@@ -68,6 +70,7 @@ fun DonutChart(
 ) {
     val colors = LocalAppSkinTokens.current
     val chartPalette = colors.chartPalette
+    val haptics = rememberAppHapticFeedback()
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -112,7 +115,11 @@ fun DonutChart(
             // 不使用 Canvas rotate；只改变扇形角度，避开当前模拟器 qemu 崩溃路径。
             val nextRotation = (liveRotation ?: rotation.value) - delta * 0.34f
             liveRotation = nextRotation
-            selectedIndex = nearestSegmentIndex(segments, nextRotation)
+            val nextIndex = nearestSegmentIndex(segments, nextRotation)
+            if (nextIndex != selectedIndex) {
+                selectedIndex = nextIndex
+                haptics.perform(AppHapticEvent.SNAP)
+            }
         }
         val selectedColor = chartPalette[selectedIndex % chartPalette.size]
         val selectedRow = rows[selectedIndex]
@@ -289,51 +296,33 @@ fun DonutChart(
                     )
                 }
 
-                // 中心球体保持纯中性灰白；类别交互只发生在对应彩色圆环本身。
-                val neutralSphereLight = lerp(colors.surfaceRaised, Color.White, 0.88f)
-                val neutralSphereMid = lerp(colors.surfaceRaised, Color.White, 0.54f)
-                val neutralSphereShade = lerp(colors.surfaceRaised, Color.Black, 0.105f)
+                // 中心球继承当前皮肤白卡的轻微色相，不跟随选中分类变色。
+                // 明度从亮心到暗边连续、单调地铺满整个半径，增强球体感并避免灰色硬圈。
+                val centerDiskBase = lerp(colors.surface, colors.surfaceRaised, 0.38f)
+                val centerDiskCore = lerp(centerDiskBase, Color.White, 0.34f)
+                val centerDiskGlow = lerp(centerDiskCore, centerDiskBase, 0.28f)
+                val centerDiskTransition = lerp(centerDiskCore, centerDiskBase, 0.62f)
+                val centerDiskEdgeSoft = lerp(centerDiskBase, colors.textPrimary, 0.028f)
+                val centerDiskEdgeMid = lerp(centerDiskBase, colors.textPrimary, 0.064f)
+                val centerDiskEdgeDeep = lerp(centerDiskBase, colors.textPrimary, 0.118f)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colorStops = arrayOf(
-                            0.00f to Color.White,
-                            0.20f to neutralSphereLight,
-                            0.42f to lerp(neutralSphereLight, neutralSphereMid, 0.34f),
-                            0.64f to neutralSphereMid,
-                            0.82f to lerp(neutralSphereMid, neutralSphereShade, 0.40f),
-                            1.00f to neutralSphereShade
+                            0.00f to centerDiskCore,
+                            0.18f to lerp(centerDiskCore, centerDiskGlow, 0.44f),
+                            0.36f to centerDiskGlow,
+                            0.54f to centerDiskTransition,
+                            0.68f to centerDiskBase,
+                            0.79f to lerp(centerDiskBase, centerDiskEdgeSoft, 0.58f),
+                            0.87f to centerDiskEdgeSoft,
+                            0.94f to centerDiskEdgeMid,
+                            1.00f to centerDiskEdgeDeep
                         ),
-                        center = Offset(center.x - diskRadius * 0.34f, center.y - diskRadius * 0.38f),
-                        radius = diskRadius * 1.58f
+                        center = center,
+                        radius = diskRadius
                     ),
                     radius = diskRadius,
                     center = center
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0.00f to Color.Black.copy(alpha = 0.052f),
-                            0.46f to Color.Black.copy(alpha = 0.020f),
-                            1.00f to Color.Transparent
-                        ),
-                        center = Offset(center.x + diskRadius * 0.38f, center.y + diskRadius * 0.42f),
-                        radius = diskRadius * 0.94f
-                    ),
-                    radius = diskRadius,
-                    center = center
-                )
-                drawOval(
-                    brush = Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0.00f to Color.White.copy(alpha = 0.44f),
-                            0.42f to Color.White.copy(alpha = 0.14f),
-                            1.00f to Color.Transparent
-                        ),
-                        center = Offset(center.x - diskRadius * 0.30f, center.y - diskRadius * 0.39f),
-                        radius = diskRadius * 0.72f
-                    ),
-                    topLeft = Offset(center.x - diskRadius * 0.64f, center.y - diskRadius * 0.63f),
-                    size = Size(diskRadius * 1.04f, diskRadius * 0.56f)
                 )
             }
             Box(
@@ -378,7 +367,12 @@ fun DonutChart(
             rows = rows.take(9),
             total = total,
             selectedIndex = selectedIndex,
-            onSelect = { selectedIndex = it },
+            onSelect = {
+                if (it != selectedIndex) {
+                    selectedIndex = it
+                    haptics.perform(AppHapticEvent.SNAP)
+                }
+            },
             onOpen = onRowClick
         )
     }

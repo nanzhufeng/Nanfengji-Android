@@ -18,7 +18,8 @@ class HomeSkinLayoutContractTest {
         val artwork = artworkFile.readText()
         assertTrue(artwork.contains("fun AppSkinHeaderArtwork("))
         assertTrue(artwork.contains("painterResource(recipe.headerArtworkRes)"))
-        assertTrue("正式头图必须完整铺满固定槽位", artwork.contains("ContentScale.FillBounds"))
+        assertTrue("正式头图必须保持原始宽高比", artwork.contains("ContentScale.Crop"))
+        assertFalse("禁止在折叠屏展开态强制拉伸头图", artwork.contains("ContentScale.FillBounds"))
         assertTrue(artwork.contains("clearAndSetSemantics"))
         assertFalse(artwork.contains("Canvas("))
         assertFalse(artwork.contains("Path("))
@@ -42,11 +43,21 @@ class HomeSkinLayoutContractTest {
         assertTrue(homeSource.contains("internal val HeroCardHeight = 148.dp"))
         assertTrue(homeSource.contains("internal val HeroCardShape = RoundedCornerShape(24.dp)"))
         assertTrue(homeSource.contains("internal val HeroContentPadding = 17.dp"))
-        assertTrue(homeSource.contains(".height(HeroCardHeight)"))
+        assertTrue(homeSource.contains("heroCardWidthFor(screenWidth, maxWidth)"))
+        assertTrue(homeSource.contains("heroCardHeightFor(screenWidth, cardWidth)"))
         assertTrue(homeSource.contains("shape = HeroCardShape"))
         assertTrue(homeSource.contains(".padding(HeroContentPadding)"))
         assertFalse(homeSource.contains("AppSkin."))
         assertFalse(homeSource.contains("when (skin)"))
+    }
+
+    @Test
+    fun homeTopLevelCardsShareOneWidthTrackWithoutPrivateHorizontalInsets() {
+        assertTrue(homeSource.contains("val contentWidth = homeContentWidthFor(screenWidth)"))
+        assertTrue(homeSource.contains(".width(contentWidth)"))
+        assertTrue(homeSource.contains("horizontalOuterPadding = 0.dp"))
+        assertFalse(homeSource.contains(".padding(horizontal = 2.dp, vertical = 8.dp)"))
+        assertFalse(homeSource.contains(".padding(horizontal = 2.dp, vertical = 5.dp)"))
     }
 
     @Test

@@ -11,6 +11,7 @@ import org.junit.Test
 class AppSkinVisualRecipeContractTest {
     private val themeSource = source("ui/theme/Theme.kt")
     private val skinSource = source("ui/theme/AppSkin.kt")
+    private val homeSource = source("ui/home/HomeScreen.kt")
     private val assets = listOf(
         "skin_header_charcoal_relief.png",
         "skin_header_forest_maple.png",
@@ -24,6 +25,8 @@ class AppSkinVisualRecipeContractTest {
     fun everySkinOwnsOneFormalRasterRecipeAndThemeProvidesIt() {
         assertTrue(skinSource.contains("data class AppSkinVisualRecipe("))
         assertTrue(skinSource.contains("val visualRecipe: AppSkinVisualRecipe"))
+        assertTrue(skinSource.contains("val stripPreviewAlignment: Alignment = Alignment.Center"))
+        assertTrue(skinSource.contains("stripPreviewAlignment = BiasAlignment("))
         assets.forEach { asset ->
             val resourceName = asset.removeSuffix(".png")
             assertTrue(
@@ -45,6 +48,13 @@ class AppSkinVisualRecipeContractTest {
         assertEquals("六套顶部资源必须具有完全相同的像素尺寸", 1, dimensions.toSet().size)
         val (width, height) = dimensions.first()
         assertTrue("顶部资源必须接近统一 2.5:1 槽位", width.toDouble() / height in 2.49..2.51)
+    }
+
+    @Test
+    fun heroTypographyStaysSharpWithoutBlurredTextShadows() {
+        assertFalse("顶部标题不得使用文字阴影", homeSource.contains("heroShadow"))
+        assertFalse("顶部状态胶囊不得使用文字阴影", homeSource.contains("pillShadow"))
+        assertFalse("顶部文字样式不得重新注入阴影", homeSource.contains("copy(shadow ="))
     }
 
     private fun source(relativePath: String): String = File(

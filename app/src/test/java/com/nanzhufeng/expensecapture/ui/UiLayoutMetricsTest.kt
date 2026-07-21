@@ -15,11 +15,20 @@ import com.nanzhufeng.expensecapture.ui.common.isExpandedScreenWidth
 import com.nanzhufeng.expensecapture.ui.common.readingMaxWidthFor
 import com.nanzhufeng.expensecapture.ui.capture.EntryTypeTabsFontSize
 import com.nanzhufeng.expensecapture.ui.capture.EntryTypeTabsWidthFraction
+import com.nanzhufeng.expensecapture.ui.home.HeroArtworkAspectRatio
+import com.nanzhufeng.expensecapture.ui.home.HeroCardHeight
+import com.nanzhufeng.expensecapture.ui.home.HeroExpandedMaxWidth
+import com.nanzhufeng.expensecapture.ui.home.HomeHorizontalMargin
+import com.nanzhufeng.expensecapture.ui.home.heroCardHeightFor
+import com.nanzhufeng.expensecapture.ui.home.heroCardWidthFor
+import com.nanzhufeng.expensecapture.ui.home.homeContentWidthFor
 import com.nanzhufeng.expensecapture.ui.settings.recordEntryColumnsFor
 import com.nanzhufeng.expensecapture.ui.settings.RecordEntryCardMinHeight
 import com.nanzhufeng.expensecapture.ui.settings.recordMethodActionEnabled
-import com.nanzhufeng.expensecapture.ui.settings.DefaultSkinPickerColumnCount
-import com.nanzhufeng.expensecapture.ui.settings.SkinPickerSingleColumnMaxWidth
+import com.nanzhufeng.expensecapture.ui.settings.SkinPickerCardWidthFraction
+import com.nanzhufeng.expensecapture.ui.settings.SkinPickerMaxCardWidth
+import com.nanzhufeng.expensecapture.ui.settings.SkinPickerCardHeight
+import com.nanzhufeng.expensecapture.ui.settings.SkinPickerTrackHeight
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -28,9 +37,35 @@ import org.junit.Test
 
 class UiLayoutMetricsTest {
     @Test
-    fun skinPickerKeepsTwoColumnsWithTheApprovedNarrowFallback() {
-        assertEquals(2, DefaultSkinPickerColumnCount)
-        assertEquals(360.dp, SkinPickerSingleColumnMaxWidth)
+    fun homeHeroPreservesArtworkGeometryAcrossFoldedAndExpandedDisplays() {
+        assertEquals(1983f / 793f, HeroArtworkAspectRatio, 0.0001f)
+        assertEquals(720.dp, HeroExpandedMaxWidth)
+
+        assertEquals(381.dp, heroCardWidthFor(screenWidth = 413.dp, contentWidth = 381.dp))
+        assertEquals(HeroCardHeight, heroCardHeightFor(screenWidth = 413.dp, cardWidth = 381.dp))
+
+        assertEquals(608.dp, heroCardWidthFor(screenWidth = 640.dp, contentWidth = 608.dp))
+        assertEquals(608.dp / HeroArtworkAspectRatio, heroCardHeightFor(screenWidth = 640.dp, cardWidth = 608.dp))
+
+        assertEquals(720.dp, heroCardWidthFor(screenWidth = 814.dp, contentWidth = 782.dp))
+        assertEquals(720.dp / HeroArtworkAspectRatio, heroCardHeightFor(screenWidth = 814.dp, cardWidth = 720.dp))
+    }
+
+    @Test
+    fun homeUsesOneCenteredCardTrackAcrossOuterAndInnerDisplays() {
+        assertEquals(16.dp, HomeHorizontalMargin)
+        assertEquals(381.dp, homeContentWidthFor(413.dp))
+        assertEquals(352.dp, homeContentWidthFor(384.dp))
+        assertEquals(608.dp, homeContentWidthFor(640.dp))
+        assertEquals(720.dp, homeContentWidthFor(814.dp))
+    }
+
+    @Test
+    fun skinPickerKeepsAnExtraLongLowProfileStripWithNeighborPreview() {
+        assertEquals(0.985f, SkinPickerCardWidthFraction, 0f)
+        assertEquals(720.dp, SkinPickerMaxCardWidth)
+        assertEquals(84.dp, SkinPickerCardHeight)
+        assertEquals(252.dp, SkinPickerTrackHeight)
     }
 
     @Test

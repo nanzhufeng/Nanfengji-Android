@@ -9,6 +9,16 @@
 - ML Kit 中文与拉丁文字识别
 - Android 10+（minSdk 29），targetSdk 35
 
+## 项目文档
+
+- [当前交接与已验证事实](docs/CURRENT_HANDOFF.md)
+- [项目上下文](docs/context.md)
+- [架构治理与唯一所有者](docs/architecture-governance.md)
+- [关键决策日志](docs/decision-log.md)
+- [开发经验审计](docs/app-development-experience-audit.md)
+- [设计 QA](design-qa.md)
+- [验证证据的 GitHub 隐私边界](verification/README.md)
+
 ## 本地构建
 
 需要 Android Studio、JDK 17 与 Android SDK 35。

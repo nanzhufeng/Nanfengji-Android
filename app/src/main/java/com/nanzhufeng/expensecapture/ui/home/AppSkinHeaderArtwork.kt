@@ -17,7 +17,7 @@ fun AppSkinHeaderArtwork(
     Image(
         painter = painterResource(recipe.headerArtworkRes),
         contentDescription = null,
-        contentScale = ContentScale.FillBounds,
+        contentScale = ContentScale.Crop,
         modifier = modifier
             .fillMaxSize()
             .clearAndSetSemantics { }

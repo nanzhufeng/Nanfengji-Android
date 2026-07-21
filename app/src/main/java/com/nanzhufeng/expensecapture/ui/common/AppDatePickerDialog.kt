@@ -111,6 +111,7 @@ fun AppDatePickerHost(
 ) {
     if (!state.visible) return
 
+    val haptics = rememberAppHapticFeedback()
     var selectedDate by remember(state.requestId) { mutableStateOf(state.initialDate) }
     var visibleMonth by remember(state.requestId) { mutableStateOf(YearMonth.from(state.initialDate)) }
     val today = LocalDate.now()
@@ -158,6 +159,7 @@ fun AppDatePickerHost(
                         }
                         TextButton(
                             onClick = {
+                                if (selectedDate != today) haptics.perform(AppHapticEvent.SELECTION)
                                 selectedDate = today
                                 visibleMonth = YearMonth.from(today)
                             }
@@ -196,7 +198,10 @@ fun AppDatePickerHost(
                         selectedDate = selectedDate,
                         today = today,
                         colors = colors,
-                        onSelect = { selectedDate = it }
+                        onSelect = {
+                            if (selectedDate != it) haptics.perform(AppHapticEvent.SELECTION)
+                            selectedDate = it
+                        }
                     )
 
                     Spacer(modifier = Modifier.size(14.dp))
@@ -215,7 +220,10 @@ fun AppDatePickerHost(
                             Text("取消")
                         }
                         Button(
-                            onClick = { state.confirm(selectedDate) },
+                            onClick = {
+                                haptics.perform(AppHapticEvent.CONFIRM)
+                                state.confirm(selectedDate)
+                            },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(

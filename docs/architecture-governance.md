@@ -1,0 +1,87 @@
+# 南枫记架构宪章与规则所有权地图
+
+> 本文是长期稳定架构入口，记录“什么必须统一”和“当前由谁负责”。动态进度、验证结果和下一任务仍写入 `docs/CURRENT_HANDOFF.md`。
+
+## 产品不可变量
+
+- 完整、准确记录和查看支出是第一优先级；收入是次要能力。
+- 金额精度、用户备注、分类、订单身份和真实账本不得为了界面便利而改变语义。
+- 自动化结果必须可解释、可追溯、可人工修正；原始证据与用户展示字段分离。
+- 系统返回保留页面状态；底部导航是显式重置边界。
+- 已实现、定向测试、编译、模拟器、Find N5 真机验证必须分开陈述。
+
+## 唯一所有者原则
+
+一个业务概念只能有一个所有者和一个公开入口。输入适配器只贡献草稿或证据，协调器只编排，只读 Repository 只提供查询，变更服务持有普通写入规则，界面只展示；兼容路径不得覆盖或否决权威结果。
+
+## 当前规则所有权地图
+
+| 概念 | 唯一所有者 / 公开入口 | 消费者 | 禁止行为 | 状态 |
+|---|---|---|---|---|
+| 用户备注 | `ExpenseEntity.userRemark`、`LedgerRemarkPolicy.resolve/withUserRemark` | 列表、两个编辑入口、手工记录、导出、备份恢复 | 页面直接拼接 `merchant/rawText` 作为另一套备注；保存备注时改写原始证据 | 已统一 |
+| 分类目录、默认值和显示顺序 | `CategoryCatalog`、`CategoryRepository` | 记一笔、编辑、分类管理、导入、自动分类 | 页面保存私有分类顺序；只改新安装默认值而忽略旧数据库展示 | 已统一 |
+| 截图提示会话与已处理媒体历史 | `ScreenshotFeedbackCoordinator`、`ScreenshotCaptureOverlay`、`ScreenshotCapturePreferences` | FileObserver、MediaStore、前台服务、复核浮层、最终结果 | 用无序集合截尾实现最近历史；无关截图关闭当前提示；迟到进度/旧终态覆盖新会话；完整 OCR 补发已错过时限的处理中提示 | 已统一：有序有限历史承担幂等，`captureKey` 隔离单活动会话，处理中保证最小可见时间，复核先接管且终态拒绝倒灌；按平台继续真机验收 |
+| 截图字段、订单身份、去重和最终动作 | `ScreenshotOrderDecisionCore` | 截图分析与证据执行 | OCR、平台、裁剪、兼容模块独立裁决；页面状态参与去重 | 已统一，按平台继续真机验收 |
+| 截图商户复合证据 | `ScreenshotMerchantEvidenceResolver` | 订单页 OCR 适配、`ScreenshotOrderDecisionCore`、待核对候选 | 仅凭权益、页面动作或单个不确定词认定商户；把订单店铺、支付收款主体、商家小程序和 OCR 变体一律并列冲突；裁剪模块自行给出最终商户 | 已统一：按语义角色、OCR 来源等级和原图逻辑位置裁决；低级别变体只作别名，真冲突保留全部候选供人工选择 |
+| 自动分类裁决 | `AutomaticCategoryDecisionCore`、`CategorySemanticCatalog` | 截图、通知、图片和导入适配器 | 平台或关键词单独决定结果；页面或导入器复制分类优先级 | 已统一；美团仅在无更强商品语义时作食品兜底 |
+| 待核对消费及用户操作 | `CaptureReviewCoordinator`、`CaptureReviewRepository`、`CaptureReviewPrefillPolicy` | 截图、通知、首页入口、提示器、完整备份 | 输入适配器直接写账或静默丢弃异常；提示层判断字段/分类；恢复时重分类；冲突存在却向用户展示空白表单 | 已统一；Room 任务为进程死亡后的唯一事实，已确认字段保留，单候选自动补齐，多候选完整呈现供用户选择 |
+| 截图证据持久化与动作执行 | `ScreenshotEvidenceCoordinator` | `screenshot_evidence`、账本、最终提示 | 执行层替换核心动作或泛化具体失败原因 | 已统一 |
+| 模态内容面 | `SuishoujiColors.ModalSurface`；原生日期窗经 `showWhiteDatePicker` | Compose 对话框、底部浮层、原生日期窗 | 页面写死另一种模态容器色 | 已统一颜色；共享组件仍可扩展 |
+| 语义触觉反馈 | `AppHapticFeedback`、`AppHapticPolicy` | 数字键盘、时间/皮肤滚轮、日期图、饼图、分类/来源/日期选择、保存、复核、导出与备份结果 | 页面直接调用原始 `HapticFeedbackConstants`；同槽位像素移动重复震动；只在拖拽结束时补一次反馈冒充连续卡位 | 已统一：页面只请求 `KEY_PRESS / SELECTION / SNAP / CONFIRM / SUCCESS / REJECT`；连续拖拽每跨入一个新日期或分类槽位反馈一次，同槽位不重复；设备负责具体波形与系统开关 |
+| 六套视觉皮肤、页面背景与白卡层级 | `AppSkin`（身份、稳定 ID、`AppSkinTokens`、`AppSkinVisualRecipe`）；`ExpenseCaptureTheme` 提供两个 Local；`AppSurfaceBackground` 统一顶部渐变/水印；`whiteCardShadow` 统一主要白卡阴影 | 首页、流水、图表、录入、设置、导入/恢复/复核、App 内弹层、皮肤选择器 | 页面解释皮肤 ID；私建页面纯色底、背景渐变/水印、白卡/日历颜色或阴影；用深色底衬或裁切替代正式头图 | 已统一：顶部主题深度快速衰减到灰白底，大字水印位于内容后方并消费皮肤配方；六张正式头图全幅呈现，主要白卡与日期格保持既有层级；系统悬浮窗、通知和系统权限仍排除 |
+| 悬浮主导航液态玻璃与中央主操作 | `MainBottomBar` 的稳定色层、`LiquidGlassRefraction` 光学层与圆形交互几何合同 | 首页、流水、图表、设置及其页面底部内容 | 页面按路由修改导航/圆球透明度；用整体透明模糊冒充折射；光学层软化文字；缺口、圆球和按压反馈各自使用不同几何；让页面内容穿入圆球或在导航下铺白色托底 | 已统一：四页共用稳定综合色，页面只进入裁切后的折射细节；圆球以页面无关的皮肤底材承托半透明球面，覆盖略小缺口并在圆形裁切后创建点击反馈，无横向硬边、白边、托底、硬圆线或方形 indication；Android 13 以下走诚实降级 |
+| Android 响应式布局分档 | `ExpandedLayout` 的 compact / standard / expanded 窗口语义；共享导航、网格和信息密度组件消费该语义 | 主导航、首页日历、分类面板、折叠屏内外屏及后续共享布局 | 按厂商、机型或物理像素写分支；页面各自定义断点；把整页缩放冒充适配；仅用单一设备截图宣称完成 | 已统一首批根因：紧凑手机导航保持单行，七列日历金额完整；标准外屏几何不变。回归覆盖 340/384/413dp、展开阈值和大字体，真机以三星 S23 Ultra 与 OPPO/Find N5 为代表样本而非代码条件 |
+| Android 构建签名身份 | 根目录被忽略的 `signing.properties`（公开构建入口）与用户目录 `~/.android/nanfengji.keystore`（私钥） | Debug/Release 构建、OPPO 覆盖安装 | 使用机器默认 `debug.keystore`；把私钥、密码或本地属性提交到 Git；不同构建类型使用不同身份而破坏覆盖安装 | 已统一为兼容既有 OPPO 包的稳定证书；配置缺失或密钥不存在时构建失败 |
+| 同类动作面板与交互分组 | `GroupedActionCard`、`GroupedActionCell`、`FilterBar`、`SelectionSheetOption`、`SectionHeader` | 首页、流水、图表、设置 | 页面重复实现网格、筛选项、弹层选项或章节标题；共享组件持有业务导航、筛选状态、写入或裁决；用页面级灰板代替筛选分组 | C 阶段已统一共享表现层；`FilterBar` 只拥有紧贴按钮行的自适应灰色承托板，滚动安全距离与筛选状态仍归页面消费者 |
+| 消费日历日期 | `SpendingCalendarUiState.anchorDate/selectDate` | 标题、左右翻页、日期选择器、Saver | 日期选择器建立第二份业务日期 | 已统一 |
+| App 导航与页面连续性 | `AppNavigationViewModel`、`AppNavigationState`、页面 `SaveableStateHolder` key | 首页、流水、图表、设置、编辑、分类、订阅、备份 | `MainActivity` 新增页面布尔开关；页面直接改根标签；系统返回清空下层状态 | P2 已统一；系统返回保留、底栏选择重置目标页 |
+| 金额展示与精度 | `MoneyText`（App 用户可见金额）；协议格式留在各自 P5 契约 | 日历、流水、图表、订阅、图片复核、设置、编辑 | 页面私有货币格式；为省空间缩写或改变真实金额；用展示文本参与计算或持久化 | P3 已统一 App 展示；导入导出与备份由 P5 治理 |
+| 消费日汇率快照与人民币折算 | `ExchangeRateSnapshotService`、`ExpenseEntity` 的汇率快照字段；汇总只走 `LedgerQueryAggregation` | 手工、编辑、截图、通知、导入、订阅、备份恢复、流水、首页和图表 | 固定汇率；按查看当天重算历史；页面或导入器私自折算；以联网失败为由拒绝保存原币流水 | 已统一写入入口；USD/HKD 按交易日请求 ECB/Frankfurter，非工作日允许最近有效日；已锁定快照不可被后台任务覆盖，待汇率流水暂不进入人民币合计；缓存保留 400 天，历史快照随流水永久保留 |
+| 流水只读查询、汇总和分桶 | `LedgerQueryRepository`；Room 实现为 `RoomLedgerQueryRepository` | 首页、流水、图表、图表详情、设置来源状态 | UI/ViewModel 绕过 Repository 访问 DAO；页面持有或遍历完整账本；复制金额换算或有效分类规则；用 `take(1)` 把可见流水窗口冻结成一次性快照 | B4 已统一；连续全量兼容入口已移除，流水与详情实体窗口上限为 300；当前可见窗口持续观察 Room，顶部新增自动进入、删除自动消失，中段窗口保持锚点 |
+| 流水关键词搜索 | `LedgerQueryRepository` / `LedgerQuerySql` 拥有全表字段匹配；`LedgerViewModel` 拥有跨日期有界分页窗口 | 流水搜索框、结果总数、结果列表和继续加载 | UI 只过滤当前窗口；只查新版备注而漏掉列表仍显示的历史备注；按月份仅展开一个分组；关键词变化后停留在旧滚动位置 | 已统一：商户、规范商户、列表实际备注、二级分类和账户由数据库搜索；关键词结果扁平跨日期分页，显示真实总数并回到顶部 |
+| 流水新增、修改、删除和证据关联 | `LedgerMutationService`；Room 实现为 `RoomLedgerMutationService` | 手工、编辑、截图、通知、导入、订阅和自动维护 | 新增未登记的 `ExpenseEntity` 构造或直接 DAO 写入；删除后留下悬空证据；输入层重新裁决 | P1 已统一；恢复、便携恢复和确认清空为登记特权通道 |
+| 流水统一展示模型 | `LedgerItemPresentation`；备注语义仍由 `LedgerRemarkPolicy` 持有 | App 流水卡片 | 页面从底层字段重新拼标题、第二行、备注、净额或退款摘要 | P3 已统一 App 流水卡片；导出协议由 P5 治理 |
+| Activity 文件数据转换 | `MainActivityDataTransfer` | 表格导入、图片预览/提交、CSV/XLSX/图片导出 | `MainActivity` 直接解析、批量写入或序列化文件 | P4 已拆分；系统选择器与生命周期仍由 Activity 持有 |
+| 编辑金额输入规则 | `ExpenseAmountInputPolicy` | 记一笔、流水编辑页金额键盘 | 页面私有实现表达式、精度和提交格式 | P4 已拆分；现有输入行为原样保留 |
+| 图片文字解析公开入口 | `ImageTextExpenseParser` 门面；`ImageTextExpenseParsingEngine` 包内实现 | 图片导入、截图与诊断 | 生产消费者直接依赖算法实现；解析器变成写账或最终订单裁决者 | P4 已拆分门面；算法内部继续增量拆解 |
+| 手动图片分级复合导入 | `ImageImportDecisionCore` 区分月账单列表与单笔交易；列表消费 `ImageTextExpenseParser` 的逐条候选裁决，单笔交易委托 `ScreenshotOrderDecisionCore`；`MainActivityDataTransfer` 负责编排；`LedgerMutationService.recordAutomaticEvent` 逐条返回写入结果；`ImageImportReviewDraftStore` 保存剩余复核 | 多图选择器、最近导入报告、图片复核页、私有原图证据 | 任一失败阻断整批；用单笔订单页面门槛否定月账单明细；月度总额否决可信明细；普通导入调用整月替换；页面重新裁决 OCR 或账本结果 | 已统一并经真实 ZIP 验证：可信项立即逐条写入，重复跳过，冲突/拒绝/对账差异独立复核，OCR 失败保留，非账单忽略；复核队列可跨批次追加并凭证据 ID 恢复 |
+| 可空用户文本文件语义 | `OptionalTextFieldContract`；完整备份使用 JSON 原生 nullable | 便携 CSV、XLSX、旧版便携 ZIP、完整备份 | 用展示回退文本代替真实协议值；把未设置与主动清空合并；各导入器私自解释状态 | P5 已统一；图片导出属于展示而非可回导协议 |
+| 逻辑/物理模块边界 | `ModuleDependencyBoundaryContractTest`；评估见 `docs/physical-module-evaluation.md` | domain、data、UI、ViewModel、Activity | 建空壳模块；让 data 反向依赖展示；未消除模型循环就批量搬迁 | P6 已落实逻辑边界；物理拆分延期至复评门槛满足 |
+
+## 输入入口矩阵
+
+| 入口 | 允许职责 | 必须复用 | 特殊边界 |
+|---|---|---|---|
+| 手工记一笔 | 收集用户输入并生成标准草稿 | 备注、分类、流水写入规则 | 默认备注为空，不制造 OCR 证据 |
+| 流水编辑 | 修改明确的用户字段 | 备注策略、分类、统一变更入口 | 覆盖而非拼接；不得改原始证据 |
+| 自动截图 | 发现截图、OCR、提交字段证据 | 首提示核心、最终裁决核心、证据协调器 | 普通图静默；不得用页面状态限制录入或去重 |
+| 手动图片导入 | 保存原图、OCR、图片类型分流、逐条写入、分级汇总、剩余人工复核 | `ImageImportDecisionCore`、`ImageTextExpenseParser` 候选裁决、`ScreenshotOrderDecisionCore` 单笔裁决、分类/备注、`LedgerMutationService`、复核草稿 | 月账单逐条证据不受单笔截图门槛否定；可信项立即入账；单图/单条失败不影响同批其他项；月度/逐日差异只产生复核提醒；普通导入禁止删除或替换历史月份 |
+| 通知 | 保存受支持来源证据并辅助裁决 | 标准事件与持久化边界 | 当前是辅助通道，不阻塞截图 |
+| CSV/XLSX | 解析行并给出行级诊断 | 分类、备注、标准流水语义、合法汇率快照 | 无效行不应中止整批；保留文件/表/行证据；旧文件缺少快照时按原交易日后台补齐 |
+| 订阅计划 | 按周期键生成计划流水 | 分类、备注和流水写入边界 | `(planId, periodKey)` 是幂等边界 |
+| 备份恢复 | 精确保真恢复快照 | 恢复格式、关联完整性、事务与回滚、已锁定汇率快照 | 不按当前规则重分类或按当前汇率重算历史记录 |
+| 列表/编辑/图表/导出 | 展示统一领域事实 | 统一展示模型或领域策略 | 不得各自重新解释实体字段 |
+
+## 依赖方向
+
+`输入适配器 -> 领域规则/用例 -> Repository/证据存储 -> 统一展示模型 -> UI`。UI、持久化和兼容模块不得反向成为领域真源。
+
+## 变更规则
+
+- 新需求先登记概念所有者，再枚举入口。
+- 新生产入口不得直接创建第二套业务结论。
+- 旧路径暂未迁移时标为兼容过渡，不得假装已统一。
+- 每次只迁移当前任务触及的边界；不为架构整齐顺带重写其他模块。
+- 同一问题两次最小修复无效，停止补条件，回查所有权、入口和真实数据流。
+
+## 验证等级
+
+领域契约、入口契约和真实链路分别验证；结果明确标为已实现、定向测试、编译、模拟器、Find N5 真机或尚未验证。
+
+## 文档路由
+
+- 执行步骤：`docs/architecture-governance-sop.md`
+- 动态事实：`docs/CURRENT_HANDOFF.md`
+- 稳定业务决策：`docs/decision-log.md`
+- 本设计依据：`docs/superpowers/specs/2026-07-15-nanfengji-architecture-governance-design.md`
+- 物理模块评估：`docs/physical-module-evaluation.md`

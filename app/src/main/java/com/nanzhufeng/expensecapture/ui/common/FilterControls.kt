@@ -17,8 +17,10 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,34 +42,43 @@ fun FilterBar(
 ) {
     require(items.size in 1..4)
     val colors = LocalAppSkinTokens.current
-    Box(
+    val plateShape = RoundedCornerShape(18.dp)
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(colors.surface.copy(alpha = 0.98f))
+            .clip(plateShape)
+            .background(
+                brush = filterBarPlate(colors.background, colors.textPrimary),
+                shape = plateShape
+            )
             .border(
                 width = 1.dp,
-                color = colors.outline.copy(alpha = 0.72f),
-                shape = RoundedCornerShape(22.dp)
+                color = colors.outline.copy(alpha = 0.44f),
+                shape = plateShape
             )
-            .padding(horizontal = 7.dp, vertical = 4.dp)
+            .padding(horizontal = 7.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            items.forEach { item ->
-                key(item.key) {
-                    FilterBarItem(
-                        item = item,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+        items.forEach { item ->
+            key(item.key) {
+                FilterBarItem(
+                    item = item,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
 }
+
+internal fun filterBarPlate(background: Color, textPrimary: Color): Brush =
+    Brush.verticalGradient(
+        colorStops = arrayOf(
+            0f to lerp(background, textPrimary, 0.035f),
+            0.58f to lerp(background, textPrimary, 0.050f),
+            1f to lerp(background, textPrimary, 0.068f)
+        )
+    )
 
 @Composable
 fun FilterBarItem(

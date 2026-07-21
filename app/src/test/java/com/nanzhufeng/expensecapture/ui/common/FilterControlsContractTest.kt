@@ -37,6 +37,11 @@ class FilterControlsContractTest {
         assertTrue(source.contains("TextOverflow.Ellipsis"))
         assertTrue(source.contains("LocalAppSkinTokens.current"))
         assertTrue(source.contains("colors.surface"))
+        val bar = source.substringAfter("fun FilterBar(").substringBefore("@Composable\nfun FilterBarItem(")
+        assertTrue("流水与图表应共享紧凑灰色筛选承托板", bar.contains("filterBarPlate(colors.background, colors.textPrimary)"))
+        assertTrue("紧凑承托板应有克制边界", bar.contains(".border("))
+        assertFalse("筛选按钮后方不得恢复高不透明白底", bar.contains("colors.surface.copy(alpha = 0.98f)"))
+        assertFalse("筛选承托板不得恢复旧版宽大胶囊", bar.contains("RoundedCornerShape(22.dp)"))
     }
 
     @Test

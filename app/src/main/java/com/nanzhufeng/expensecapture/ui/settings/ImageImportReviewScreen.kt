@@ -38,11 +38,13 @@ import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
 import com.nanzhufeng.expensecapture.ui.capture.TimeWheelPicker
 import com.nanzhufeng.expensecapture.ui.common.AppDatePickerHost
+import com.nanzhufeng.expensecapture.ui.common.AppHapticEvent
 import com.nanzhufeng.expensecapture.ui.common.GlassCard
 import com.nanzhufeng.expensecapture.ui.common.NativeFormTextField
 import com.nanzhufeng.expensecapture.ui.common.SuishoujiColors
 import com.nanzhufeng.expensecapture.ui.common.appDatePickerColors
 import com.nanzhufeng.expensecapture.ui.common.rememberAppDatePickerState
+import com.nanzhufeng.expensecapture.ui.common.rememberAppHapticFeedback
 import com.nanzhufeng.expensecapture.ui.common.showAppDatePicker
 import com.nanzhufeng.expensecapture.ui.presentation.MoneyText
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
@@ -67,6 +69,7 @@ internal fun ImageImportReviewScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppSkinTokens.current
+    val haptics = rememberAppHapticFeedback()
     val result = state.reviewResult
     val cards = ImageImportReviewPresentationPolicy.cards(state.source.unresolvedGroups, state.draft)
     val orderCards = cards.filter { it.kind == ImageImportReviewCardKind.ORDER }
@@ -81,7 +84,7 @@ internal fun ImageImportReviewScreen(
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize().background(colors.background),
+        modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, top = 40.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -220,7 +223,13 @@ internal fun ImageImportReviewScreen(
         }
         item {
             if (result.canCommit) {
-                Button(onClick = { onReviewReady(result.report) }, modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = {
+                        haptics.perform(AppHapticEvent.CONFIRM)
+                        onReviewReady(result.report)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Text(
                         if (result.report.pendingImageEvents.isEmpty()) "完成处理（无新增流水）"
                         else "保存已确认的 ${result.report.pendingImageEvents.size} 条"
@@ -249,6 +258,7 @@ private fun ReviewOrderCard(
     onResolve: (ImageImportReviewResolution) -> Unit
 ) {
     val colors = LocalAppSkinTokens.current
+    val haptics = rememberAppHapticFeedback()
     val zone = ZoneId.systemDefault()
     val initialCandidate = checkNotNull(card.selectedCandidate)
     val initialEvent = checkNotNull(card.prefilledEvent)
@@ -441,12 +451,16 @@ private fun ReviewOrderCard(
                             reviewNote = "界面确认"
                         )
                     )
+                    haptics.perform(AppHapticEvent.CONFIRM)
                     editing = false
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text(if (card.isResolved) "更新这笔订单" else "确认这笔订单") }
             TextButton(
-                onClick = { onResolve(ImageImportReviewResolution.Reject(true, "用户确认不导入此候选")) },
+                onClick = {
+                    haptics.perform(AppHapticEvent.REJECT)
+                    onResolve(ImageImportReviewResolution.Reject(true, "用户确认不导入此候选"))
+                },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("忽略这笔候选") }
         }
@@ -461,6 +475,7 @@ private fun ReviewNoticeCard(
     onResolve: (ImageImportReviewResolution) -> Unit
 ) {
     val colors = LocalAppSkinTokens.current
+    val haptics = rememberAppHapticFeedback()
     val title = when (card.group.kind) {
         ImageImportReviewGroupKind.RECONCILIATION -> "对账提醒"
         ImageImportReviewGroupKind.RECOGNITION_FAILURE -> "图片识别失败"
@@ -494,7 +509,10 @@ private fun ReviewNoticeCard(
                 ) { Text("打开对应原图") }
             }
             Button(
-                onClick = { onResolve(ImageImportReviewResolution.Reject(true, "用户已核对提醒")) },
+                onClick = {
+                    haptics.perform(AppHapticEvent.REJECT)
+                    onResolve(ImageImportReviewResolution.Reject(true, "用户已核对提醒"))
+                },
                 modifier = Modifier.fillMaxWidth()
             ) { Text(if (card.isResolved) "已核对" else "已核对，忽略提醒") }
         }

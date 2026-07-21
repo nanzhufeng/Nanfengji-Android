@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 
 data class GroupedActionItem(
@@ -53,7 +54,8 @@ internal fun groupedActionColumnCount(
 @Composable
 fun GroupedActionCard(
     items: List<GroupedActionItem>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    horizontalOuterPadding: Dp = 2.dp
 ) {
     if (items.isEmpty()) return
 
@@ -63,7 +65,7 @@ fun GroupedActionCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 2.dp, vertical = 2.dp)
+            .padding(horizontal = horizontalOuterPadding, vertical = 2.dp)
             .whiteCardShadow(shape),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = colors.calendarSurface),

@@ -371,7 +371,8 @@ class ExpenseCaptureApplication : Application() {
         HistoricalEvidenceBackfillScheduler.ensureScheduled(applicationContext)
         SubscriptionScheduler.ensureScheduled(applicationContext)
         AppTemporaryFileMaintenanceScheduler.ensureScheduled(applicationContext)
-        ScreenshotCaptureTriggerScheduler.reconcileDesiredState(applicationContext)
+        // 内容 Job 自己负责处理后重挂；Application 冷启动可能正由该 Job 拉起，
+        // 此处不得再次 schedule/cancel，否则会在 OCR 前取消系统唤醒链路。
         ScreenshotCaptureForegroundService.startIfEnabled(applicationContext)
     }
 
