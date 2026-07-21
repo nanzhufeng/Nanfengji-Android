@@ -920,6 +920,46 @@ class ScreenshotEvidenceCoordinatorTest {
     }
 
     @Test
+    fun realAlipayQrPaymentUsesChargedAmountMerchantAndPaymentTime() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val candidates = listOf(
+            candidateText(
+                text = "20:53\nく账单详情\n订单金額\n百次立减\n管理极速付款 极速付款\n" +
+                    "支付时间\n付款方式\n商品说明\n支付奖励\n收款方全称\n账单管理\n" +
+                    "账单分类\n标签\n计入收支\n备注\n串门迎友阁\n-49.99\n50.00\n" +
+                    "-0.01 >\n交易成功\n业:0.42\n2026-07-21 19:23:03\n|收线码收款\n" +
+                    "中国银行儲蓄卡(7460) >\nS立即领取12积分\n**相(个人)\nKB/S\n" +
+                    "更多v\n开通记账本,自动生成标签统计报告\n99%\n全部账单\n商业服务〉\n靖选擇>\n|添加〉",
+                spatialText = "20:53 | 业:0.42 | KB/S | 99%\nく账单详情 | 全部账单\n" +
+                    "串门迎友阁\n-49.99\n交易成功\n管理极速付款 极速付款\n" +
+                    "订单金額 | 50.00\n百次立减 | -0.01 >\n支付时间 | 2026-07-21 19:23:03\n" +
+                    "付款方式 | 中国银行儲蓄卡(7460) >\n商品说明 | |收线码收款\n" +
+                    "支付奖励 | S立即领取12积分\n收款方全称 | **相(个人)\n更多v\n账单管理\n" +
+                    "账单分类 | 商业服务〉\n标签 | 靖选擇>\n开通记账本,自动生成标签统计报告\n" +
+                    "计入收支\n备注 | |添加〉"
+            ),
+            candidateText("20:53\n-49.99\n50.00\n-0.01 >\n2026-07-21 19:23:03\n0.42\nKB/S\nRGf*(7460) >\nYDAR12AS\n***(^)\n99%")
+        )
+
+        assertTrue(coordinator.isLikelyTransaction(candidates))
+        val analysis = coordinator.analyze(candidates, candidate(23L).createdAtMillis)
+        assertEquals(analysis.reason, ScreenshotAnalysisDecision.READY_TO_WRITE, analysis.decision)
+        assertEquals(
+            ScreenshotCaptureDecision.IMPORTED,
+            coordinator.capture(candidate = candidate(23L), recognizedCandidates = candidates)
+        )
+        val event = store.savedEvents.single()
+        assertEquals(49.99, event.amount, 0.001)
+        assertEquals("串门迎友阁", event.merchant)
+        assertEquals(
+            java.time.LocalDateTime.of(2026, 7, 21, 19, 23, 3)
+                .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+            event.timestamp
+        )
+    }
+
+    @Test
     fun alipayAppleGiftCardBillIsRecordedAsStoredValueTransfer() = runTest {
         val store = FakeScreenshotCapturePersistence()
         val coordinator = ScreenshotEvidenceCoordinator(store)

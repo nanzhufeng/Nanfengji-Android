@@ -23,19 +23,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +51,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.nanzhufeng.expensecapture.data.backup.BackupFormat
 import com.nanzhufeng.expensecapture.data.backup.BackupFormatDetector
 import com.nanzhufeng.expensecapture.data.backup.FullBackupInspection
@@ -71,6 +69,7 @@ import com.nanzhufeng.expensecapture.data.importexport.ImageLedgerExporter
 import com.nanzhufeng.expensecapture.data.importexport.ImageImportOutcome
 import com.nanzhufeng.expensecapture.data.importexport.ImageImportOutcomeKind
 import com.nanzhufeng.expensecapture.data.importexport.ExportDateRange
+import com.nanzhufeng.expensecapture.data.importexport.ExportOperationUiGate
 import com.nanzhufeng.expensecapture.data.importexport.LedgerExportFileName
 import com.nanzhufeng.expensecapture.data.importexport.ImportReport
 import com.nanzhufeng.expensecapture.data.importexport.PortableSubscriptionArchive
@@ -127,6 +126,9 @@ import com.nanzhufeng.expensecapture.viewmodel.CategoryManagerViewModel
 import com.nanzhufeng.expensecapture.viewmodel.AppNavigationViewModel
 import com.nanzhufeng.expensecapture.viewmodel.AnalyticsViewModel
 import com.nanzhufeng.expensecapture.viewmodel.CapturePanelViewModel
+import dev.chrisbanes.haze.HazeDefaults
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.haze
 import com.nanzhufeng.expensecapture.viewmodel.HomeViewModel
 import com.nanzhufeng.expensecapture.viewmodel.LedgerViewModel
 import com.nanzhufeng.expensecapture.viewmodel.LedgerEntryFilters
@@ -147,6 +149,7 @@ import java.time.ZoneId
 
 class MainActivity : ComponentActivity() {
     private lateinit var dataTransfer: MainActivityDataTransfer
+    private val exportOperationUiGate = ExportOperationUiGate()
     companion object {
         const val EXTRA_CAPTURE_REVIEW_TASK_KEY = "capture_review_task_key"
         private const val TAG = "ExpenseImageImport"
@@ -185,6 +188,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.navigationBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
         forwardCaptureReviewIntent(intent)
         val app = application as ExpenseCaptureApplication
         dataTransfer = MainActivityDataTransfer(app, contentResolver)
@@ -193,7 +201,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             var selectedSkin by remember { mutableStateOf(app.appSkinPreferenceStore.read()) }
             ExpenseCaptureTheme(skin = selectedSkin) {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                AppSurfaceBackground {
                     val navigationViewModel: AppNavigationViewModel = viewModel()
                     val navigationState by navigationViewModel.state.collectAsState()
                     val navigationStateHolder = rememberSaveableStateHolder()
@@ -549,35 +557,18 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
-                        null -> AppSurfaceBackground(
-                            showWatermark = navigationState.selectedTab == MainTab.HOME || navigationState.selectedTab == MainTab.SETTINGS
-                        ) {
-                            Scaffold(
-                            containerColor = Color.Transparent,
-                            contentWindowInsets = WindowInsets(0.dp),
-                            bottomBar = {
-                                MainBottomBar(
-                                    selectedTab = navigationState.selectedTab,
-                                    onSelect = { tab ->
-                                        navigationStateHolder.removeState(tab.saveableKey)
-                                        when (tab) {
-                                            MainTab.HOME -> calendarState.resetToDefaults()
-                                            MainTab.LEDGER -> {
-                                                ledgerInteractionState.resetToDefaults()
-                                            }
-                                            MainTab.REPORTS, MainTab.SETTINGS -> Unit
-                                        }
-                                        navigationViewModel.selectBottomTab(tab)
-                                    },
-                                    onCreate = {
-                                        navigationViewModel.openEditor(
-                                            createNewManualExpenseDraft(categoryState.enabledGroups)
+                        null -> run {
+                            val bottomBarHazeState = remember { HazeState() }
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .haze(
+                                            state = bottomBarHazeState,
+                                            style = HazeDefaults.style(backgroundColor = Color.Transparent)
                                         )
-                                    }
-                                )
-                            }
-                        ) { innerPadding ->
-                            val contentModifier = rootModifier.padding(innerPadding)
+                                ) {
+                            val contentModifier = rootModifier
                             navigationStateHolder.SaveableStateProvider(navigationState.selectedTab.saveableKey) {
                             when (navigationState.selectedTab) {
                                 MainTab.HOME -> HomeScreen(
@@ -646,7 +637,10 @@ class MainActivity : ComponentActivity() {
 
                                 MainTab.SETTINGS -> SettingsScreen(
                                     selectedSkin = selectedSkin,
-                                    onSkinSelected = { skin ->
+                                    onSkinPreview = { skin ->
+                                        selectedSkin = skin
+                                    },
+                                    onSkinCommitted = { skin ->
                                         app.appSkinPreferenceStore.write(skin)
                                         selectedSkin = skin
                                     },
@@ -813,14 +807,34 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             }
+                                }
+                                MainBottomBar(
+                                    selectedTab = navigationState.selectedTab,
+                                    onSelect = { tab ->
+                                        navigationStateHolder.removeState(tab.saveableKey)
+                                        when (tab) {
+                                            MainTab.HOME -> calendarState.resetToDefaults()
+                                            MainTab.LEDGER -> ledgerInteractionState.resetToDefaults()
+                                            MainTab.REPORTS, MainTab.SETTINGS -> Unit
+                                        }
+                                        navigationViewModel.selectBottomTab(tab)
+                                    },
+                                    onCreate = {
+                                        navigationViewModel.openEditor(
+                                            createNewManualExpenseDraft(categoryState.enabledGroups)
+                                        )
+                                    },
+                                    hazeState = bottomBarHazeState,
+                                    modifier = Modifier.align(Alignment.BottomCenter)
+                                )
+                            }
+                        }
                         }
                         fileOperationState?.let { operation ->
                             FileOperationDialog(
                                 state = operation,
                                 onDismiss = { fileOperationState = null }
                             )
-                        }
-                        }
                         }
                     }
                 }
@@ -975,9 +989,9 @@ class MainActivity : ComponentActivity() {
                 onFileOperationStateUpdated?.invoke(null)
                 return@registerForActivityResult
             }
-            runExportOperation("正在生成精简 CSV（${pendingExportRows.size} 条）…", "CSV 已导出") {
+            runExportOperation("正在生成精简 CSV（${pendingExportRows.size} 条）…", "CSV 已导出") { operationId ->
                 dataTransfer.exportCsv(uri, pendingExportRows) { current, total ->
-                    updateExportProgress("正在写入 CSV", current, total, "条")
+                    updateExportProgress(operationId, "正在写入 CSV", current, total, "条")
                 }
             }
         }
@@ -988,9 +1002,9 @@ class MainActivity : ComponentActivity() {
                 onFileOperationStateUpdated?.invoke(null)
                 return@registerForActivityResult
             }
-            runExportOperation("正在生成 XLSX（${pendingExportRows.size} 条）…", "XLSX 已导出") {
+            runExportOperation("正在生成 XLSX（${pendingExportRows.size} 条）…", "XLSX 已导出") { operationId ->
                 dataTransfer.exportXlsx(uri, pendingExportRows) { current, total ->
-                    updateExportProgress("正在写入 XLSX", current, total, "条")
+                    updateExportProgress(operationId, "正在写入 XLSX", current, total, "条")
                 }
             }
         }
@@ -999,10 +1013,10 @@ class MainActivity : ComponentActivity() {
                 onFileOperationStateUpdated?.invoke(null)
                 return@registerForActivityResult
             }
-            runExportOperation("正在生成流水图片…", "图片已导出") {
-                updateExportProgress("正在生成流水图片", 0, 1, "页")
+            runExportOperation("正在生成流水图片…", "图片已导出") { operationId ->
+                updateExportProgress(operationId, "正在生成流水图片", 0, 1, "页")
                 dataTransfer.exportImage(uri, pendingExportRows)
-                updateExportProgress("正在生成流水图片", 1, 1, "页")
+                updateExportProgress(operationId, "正在生成流水图片", 1, 1, "页")
             }
         }
         exportImageBundleLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
@@ -1010,9 +1024,9 @@ class MainActivity : ComponentActivity() {
                 onFileOperationStateUpdated?.invoke(null)
                 return@registerForActivityResult
             }
-            runExportOperation("正在生成分页流水图片…", "流水图片已分页导出") {
+            runExportOperation("正在生成分页流水图片…", "流水图片已分页导出") { operationId ->
                 dataTransfer.exportImageBundle(uri, pendingExportRows) { current, total ->
-                    updateExportProgress("正在生成流水图片", current, total, "页")
+                    updateExportProgress(operationId, "正在生成流水图片", current, total, "页")
                 }
             }
         }
@@ -1175,34 +1189,43 @@ class MainActivity : ComponentActivity() {
     private fun runExportOperation(
         startMessage: String,
         successMessage: String,
-        operation: suspend () -> Unit
+        operation: suspend (operationId: Long) -> Unit
     ) {
         lifecycleScope.launch {
+            val operationId = exportOperationUiGate.begin()
             updateFileOperation(FileOperationUiState.running("正在导出", startMessage))
             try {
-                operation()
-                updateFileOperation(FileOperationUiState.success("导出完成", successMessage))
+                operation(operationId)
+                if (exportOperationUiGate.complete(operationId)) {
+                    updateFileOperation(FileOperationUiState.success("导出完成", successMessage))
+                }
             } catch (failure: Exception) {
                 Log.e(TAG, "Export failed", failure)
-                updateFileOperation(
-                    FileOperationUiState.failure(
-                        "导出失败",
-                        failure.message ?: failure.javaClass.simpleName
+                if (exportOperationUiGate.complete(operationId)) {
+                    updateFileOperation(
+                        FileOperationUiState.failure(
+                            "导出失败",
+                            failure.message ?: failure.javaClass.simpleName
+                        )
                     )
-                )
+                }
             }
         }
     }
 
-    private fun updateExportProgress(label: String, current: Int, total: Int, unit: String) {
-        updateFileOperation(
-            FileOperationUiState.running(
-                title = "正在导出",
-                message = "$label · $current/$total $unit",
-                current = current,
-                total = total
-            )
-        )
+    private fun updateExportProgress(operationId: Long, label: String, current: Int, total: Int, unit: String) {
+        runOnUiThread {
+            if (exportOperationUiGate.acceptsProgress(operationId)) {
+                onFileOperationStateUpdated?.invoke(
+                    FileOperationUiState.running(
+                        title = "正在导出",
+                        message = "$label · $current/$total $unit",
+                        current = current,
+                        total = total
+                    )
+                )
+            }
+        }
     }
 
     private fun updateFileOperation(state: FileOperationUiState) {

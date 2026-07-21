@@ -73,7 +73,6 @@ class ScreenshotCaptureForegroundService : Service() {
         ensureWorker()
         ensurePulse()
         app.screenshotAutoCaptureManager.startObserving(::requestReconcile)
-        ScreenshotCaptureTriggerScheduler.ensureScheduled(this)
         Log.i(TAG, "截图后台采集服务已启动")
         return START_STICKY
     }

@@ -12,7 +12,7 @@ import android.util.Log
 /**
  * 截图后台唤醒的唯一生命周期所有者。
  *
- * Content URI Job 不允许与 persisted/periodic 组合，所以每次执行前先布防另一个 Job ID；
+ * Content URI Job 不允许与 persisted/periodic 组合，所以每次处理完成后布防另一个 Job ID；
  * 开机和应用更新只重新注册 Job，不启动 Android 15 已限制的 dataSync 前台服务。
  */
 object ScreenshotCaptureTriggerScheduler {
@@ -28,29 +28,57 @@ object ScreenshotCaptureTriggerScheduler {
         val scheduler = context.getSystemService(JobScheduler::class.java)
         ensureHealthScheduled(context, scheduler)
         val desiredUris = mediaStoreTriggerUris().toSet()
+        val desired = desiredUris.map(Uri::toString).toSet()
+        val matchingIds = contentJobIds.filter { id ->
+            contentTriggerSpecMatches(
+                actual = scheduler.getPendingJob(id)
+                    ?.triggerContentUris
+                    .orEmpty()
+                    .map { trigger -> trigger.uri.toString() }
+                    .toSet(),
+                desired = desired
+            )
+        }
+        if (matchingIds.isNotEmpty()) {
+            // 旧版可能遗留两枚同时监听的 Job；只保留一枚，避免同一截图双重唤醒。
+            matchingIds.drop(1).forEach(scheduler::cancel)
+            return
+        }
+
+        val activeJobId = ScreenshotContentJobRuntime.activeJobId
+        val targetJobId = contentJobIds.firstOrNull { it != activeJobId }
+            ?: contentJobIds.first()
+        // 只替换选中的闲置槽位，绝不全量 cancel，以免杀掉正在 OCR 的冷启动 Job。
+        scheduler.getPendingJob(targetJobId)?.let { scheduler.cancel(targetJobId) }
+        scheduleContent(context, targetJobId)
+        contentJobIds
+            .filter { it != targetJobId && it != activeJobId }
+            .filter { scheduler.getPendingJob(it) != null }
+            .forEach(scheduler::cancel)
+    }
+
+    fun rearmAfterProcessing(context: Context, currentJobId: Int) {
+        if (!SharedPreferencesScreenshotCapturePreferences(context).settings.value.enabled) {
+            cancel(context)
+            return
+        }
+        val scheduler = context.getSystemService(JobScheduler::class.java)
+        ensureHealthScheduled(context, scheduler)
+        val desired = mediaStoreTriggerUris().map(Uri::toString).toSet()
         if (contentJobIds.any { id ->
-                contentTriggerSpecMatches(
+                id != currentJobId && contentTriggerSpecMatches(
                     actual = scheduler.getPendingJob(id)
                         ?.triggerContentUris
                         .orEmpty()
                         .map { trigger -> trigger.uri.toString() }
                         .toSet(),
-                    desired = desiredUris.map(Uri::toString).toSet()
+                    desired = desired
                 )
             }
         ) return
-        // 旧版只监听 external；发现规格漂移时必须原地替换，不能把“已有 Job”误当正确。
-        contentJobIds.forEach(scheduler::cancel)
-        scheduleContent(context, contentJobIds.first())
-    }
-
-    fun rearmBeforeProcessing(context: Context, currentJobId: Int) {
-        if (!SharedPreferencesScreenshotCapturePreferences(context).settings.value.enabled) {
-            cancel(context)
-            return
-        }
-        ensureHealthScheduled(context, context.getSystemService(JobScheduler::class.java))
-        scheduleContent(context, nextJobId(currentJobId))
+        val nextJobId = nextJobId(currentJobId)
+        scheduler.getPendingJob(nextJobId)?.let { scheduler.cancel(nextJobId) }
+        scheduleContent(context, nextJobId)
     }
 
     fun cancel(context: Context) {
@@ -59,7 +87,7 @@ object ScreenshotCaptureTriggerScheduler {
         scheduler.cancel(HEALTH_JOB_ID)
     }
 
-    private fun nextJobId(currentJobId: Int): Int =
+    internal fun nextJobId(currentJobId: Int): Int =
         contentJobIds.firstOrNull { it != currentJobId } ?: contentJobIds.first()
 
     private fun scheduleContent(context: Context, jobId: Int) {

@@ -101,6 +101,30 @@ internal object ScreenshotMerchantEvidenceResolver {
                 }
             }
 
+            // Payment bill details put the transaction subject directly above the signed
+            // charged amount. This is a structural merchant role even when the name has no
+            // business suffix such as “店/公司”; downstream payee, card and product fields
+            // must not compete with this top-level subject.
+            lines.paymentBillSubjectPair()?.let { (subject, amount) ->
+                subject.toMerchantValue()?.let { merchant ->
+                    add(
+                        MerchantObservation(
+                            value = merchant,
+                            snippet = "$subject | $amount",
+                            candidateIndex = candidateIndex,
+                            dimensions = setOf(
+                                MerchantSupportDimension.ORDER_LOCATION,
+                                MerchantSupportDimension.ORDER_SETTLEMENT_CONTEXT,
+                                MerchantSupportDimension.ORDER_DETAIL_REGION
+                            ),
+                            role = MerchantRole.ORDER_STORE,
+                            sourcePriority = sourcePriority,
+                            region = candidate.regionForLine(subject)
+                        )
+                    )
+                }
+            }
+
             lines.zipWithNext()
                 .filter { (title, value) -> title.isProductFeeLabel() && value.isMerchantCandidate() }
                 .forEach { (_, value) ->
@@ -367,6 +391,25 @@ internal object ScreenshotMerchantEvidenceResolver {
     private fun String.isProductFeeLabel(): Boolean =
         normalizeLine(this).replace("费费用", "费用").contains("商品费用")
 
+    private fun List<String>.paymentBillSubjectPair(): Pair<String, String>? {
+        val headerIndex = indexOfFirst { line -> paymentBillDetailHeaders.any(line::contains) }
+        if (headerIndex < 0) return null
+        val successIndex = indices.firstOrNull { index ->
+            index > headerIndex && paymentSuccessLabels.any(this[index]::contains)
+        } ?: -1
+        if (successIndex <= headerIndex + 1) return null
+        return subList(headerIndex + 1, successIndex)
+            .zipWithNext()
+            .firstOrNull { (subject, amount) ->
+                subject.isMerchantCandidate() && amount.isPrimarySignedPaymentAmount()
+            }
+    }
+
+    private fun String.isPrimarySignedPaymentAmount(): Boolean =
+        primarySignedPaymentAmountPattern.matches(
+            trim().replace(" ", "").replace('，', ',').replace('．', '.')
+        )
+
     /**
      * 订单页里的店铺主体通常位于结算区之前；结算区之后的发票、售后、配送和权益按钮
      * 即使带有箭头，也只能是页面操作，不能因为全页同时出现“订单/实付”就升级成商户。
@@ -495,6 +538,9 @@ internal object ScreenshotMerchantEvidenceResolver {
     private val settlementAnchorLabels = listOf(
         "价格明细", "实付款", "实付", "合计", "支付金额", "付款金额", "交易金额"
     )
+    private val paymentBillDetailHeaders = setOf("账单详情", "支付详情", "付款详情")
+    private val paymentSuccessLabels = listOf("交易成功", "支付成功", "付款成功")
+    private val primarySignedPaymentAmountPattern = Regex("""^[-−]\s*[¥￥]?\d+(?:[.,]\d{1,2})$""")
     private val orderDetailStructureLabels = listOf(
         "价格明细", "订单号", "订单信息", "收货信息", "配送信息", "发票", "申请售后"
     )

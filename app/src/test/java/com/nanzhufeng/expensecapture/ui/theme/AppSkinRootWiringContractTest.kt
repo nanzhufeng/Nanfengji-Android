@@ -29,16 +29,26 @@ class AppSkinRootWiringContractTest {
     }
 
     @Test
-    fun activityReadsOnceWrapsTheTreeAndPersistsBeforeUpdatingState() {
+    fun activityPreviewsInMemoryAndOnlyPersistsTheCommittedSkin() {
         assertEquals(1, activitySource.occurrencesOf("app.appSkinPreferenceStore.read()"))
         assertTrue(activitySource.contains("var selectedSkin by remember"))
         assertTrue(activitySource.contains("ExpenseCaptureTheme(skin = selectedSkin)"))
         assertTrue(activitySource.contains("selectedSkin = selectedSkin"))
 
-        val callbackStart = activitySource.indexOf("onSkinSelected = { skin ->")
+        val previewStart = activitySource.indexOf("onSkinPreview = { skin ->")
+        val previewEnd = activitySource.indexOf("},", previewStart)
+        val previewUpdate = activitySource.indexOf("selectedSkin = skin", previewStart)
+        assertTrue("预览回调必须存在", previewStart >= 0)
+        assertTrue("预览只更新内存主题", previewUpdate in previewStart until previewEnd)
+        assertFalse(
+            "预览不得写入长期偏好",
+            activitySource.substring(previewStart, previewEnd).contains("appSkinPreferenceStore.write")
+        )
+
+        val callbackStart = activitySource.indexOf("onSkinCommitted = { skin ->")
         val write = activitySource.indexOf("app.appSkinPreferenceStore.write(skin)", callbackStart)
         val update = activitySource.indexOf("selectedSkin = skin", write)
-        assertTrue("设置页根回调必须存在", callbackStart >= 0)
+        assertTrue("提交回调必须存在", callbackStart >= 0)
         assertTrue("必须先持久化皮肤", write > callbackStart)
         assertTrue("持久化后才更新根状态", update > write)
     }
@@ -46,7 +56,8 @@ class AppSkinRootWiringContractTest {
     @Test
     fun settingsAcceptsSkinStateWithoutOwningPersistence() {
         assertTrue(settingsSource.contains("selectedSkin: AppSkin"))
-        assertTrue(settingsSource.contains("onSkinSelected: (AppSkin) -> Unit"))
+        assertTrue(settingsSource.contains("onSkinPreview: (AppSkin) -> Unit"))
+        assertTrue(settingsSource.contains("onSkinCommitted: (AppSkin) -> Unit"))
         assertFalse(settingsSource.contains("AppSkinPreferenceStore("))
         assertFalse(settingsSource.contains("SharedPreferences"))
     }

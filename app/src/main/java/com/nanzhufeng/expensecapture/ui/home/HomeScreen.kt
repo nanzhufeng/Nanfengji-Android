@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -41,7 +43,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -49,14 +50,20 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import com.nanzhufeng.expensecapture.ui.capture.LedgerDateFilter
 import com.nanzhufeng.expensecapture.ui.capture.FlatIcon
 import com.nanzhufeng.expensecapture.ui.capture.FlatIconKind
 import com.nanzhufeng.expensecapture.ui.common.FluidSpring
+import com.nanzhufeng.expensecapture.ui.common.AppHapticEvent
+import com.nanzhufeng.expensecapture.ui.common.ExpandedReadingMaxWidth
 import com.nanzhufeng.expensecapture.ui.common.GroupedActionCard
 import com.nanzhufeng.expensecapture.ui.common.GroupedActionItem
 import com.nanzhufeng.expensecapture.ui.common.SuishoujiColors
+import com.nanzhufeng.expensecapture.ui.common.isExpandedScreenWidth
+import com.nanzhufeng.expensecapture.ui.common.rememberAppHapticFeedback
 import com.nanzhufeng.expensecapture.ui.common.whiteCardShadow
+import com.nanzhufeng.expensecapture.ui.navigation.MainBottomNavigationContentInset
 import com.nanzhufeng.expensecapture.ui.presentation.MoneyText
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinVisualRecipe
@@ -67,8 +74,26 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal val HeroCardHeight = 148.dp
+internal const val HeroArtworkAspectRatio = 1983f / 793f
+internal val HeroExpandedMaxWidth = ExpandedReadingMaxWidth
+internal val HomeHorizontalMargin = 16.dp
 internal val HeroCardShape = RoundedCornerShape(24.dp)
 internal val HeroContentPadding = 17.dp
+
+internal fun homeContentWidthFor(screenWidth: Dp): Dp {
+    val availableWidth = maxOf(0.dp, screenWidth - HomeHorizontalMargin * 2)
+    return if (isExpandedScreenWidth(screenWidth)) {
+        minOf(availableWidth, ExpandedReadingMaxWidth)
+    } else {
+        availableWidth
+    }
+}
+
+internal fun heroCardWidthFor(screenWidth: Dp, contentWidth: Dp): Dp =
+    if (isExpandedScreenWidth(screenWidth)) minOf(contentWidth, HeroExpandedMaxWidth) else contentWidth
+
+internal fun heroCardHeightFor(screenWidth: Dp, cardWidth: Dp): Dp =
+    if (isExpandedScreenWidth(screenWidth)) cardWidth / HeroArtworkAspectRatio else HeroCardHeight
 
 @Composable
 fun HomeScreen(
@@ -81,121 +106,130 @@ fun HomeScreen(
     onOpenCaptureReviews: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp)
-            .padding(top = 40.dp, bottom = 7.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        item { NanzhufengHero() }
-        item {
-            HomeSpendingOverview(
-                state = state,
-                onOpenLedger = onOpenLedger,
-                onOpenHomeSpendingLedger = onOpenHomeSpendingLedger
-            )
-        }
-        if (state.pendingReviewCount > 0) {
-            item { PendingReviewEntry(state.pendingReviewCount, onOpenCaptureReviews) }
-        }
-        item {
-            SpendingCalendarCard(
-                dailyAmounts = state.calendarDailyAmounts,
-                state = calendarState,
-                onCalendarRangeChange = onCalendarRangeChange,
-                onOpenLedgerDetails = onOpenLedgerDetails
-            )
-        }
-        item {
-            MonthlyDailySpendCard(dailyAmounts = state.currentMonthDailyAmounts)
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val screenWidth = maxWidth
+        val contentWidth = homeContentWidthFor(screenWidth)
+        LazyColumn(
+            modifier = Modifier
+                .width(contentWidth)
+                .fillMaxHeight()
+                .align(Alignment.TopCenter)
+                .padding(top = 40.dp),
+            contentPadding = PaddingValues(bottom = MainBottomNavigationContentInset + 7.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            item { NanzhufengHero(screenWidth) }
+            item {
+                HomeSpendingOverview(
+                    state = state,
+                    onOpenLedger = onOpenLedger,
+                    onOpenHomeSpendingLedger = onOpenHomeSpendingLedger
+                )
+            }
+            if (state.pendingReviewCount > 0) {
+                item { PendingReviewEntry(state.pendingReviewCount, onOpenCaptureReviews) }
+            }
+            item {
+                SpendingCalendarCard(
+                    dailyAmounts = state.calendarDailyAmounts,
+                    state = calendarState,
+                    onCalendarRangeChange = onCalendarRangeChange,
+                    onOpenLedgerDetails = onOpenLedgerDetails
+                )
+            }
+            item {
+                MonthlyDailySpendCard(dailyAmounts = state.currentMonthDailyAmounts)
+            }
         }
     }
 }
 
 @Composable
-private fun NanzhufengHero() {
+private fun NanzhufengHero(screenWidth: Dp) {
     val colors = LocalAppSkinTokens.current
     val recipe = LocalAppSkinVisualRecipe.current
-    val heroShadow = Shadow(
-        color = colors.heavySurface.copy(alpha = 0.72f),
-        offset = Offset(0f, 1.6f),
-        blurRadius = 5.5f
-    )
-    Card(
+    BoxWithConstraints(
         modifier = Modifier
-            .padding(horizontal = 2.dp, vertical = 8.dp)
-            .fillMaxWidth()
-            .height(HeroCardHeight),
-        shape = HeroCardShape,
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        border = BorderStroke(1.dp, recipe.headerChromeColor.copy(alpha = 0.26f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            .padding(vertical = 8.dp)
+            .fillMaxWidth(),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
+        val cardWidth = heroCardWidthFor(screenWidth, maxWidth)
+        val cardHeight = heroCardHeightFor(screenWidth, cardWidth)
+        Card(
             modifier = Modifier
-                .fillMaxSize()
+                .width(cardWidth)
+                .height(cardHeight),
+            shape = HeroCardShape,
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            border = BorderStroke(1.dp, recipe.headerChromeColor.copy(alpha = 0.26f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
-            AppSkinHeaderArtwork(recipe, Modifier.fillMaxSize())
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                recipe.headerTextScrimColor.copy(alpha = recipe.headerTextScrimAlpha),
-                                recipe.headerTextScrimColor.copy(alpha = recipe.headerTextScrimAlpha * 0.62f),
-                                Color.Transparent
-                            )
-                        )
-                    )
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(HeroContentPadding)
             ) {
-                Column(
-                    modifier = Modifier.align(Alignment.CenterStart),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    Text(
-                        text = "南枫记",
-                        style = MaterialTheme.typography.titleMedium.copy(shadow = heroShadow),
-                        color = recipe.headerContentColor,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "轻量记账 · 平台消费自动归集",
-                        style = MaterialTheme.typography.bodySmall.copy(shadow = heroShadow),
-                        color = recipe.headerContentColor.copy(alpha = 0.86f)
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HeroPill("自动归集", colors.primaryAccent, recipe.headerContentColor, recipe.headerChromeColor)
-                        HeroPill("统一人民币", colors.secondaryAccent, recipe.headerContentColor, recipe.headerChromeColor)
-                    }
-                }
+                AppSkinHeaderArtwork(recipe, Modifier.fillMaxSize())
                 Box(
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .clip(RoundedCornerShape(22.dp))
+                        .fillMaxSize()
                         .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    colors.textOnHeavy.copy(alpha = 0.34f),
-                                    colors.surface.copy(alpha = 0.12f)
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    recipe.headerTextScrimColor.copy(alpha = recipe.headerTextScrimAlpha),
+                                    recipe.headerTextScrimColor.copy(alpha = recipe.headerTextScrimAlpha * 0.62f),
+                                    Color.Transparent
                                 )
                             )
                         )
-                        .border(1.dp, recipe.headerChromeColor.copy(alpha = 0.30f), RoundedCornerShape(22.dp))
-                        .padding(horizontal = 15.dp, vertical = 9.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(HeroContentPadding)
                 ) {
-                    Text(
-                        "NZF",
-                        color = recipe.headerContentColor,
-                        style = MaterialTheme.typography.titleMedium.copy(shadow = heroShadow),
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column(
+                        modifier = Modifier.align(Alignment.CenterStart),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Text(
+                            text = "南枫记",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = recipe.headerContentColor,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "轻量记账 · 平台消费自动归集",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = recipe.headerContentColor.copy(alpha = 0.86f)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            HeroPill("自动归集", colors.primaryAccent, recipe.headerContentColor, recipe.headerChromeColor)
+                            HeroPill("统一人民币", colors.secondaryAccent, recipe.headerContentColor, recipe.headerChromeColor)
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        colors.textOnHeavy.copy(alpha = 0.34f),
+                                        colors.surface.copy(alpha = 0.12f)
+                                    )
+                                )
+                            )
+                            .border(1.dp, recipe.headerChromeColor.copy(alpha = 0.30f), RoundedCornerShape(22.dp))
+                            .padding(horizontal = 15.dp, vertical = 9.dp)
+                    ) {
+                        Text(
+                            "NZF",
+                            color = recipe.headerContentColor,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }
@@ -204,12 +238,6 @@ private fun NanzhufengHero() {
 
 @Composable
 private fun HeroPill(text: String, accent: Color, contentColor: Color, chromeColor: Color) {
-    val colors = LocalAppSkinTokens.current
-    val pillShadow = Shadow(
-        color = colors.heavySurface.copy(alpha = 0.40f),
-        offset = Offset(0f, 1.0f),
-        blurRadius = 3.0f
-    )
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(18.dp))
@@ -221,7 +249,7 @@ private fun HeroPill(text: String, accent: Color, contentColor: Color, chromeCol
         Text(
             text,
             color = contentColor.copy(alpha = 0.92f),
-            style = MaterialTheme.typography.labelSmall.copy(shadow = pillShadow),
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold
         )
     }
@@ -313,7 +341,10 @@ private fun HomeSpendingOverview(
         )
     )
 
-    GroupedActionCard(items = items)
+    GroupedActionCard(
+        items = items,
+        horizontalOuterPadding = 0.dp
+    )
 }
 
 internal data class HomeSpendingRangeLabels(
@@ -345,6 +376,7 @@ private val CHINESE_DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern
 @Composable
 private fun MonthlyDailySpendCard(dailyAmounts: Map<LocalDate, Double>) {
     val colors = LocalAppSkinTokens.current
+    val haptics = rememberAppHapticFeedback()
     val dailyRows = buildMonthlyDailySpend(dailyAmounts)
     val total = dailyRows.sumOf { it.amount }
     val today = LocalDate.now()
@@ -365,13 +397,17 @@ private fun MonthlyDailySpendCard(dailyAmounts: Map<LocalDate, Double>) {
         val right = chartWidth.toFloat() - with(density) { 12.dp.toPx() }
         val usableWidth = (right - left).coerceAtLeast(1f)
         val fraction = ((x - left) / usableWidth).coerceIn(0f, 1f)
-        selectedDay = (fraction * (dailyRows.size - 1).coerceAtLeast(1)).roundToInt() + 1
+        val nextDay = (fraction * (dailyRows.size - 1).coerceAtLeast(1)).roundToInt() + 1
+        if (nextDay != selectedDay) {
+            selectedDay = nextDay
+            haptics.perform(AppHapticEvent.SNAP)
+        }
     }
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 2.dp, vertical = 5.dp)
+            .padding(vertical = 5.dp)
             .whiteCardShadow(shape),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = colors.calendarSurface),

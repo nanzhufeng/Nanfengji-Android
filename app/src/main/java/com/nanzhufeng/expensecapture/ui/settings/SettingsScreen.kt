@@ -101,7 +101,8 @@ import com.nanzhufeng.expensecapture.data.maintenance.TemporaryStorageSummary
 @Composable
 fun SettingsScreen(
     selectedSkin: AppSkin,
-    onSkinSelected: (AppSkin) -> Unit,
+    onSkinPreview: (AppSkin) -> Unit,
+    onSkinCommitted: (AppSkin) -> Unit,
     notificationEnabled: Boolean,
     notificationSourceSetups: List<NotificationSourceSetup>,
     sourceStatuses: List<SourceStatus>,
@@ -153,7 +154,8 @@ fun SettingsScreen(
     when (page) {
         SettingsPage.ROOT -> SettingsRootScreen(
             selectedSkin = selectedSkin,
-            onSkinSelected = onSkinSelected,
+            onSkinPreview = onSkinPreview,
+            onSkinCommitted = onSkinCommitted,
             latestImportReport = latestImportReport,
             operationProgressMessage = importProgressMessage,
             onExportCsv = onExportCsv,
@@ -286,7 +288,8 @@ internal fun recordSourceEntrySpec(): RecordSourceEntrySpec = RecordSourceEntryS
 @Composable
 private fun SettingsRootScreen(
     selectedSkin: AppSkin,
-    onSkinSelected: (AppSkin) -> Unit,
+    onSkinPreview: (AppSkin) -> Unit,
+    onSkinCommitted: (AppSkin) -> Unit,
     latestImportReport: ImportReport?,
     operationProgressMessage: String?,
     onExportCsv: (ExportDateRange) -> Unit,
@@ -308,7 +311,7 @@ private fun SettingsRootScreen(
     var showSkinPicker by rememberSaveable { mutableStateOf(false) }
     val settingsListState = rememberLazyListState()
     val settingsScope = rememberCoroutineScope()
-    BoxWithConstraints(modifier = modifier.fillMaxSize().background(colors.background)) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val readingMaxWidth = readingMaxWidthFor(maxWidth)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
@@ -433,7 +436,8 @@ private fun SettingsRootScreen(
     if (showSkinPicker) {
         AppSkinPickerDialog(
             selectedSkin = selectedSkin,
-            onSkinSelected = onSkinSelected,
+            onSkinPreview = onSkinPreview,
+            onSkinCommitted = onSkinCommitted,
             onDismissRequest = { showSkinPicker = false }
         )
     }

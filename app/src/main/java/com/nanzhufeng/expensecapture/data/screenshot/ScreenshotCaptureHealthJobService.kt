@@ -25,7 +25,6 @@ class ScreenshotCaptureHealthJobService : JobService() {
         }
         // 健康检查不仅补扫水位线，也必须恢复被 ColorOS 回收的主观察器。
         ScreenshotCaptureForegroundService.startIfEnabled(this)
-        ScreenshotCaptureTriggerScheduler.ensureScheduled(this)
         runningJob = scope.launch {
             try {
                 app.screenshotAutoCaptureManager.reconcileNow()
@@ -34,6 +33,8 @@ class ScreenshotCaptureHealthJobService : JobService() {
             } catch (error: Exception) {
                 Log.e(TAG, "截图后台健康检查失败", error)
             } finally {
+                // 补扫结束后再恢复内容监听，避免与同时运行的截图 Job 相互替换。
+                ScreenshotCaptureTriggerScheduler.ensureScheduled(this@ScreenshotCaptureHealthJobService)
                 jobFinished(params, false)
             }
         }

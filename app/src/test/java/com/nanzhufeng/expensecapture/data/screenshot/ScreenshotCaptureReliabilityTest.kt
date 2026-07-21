@@ -1,0 +1,56 @@
+package com.nanzhufeng.expensecapture.data.screenshot
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ScreenshotCaptureReliabilityTest {
+    @Test
+    fun orderedSeenHistoryNeverAlternatesRecentlyProcessedMediaIds() {
+        val migrated = ScreenshotSeenHistory.decode(
+            encodedOrder = null,
+            legacyIds = (1L..200L).shuffled().toSet()
+        )
+        val first = ScreenshotSeenHistory.append(migrated, id = 1_000_154_931L, maxSize = 200)
+        val restored = ScreenshotSeenHistory.decode(
+            encodedOrder = ScreenshotSeenHistory.encode(first),
+            legacyIds = emptySet()
+        )
+        val second = ScreenshotSeenHistory.append(restored, id = 1_000_154_932L, maxSize = 200)
+
+        assertTrue(1_000_154_931L in second)
+        assertTrue(1_000_154_932L in second)
+        assertEquals(200, second.size)
+    }
+
+    @Test
+    fun unrelatedScreenshotCannotDismissActivePrompt() {
+        assertTrue(ScreenshotOverlaySessionPolicy.canDismiss("order-a", "order-a"))
+        assertFalse(ScreenshotOverlaySessionPolicy.canDismiss("order-a", "ordinary-image-b"))
+        assertFalse(ScreenshotOverlaySessionPolicy.canDismiss(null, "ordinary-image-b"))
+        assertTrue(ScreenshotOverlaySessionPolicy.canDismiss("order-a", null))
+    }
+
+    @Test
+    fun terminalStateCannotFlashOverAJustAttachedProcessingPrompt() {
+        assertEquals(
+            900L,
+            ScreenshotOverlaySessionPolicy.terminalDelayMillis(
+                activeCaptureKey = "order-a",
+                processingVisibleAtMillis = 10_000L,
+                requestedCaptureKey = "order-a",
+                nowMillis = 10_300L
+            )
+        )
+        assertEquals(
+            0L,
+            ScreenshotOverlaySessionPolicy.terminalDelayMillis(
+                activeCaptureKey = "order-a",
+                processingVisibleAtMillis = 10_000L,
+                requestedCaptureKey = "order-a",
+                nowMillis = 11_500L
+            )
+        )
+    }
+}
