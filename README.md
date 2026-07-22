@@ -2,6 +2,18 @@
 
 南枫记的 Android 独立源码仓库。核心能力包括手工记账、截图 OCR 自动收录、多图账单导入、流水搜索与统计、六套视觉皮肤、导出及完整备份。
 
+## 当前界面
+
+以下截图来自同一份当前源码构建，使用独立的 Find N5 外屏规格模拟器与脱敏空账本，不包含真实消费数据。
+
+| 首页 | 流水 |
+|---|---|
+| ![南枫记首页](docs/screenshots/home.png) | ![南枫记流水](docs/screenshots/ledger.png) |
+
+| 图表 | 设置 |
+|---|---|
+| ![南枫记图表](docs/screenshots/reports.png) | ![南枫记设置](docs/screenshots/settings.png) |
+
 ## 技术栈
 
 - Kotlin、Jetpack Compose、Material 3
@@ -30,6 +42,16 @@
 app/build/outputs/apk/nanfeng/日期_南枫记-Android_v1.0.0_正式版.apk
 ```
 
+## GitHub 发布
+
+正式发布必须同时包含源码、README 当前界面截图和 GitHub Release APK。上传前执行：
+
+```bash
+./scripts/publish-github-release.sh
+```
+
+脚本会拒绝缺少截图、README 未引用截图或正式 APK 不存在的发布，并在上传后重新下载 APK 核对 SHA-256。正式安装包见 [GitHub Releases](https://github.com/nanzhufeng/Nanfengji-Android/releases/latest)。
+
 ## 项目文档
 
 - [`docs/CURRENT_HANDOFF.md`](docs/CURRENT_HANDOFF.md)：当前实现、实际验证、风险与下一步。
@@ -41,6 +63,6 @@ app/build/outputs/apk/nanfeng/日期_南枫记-Android_v1.0.0_正式版.apk
 
 ## 隐私与验证资产
 
-真实账单图片、设备截图、验收数据库、签名密钥、本机配置、构建缓存和 APK 均不会进入源码提交。真实设备证据只保存在受控的本地验收环境；正式 APK 通过 GitHub Release 单独发布。
+真实账单图片、包含真实消费数据的设备截图、验收数据库、签名密钥、本机配置、构建缓存和 APK 均不会进入源码提交。README 仅保留当前代码的脱敏界面截图；正式 APK 通过 GitHub Release 单独发布。
 
 `verification/` 与 `artifacts/` 只属于本机验收层，不进入 GitHub 源码快照；公开仓库中的回归依据以测试代码、脱敏夹具和项目文档为准。

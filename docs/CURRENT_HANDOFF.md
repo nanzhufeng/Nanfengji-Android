@@ -2,6 +2,7 @@
 
 ## 2026-07-23 GitHub 安全快照替换与项目文档上墙（当前事实）
 
+- GitHub 交付现统一为“源码 `main` + README 当前截图 + Release 正式 APK”三件套。根 README 固定展示同一当前构建的首页、流水、图表、设置四张脱敏截图；`scripts/publish-github-release.sh` 在截图缺失、README 未引用截图或正式 APK 缺失时拒绝发布，上传后还会重新下载 APK 核对大小与 SHA-256，并清理同一 Release 中被替代的旧 APK。以后不得再把只推源码称为完整 GitHub 发布。
 - 目标远端为私有仓库 `nanzhufeng/Nanfengji-Android` 的 `main`。发布仓库根目录只对应 `ExpenseCaptureSystem/`，不得把父级 `software-dev` 单仓库、其他工具项目或本机工作区一起推送。
 - 新快照在原有可构建源码、正式资源和测试代码基础上，正式纳入项目 `AGENTS.md`、根 `README.md`、`design-qa.md` 与 `docs/`；其中 `docs/project-problem-retrospective/` 的 1 份总览和 5 份专题会随源码长期保留，不再出现“本机有沉淀、GitHub 没文档”的分叉。
 - 发布排除规则明确禁止 `verification/`、`artifacts/`、真实图片、验收数据库、APK/AAB、签名与凭据、`local.properties`、IDE/Gradle/构建缓存进入远端。设备证据仍只留在本机受控环境，GitHub 只保存脱敏文字、合成夹具、源码测试和可维护文档。
