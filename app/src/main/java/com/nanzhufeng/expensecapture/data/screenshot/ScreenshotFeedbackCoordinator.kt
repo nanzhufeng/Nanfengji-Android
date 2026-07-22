@@ -20,6 +20,7 @@ internal enum class ScreenshotFeedbackOutcome {
     PROMPTED,
     SILENT_IRRELEVANT,
     SILENT_TIMEOUT,
+    PRESENTATION_FAILED,
     FINAL
 }
 
@@ -113,7 +114,7 @@ internal object ScreenshotCaptureClock {
 internal class ScreenshotFeedbackCoordinator(
     private val probe: suspend (ScreenshotFeedbackSignal) -> List<OcrTextCandidate>,
     private val isLikelyTransaction: (List<OcrTextCandidate>) -> Boolean,
-    private val showProcessing: (ScreenshotFeedbackSignal, Long, Long) -> Unit,
+    private val showProcessing: suspend (ScreenshotFeedbackSignal, Long, Long) -> Boolean,
     private val onProbeFailure: (ScreenshotFeedbackSignal, Exception) -> Unit = { _, _ -> },
     private val nowMillis: () -> Long = System::currentTimeMillis
 ) {
@@ -180,7 +181,10 @@ internal class ScreenshotFeedbackCoordinator(
         entry: Entry
     ): ScreenshotFeedbackOutcome {
         val capturedAt = signal.capturedAtMillis ?: signal.signalAtMillis
-        val window = ScreenshotProcessingFeedbackWindow(capturedAt)
+        val window = ScreenshotProcessingFeedbackWindow(
+            capturedAtMillis = capturedAt,
+            signalAtMillis = signal.signalAtMillis
+        )
         val budgetMillis = window.remainingProbeMillis(nowMillis())
         if (budgetMillis <= 0L) return ScreenshotFeedbackOutcome.SILENT_TIMEOUT
 
@@ -205,8 +209,11 @@ internal class ScreenshotFeedbackCoordinator(
         ) ?: return ScreenshotFeedbackOutcome.SILENT_TIMEOUT
         if (isFinalized(entry)) return ScreenshotFeedbackOutcome.FINAL
 
-        showProcessing(signal, presentationAt, window.deadlineMillis)
-        return ScreenshotFeedbackOutcome.PROMPTED
+        return if (showProcessing(signal, presentationAt, window.deadlineMillis)) {
+            ScreenshotFeedbackOutcome.PROMPTED
+        } else {
+            ScreenshotFeedbackOutcome.PRESENTATION_FAILED
+        }
     }
 
     private fun isFinalized(entry: Entry): Boolean = synchronized(stateLock) {

@@ -59,7 +59,11 @@ class AppNavigationViewModel(
     }
 
     fun navigateToHomeSpendingLedger(filter: LedgerDateFilter) {
-        require(filter == LedgerDateFilter.TODAY || filter == LedgerDateFilter.WEEK)
+        require(
+            filter == LedgerDateFilter.TODAY ||
+                filter == LedgerDateFilter.WEEK ||
+                filter == LedgerDateFilter.MONTH
+        )
         updateState {
             it.copy(
                 selectedTab = MainTab.LEDGER,

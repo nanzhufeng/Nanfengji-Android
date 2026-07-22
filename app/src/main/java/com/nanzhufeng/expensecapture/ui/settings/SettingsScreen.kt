@@ -28,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -68,6 +67,7 @@ import com.nanzhufeng.expensecapture.data.notification.decisionDisplayText
 import com.nanzhufeng.expensecapture.data.notification.displayText
 import com.nanzhufeng.expensecapture.data.repository.DataClearSelection
 import com.nanzhufeng.expensecapture.ui.common.GlassCard
+import com.nanzhufeng.expensecapture.ui.common.AppAlertDialog
 import com.nanzhufeng.expensecapture.ui.common.GroupedActionCard
 import com.nanzhufeng.expensecapture.ui.common.GroupedActionItem
 import com.nanzhufeng.expensecapture.ui.common.SectionHeader
@@ -101,7 +101,8 @@ import com.nanzhufeng.expensecapture.data.maintenance.TemporaryStorageSummary
 @Composable
 fun SettingsScreen(
     selectedSkin: AppSkin,
-    onSkinSelected: (AppSkin) -> Unit,
+    onSkinPreview: (AppSkin) -> Unit,
+    onSkinCommitted: (AppSkin) -> Unit,
     notificationEnabled: Boolean,
     notificationSourceSetups: List<NotificationSourceSetup>,
     sourceStatuses: List<SourceStatus>,
@@ -153,7 +154,8 @@ fun SettingsScreen(
     when (page) {
         SettingsPage.ROOT -> SettingsRootScreen(
             selectedSkin = selectedSkin,
-            onSkinSelected = onSkinSelected,
+            onSkinPreview = onSkinPreview,
+            onSkinCommitted = onSkinCommitted,
             latestImportReport = latestImportReport,
             operationProgressMessage = importProgressMessage,
             onExportCsv = onExportCsv,
@@ -286,7 +288,8 @@ internal fun recordSourceEntrySpec(): RecordSourceEntrySpec = RecordSourceEntryS
 @Composable
 private fun SettingsRootScreen(
     selectedSkin: AppSkin,
-    onSkinSelected: (AppSkin) -> Unit,
+    onSkinPreview: (AppSkin) -> Unit,
+    onSkinCommitted: (AppSkin) -> Unit,
     latestImportReport: ImportReport?,
     operationProgressMessage: String?,
     onExportCsv: (ExportDateRange) -> Unit,
@@ -308,7 +311,7 @@ private fun SettingsRootScreen(
     var showSkinPicker by rememberSaveable { mutableStateOf(false) }
     val settingsListState = rememberLazyListState()
     val settingsScope = rememberCoroutineScope()
-    BoxWithConstraints(modifier = modifier.fillMaxSize().background(colors.background)) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val readingMaxWidth = readingMaxWidthFor(maxWidth)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
@@ -433,7 +436,8 @@ private fun SettingsRootScreen(
     if (showSkinPicker) {
         AppSkinPickerDialog(
             selectedSkin = selectedSkin,
-            onSkinSelected = onSkinSelected,
+            onSkinPreview = onSkinPreview,
+            onSkinCommitted = onSkinCommitted,
             onDismissRequest = { showSkinPicker = false }
         )
     }
@@ -928,7 +932,7 @@ private fun SourceSettingsScreen(
     }
     if (automaticRemarkConfirmationVisible) {
         val candidates = automaticRemarkCandidates.orEmpty()
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { automaticRemarkConfirmationVisible = false },
             containerColor = colors.modalSurface,
             title = { Text("确认整理自动备注") },
@@ -1160,7 +1164,7 @@ private fun DataMaintenanceCard(onClearData: (DataClearSelection) -> Unit) {
 private fun DataClearDialog(onDismiss: () -> Unit, onConfirm: (DataClearSelection) -> Unit) {
     val colors = LocalAppSkinTokens.current
     var selection by remember { mutableStateOf(DataClearSelection()) }
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.modalSurface,
         title = { Text("清除本地数据") },

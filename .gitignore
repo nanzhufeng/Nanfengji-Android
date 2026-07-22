@@ -1,4 +1,5 @@
 .kotlin/
+.DS_Store
 .superpowers/
 signing.properties
 *.keystore
@@ -11,6 +12,5 @@ build/
 **/build/
 *.apk
 *.aab
-.DS_Store
 artifacts/
 verification/

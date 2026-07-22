@@ -38,6 +38,8 @@ class ExportExperienceContractTest {
         assertTrue(activity.contains("FileOperationUiState.failure"))
         assertTrue(activity.contains("FileOperationUiState.success"))
         assertTrue(activity.contains("updateExportProgress"))
+        assertTrue(activity.contains("exportOperationUiGate.complete(operationId)"))
+        assertTrue(activity.contains("exportOperationUiGate.acceptsProgress(operationId)"))
         assertTrue(activity.contains("LedgerExportFileName.create"))
         assertTrue(activity.contains("FileOperationDialog("))
         assertFalse(activity.contains("正在准备导出"))

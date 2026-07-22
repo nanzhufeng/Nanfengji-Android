@@ -19,8 +19,8 @@ class ReleaseDeliveryContractTest {
 
     @Test
     fun `delivery artifacts use the product name instead of gradle placeholders`() {
-        assertTrue(buildScript.contains("_南枫记_v1.0.0_验收版.apk"))
-        assertTrue(buildScript.contains("_南枫记_v1.0.0_正式版.apk"))
+        assertTrue(buildScript.contains("_南枫记-Android_v1.0.0_验收版.apk"))
+        assertTrue(buildScript.contains("_南枫记-Android_v1.0.0_正式版.apk"))
         assertFalse(buildScript.contains("南枫记-v0.1.0-debug.apk"))
     }
 }

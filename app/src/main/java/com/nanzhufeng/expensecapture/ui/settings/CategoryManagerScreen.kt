@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.nanzhufeng.expensecapture.data.repository.ManagedL2Category
 import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.ui.common.SuishoujiColors
+import com.nanzhufeng.expensecapture.ui.common.AppAlertDialog
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 import com.nanzhufeng.expensecapture.ui.common.NativeFormTextField
 import com.nanzhufeng.expensecapture.ui.common.categoryAccent
@@ -249,7 +249,7 @@ private fun CategoryEditDialog(
 ) {
     val colors = LocalAppSkinTokens.current
     var text by remember(request) { mutableStateOf(request.initialName) }
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.modalSurface,
         title = { Text(request.title) },

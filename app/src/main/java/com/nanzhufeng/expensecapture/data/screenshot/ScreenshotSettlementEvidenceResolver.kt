@@ -23,6 +23,7 @@ internal object ScreenshotSettlementEvidenceResolver {
             .map(::normalizeLine)
             .filter(String::isNotBlank)
         val ranked = buildList {
+            addAll(primarySignedBillAmounts(scopedCandidates))
             addAll(explicitPaidRows(scopedCandidates))
             addAll(adjacentExplicitPaidRows(scopedCandidates))
             addAll(directTotalRows(scopedCandidates, normalizedLines))
@@ -34,9 +35,67 @@ internal object ScreenshotSettlementEvidenceResolver {
         return resolveRanked(ranked)
     }
 
+    /**
+     * Alipay/WeChat bill details place the actually charged amount as a standalone signed
+     * amount between the page header and the success state. It outranks order amount and
+     * discount rows below it; those rows describe composition rather than the final debit.
+     */
+    private fun primarySignedBillAmounts(
+        candidates: List<OcrTextCandidate>
+    ): List<RankedSettlementEvidence> = candidates
+        .flatMap(OcrTextCandidate::textVariants)
+        .mapNotNull { text ->
+            val lines = text.lineSequence().map(::normalizeLine).filter(String::isNotBlank).toList()
+            // Navigation glyphs and adjacent tab labels are commonly merged into the title
+            // (for example “く账单详情 | 全部账单”). Match the semantic title, not an
+            // unrealistically exact OCR line.
+            val headerIndex = lines.indexOfFirst(::isPaymentBillDetailHeader)
+            val successIndex = lines.indexOfFirst { line -> paymentSuccessLabels.any(line::contains) }
+            if (headerIndex < 0 || successIndex <= headerIndex) return@mapNotNull null
+            lines.subList(headerIndex + 1, successIndex)
+                .firstNotNullOfOrNull { line ->
+                    primarySignedPaymentAmountPattern.matchEntire(line.replace(" ", ""))
+                        ?.groupValues
+                        ?.getOrNull(1)
+                        ?.standardDecimal()
+                        ?.toDoubleOrNull()
+                        ?.let(::abs)
+                        ?.takeIf { it > 0.0 }
+                        ?.let { amount ->
+                            ranked(
+                                amount = amount,
+                                tier = SettlementEvidenceTier.PRIMARY_CHARGED,
+                                dimensions = setOf(
+                                    SettlementEvidenceDimension.TOTAL_SEMANTIC,
+                                    SettlementEvidenceDimension.ORDER_STRUCTURE
+                                ),
+                                snippet = line
+                            )
+                        }
+                }
+        }
+        .distinctBy { evidence -> evidence.amount.toCents() to evidence.snippets }
+
     /** 明示“实付/支付金额”的值高于同一行的优惠、红包、原价等旁支金额。 */
-    private fun explicitPaidRows(candidates: List<OcrTextCandidate>): List<RankedSettlementEvidence> =
-        candidates
+    private fun explicitPaidRows(candidates: List<OcrTextCandidate>): List<RankedSettlementEvidence> {
+        val itemLevelAmounts = candidates
+            .filterNot { it.origin.preprocessKind == OcrPreprocessKind.PAYMENT_TOTAL_CROP }
+            .flatMap { candidate ->
+                val lines = candidate.spatialText.lineSequence().map(::normalizeLine).toList()
+                val hasItemizedOrderStructure = lines.any { "商品费用" in it || "商品費用" in it } &&
+                    (lines.any { "展开商品" in it } || lines.count(::isBarePaidLabel) >= 2)
+                lines.filter { line -> hasItemizedOrderStructure && isSpatialItemPaidRow(line) }
+            }
+            .mapNotNull { line ->
+                explicitPaidPattern.find(line)?.groupValues?.getOrNull(1)
+                    ?.standardDecimal()
+                    ?.toDoubleOrNull()
+                    ?.takeIf { it > 0.0 }
+                    ?.toCents()
+            }
+            .toSet()
+
+        return candidates
             .filterNot { it.origin.preprocessKind == OcrPreprocessKind.PAYMENT_TOTAL_CROP }
             .flatMap(OcrTextCandidate::textVariants)
             .flatMap { it.lineSequence().toList() }
@@ -55,6 +114,9 @@ internal object ScreenshotSettlementEvidenceResolver {
                 ?.standardDecimal()
                 ?.toDoubleOrNull()
                 ?.takeIf { it > 0.0 }
+                ?.takeUnless { amount ->
+                    isBarePaidLabel(line) && amount.toCents() in itemLevelAmounts
+                }
                 ?.let { amount ->
                     ranked(
                         amount = amount,
@@ -64,6 +126,7 @@ internal object ScreenshotSettlementEvidenceResolver {
                     )
                 }
         }
+    }
 
     /** OCR 经常把订单级“实付”和金额拆成相邻两行；仍按显式结算额处理。 */
     private fun adjacentExplicitPaidRows(candidates: List<OcrTextCandidate>): List<RankedSettlementEvidence> =
@@ -391,8 +454,36 @@ internal object ScreenshotSettlementEvidenceResolver {
     private fun isOrderTotalLabel(value: String): Boolean =
         orderTotalLabels.any(value::contains) || paymentMethodPaidPattern.containsMatchIn(value)
 
-    private fun String.standardDecimal(): String =
-        replace('．', '.').replace(',', '.').replace('，', '.')
+    /**
+     * 商品详情把“商品名称 | 实付¥x”排在同一视觉行。OCR 的纯文本版本又会把
+     * 右侧价格拆成独立“实付¥x”行；若不保留空间角色，它就会错误压过底部订单总额。
+     */
+    private fun isSpatialItemPaidRow(value: String): Boolean {
+        if (!isBarePaidLabel(value)) return false
+        val prefix = value.substringBeforeLast("实付").trim(' ', '|', '｜', ':', '：')
+        return prefix.length >= 2 &&
+            prefix.any(Char::isLetterOrDigit) &&
+            itemTotalCompositionLabels.none(prefix::contains)
+    }
+
+    private fun isBarePaidLabel(value: String): Boolean =
+        value.contains("实付") && orderLevelPaidLabels.none(value::contains)
+
+    private fun isPaymentBillDetailHeader(value: String): Boolean {
+        val compact = value.replace(" ", "").trim('|', '｜', '<', '＜', 'く', '‹')
+        return paymentBillDetailHeaders.any(compact::contains) ||
+            listOf("账单详", "支付详", "付款详").any(compact::contains)
+    }
+
+    private fun String.standardDecimal(): String {
+        val compact = replace('．', '.').trim()
+        return when {
+            compact.contains('.') -> compact.replace(",", "").replace("，", "")
+            Regex("^\\d+[,，]\\d{1,2}$").matches(compact) ->
+                compact.replace(',', '.').replace('，', '.')
+            else -> compact.replace(",", "").replace("，", "")
+        }
+    }
 
     private fun Double.toCents(): Long = (this * 100.0).roundToLong()
 
@@ -402,7 +493,8 @@ internal object ScreenshotSettlementEvidenceResolver {
         CORROBORATED_TOTAL(20),
         DISCOUNTED_SETTLEMENT(25),
         DIRECT_TOTAL_ROW(30),
-        EXPLICIT_PAID(40)
+        EXPLICIT_PAID(40),
+        PRIMARY_CHARGED(45)
     }
 
     private enum class SettlementEvidenceDimension {
@@ -453,8 +545,15 @@ internal object ScreenshotSettlementEvidenceResolver {
     private val orderTotalLabels = listOf(
         "实付款", "实付总计", "订单总额", "订单合计", "总计", "合计", "支付金额", "付款金额", "交易金额"
     )
+    private val orderLevelPaidLabels = listOf("实付款", "实付总计", "实付金额", "支付金额", "付款金额", "交易金额")
+    private val itemTotalCompositionLabels = listOf("优惠", "合计", "总计", "订单", "应付", "支付方式", "付款方式")
     private val paymentMethodPaidPattern = Regex("(?:支付方式|付款方式).{0,32}实付")
     private val paymentMethodLabels = listOf("支付方式", "付款方式")
+    private val paymentBillDetailHeaders = setOf("账单详情", "支付详情", "付款详情")
+    private val paymentSuccessLabels = listOf("交易成功", "支付成功", "付款成功")
+    private val primarySignedPaymentAmountPattern = Regex(
+        """^[-−–—][¥￥]?((?:\d{1,3}(?:[,，]\d{3})+|\d+)(?:[.．]\d{1,2}))$"""
+    )
     private val supplementaryOrderLabels = listOf("随单购买", "神券包", "附加购", "加购")
     private val standalonePaidLabels = setOf("实付", "实付款", "实付金额", "支付金额", "付款金额", "交易金额")
 }

@@ -59,6 +59,21 @@ class ScreenshotPlatformEvidenceClassifierTest {
     }
 
     @Test
+    fun alipayBillStructureSurvivesOneCharacterBillDetailHeaderOcrError() {
+        val decision = ScreenshotPlatformEvidenceClassifier.classify(
+            listOf(
+                line("账单详惰", PlatformEvidenceArea.ORDER_HEADER),
+                line("全部账单", PlatformEvidenceArea.ORDER_HEADER),
+                line("付款方式 中国银行储蓄卡(7460)", PlatformEvidenceArea.PAYMENT),
+                line("支付时间 2026-07-22 17:38:24", PlatformEvidenceArea.ORDER_DETAIL)
+            )
+        )
+
+        assertEquals(ScreenshotPlatform.ALIPAY, decision.platform)
+        assertEquals(PlatformDecisionTier.STRONG, decision.tier)
+    }
+
+    @Test
     fun directPlatformTermsClassifyDidiWechatPinduoduoAndBankCard() {
         val cases = listOf(
             "滴滴出行 全程12.5公里" to ScreenshotPlatform.DIDI,

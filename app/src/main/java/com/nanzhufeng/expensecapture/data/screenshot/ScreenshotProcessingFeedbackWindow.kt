@@ -9,11 +9,21 @@ package com.nanzhufeng.expensecapture.data.screenshot
  */
 internal class ScreenshotProcessingFeedbackWindow(
     private val capturedAtMillis: Long,
+    signalAtMillis: Long = capturedAtMillis,
     private val targetMillis: Long = PROCESSING_FEEDBACK_TARGET_MILLIS,
     private val hardWindowMillis: Long = PROCESSING_FEEDBACK_HARD_WINDOW_MILLIS
 ) {
     private val targetPresentationMillis: Long = capturedAtMillis + targetMillis
-    val deadlineMillis: Long = capturedAtMillis + hardWindowMillis
+    private val captureDeadlineMillis = capturedAtMillis + hardWindowMillis
+    private val coldWakeDeadlineMillis = if (
+        signalAtMillis >= capturedAtMillis &&
+        signalAtMillis - capturedAtMillis <= MAX_COLD_WAKE_LATENCY_MILLIS
+    ) {
+        signalAtMillis + COLD_WAKE_PROBE_BUDGET_MILLIS
+    } else {
+        captureDeadlineMillis
+    }
+    val deadlineMillis: Long = maxOf(captureDeadlineMillis, coldWakeDeadlineMillis)
 
     private var processingReserved = false
 
@@ -42,5 +52,7 @@ internal class ScreenshotProcessingFeedbackWindow(
     internal companion object {
         const val PROCESSING_FEEDBACK_TARGET_MILLIS = 800L
         const val PROCESSING_FEEDBACK_HARD_WINDOW_MILLIS = 5_000L
+        const val COLD_WAKE_PROBE_BUDGET_MILLIS = 3_000L
+        const val MAX_COLD_WAKE_LATENCY_MILLIS = 15_000L
     }
 }

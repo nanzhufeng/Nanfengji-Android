@@ -146,6 +146,7 @@ internal object ScreenshotPlatformEvidenceClassifier {
 
     private val strongCombinationRules = listOf(
         PlatformRule(ScreenshotPlatform.ALIPAY, setOf("账单详情", "全部账单")),
+        PlatformRule(ScreenshotPlatform.ALIPAY, setOf("全部账单", "付款方式", "支付时间")),
         PlatformRule(ScreenshotPlatform.WECHAT_PAY, setOf("商户全称", "账单服务")),
         PlatformRule(ScreenshotPlatform.PINDUODUO, setOf("订单号", "联系商家")),
         PlatformRule(ScreenshotPlatform.MEITUAN, setOf("黑金会员", "安心闪购")),

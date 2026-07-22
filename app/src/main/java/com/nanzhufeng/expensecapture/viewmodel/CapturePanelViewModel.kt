@@ -8,6 +8,7 @@ import com.nanzhufeng.expensecapture.data.notification.NotificationSourceSetupRe
 import com.nanzhufeng.expensecapture.data.repository.LedgerQueryRepository
 import com.nanzhufeng.expensecapture.data.repository.LedgerSourceStatus
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.ExpenseEditorDraft
+import com.nanzhufeng.expensecapture.domain.ledger.mutation.LedgerMutationResult
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.LedgerMutationService
 import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.SourceType
@@ -139,9 +140,8 @@ class CapturePanelViewModel(
         viewModelScope.launch { mutations.correctCategory(expenseId, category) }
     }
 
-    fun saveExpense(draft: ExpenseEditorDraft) {
-        viewModelScope.launch { mutations.saveEditorDraft(draft) }
-    }
+    suspend fun saveExpense(draft: ExpenseEditorDraft): LedgerMutationResult =
+        mutations.saveEditorDraft(draft)
 
     fun duplicateExpense(expenseId: Long) {
         viewModelScope.launch { mutations.duplicate(expenseId) }

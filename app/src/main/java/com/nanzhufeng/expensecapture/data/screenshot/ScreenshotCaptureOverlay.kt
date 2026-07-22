@@ -11,6 +11,7 @@ import android.util.Log
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.TextView
+import kotlinx.coroutines.CompletableDeferred
 
 internal object ScreenshotOverlaySchedule {
     fun delayMillis(presentationAtEpochMillis: Long, nowEpochMillis: Long): Long =
@@ -31,12 +32,26 @@ class ScreenshotCaptureOverlay(private val context: Context) {
     private var view: TextView? = null
     private var pendingProcessing: Runnable? = null
     private var pendingProcessingKey: String? = null
+    private var pendingProcessingResult: ((Boolean) -> Unit)? = null
+    private var pendingTerminal: Runnable? = null
+    private var pendingTerminalKey: String? = null
+    private var activeCaptureKey: String? = null
+    private var processingVisibleAtMillis: Long? = null
     private val removeLater = Runnable(::remove)
 
-    fun show(decision: ScreenshotCaptureDecision, detail: String? = null) {
+    fun show(decision: ScreenshotCaptureDecision, detail: String? = null, captureKey: String? = null) {
         if (!Settings.canDrawOverlays(context)) return
         handler.post {
-            cancelPendingProcessing()
+            if (!ScreenshotOverlaySessionPolicy.canPresentTerminal(
+                    activeCaptureKey = activeCaptureKey,
+                    pendingProcessingKey = pendingProcessingKey,
+                    requestedCaptureKey = captureKey
+                )
+            ) {
+                Log.i(TAG, "terminal_ignored captureKey=${captureKey.orEmpty()} active=${activeCaptureKey.orEmpty()} pending=${pendingProcessingKey.orEmpty()}")
+                return@post
+            }
+            cancelPendingProcessing(captureKey)
             val label = when (decision) {
                 ScreenshotCaptureDecision.IGNORED -> return@post
                 ScreenshotCaptureDecision.IMPORTED -> "南枫记已入账"
@@ -54,15 +69,24 @@ class ScreenshotCaptureOverlay(private val context: Context) {
                     ?.let { "南枫记未入账：$it" }
                     ?: "南枫记未入账：交易失败或已取消"
             }
-            showText(label, 4_500)
+            showTerminalText(label, captureKey, decision.name)
         }
     }
 
-    fun showFailure(reason: String) {
+    fun showFailure(reason: String, captureKey: String? = null) {
         if (!Settings.canDrawOverlays(context)) return
         handler.post {
-            cancelPendingProcessing()
-            showText("南枫记未入账：$reason", 4_500)
+            if (!ScreenshotOverlaySessionPolicy.canPresentTerminal(
+                    activeCaptureKey = activeCaptureKey,
+                    pendingProcessingKey = pendingProcessingKey,
+                    requestedCaptureKey = captureKey
+                )
+            ) {
+                Log.i(TAG, "terminal_ignored captureKey=${captureKey.orEmpty()} active=${activeCaptureKey.orEmpty()} pending=${pendingProcessingKey.orEmpty()}")
+                return@post
+            }
+            cancelPendingProcessing(captureKey)
+            showTerminalText("南枫记未入账：$reason", captureKey, "FAILURE")
         }
     }
 
@@ -97,40 +121,70 @@ class ScreenshotCaptureOverlay(private val context: Context) {
         scheduleProcessing(presentationAtMillis, deadlineMillis, trace)
     }
 
+    internal suspend fun showProcessingAtAndAwait(
+        signal: ScreenshotFeedbackSignal,
+        presentationAtMillis: Long,
+        deadlineMillis: Long
+    ): Boolean {
+        val attached = CompletableDeferred<Boolean>()
+        val trace = ProcessingTrace(
+            captureKey = signal.captureKey,
+            source = signal.source,
+            capturedAtMillis = signal.capturedAtMillis ?: signal.signalAtMillis,
+            signalAtMillis = signal.signalAtMillis,
+            deadlineMillis = deadlineMillis
+        )
+        scheduleProcessing(presentationAtMillis, deadlineMillis, trace) { success ->
+            attached.complete(success)
+        }
+        return attached.await()
+    }
+
     private fun scheduleProcessing(
         presentationAtMillis: Long,
         deadlineMillis: Long,
-        trace: ProcessingTrace?
+        trace: ProcessingTrace?,
+        onResult: ((Boolean) -> Unit)? = null
     ) {
         if (!Settings.canDrawOverlays(context)) {
             trace?.let { logProcessingFailed(it, "overlay_permission_missing") }
+            onResult?.invoke(false)
             return
         }
         handler.post {
+            if (trace?.captureKey != null && trace.captureKey != activeCaptureKey) {
+                cancelPendingTerminal()
+            }
             if (pendingProcessing != null) {
                 if (trace != null && trace.captureKey != pendingProcessingKey) {
                     cancelPendingProcessing()
                 } else {
+                    onResult?.invoke(false)
                     return@post
                 }
             }
             if (System.currentTimeMillis() > deadlineMillis) {
                 trace?.let { logProcessingFailed(it, "deadline_missed_before_schedule") }
+                onResult?.invoke(false)
                 return@post
             }
             val showAt = presentationAtMillis.coerceAtMost(deadlineMillis)
             if (System.currentTimeMillis() >= showAt) {
-                showProcessingNow(trace)
+                showProcessingNow(trace, onResult)
                 return@post
             }
             pendingProcessingKey = trace?.captureKey
+            pendingProcessingResult = onResult
             pendingProcessing = Runnable {
                 pendingProcessing = null
                 pendingProcessingKey = null
+                val scheduledResult = pendingProcessingResult
+                pendingProcessingResult = null
                 if (System.currentTimeMillis() <= deadlineMillis) {
-                    showProcessingNow(trace)
+                    showProcessingNow(trace, scheduledResult)
                 } else {
                     trace?.let { logProcessingFailed(it, "deadline_missed_on_main_thread") }
+                    scheduledResult?.invoke(false)
                 }
             }.also { runnable ->
                 handler.postDelayed(
@@ -144,21 +198,78 @@ class ScreenshotCaptureOverlay(private val context: Context) {
         }
     }
 
-    fun dismiss() {
+    fun dismiss(captureKey: String? = null) {
         handler.post {
+            if (
+                !ScreenshotOverlaySessionPolicy.canDismiss(activeCaptureKey, captureKey) &&
+                pendingProcessingKey != captureKey &&
+                pendingTerminalKey != captureKey
+            ) {
+                return@post
+            }
             cancelPendingProcessing()
+            cancelPendingTerminal()
             handler.removeCallbacks(removeLater)
             remove()
         }
     }
 
+    private fun showTerminalText(label: String, captureKey: String?, terminalKind: String) {
+        cancelPendingTerminal()
+        handler.removeCallbacks(removeLater)
+        val delay = ScreenshotOverlaySessionPolicy.terminalDelayMillis(
+            activeCaptureKey = activeCaptureKey,
+            processingVisibleAtMillis = processingVisibleAtMillis,
+            requestedCaptureKey = captureKey,
+            nowMillis = System.currentTimeMillis()
+        )
+        if (delay <= 0L) {
+            showTerminalNow(label, captureKey, terminalKind)
+        } else {
+            pendingTerminalKey = captureKey
+            pendingTerminal = Runnable {
+                pendingTerminal = null
+                pendingTerminalKey = null
+                showTerminalNow(label, captureKey, terminalKind)
+            }.also { handler.postDelayed(it, delay) }
+        }
+    }
+
+    private fun showTerminalNow(label: String, captureKey: String?, terminalKind: String) {
+        showText(
+            label = label,
+            durationMillis = 4_500,
+            captureKey = captureKey,
+            processing = false,
+            onVisible = { reusedView ->
+                Log.i(
+                    TAG,
+                    "terminal_attached captureKey=${captureKey.orEmpty()} kind=$terminalKind " +
+                        "attachedAt=${System.currentTimeMillis()} reusedView=$reusedView"
+                )
+            },
+            onFailure = { error ->
+                Log.e(
+                    TAG,
+                    "terminal_failed captureKey=${captureKey.orEmpty()} kind=$terminalKind " +
+                        "type=${error::class.java.simpleName}",
+                    error
+                )
+            }
+        )
+    }
+
     private fun showText(
         label: String,
         durationMillis: Long,
+        captureKey: String? = null,
+        processing: Boolean = false,
         onVisible: ((reusedView: Boolean) -> Unit)? = null,
         onFailure: ((Throwable) -> Unit)? = null
     ) {
         handler.removeCallbacks(removeLater)
+        activeCaptureKey = captureKey
+        processingVisibleAtMillis = if (processing) System.currentTimeMillis() else null
         view?.let { existing ->
             existing.text = label
             handler.postDelayed(removeLater, durationMillis)
@@ -182,19 +293,32 @@ class ScreenshotCaptureOverlay(private val context: Context) {
         }
     }
 
-    private fun showProcessingNow(trace: ProcessingTrace? = null) {
+    private fun showProcessingNow(
+        trace: ProcessingTrace? = null,
+        onResult: ((Boolean) -> Unit)? = null
+    ) {
         if (trace != null && System.currentTimeMillis() > trace.deadlineMillis) {
             logProcessingFailed(trace, "deadline_missed_before_attach")
+            onResult?.invoke(false)
             return
         }
+        // A terminal message queued for an older screenshot must never replace the
+        // processing prompt of a newer screenshot after it has become visible.
+        cancelPendingTerminal()
         showText(
             label = "南枫记正在录入消费记录…",
-            durationMillis = 8_000,
-            onVisible = trace?.let { current ->
-                { reusedView -> logProcessingAttached(current, reusedView) }
+            // 完整 OCR 在长订单页上可能超过 8 秒。处理中提示必须由同一截图的
+            // 终态接管，不能先自行消失；这里只保留异常卡死时的安全回收上限。
+            durationMillis = ScreenshotOverlaySessionPolicy.processingSafetyTimeoutMillis(),
+            captureKey = trace?.captureKey,
+            processing = true,
+            onVisible = { reusedView ->
+                trace?.let { current -> logProcessingAttached(current, reusedView) }
+                onResult?.invoke(true)
             },
-            onFailure = trace?.let { current ->
-                { error -> logProcessingFailed(current, "add_view_failed", error) }
+            onFailure = { error ->
+                trace?.let { current -> logProcessingFailed(current, "add_view_failed", error) }
+                onResult?.invoke(false)
             }
         )
     }
@@ -224,14 +348,64 @@ class ScreenshotCaptureOverlay(private val context: Context) {
         )
     }
 
-    private fun cancelPendingProcessing() {
+    private fun cancelPendingProcessing(requestedCaptureKey: String? = null) {
+        if (
+            requestedCaptureKey != null &&
+            pendingProcessingKey != null &&
+            pendingProcessingKey != requestedCaptureKey
+        ) {
+            return
+        }
         pendingProcessing?.let(handler::removeCallbacks)
         pendingProcessing = null
         pendingProcessingKey = null
+        pendingProcessingResult?.invoke(false)
+        pendingProcessingResult = null
     }
-    private fun remove() { view?.let { runCatching { windows.removeViewImmediate(it) } }; view = null }
+    private fun cancelPendingTerminal() {
+        pendingTerminal?.let(handler::removeCallbacks)
+        pendingTerminal = null
+        pendingTerminalKey = null
+    }
+
+    private fun remove() {
+        view?.let { runCatching { windows.removeViewImmediate(it) } }
+        view = null
+        activeCaptureKey = null
+        processingVisibleAtMillis = null
+    }
 
     private companion object {
         const val TAG = "NanfengScreenshot"
+    }
+}
+
+internal object ScreenshotOverlaySessionPolicy {
+    private const val MIN_PROCESSING_VISIBLE_MILLIS = 1_200L
+    private const val PROCESSING_SAFETY_TIMEOUT_MILLIS = 45_000L
+
+    fun processingSafetyTimeoutMillis(): Long = PROCESSING_SAFETY_TIMEOUT_MILLIS
+
+    fun canDismiss(activeCaptureKey: String?, requestedCaptureKey: String?): Boolean =
+        requestedCaptureKey == null || activeCaptureKey == requestedCaptureKey
+
+    fun canPresentTerminal(
+        activeCaptureKey: String?,
+        pendingProcessingKey: String?,
+        requestedCaptureKey: String?
+    ): Boolean {
+        if (requestedCaptureKey == null) return true
+        if (pendingProcessingKey != null && pendingProcessingKey != requestedCaptureKey) return false
+        return activeCaptureKey == null || activeCaptureKey == requestedCaptureKey
+    }
+
+    fun terminalDelayMillis(
+        activeCaptureKey: String?,
+        processingVisibleAtMillis: Long?,
+        requestedCaptureKey: String?,
+        nowMillis: Long
+    ): Long {
+        if (activeCaptureKey != requestedCaptureKey || processingVisibleAtMillis == null) return 0L
+        return (processingVisibleAtMillis + MIN_PROCESSING_VISIBLE_MILLIS - nowMillis).coerceAtLeast(0L)
     }
 }

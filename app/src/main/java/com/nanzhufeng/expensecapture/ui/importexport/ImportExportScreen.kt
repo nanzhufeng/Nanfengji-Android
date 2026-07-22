@@ -27,7 +27,6 @@ fun ImportExportScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.background)
             .padding(16.dp)
             .navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(6.dp)

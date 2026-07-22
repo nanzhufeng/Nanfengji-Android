@@ -1,5 +1,6 @@
 package com.nanzhufeng.expensecapture.ui.theme
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -97,6 +98,38 @@ class AppSkinTest {
     }
 
     @Test
+    fun everySkinOwnsADistinctCoordinatedCenterActionColor() {
+        val centerColors = AppSkin.entries.map { it.tokens.centerAction }
+
+        assertEquals(
+            "中央主操作色板必须保持已实看的六套材质关系",
+            listOf(
+                Color(0xFFDCA966),
+                Color(0xFFEDAA45),
+                Color(0xFFF38F7E),
+                Color(0xFFF9D46C),
+                Color(0xFFF58F55),
+                Color(0xFFF4A060)
+            ),
+            centerColors
+        )
+        assertEquals("六套中央主操作不得继续复用近似橙色", 6, centerColors.toSet().size)
+        AppSkin.entries.forEach { skin ->
+            val tokens = skin.tokens
+            assertNotEquals("${skin.id} 中央主操作不能直接复制主强调", tokens.primaryAccent, tokens.centerAction)
+            assertTrue(
+                "${skin.id} 中央主操作应保持中高明度，避免球体明暗被深色放大",
+                tokens.centerAction.luminance() in 0.38f..0.72f
+            )
+            assertTrue(
+                "${skin.id} 中央主操作必须保持明确暖色和足够饱和度，禁止再次退回灰蓝灰绿",
+                tokens.centerAction.red >= tokens.centerAction.blue &&
+                    tokens.centerAction.channelSpan() >= 0.42f
+            )
+        }
+    }
+
+    @Test
     fun warmSkinsKeepOnlyATraceOfHueWhileGreenSkinsRetainGentleIdentity() {
         val warmSkins = listOf(
             AppSkin.CHARCOAL_RELIEF,
@@ -126,6 +159,18 @@ class AppSkinTest {
                 "${skin.id} 顶部文字保护层必须保持克制",
                 skin.visualRecipe.headerTextScrimAlpha in 0.18f..0.58f
             )
+        }
+    }
+
+    @Test
+    fun jadeHeaderUsesACoolNeutralBrightnessWashWithoutChangingOtherArtwork() {
+        val jadeRecipe = AppSkin.JADE_SATIN.visualRecipe
+
+        assertTrue(jadeRecipe.headerToneWashAlpha in 0.10f..0.20f)
+        assertTrue(jadeRecipe.headerToneWashColor.blue >= jadeRecipe.headerToneWashColor.red)
+        assertTrue(jadeRecipe.headerToneWashColor.green >= jadeRecipe.headerToneWashColor.red)
+        AppSkin.entries.filterNot { it == AppSkin.JADE_SATIN }.forEach { skin ->
+            assertEquals(0f, skin.visualRecipe.headerToneWashAlpha, 0.0001f)
         }
     }
 

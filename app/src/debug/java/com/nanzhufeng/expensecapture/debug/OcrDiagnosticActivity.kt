@@ -184,7 +184,7 @@ private fun DiagnosticScreen(
 ) {
     val running = state is OcrDiagnosticUiState.Running
     val safe = beforeSnapshot != null && afterSnapshot != null && beforeSnapshot.diff(afterSnapshot).isEmpty()
-    AppSurfaceBackground(showWatermark = false) {
+    AppSurfaceBackground {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).statusBarsPadding().padding(top = 18.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)

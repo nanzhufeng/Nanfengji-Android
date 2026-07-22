@@ -41,6 +41,76 @@ class ScreenshotOrderDecisionTest {
     }
 
     @Test
+    fun `same itemized order remains duplicate when recaptured two hours later without order number`() {
+        val rawText = """
+            美团
+            商品费用
+            满佳壹超市（相城中心店）>
+            周长江小豆条 12g/袋
+            认养一头牛浓浓系列牛乳冰淇淋
+            展开商品(共15件)
+            实付款 ¥26.05
+        """.trimIndent()
+        val previous = HistoricalOrderFacts(
+            evidenceId = 12L,
+            linkedExpenseId = 22L,
+            capturedAt = CAPTURE_213,
+            rawText = rawText,
+            parsedAmount = 26.05,
+            parsedMerchant = "满住喜超市(相城中心店)",
+            analysisSummary = ""
+        )
+
+        val result = decide(
+            candidates = listOf(OcrTextCandidate(rawText, rawText, emptyList())),
+            capturedAt = CAPTURE_213 + 2 * 60 * 60_000L,
+            history = listOf(previous)
+        )
+
+        assertEquals(ScreenshotLedgerAction.DUPLICATE_ORDER, result.eventDecisions.single().ledgerAction)
+        assertEquals(12L, result.eventDecisions.single().matchedEvidenceId)
+    }
+
+    @Test
+    fun `different products remain distinct beyond the normal window despite matching store amount and item count`() {
+        val previousText = """
+            美团
+            商品费用
+            满佳壹超市（相城中心店）>
+            周长江小豆条 12g/袋
+            认养一头牛浓浓系列牛乳冰淇淋
+            展开商品(共15件)
+            实付款 ¥26.05
+        """.trimIndent()
+        val currentText = """
+            美团
+            商品费用
+            满佳壹超市（相城中心店）>
+            可口可乐无糖汽水
+            新疆灰枣家庭装
+            展开商品(共15件)
+            实付款 ¥26.05
+        """.trimIndent()
+        val previous = HistoricalOrderFacts(
+            evidenceId = 13L,
+            linkedExpenseId = 23L,
+            capturedAt = CAPTURE_213,
+            rawText = previousText,
+            parsedAmount = 26.05,
+            parsedMerchant = "满佳壹超市(相城中心店)",
+            analysisSummary = ""
+        )
+
+        val result = decide(
+            candidates = listOf(OcrTextCandidate(currentText, currentText, emptyList())),
+            capturedAt = CAPTURE_213 + 2 * 60 * 60_000L,
+            history = listOf(previous)
+        )
+
+        assertEquals(ScreenshotLedgerAction.NEW_ORDER, result.eventDecisions.single().ledgerAction)
+    }
+
+    @Test
     fun `duplicate with worse merchant OCR never requests automatic repair`() {
         val previousRaw = """
             订单信息

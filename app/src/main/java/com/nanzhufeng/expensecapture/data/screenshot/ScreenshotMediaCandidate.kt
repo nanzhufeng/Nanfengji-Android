@@ -12,6 +12,9 @@ data class ScreenshotMediaCandidate(
 internal object ScreenshotCaptureKey {
     private const val SCREENSHOT_PREFIX = "Screenshot_"
 
+    fun isScreenshotDisplayName(displayName: String): Boolean =
+        displayName.indexOf(SCREENSHOT_PREFIX, ignoreCase = true) >= 0
+
     fun fromDisplayName(displayName: String): String {
         val screenshotStart = displayName.indexOf(SCREENSHOT_PREFIX, ignoreCase = true)
         return if (screenshotStart >= 0) displayName.substring(screenshotStart) else displayName

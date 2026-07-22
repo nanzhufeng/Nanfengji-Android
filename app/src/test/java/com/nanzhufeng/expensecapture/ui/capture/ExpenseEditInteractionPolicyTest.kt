@@ -1,5 +1,6 @@
 package com.nanzhufeng.expensecapture.ui.capture
 
+import com.nanzhufeng.expensecapture.domain.ledger.mutation.LedgerMutationResult
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.L1Category
 import org.junit.Assert.assertEquals
@@ -51,6 +52,20 @@ class ExpenseEditInteractionPolicyTest {
                 merchant = "手动记账",
                 note = ""
             )
+        )
+    }
+
+    @Test
+    fun manualEditorOnlyClosesAfterAConfirmedCreateOrUpdate() {
+        assertEquals(null, ExpenseEditInteractionPolicy.saveFailure(LedgerMutationResult.Created(7L)))
+        assertEquals(null, ExpenseEditInteractionPolicy.saveFailure(LedgerMutationResult.Updated(7L)))
+        assertEquals(
+            "账本正在变更，请稍后重试",
+            ExpenseEditInteractionPolicy.saveFailure(LedgerMutationResult.Rejected("账本正在变更，请稍后重试"))
+        )
+        assertEquals(
+            "没有保存：系统返回了重复记录",
+            ExpenseEditInteractionPolicy.saveFailure(LedgerMutationResult.Duplicate(7L))
         )
     }
 }

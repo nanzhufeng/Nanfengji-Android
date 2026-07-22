@@ -2,6 +2,8 @@ package com.nanzhufeng.expensecapture.ui.theme
 
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import com.nanzhufeng.expensecapture.R
@@ -18,6 +20,9 @@ enum class HeaderMaterial {
 @Immutable
 data class AppSkinTokens(
     val background: Color,
+    val backgroundTop: Color,
+    val backgroundWatermark: Color,
+    val backgroundWatermarkAlpha: Float,
     val entryBackground: Color,
     val entrySurface: Color,
     val surface: Color,
@@ -26,6 +31,7 @@ data class AppSkinTokens(
     val heavySurface: Color,
     val primaryAccent: Color,
     val secondaryAccent: Color,
+    val centerAction: Color,
     val textPrimary: Color,
     val textSecondary: Color,
     val textOnHeavy: Color,
@@ -52,7 +58,10 @@ data class AppSkinVisualRecipe(
     val headerContentColor: Color,
     val headerChromeColor: Color,
     val headerTextScrimColor: Color,
-    val headerTextScrimAlpha: Float
+    val headerTextScrimAlpha: Float,
+    val headerToneWashColor: Color = Color.Transparent,
+    val headerToneWashAlpha: Float = 0f,
+    val stripPreviewAlignment: Alignment = Alignment.Center
 )
 
 enum class AppSkin(
@@ -80,6 +89,7 @@ enum class AppSkin(
             heavySurface = Color(0xFF2B2522),
             primaryAccent = Color(0xFF6ECC54),
             secondaryAccent = Color(0xFFEB5C20),
+            centerAction = Color(0xFFDCA966),
             textPrimary = Color(0xFF261F1C),
             textSecondary = Color(0xFF6F625B),
             calendarCell = Color(0xFFFAF7F3),
@@ -106,6 +116,7 @@ enum class AppSkin(
             heavySurface = Color(0xFF1F4D3B),
             primaryAccent = Color(0xFF2F6A4A),
             secondaryAccent = Color(0xFFD87832),
+            centerAction = Color(0xFFEDAA45),
             textPrimary = Color(0xFF203329),
             textSecondary = Color(0xFF607068),
             calendarCell = Color(0xFFF2F8EF),
@@ -132,6 +143,7 @@ enum class AppSkin(
             heavySurface = Color(0xFF470125),
             primaryAccent = Color(0xFF982A54),
             secondaryAccent = Color(0xFFEB5C20),
+            centerAction = Color(0xFFF38F7E),
             textPrimary = Color(0xFF351520),
             textSecondary = Color(0xFF755865),
             calendarCell = Color(0xFFFBF5F6),
@@ -158,6 +170,7 @@ enum class AppSkin(
             heavySurface = Color(0xFF35001C),
             primaryAccent = Color(0xFF7D153E),
             secondaryAccent = Color(0xFFF9D46C),
+            centerAction = Color(0xFFF9D46C),
             textPrimary = Color(0xFF32131E),
             textSecondary = Color(0xFF70525F),
             calendarCell = Color(0xFFFBF5F6),
@@ -184,6 +197,7 @@ enum class AppSkin(
             heavySurface = Color(0xFF4A2D22),
             primaryAccent = Color(0xFF018B8D),
             secondaryAccent = Color(0xFFC77A3F),
+            centerAction = Color(0xFFF58F55),
             textPrimary = Color(0xFF30221D),
             textSecondary = Color(0xFF6D5A52),
             calendarCell = Color(0xFFFAF6F0),
@@ -198,8 +212,14 @@ enum class AppSkin(
             headerArtworkRes = R.drawable.skin_header_jade_satin,
             headerContentColor = Color(0xFF203330),
             headerChromeColor = Color(0xFF018B8D),
-            headerTextScrimColor = Color(0xFFFAFBF7),
-            headerTextScrimAlpha = 0.48f
+            headerTextScrimColor = Color(0xFFF3FAFB),
+            headerTextScrimAlpha = 0.44f,
+            headerToneWashColor = Color(0xFFF2FAFC),
+            headerToneWashAlpha = 0.14f,
+            stripPreviewAlignment = BiasAlignment(
+                horizontalBias = 0f,
+                verticalBias = -0.22f
+            )
         ),
         tokens = skinTokens(
             background = Color(0xFFEAF3F0),
@@ -210,6 +230,7 @@ enum class AppSkin(
             heavySurface = Color(0xFF234B47),
             primaryAccent = Color(0xFF018B8D),
             secondaryAccent = Color(0xFFEB5C20),
+            centerAction = Color(0xFFF4A060),
             textPrimary = Color(0xFF203330),
             textSecondary = Color(0xFF5D6F6A),
             calendarCell = Color(0xFFF2FAF7),
@@ -233,6 +254,7 @@ private fun skinTokens(
     heavySurface: Color,
     primaryAccent: Color,
     secondaryAccent: Color,
+    centerAction: Color,
     textPrimary: Color,
     textSecondary: Color,
     calendarCell: Color,
@@ -240,6 +262,9 @@ private fun skinTokens(
     backgroundDecorationAlpha: Float
 ): AppSkinTokens = AppSkinTokens(
     background = background,
+    backgroundTop = lerp(background, heavySurface, 0.24f),
+    backgroundWatermark = lerp(lerp(background, heavySurface, 0.24f), Color.White, 0.55f),
+    backgroundWatermarkAlpha = 0.34f,
     entryBackground = entryBackground,
     entrySurface = Color.White,
     surface = surface,
@@ -248,6 +273,7 @@ private fun skinTokens(
     heavySurface = heavySurface,
     primaryAccent = primaryAccent,
     secondaryAccent = secondaryAccent,
+    centerAction = centerAction,
     textPrimary = textPrimary,
     textSecondary = textSecondary,
     textOnHeavy = Color(0xFFFFFBF7),

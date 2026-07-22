@@ -27,6 +27,18 @@ class CategoryCatalogTest {
     }
 
     @Test
+    fun `Apple gift cards use the dedicated Apple membership category`() {
+        val result = CategoryClassifier.classifyExpense(
+            merchant = "Pockyt Shop",
+            note = "Apple Gift Card US - Pockyt GiftCard",
+            sourceType = SourceType.ALIPAY
+        )
+
+        assertEquals(L1Category.MEMBERSHIP, result.l1)
+        assertEquals("Apple", result.l2)
+    }
+
+    @Test
     fun `phone and broadband stay under short network category`() {
         val phone = CategoryClassifier.classifyExpense("生活", "话费")
         val broadband = CategoryClassifier.classifyExpense("生活", "宽带")

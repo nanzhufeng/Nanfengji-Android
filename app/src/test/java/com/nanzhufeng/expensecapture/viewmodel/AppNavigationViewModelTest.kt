@@ -26,10 +26,21 @@ class AppNavigationViewModelTest {
         assertEquals(LedgerEntryMode.HOME_SPENDING, viewModel.state.value.ledgerEntryMode)
     }
 
+    @Test
+    fun homeSpendingNavigationSupportsTheCurrentMonthDetailEntry() {
+        val viewModel = AppNavigationViewModel(SavedStateHandle()).apply {
+            navigateToHomeSpendingLedger(LedgerDateFilter.MONTH)
+        }
+
+        assertEquals(MainTab.LEDGER, viewModel.state.value.selectedTab)
+        assertEquals(LedgerDateFilter.MONTH, viewModel.state.value.ledgerDateFilter)
+        assertEquals(LedgerEntryMode.HOME_SPENDING, viewModel.state.value.ledgerEntryMode)
+    }
+
     @Test(expected = IllegalArgumentException::class)
-    fun homeSpendingNavigationRejectsNonConsumptionRange() {
+    fun homeSpendingNavigationRejectsTheYearSummaryRange() {
         AppNavigationViewModel(SavedStateHandle())
-            .navigateToHomeSpendingLedger(LedgerDateFilter.MONTH)
+            .navigateToHomeSpendingLedger(LedgerDateFilter.YEAR)
     }
 
     @Test

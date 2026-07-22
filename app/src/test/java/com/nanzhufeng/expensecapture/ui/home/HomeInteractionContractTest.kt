@@ -40,6 +40,7 @@ class HomeInteractionContractTest {
     fun spendingCardsUseDedicatedHomeSpendingNavigation() {
         assertTrue(homeSource.contains("onOpenHomeSpendingLedger(LedgerDateFilter.TODAY)"))
         assertTrue(homeSource.contains("onOpenHomeSpendingLedger(LedgerDateFilter.WEEK)"))
+        assertTrue(homeSource.contains("onOpenHomeSpendingLedger(LedgerDateFilter.MONTH)"))
     }
 
     @Test

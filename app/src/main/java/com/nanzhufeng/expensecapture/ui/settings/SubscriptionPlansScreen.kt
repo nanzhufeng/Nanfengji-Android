@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -55,6 +54,7 @@ import com.nanzhufeng.expensecapture.domain.subscription.SubscriptionSchedule
 import com.nanzhufeng.expensecapture.ui.capture.FlatIcon
 import com.nanzhufeng.expensecapture.ui.capture.FlatIconKind
 import com.nanzhufeng.expensecapture.ui.common.NativeFormTextField
+import com.nanzhufeng.expensecapture.ui.common.AppAlertDialog
 import com.nanzhufeng.expensecapture.ui.common.SuishoujiColors
 import com.nanzhufeng.expensecapture.ui.common.AppDatePickerHost
 import com.nanzhufeng.expensecapture.ui.common.appDatePickerColors
@@ -158,7 +158,7 @@ fun SubscriptionPlansScreen(
     }
 
     archivePlan?.let { plan ->
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { archivePlan = null },
             containerColor = colors.modalSurface,
             title = { Text("归档定期扣款？") },

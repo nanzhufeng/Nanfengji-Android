@@ -251,6 +251,35 @@ class ScreenshotMerchantEvidenceResolverTest {
     }
 
     @Test
+    fun `completed order courtesy copy never competes with the order store`() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate(
+                    text = """
+                        尊敬的黑金会员，本单已送达
+                        感谢您对美团的信任，期待再次光临。
+                        申请售后
+                        商品费用
+                        满佳壹超市（相城中心店）>
+                        实付款 ¥26.05
+                    """.trimIndent(),
+                    lines = listOf(
+                        OcrLineBox("感谢您对美团的信任，期待再次光临。", 48, 240, 860, 305),
+                        OcrLineBox("申请售后", 48, 360, 260, 425),
+                        OcrLineBox("商品费用", 48, 520, 260, 585),
+                        OcrLineBox("满佳壹超市（相城中心店）>", 48, 610, 720, 680),
+                        OcrLineBox("实付款 ¥26.05", 650, 1_420, 1_080, 1_495)
+                    )
+                )
+            )
+        )
+
+        assertEquals("满佳壹超市（相城中心店）", result.evidence?.value)
+        assertFalse(result.conflict)
+        assertTrue(result.rejectedEvidence.any { it.contains("再次光临") })
+    }
+
+    @Test
     fun `repeated terminal store suffix from OCR is normalized without a merchant whitelist`() {
         val result = ScreenshotMerchantEvidenceResolver.resolve(
             listOf(candidate("订单信息\n闪购喜茶(苏州北高铁站吾悦店店)>\n实付¥4"))

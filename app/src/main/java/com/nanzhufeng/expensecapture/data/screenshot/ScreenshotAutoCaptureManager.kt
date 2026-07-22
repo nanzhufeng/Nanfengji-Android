@@ -21,6 +21,7 @@ import com.nanzhufeng.expensecapture.data.importexport.ImageTextRecognizer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
@@ -40,10 +41,39 @@ internal object ScreenshotWatchPaths {
 
     fun mediaStoreRelativeDirectories(): List<String> =
         relativeDirectories().map { "$it/" }
+
+    /**
+     * 进程被系统回收后，Content Job 可能在截图文件完成写入后才拉起 App。
+     * FileObserver 看不到过去的 CLOSE_WRITE，因此需要补扫提示窗口内的最新截图。
+     */
+    fun recentScreenshotFiles(
+        externalStorageRoot: File,
+        nowMillis: Long,
+        maxAgeMillis: Long
+    ): List<File> = directories(externalStorageRoot)
+        .asSequence()
+        .flatMap { directory -> directory.listFiles().orEmpty().asSequence() }
+        .filter(File::isFile)
+        .filter { file -> ScreenshotFileCompletionSignal.isSupportedImagePath(file.name) }
+        .filter { file -> ScreenshotCaptureKey.isScreenshotDisplayName(file.name) }
+        .filter { file ->
+            file.lastModified() in
+                (nowMillis - maxAgeMillis)..(nowMillis + FILE_CLOCK_TOLERANCE_MILLIS)
+        }
+        .sortedByDescending(File::lastModified)
+        .distinctBy { file -> ScreenshotCaptureKey.fromDisplayName(file.name) }
+        .take(MAX_RECENT_SCREENSHOTS)
+        .toList()
+
+    private const val FILE_CLOCK_TOLERANCE_MILLIS = 2_000L
+    private const val MAX_RECENT_SCREENSHOTS = 4
 }
 
 internal object ScreenshotFileCompletionSignal {
     private val imageExtensions = setOf("jpg", "jpeg", "png", "webp", "heic", "heif")
+
+    fun isSupportedImagePath(path: String): Boolean =
+        path.substringAfterLast('.', missingDelimiterValue = "").lowercase() in imageExtensions
 
     fun dispatch(
         event: Int,
@@ -51,8 +81,7 @@ internal object ScreenshotFileCompletionSignal {
         onFileReady: () -> Unit
     ): Boolean {
         val isCompleted = event and (FileObserver.CLOSE_WRITE or FileObserver.MOVED_TO) != 0
-        val extension = path.substringAfterLast('.', missingDelimiterValue = "").lowercase()
-        if (!isCompleted || extension !in imageExtensions) return false
+        if (!isCompleted || !isSupportedImagePath(path)) return false
         onFileReady()
         return true
     }
@@ -92,7 +121,7 @@ class ScreenshotAutoCaptureManager(
                 TAG,
                 "截图提示预判命中：${signal.captureKey}，来源=${signal.source}，完成于截图后 ${elapsed}ms"
             )
-            captureOverlay.showProcessingAt(signal, presentationAtMillis, deadlineMillis)
+            captureOverlay.showProcessingAtAndAwait(signal, presentationAtMillis, deadlineMillis)
         },
         onProbeFailure = { signal, error ->
             Log.w(
@@ -177,6 +206,14 @@ class ScreenshotAutoCaptureManager(
         reconcileNow()
     }
 
+    /**
+     * Content URI Job 只负责把系统信号交给应用级生命周期。
+     * ColorOS 可能在数秒后停止 JobService，但已经启动的前台采集服务仍应完成 OCR 和提示。
+     */
+    fun enqueueSystemMediaSignal(triggeredUris: List<Uri>): Job = feedbackScope.launch {
+        handleSystemMediaSignal(triggeredUris)
+    }
+
     fun startObserving(onReconcileRequested: () -> Unit) {
         if (!preferences.settings.value.enabled || !hasFullImageAccess()) {
             Log.w(TAG, "截图监听未启动：enabled=${preferences.settings.value.enabled}，hasImageAccess=${hasFullImageAccess()}")
@@ -189,6 +226,7 @@ class ScreenshotAutoCaptureManager(
             }
             startWatchingScreenshotFiles()
             observing = true
+            catchUpRecentScreenshotFiles()
         }
         requestReconcile()
     }
@@ -219,6 +257,34 @@ class ScreenshotAutoCaptureManager(
                     }
                 }.also(FileObserver::startWatching)
             }
+    }
+
+    /**
+     * 承接观察器注册之前已经完成的截图。只处理提示硬窗口内的最新文件，并等待长度稳定，
+     * 避免把历史截图或仍在写入的半张图片送进快速 OCR。
+     */
+    private fun catchUpRecentScreenshotFiles() {
+        val pictureDirectory = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
+        val externalStorageRoot = pictureDirectory.parentFile ?: return
+        val recentFiles = ScreenshotWatchPaths.recentScreenshotFiles(
+            externalStorageRoot = externalStorageRoot,
+            nowMillis = System.currentTimeMillis(),
+            maxAgeMillis = COLD_START_FILE_CATCH_UP_WINDOW_MILLIS
+        )
+        recentFiles.forEach { screenshotFile ->
+            feedbackScope.launch {
+                val firstLength = screenshotFile.length()
+                delay(COLD_START_FILE_STABILITY_DELAY_MILLIS)
+                if (
+                    firstLength > 0L &&
+                    screenshotFile.isFile &&
+                    screenshotFile.length() == firstLength
+                ) {
+                    Log.i(TAG, "冷启动补扫截图文件：${screenshotFile.name}")
+                    handleCompletedScreenshotFile(screenshotFile)
+                }
+            }
+        }
     }
 
     private fun handleCompletedScreenshotFile(screenshotFile: File) {
@@ -367,39 +433,37 @@ class ScreenshotAutoCaptureManager(
                 )
                 when (result) {
                     is AutomaticImageIngestionResult.CopyFailed -> {
-                        captureOverlay.dismiss()
                         Log.e(TAG, "截图 ${candidate.id} 私有复制失败，未 OCR、未入账、未删除外部图片：${result.reason}")
-                        captureOverlay.showFailure("无法保存截图证据：${result.reason}")
+                        captureOverlay.showFailure("无法保存截图证据：${result.reason}", captureKey)
                         return@forEach
                     }
                     is AutomaticImageIngestionResult.RecognitionFailed -> {
-                        captureOverlay.dismiss()
                         Log.e(TAG, "截图 ${candidate.id} 私有副本 OCR 失败，未入账、未删除外部图片：${result.reason}")
-                        captureOverlay.showFailure("截图文字识别失败：${result.reason}")
+                        captureOverlay.showFailure("截图文字识别失败：${result.reason}", captureKey)
                         return@forEach
                     }
                     is AutomaticImageIngestionResult.Ignored -> {
                         Log.i(TAG, "截图 ${candidate.id} 已静默跳过；普通截图私有副本丢弃=${result.discarded}")
                         preferences.markSeen(candidate.id)
-                        captureOverlay.dismiss()
+                        captureOverlay.dismiss(captureKey)
                     }
                     is AutomaticImageIngestionResult.Captured -> {
                         Log.i(TAG, "截图 ${candidate.id} 已裁决：${result.decision}，私有资源=${result.asset.assetId}，外部删除=${result.externalDeleted}")
                         preferences.markSeen(candidate.id)
                         if (result.decision == ScreenshotCaptureDecision.IGNORED) {
-                            captureOverlay.dismiss()
+                            captureOverlay.dismiss(captureKey)
                         } else if (
                             result.decision == ScreenshotCaptureDecision.REQUIRES_REVIEW &&
                             captureFeedback?.reviewTaskKey != null
                         ) {
                             // 首提示仍完全由 ScreenshotFeedbackCoordinator 决定；这里只处理最终复核入口。
-                            captureOverlay.dismiss()
                             reviewPromptPresenter?.present(
                                 taskKey = requireNotNull(captureFeedback?.reviewTaskKey),
                                 issue = captureFeedback?.userFacingReason
                             )
+                            captureOverlay.dismiss(captureKey)
                         } else {
-                            captureOverlay.show(result.decision, captureFeedback?.userFacingReason)
+                            captureOverlay.show(result.decision, captureFeedback?.userFacingReason, captureKey)
                         }
                     }
                 }
@@ -504,6 +568,8 @@ class ScreenshotAutoCaptureManager(
 
     private companion object {
         const val TAG = "NanfengScreenshot"
+        const val COLD_START_FILE_CATCH_UP_WINDOW_MILLIS = 5_000L
+        const val COLD_START_FILE_STABILITY_DELAY_MILLIS = 80L
         const val SCAN_DIAGNOSTIC_INTERVAL_MS = 30_000L
         const val MEDIASTORE_CLOCK_SKEW_SECONDS = 2L
         const val MEDIASTORE_ITEM_READY_RETRY_DELAY_MS = 100L

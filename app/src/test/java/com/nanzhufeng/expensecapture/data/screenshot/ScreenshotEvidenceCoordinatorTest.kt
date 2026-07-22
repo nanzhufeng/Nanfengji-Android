@@ -10,6 +10,7 @@ import com.nanzhufeng.expensecapture.data.importexport.OcrRecognitionEvidence
 import com.nanzhufeng.expensecapture.data.notification.NotificationLedgerWriteResult
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewCase
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewRepository
+import com.nanzhufeng.expensecapture.domain.finance.Money
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
@@ -920,6 +921,46 @@ class ScreenshotEvidenceCoordinatorTest {
     }
 
     @Test
+    fun realAlipayQrPaymentUsesChargedAmountMerchantAndPaymentTime() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val candidates = listOf(
+            candidateText(
+                text = "20:53\nく账单详情\n订单金額\n百次立减\n管理极速付款 极速付款\n" +
+                    "支付时间\n付款方式\n商品说明\n支付奖励\n收款方全称\n账单管理\n" +
+                    "账单分类\n标签\n计入收支\n备注\n串门迎友阁\n-49.99\n50.00\n" +
+                    "-0.01 >\n交易成功\n业:0.42\n2026-07-21 19:23:03\n|收线码收款\n" +
+                    "中国银行儲蓄卡(7460) >\nS立即领取12积分\n**相(个人)\nKB/S\n" +
+                    "更多v\n开通记账本,自动生成标签统计报告\n99%\n全部账单\n商业服务〉\n靖选擇>\n|添加〉",
+                spatialText = "20:53 | 业:0.42 | KB/S | 99%\nく账单详情 | 全部账单\n" +
+                    "串门迎友阁\n-49.99\n交易成功\n管理极速付款 极速付款\n" +
+                    "订单金額 | 50.00\n百次立减 | -0.01 >\n支付时间 | 2026-07-21 19:23:03\n" +
+                    "付款方式 | 中国银行儲蓄卡(7460) >\n商品说明 | |收线码收款\n" +
+                    "支付奖励 | S立即领取12积分\n收款方全称 | **相(个人)\n更多v\n账单管理\n" +
+                    "账单分类 | 商业服务〉\n标签 | 靖选擇>\n开通记账本,自动生成标签统计报告\n" +
+                    "计入收支\n备注 | |添加〉"
+            ),
+            candidateText("20:53\n-49.99\n50.00\n-0.01 >\n2026-07-21 19:23:03\n0.42\nKB/S\nRGf*(7460) >\nYDAR12AS\n***(^)\n99%")
+        )
+
+        assertTrue(coordinator.isLikelyTransaction(candidates))
+        val analysis = coordinator.analyze(candidates, candidate(23L).createdAtMillis)
+        assertEquals(analysis.reason, ScreenshotAnalysisDecision.READY_TO_WRITE, analysis.decision)
+        assertEquals(
+            ScreenshotCaptureDecision.IMPORTED,
+            coordinator.capture(candidate = candidate(23L), recognizedCandidates = candidates)
+        )
+        val event = store.savedEvents.single()
+        assertEquals(49.99, event.amount, 0.001)
+        assertEquals("串门迎友阁", event.merchant)
+        assertEquals(
+            java.time.LocalDateTime.of(2026, 7, 21, 19, 23, 3)
+                .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+            event.timestamp
+        )
+    }
+
+    @Test
     fun alipayAppleGiftCardBillIsRecordedAsStoredValueTransfer() = runTest {
         val store = FakeScreenshotCapturePersistence()
         val coordinator = ScreenshotEvidenceCoordinator(store)
@@ -938,11 +979,143 @@ class ScreenshotEvidenceCoordinatorTest {
         val event = store.savedEvents.single()
         assertEquals(681.39, event.amount, 0.001)
         assertEquals("Pockyt Shop", event.merchant)
+        assertEquals(SourceType.ALIPAY, event.sourceType)
         assertEquals(EventType.TRANSFER, event.eventType)
         assertEquals(false, event.includedInSpending)
-        assertEquals(Region.US, event.region)
+        assertEquals(Region.CN, event.region)
+        assertEquals("CNY", Money.currencyCode(event.region))
+        assertEquals(L1Category.MEMBERSHIP, event.l1Category)
+        assertEquals("Apple", event.l2Category)
         assertTrue(event.rawText.contains("Apple Gift Card"))
         assertTrue(event.rawText.contains("100.00美元"))
+    }
+
+    @Test
+    fun realAlipayForeignCurrencyBillAcceptsGroupedYuanAndOneCharacterHeaderOcrError() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val candidates = listOf(
+            candidateText(
+                text = "17:38\nく账单详惰\n订单金颜\n超优汇率O\n支付时间\n付款方式\n商品说明\n" +
+                    "-1,397.94\n账单己存在\nPockyt Shop\n1397.94(206.04美元)\n交易成功\n" +
+                    "2026-07-22 17:38:24\n1美元=6.7848人民币(黄金会员汇率)\n" +
+                    "中国银行储蓄卡(7460) >\nApple Gift Card US - Pockyt GiftCard",
+                spatialText = "17:38 | 账单己存在\nく账单详惰 | 全部账单\nPockyt Shop\n" +
+                    "-1,397.94\n交易成功\n订单金颜 | 1397.94(206.04美元)\n" +
+                    "超优汇率O | 1美元=6.7848人民币(黄金会员汇率)\n" +
+                    "支付时间 | 2026-07-22 17:38:24\n付款方式 | 中国银行储蓄卡(7460) >\n" +
+                    "商品说明 | Apple Gift Card US - Pockyt GiftCard"
+            ),
+            candidateText(
+                text = "Pockyt Shop\n-1,397.94\n1397.947L(206.04TL)\n2026-07-22 17:38:24\n" +
+                    "Apple Gift Card US - Pockyt GiftCard"
+            )
+        )
+
+        assertEquals(
+            ScreenshotCaptureDecision.IMPORTED,
+            coordinator.capture(candidate = candidate(24L), recognizedCandidates = candidates)
+        )
+        val event = store.savedEvents.single()
+        assertEquals(1397.94, event.amount, 0.001)
+        assertEquals("Pockyt Shop", event.merchant)
+        assertEquals(SourceType.ALIPAY, event.sourceType)
+        assertEquals(EventType.TRANSFER, event.eventType)
+        assertEquals(false, event.includedInSpending)
+        assertEquals(Region.CN, event.region)
+        assertEquals("CNY", Money.currencyCode(event.region))
+        assertEquals(L1Category.MEMBERSHIP, event.l1Category)
+        assertEquals("Apple", event.l2Category)
+        assertEquals(
+            java.time.LocalDateTime.of(2026, 7, 22, 17, 38, 24)
+                .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+            event.timestamp
+        )
+    }
+
+    @Test
+    fun realMeituanItemizedOrderUsesBottomSettlementInsteadOfProductPaidRows() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val sourceText = """
+            20:06-20:21预计送达
+            配送服务 美团快送
+            订单号码 3022 2308 0600 5249 72
+            下单时间 2026-07-22 19:24:27
+            支付方式 月付支付
+            商品费用
+            满佳壹超市（相城中心店）>
+            周长江小豆条 12g/袋
+            实付¥0.51
+            认养一头牛 浓浓牛乳冰淇淋
+            实付¥5.81
+            中泰牌冰凉酸乌梅 26g/袋
+            实付¥0.58
+            展开商品（共15件）
+            打包费
+            配送费
+            实付款
+            ¥26.05
+        """.trimIndent()
+        val spatialText = """
+            订单号码 3022 2308 0600 5249 72
+            下单时间 2026-07-22 19:24:27
+            商品费用
+            满佳壹超市（相城中心店）>
+            周长江小豆条 12g/袋 | 实付¥0.51
+            认养一头牛 浓浓牛乳冰淇淋 | 实付¥5.81
+            中泰牌冰凉酸乌梅 26g/袋 | 实付¥0.58
+            展开商品（共15件）
+            打包费
+            配送费 | 免配送费
+            实付款 | ¥26.05
+        """.trimIndent()
+        val candidates = listOf(
+            OcrTextCandidate(
+                text = sourceText,
+                spatialText = spatialText,
+                lines = emptyList(),
+                origin = OcrRecognitionEvidence(
+                    recognizerKind = OcrRecognizerKind.CHINESE,
+                    preprocessKind = OcrPreprocessKind.SOURCE
+                )
+            ),
+            OcrTextCandidate(
+                text = "实付¥0.58\n打包费\n配送费\n实付款\n¥26.05",
+                spatialText = "实付¥0.58\n打包费\n配送费\n实付款 | ¥26.05",
+                lines = emptyList(),
+                origin = OcrRecognitionEvidence(
+                    recognizerKind = OcrRecognizerKind.CHINESE,
+                    preprocessKind = OcrPreprocessKind.PAYMENT_TOTAL_CROP
+                )
+            ),
+            OcrTextCandidate(
+                text = "0.58\n26.05",
+                spatialText = "0.58\n26.05",
+                lines = emptyList(),
+                origin = OcrRecognitionEvidence(
+                    recognizerKind = OcrRecognizerKind.LATIN,
+                    preprocessKind = OcrPreprocessKind.PAYMENT_TOTAL_CROP
+                )
+            )
+        )
+
+        assertEquals(
+            ScreenshotCaptureDecision.IMPORTED,
+            coordinator.capture(
+                candidate = candidate(25L, createdAtMillis = 1_784_719_467_000L),
+                recognizedCandidates = candidates
+            )
+        )
+        val event = store.savedEvents.single()
+        assertEquals(26.05, event.amount, 0.001)
+        assertEquals("满佳壹超市（相城中心店）", event.merchant)
+        assertEquals(SourceType.MEITUAN_MONTHLY_PAY, event.sourceType)
+        assertEquals(
+            LocalDateTime.of(2026, 7, 22, 19, 24, 27)
+                .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+            event.timestamp
+        )
     }
 
     @Test

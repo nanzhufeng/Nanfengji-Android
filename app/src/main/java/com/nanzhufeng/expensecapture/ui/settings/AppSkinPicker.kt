@@ -1,25 +1,25 @@
 package com.nanzhufeng.expensecapture.ui.settings
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -27,23 +27,33 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.nanzhufeng.expensecapture.ui.theme.AppSkin
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
+import com.nanzhufeng.expensecapture.ui.common.AppHapticEvent
 import com.nanzhufeng.expensecapture.ui.common.accessiblePreferredColor
 import com.nanzhufeng.expensecapture.ui.common.ModalWindowBlurBehindEffect
+import com.nanzhufeng.expensecapture.ui.common.rememberAppHapticFeedback
+import com.nanzhufeng.expensecapture.ui.home.AppSkinHeaderArtwork
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import kotlin.math.absoluteValue
 
-internal const val DefaultSkinPickerColumnCount = 2
-internal val SkinPickerSingleColumnMaxWidth = 360.dp
+internal const val SkinPickerCardWidthFraction = 0.985f
+internal val SkinPickerMaxCardWidth = 720.dp
+internal val SkinPickerCardHeight = 84.dp
+internal val SkinPickerTrackHeight = 252.dp
 
 @Composable
 fun SkinPickerSettingRow(
@@ -52,63 +62,98 @@ fun SkinPickerSettingRow(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppSkinTokens.current
-    Row(
+    val preview = selectedSkin.tokens
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(colors.surface)
-            .border(1.dp, colors.outline, RoundedCornerShape(18.dp))
+            .height(87.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(preview.surface)
+            .border(1.dp, colors.outline, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Image(
-            painter = painterResource(selectedSkin.visualRecipe.headerArtworkRes),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .width(76.dp)
-                .height(42.dp)
-                .clip(RoundedCornerShape(11.dp))
+        AppSkinHeaderArtwork(
+            recipe = selectedSkin.visualRecipe,
+            alignment = selectedSkin.visualRecipe.stripPreviewAlignment,
+            modifier = Modifier.fillMaxSize()
         )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(preview.surface.copy(alpha = 0.86f))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                Text(
+                    "当前皮肤",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = preview.textSecondary
+                )
+                Text(
+                    selectedSkin.displayName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = preview.textPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
             Text(
-                "当前皮肤",
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.textSecondary
-            )
-            Text(
-                selectedSkin.displayName,
-                style = MaterialTheme.typography.bodyLarge,
-                color = colors.textPrimary,
+                "›",
+                modifier = Modifier.padding(end = 4.dp),
+                color = accessiblePreferredColor(
+                    preferred = preview.primaryAccent,
+                    fallback = preview.textPrimary,
+                    background = preview.surface
+                ),
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
         }
-        Text(
-            "›",
-            color = colors.primaryAccent,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
-        )
     }
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 fun AppSkinPickerDialog(
     selectedSkin: AppSkin,
-    onSkinSelected: (AppSkin) -> Unit,
+    onSkinPreview: (AppSkin) -> Unit,
+    onSkinCommitted: (AppSkin) -> Unit,
     onDismissRequest: () -> Unit
 ) {
     val currentColors = LocalAppSkinTokens.current
+    val originalSkin = remember { selectedSkin }
+    val initialPage = AppSkin.entries.indexOf(originalSkin).coerceAtLeast(0)
+    val pagerState = rememberPagerState(initialPage = initialPage) { AppSkin.entries.size }
+    val haptics = rememberAppHapticFeedback()
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(pagerState) {
+        var previousPage = initialPage
+        snapshotFlow { pagerState.currentPage }
+            .distinctUntilChanged()
+            .collect { page ->
+                if (page != previousPage) {
+                    haptics.perform(AppHapticEvent.SNAP)
+                    onSkinPreview(AppSkin.entries[page])
+                    previousPage = page
+                }
+            }
+    }
+    val dismissAndRestore = {
+        onSkinPreview(originalSkin)
+        onDismissRequest()
+    }
     Dialog(
-        onDismissRequest = onDismissRequest,
+        onDismissRequest = dismissAndRestore,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        ModalWindowBlurBehindEffect()
+        ModalWindowBlurBehindEffect(progress = 0.4f)
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
@@ -119,7 +164,7 @@ fun AppSkinPickerDialog(
             shadowElevation = 18.dp
         ) {
             Column(
-                modifier = Modifier.padding(18.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(
@@ -134,7 +179,7 @@ fun AppSkinPickerDialog(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "选择后立即应用，并在重启后保持。",
+                            "上下滑动逐套预览，停稳后立即应用。",
                             style = MaterialTheme.typography.bodySmall,
                             color = currentColors.textSecondary
                         )
@@ -143,7 +188,7 @@ fun AppSkinPickerDialog(
                         "关闭",
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable(onClick = onDismissRequest)
+                            .clickable(onClick = dismissAndRestore)
                             .padding(horizontal = 10.dp, vertical = 7.dp),
                         color = accessiblePreferredColor(
                             preferred = currentColors.primaryAccent,
@@ -155,49 +200,70 @@ fun AppSkinPickerDialog(
                     )
                 }
 
-                val fontScale = LocalDensity.current.fontScale
-                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    val columnCount = if (
-                        maxWidth <= SkinPickerSingleColumnMaxWidth || fontScale > 1.3f
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(SkinPickerTrackHeight)
+                ) {
+                    val preferredWidth = maxWidth * SkinPickerCardWidthFraction
+                    val cardWidth = minOf(preferredWidth, SkinPickerMaxCardWidth)
+                    val cardHeight = SkinPickerCardHeight
+                    VerticalPager(
+                        state = pagerState,
+                        pageSize = PageSize.Fixed(cardHeight),
+                        contentPadding = PaddingValues(vertical = (maxHeight - cardHeight) / 2),
+                        pageSpacing = 12.dp,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(SkinPickerTrackHeight)
                     ) {
-                        1
-                    } else {
-                        DefaultSkinPickerColumnCount
-                    }
-                    val skinRows = AppSkin.entries.chunked(columnCount)
-                    val selectedRow = AppSkin.entries.indexOf(selectedSkin).coerceAtLeast(0) / columnCount
-                    val listState = rememberLazyListState()
-                    LaunchedEffect(selectedSkin, columnCount) {
-                        listState.scrollToItem(selectedRow)
-                    }
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.heightIn(max = 520.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(skinRows) { rowSkins ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                rowSkins.forEach { skin ->
-                                    SkinPreviewCard(
-                                        skin = skin,
-                                        selected = skin == selectedSkin,
-                                        selectionColor = currentColors.primaryAccent,
-                                        modifier = Modifier.weight(1f),
-                                        onClick = {
-                                            onSkinSelected(skin)
-                                            onDismissRequest()
-                                        }
-                                    )
-                                }
-                                repeat(columnCount - rowSkins.size) {
-                                    Spacer(Modifier.weight(1f))
-                                }
+                        val page = it
+                        SkinPreviewCard(
+                            skin = AppSkin.entries[page],
+                            selected = page == pagerState.currentPage,
+                            selectionColor = currentColors.primaryAccent,
+                            pageOffsetProvider = {
+                                ((pagerState.currentPage - page) +
+                                    pagerState.currentPageOffsetFraction)
+                                    .coerceIn(-1f, 1f)
+                            },
+                            modifier = Modifier
+                                .width(cardWidth)
+                                .height(cardHeight),
+                            onClick = {
+                                scope.launch { pagerState.animateScrollToPage(page) }
                             }
-                        }
+                        )
                     }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        "${pagerState.currentPage + 1} / ${AppSkin.entries.size}",
+                        modifier = Modifier.weight(1f),
+                        color = currentColors.textSecondary,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    Text(
+                        "完成",
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(currentColors.primaryAccent)
+                            .clickable {
+                                haptics.perform(AppHapticEvent.CONFIRM)
+                                onSkinCommitted(AppSkin.entries[pagerState.currentPage])
+                                onDismissRequest()
+                            }
+                            .padding(horizontal = 22.dp, vertical = 10.dp),
+                        color = currentColors.textOnHeavy,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
@@ -209,6 +275,7 @@ private fun SkinPreviewCard(
     skin: AppSkin,
     selected: Boolean,
     selectionColor: androidx.compose.ui.graphics.Color,
+    pageOffsetProvider: () -> Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -224,48 +291,69 @@ private fun SkinPreviewCard(
         background = preview.surface,
         minimumContrast = 3f
     )
-    Column(
+    Box(
         modifier = modifier
+            .graphicsLayer {
+                val signedOffset = pageOffsetProvider()
+                val distanceFromCenter = signedOffset.absoluteValue
+                scaleX = 1f - (0.14f * distanceFromCenter)
+                scaleY = 1f - (0.22f * distanceFromCenter)
+                alpha = 1f - (0.34f * distanceFromCenter)
+                rotationX = signedOffset * 26f
+                translationY = -signedOffset * 8f * density
+                cameraDistance = 20f * density
+                transformOrigin = TransformOrigin.Center
+            }
             .clip(RoundedCornerShape(18.dp))
             .background(preview.surface)
             .border(
-                width = if (selected) 2.dp else 1.dp,
+                width = if (selected) 3.dp else 1.dp,
                 color = if (selected) selectedBorderColor else preview.outline,
                 shape = RoundedCornerShape(18.dp)
             )
             .clickable(onClick = onClick)
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Image(
-            painter = painterResource(skin.visualRecipe.headerArtworkRes),
-            contentDescription = "${skin.displayName}皮肤预览",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(62.dp)
-                .clip(RoundedCornerShape(12.dp))
+        AppSkinHeaderArtwork(
+            recipe = skin.visualRecipe,
+            alignment = skin.visualRecipe.stripPreviewAlignment,
+            modifier = Modifier.fillMaxSize()
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Text(
-                skin.displayName,
-                modifier = Modifier.weight(1f),
-                color = preview.textPrimary,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Box(Modifier.size(10.dp).clip(CircleShape).background(preview.primaryAccent))
-            Box(Modifier.size(10.dp).clip(CircleShape).background(preview.secondaryAccent))
-        }
         Text(
-            if (selected) "已使用" else "点击使用",
-            color = if (selected) selectedStatusColor else preview.textSecondary,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+            skin.displayName,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(7.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(preview.surface.copy(alpha = 0.88f))
+                .padding(horizontal = 9.dp, vertical = 4.dp),
+            color = preview.textPrimary,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold
         )
+        if (selected) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(7.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(preview.surface.copy(alpha = 0.9f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Box(
+                    Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(selectedStatusColor)
+                )
+                Text(
+                    "当前预览",
+                    color = selectedStatusColor,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
     }
 }

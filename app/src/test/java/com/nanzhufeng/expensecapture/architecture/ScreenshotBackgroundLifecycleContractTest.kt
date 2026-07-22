@@ -29,8 +29,17 @@ class ScreenshotBackgroundLifecycleContractTest {
         assertTrue(manager.contains("MediaStore.Images.Media.IS_PENDING"))
         assertTrue(manager.contains("awaitPublishedCandidate"))
         assertTrue(manager.contains("ScreenshotMediaReadinessPolicy.isReady"))
-        assertTrue(job.contains("rearmBeforeProcessing"))
-        assertTrue(job.contains("handleSystemMediaSignal"))
+        assertTrue(job.contains("ScreenshotContentJobRuntime.tryAcquire"))
+        assertTrue(job.contains("rearmAfterProcessing"))
+        assertTrue(job.contains("enqueueSystemMediaSignal"))
+        assertFalse(job.contains("runningJob"))
+        assertFalse(job.contains("return true"))
+        assertFalse(job.contains("rearmBeforeProcessing"))
+        assertTrue(manager.contains("handleSystemMediaSignal"))
+        assertTrue(manager.contains("fun enqueueSystemMediaSignal"))
+        assertTrue(manager.contains("catchUpRecentScreenshotFiles"))
+        assertTrue(manager.contains("ScreenshotWatchPaths.recentScreenshotFiles"))
+        assertTrue(manager.contains("冷启动补扫截图文件"))
     }
 
     @Test
@@ -82,7 +91,12 @@ class ScreenshotBackgroundLifecycleContractTest {
         assertTrue(manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE"))
         assertTrue(service.contains("START_STICKY"))
         assertTrue(service.contains("startObserving"))
-        assertTrue(service.contains("ScreenshotCaptureTriggerScheduler.ensureScheduled"))
+        assertFalse(service.contains("ScreenshotCaptureTriggerScheduler.ensureScheduled"))
+        assertTrue(application.contains("ScreenshotCaptureForegroundService.startIfEnabled"))
+        assertFalse(
+            application.substringAfter("HistoricalEvidenceBackfillScheduler.ensureScheduled")
+                .contains("ScreenshotCaptureTriggerScheduler.reconcileDesiredState")
+        )
         assertFalse(manifest.contains("android:foregroundServiceType=\"dataSync\""))
         assertFalse(sourceRoot.resolve("data/screenshot/ScreenshotAutoCaptureService.kt").exists())
     }
@@ -97,7 +111,7 @@ class ScreenshotBackgroundLifecycleContractTest {
         ).readText()
 
         assertTrue(job.contains("ScreenshotCaptureForegroundService.startIfEnabled(this)"))
-        assertTrue(job.contains("handleSystemMediaSignal"))
+        assertTrue(job.contains("enqueueSystemMediaSignal"))
         assertTrue(health.contains("ScreenshotCaptureForegroundService.startIfEnabled(this)"))
         assertTrue(health.contains("screenshotAutoCaptureManager.reconcileNow"))
     }
@@ -119,10 +133,13 @@ class ScreenshotBackgroundLifecycleContractTest {
     }
 
     @Test
-    fun `release device QA simulates process death without debug identity or hard stop`() {
+    fun `release device QA distinguishes ordinary background from explicit ColorOS stop`() {
         val projectRules = File("../AGENTS.md").readText()
 
         assertTrue(projectRules.contains("cmd activity stop-app com.nanzhufeng.expensecapture"))
+        assertTrue(projectRules.contains("不能等同于普通系统回收"))
+        assertTrue(projectRules.contains("后台服务存活验收"))
+        assertTrue(projectRules.contains("冷进程系统 Job 唤醒验收"))
         assertFalse(projectRules.contains("`am kill com.nanzhufeng.expensecapture`"))
         assertTrue(projectRules.contains("正式 Release"))
         assertFalse(projectRules.contains("run-as com.nanzhufeng.expensecapture kill -9 <pid>"))

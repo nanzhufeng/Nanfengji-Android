@@ -56,6 +56,7 @@ internal data class ResolvedOrderFacts(
     val orderId: String?,
     val deliveryAddress: String?,
     val itemCount: Int?,
+    val productSignatures: Set<String>,
     val transactionTimestamp: Long,
     val timeSource: ScreenshotTransactionTimeSource,
     val capturedAt: Long
@@ -303,6 +304,7 @@ internal object ScreenshotOrderDecisionCore {
             orderId = identity?.orderId,
             deliveryAddress = identity?.deliveryAddress,
             itemCount = identity?.itemCount,
+            productSignatures = identity?.productSignatures.orEmpty(),
             transactionTimestamp = timestamp.value,
             timeSource = timestamp.timeSource,
             capturedAt = input.capturedAt
@@ -697,22 +699,19 @@ internal object ScreenshotOrderDecisionCore {
             return comparison(historical, DISTINCT_ORDER, "different-item-count")
         }
 
+        val matchingProductSignatures = current.productSignatures intersect previousIdentity?.productSignatures.orEmpty()
+        val sameProductContent = matchingProductSignatures.size >= MIN_MATCHING_PRODUCT_SIGNATURES
+
         val previousTimestamp = historical.rawText
             .extractScreenshotTransactionTimestamp(historical.capturedAt)
             .epochMillis
-        if (abs(current.transactionTimestamp - previousTimestamp) > ORDER_EVIDENCE_WINDOW_MS &&
-            abs(current.capturedAt - historical.capturedAt) > ORDER_EVIDENCE_WINDOW_MS
-        ) {
-            return comparison(historical, DISTINCT_ORDER, "outside-one-hour-window")
-        }
-
         val previousMerchant = historical.parsedMerchant?.let(MerchantNormalizer::normalize).orEmpty()
         val exactMerchant = previousMerchant == current.normalizedMerchant
         val hasStructuralAnchor = current.deliveryAddress != null ||
             previousIdentity?.deliveryAddress != null ||
             current.itemCount != null ||
             previousIdentity?.itemCount != null
-        val hasMatchingStructuralAnchor = sameAddress || sameCount
+        val hasMatchingStructuralAnchor = sameAddress || sameCount || sameProductContent
         val merchantCompatible = exactMerchant || (
             hasMatchingStructuralAnchor && (
                 merchantSimilarity(current.normalizedMerchant, previousMerchant) >= MIN_MERCHANT_SIMILARITY ||
@@ -721,6 +720,12 @@ internal object ScreenshotOrderDecisionCore {
             )
         if (!merchantCompatible) {
             return comparison(historical, DISTINCT_ORDER, "different-merchant")
+        }
+        val outsideNormalWindow = abs(current.transactionTimestamp - previousTimestamp) > ORDER_EVIDENCE_WINDOW_MS &&
+            abs(current.capturedAt - historical.capturedAt) > ORDER_EVIDENCE_WINDOW_MS
+        val withinStrongContentWindow = abs(current.capturedAt - historical.capturedAt) <= STRONG_CONTENT_EVIDENCE_WINDOW_MS
+        if (outsideNormalWindow && !(withinStrongContentWindow && sameCount && sameProductContent)) {
+            return comparison(historical, DISTINCT_ORDER, "outside-one-hour-window")
         }
         if (!hasStructuralAnchor) {
             return comparison(historical, INSUFFICIENT, "missing-structural-anchor")
@@ -732,6 +737,7 @@ internal object ScreenshotOrderDecisionCore {
                 if (exactMerchant) add("same-merchant") else add("merchant-ocr-compatible")
                 if (sameAddress) add("same-address")
                 if (sameCount) add("same-item-count")
+                if (sameProductContent) add("same-product-content")
                 add("time-compatible")
             }.toTypedArray()
         )
@@ -847,6 +853,8 @@ internal object ScreenshotOrderDecisionCore {
 
     private const val AMOUNT_TOLERANCE = 0.01
     private const val ORDER_EVIDENCE_WINDOW_MS = 60 * 60 * 1000L
+    private const val STRONG_CONTENT_EVIDENCE_WINDOW_MS = 24 * 60 * 60 * 1000L
+    private const val MIN_MATCHING_PRODUCT_SIGNATURES = 2
     private const val MIN_MERCHANT_SIMILARITY = 0.6
     private const val MAX_MERCHANT_OCR_EDIT_DISTANCE = 1
     /** 通用订单词只能作为平台提示，不能进入最终事实或阻断去重。 */

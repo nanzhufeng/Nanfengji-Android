@@ -13,6 +13,59 @@ import org.junit.Test
 
 class ScreenshotSettlementEvidenceResolverTest {
     @Test
+    fun `item paid rows do not outrank the Meituan order settlement row`() {
+        val result = ScreenshotSettlementEvidenceResolver.resolve(
+            listOf(
+                OcrTextCandidate(
+                    text = """
+                        订单号码 3022 2308 0600 5249 72
+                        下单时间 2026-07-22 19:24:27
+                        支付方式 月付支付
+                        商品费用
+                        满佳壹超市（相城中心店）>
+                        周长江小豆条 12g/袋
+                        实付¥0.51
+                        认养一头牛 浓浓牛乳冰淇淋
+                        实付¥5.81
+                        中泰牌冰凉酸乌梅 26g/袋
+                        实付¥0.58
+                        展开商品（共15件）
+                        打包费
+                        配送费
+                        实付款
+                        ¥26.05
+                    """.trimIndent(),
+                    spatialText = """
+                        商品费用
+                        满佳壹超市（相城中心店）>
+                        周长江小豆条 12g/袋 | 实付¥0.51
+                        认养一头牛 浓浓牛乳冰淇淋 | 实付¥5.81
+                        中泰牌冰凉酸乌梅 26g/袋 | 实付¥0.58
+                        展开商品（共15件）
+                        打包费
+                        配送费 | 免配送费
+                        实付款 | ¥26.05
+                    """.trimIndent(),
+                    lines = emptyList(),
+                    origin = OcrRecognitionEvidence(
+                        recognizerKind = OcrRecognizerKind.CHINESE,
+                        preprocessKind = OcrPreprocessKind.SOURCE
+                    )
+                ),
+                cropCandidate(
+                    OcrRecognizerKind.CHINESE,
+                    "实付¥0.58\n打包费\n配送费\n实付款\n¥26.05"
+                ),
+                cropCandidate(OcrRecognizerKind.LATIN, "0.58\n26.05")
+            )
+        )
+
+        assertEquals(26.05, result.evidence?.value ?: 0.0, 0.001)
+        assertFalse(result.conflict)
+        assertEquals(listOf("26.05"), result.candidateValues)
+    }
+
+    @Test
     fun `missing label coordinates still accepts independently corroborated order total`() {
         val result = ScreenshotSettlementEvidenceResolver.resolve(
             listOf(

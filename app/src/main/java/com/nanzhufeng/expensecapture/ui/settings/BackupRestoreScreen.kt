@@ -61,7 +61,7 @@ fun BackupRestoreScreen(
 ) {
     val colors = LocalAppSkinTokens.current
     BackHandler(onBack = onBack)
-    BoxWithConstraints(modifier = modifier.fillMaxSize().background(colors.background)) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val readingMaxWidth = readingMaxWidthFor(maxWidth)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(

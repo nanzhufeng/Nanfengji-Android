@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -37,9 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -87,6 +86,7 @@ fun FileOperationDialog(
     onDismiss: () -> Unit
 ) {
     val colors = LocalAppSkinTokens.current
+    val haptics = rememberAppHapticFeedback()
     val motion = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val close: () -> Unit = remember(state.dismissible, onDismiss) {
@@ -107,6 +107,14 @@ fun FileOperationDialog(
             targetValue = 1f,
             animationSpec = tween(durationMillis = 240, easing = MODAL_EASING)
         )
+    }
+    androidx.compose.runtime.LaunchedEffect(state.status) {
+        when (state.status) {
+            FileOperationStatus.SUCCESS -> haptics.perform(AppHapticEvent.SUCCESS)
+            FileOperationStatus.FAILURE -> haptics.perform(AppHapticEvent.REJECT)
+            FileOperationStatus.RUNNING,
+            FileOperationStatus.CANCELLED -> Unit
+        }
     }
     Dialog(
         onDismissRequest = close,
@@ -189,27 +197,71 @@ fun FileOperationDialog(
 }
 
 private val LocalModalBackdropProgressSink = staticCompositionLocalOf<(Float) -> Unit> { {} }
+private val LocalModalBackdropProgress = staticCompositionLocalOf { 0f }
+private const val MODAL_SCRIM_MAX_ALPHA = 0.38f
 
 /**
- * Dialog 是独立窗口，系统 blur-behind 在部分 ColorOS 版本只会压暗而不真正模糊。
- * 这里同步模糊 Activity 自己的内容，Dialog 仍在独立窗口保持清晰。
+ * Only page content is allowed to blur during a modal transition. Floating app chrome such as the
+ * glass navigation and its create orb must stay outside this modifier, otherwise bright pixels at
+ * clipped/anti-aliased edges spread beyond their geometry and become a visible white halo.
+ */
+@Composable
+fun Modifier.modalBackdropContentLayer(): Modifier {
+    val progress = LocalModalBackdropProgress.current
+    return blur(radius = 1.dp * progress)
+}
+
+/**
+ * Dialog 是独立窗口。Host 只负责共享进度与一张覆盖全部 App chrome 的中性遮罩；页面
+ * 内容通过 [modalBackdropContentLayer] 单独模糊，悬浮导航不参与模糊，因此圆形边缘不会
+ * 向外扩散。Dialog 自身仍在独立窗口保持清晰。
  */
 @Composable
 fun ModalBackdropHost(content: @Composable () -> Unit) {
     var backdropProgress by remember { mutableFloatStateOf(0f) }
     val progressSink = remember { { value: Float -> backdropProgress = value.coerceIn(0f, 1f) } }
-    CompositionLocalProvider(LocalModalBackdropProgressSink provides progressSink) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .blur(
-                    radius = 1.dp * backdropProgress,
-                    edgeTreatment = BlurredEdgeTreatment.Unbounded
-                )
-        ) {
+    CompositionLocalProvider(
+        LocalModalBackdropProgressSink provides progressSink,
+        LocalModalBackdropProgress provides backdropProgress
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
             content()
+            ModalBackdropScrim(backdropProgress)
         }
     }
+}
+
+@Composable
+private fun ModalBackdropScrim(progress: Float) {
+    if (progress <= 0f) return
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = MODAL_SCRIM_MAX_ALPHA * progress))
+    )
+}
+
+/** All in-app confirmation dialogs share the same backdrop owner and cannot re-enable platform dim. */
+@Composable
+fun AppAlertDialog(
+    onDismissRequest: () -> Unit,
+    containerColor: Color,
+    title: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        containerColor = containerColor,
+        title = {
+            ModalWindowBlurBehindEffect()
+            title()
+        },
+        text = text,
+        confirmButton = confirmButton,
+        dismissButton = dismissButton
+    )
 }
 
 @Composable
@@ -235,18 +287,20 @@ private fun OperationStatusMark(status: FileOperationStatus) {
     }
 }
 
-/** Android 12+ 使用系统背景模糊；压暗始终是中性灰黑，不跟随皮肤色相。 */
+/** Android 12+ 可使用系统背景模糊；压暗始终是中性灰黑，不跟随皮肤色相。 */
 @Composable
-fun ModalWindowBlurBehindEffect(progress: Float = 1f) {
+fun ModalWindowBlurBehindEffect(
+    progress: Float = 1f
+) {
     val view = LocalView.current
-    val maxBlurRadiusPx = with(LocalDensity.current) { 2.dp.roundToPx() }
     val window = (view.parent as? DialogWindowProvider)?.window
     val sameWindowProgress = LocalModalBackdropProgressSink.current
     DisposableEffect(view, window) {
-        window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            window?.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
         }
+        window?.setDimAmount(0f)
         onDispose {
             sameWindowProgress(0f)
             window?.setDimAmount(0f)
@@ -257,9 +311,9 @@ fun ModalWindowBlurBehindEffect(progress: Float = 1f) {
     }
     SideEffect {
         sameWindowProgress(progress.coerceIn(0f, 1f))
-        window?.setDimAmount(0.38f * progress.coerceIn(0f, 1f))
+        window?.setDimAmount(0f)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            window?.setBackgroundBlurRadius((maxBlurRadiusPx * progress.coerceIn(0f, 1f)).toInt())
+            window?.setBackgroundBlurRadius(0)
         }
     }
 }

@@ -10,13 +10,15 @@ import com.nanzhufeng.expensecapture.domain.model.Region
 internal object ScreenshotPaymentDetailEvidenceExtractor {
     fun extract(rawText: String, capturedAt: Long): ScreenshotEvidenceContribution? {
         val signedAmounts = Regex(
-            "(?m)(?:^|\\n)\\s*[-−–—]\\s*[¥￥]?\\s*(\\d+(?:[.．]\\d{1,2}))\\s*(?=\\n|$)"
+            "(?m)(?:^|\\n)\\s*[-−–—]\\s*[¥￥]?\\s*" +
+                "((?:\\d{1,3}(?:[,，]\\d{3})+|\\d+)(?:[.．]\\d{1,2}))\\s*(?=\\n|$)"
         ).findAll(rawText)
-            .mapNotNull { it.groupValues.getOrNull(1)?.replace('．', '.')?.toDoubleOrNull() }
+            .mapNotNull { it.groupValues.getOrNull(1)?.parsePaymentAmount() }
         val labeledAmounts = Regex(
-            "(?:支付金额|付款金额|交易金额|实付)\\s*[:：]?\\s*[¥￥]?\\s*(\\d+(?:[.．]\\d{1,2}))"
+            "(?:支付金额|付款金额|交易金额|实付)\\s*[:：]?\\s*[¥￥]?\\s*" +
+                "((?:\\d{1,3}(?:[,，]\\d{3})+|\\d+)(?:[.．]\\d{1,2}))"
         ).findAll(rawText)
-            .mapNotNull { it.groupValues.getOrNull(1)?.replace('．', '.')?.toDoubleOrNull() }
+            .mapNotNull { it.groupValues.getOrNull(1)?.parsePaymentAmount() }
         val amounts = (signedAmounts + labeledAmounts).distinct().toList()
         if (amounts.size != 1) return null
 
@@ -26,7 +28,8 @@ internal object ScreenshotPaymentDetailEvidenceExtractor {
             .findAll(rawText)
             .mapNotNull { it.groupValues.getOrNull(1)?.cleanPaymentMerchant() }
         val amountAdjacentMerchants = Regex(
-            "(?m)^\\s*([^\\n]{2,48})\\s*\\n\\s*[-−–—]\\s*[¥￥]?\\s*\\d+(?:[.．]\\d{1,2})\\s*$"
+            "(?m)^\\s*([^\\n]{2,48})\\s*\\n\\s*[-−–—]\\s*[¥￥]?\\s*" +
+                "(?:\\d{1,3}(?:[,，]\\d{3})+|\\d+)(?:[.．]\\d{1,2})\\s*$"
         ).findAll(rawText)
             .mapNotNull { it.groupValues.getOrNull(1)?.cleanPaymentMerchant() }
         val qrRecipientMerchants = Regex(
@@ -86,7 +89,7 @@ internal object ScreenshotPaymentDetailEvidenceExtractor {
                 )
                 add(
                     ScreenshotFieldContribution.RegionValue(
-                        if (rawText.contains("美元") || rawText.contains("Gift Card US", ignoreCase = true)) Region.US else Region.CN,
+                        rawText.settlementRegion(),
                         source,
                         -10,
                         emptyList()
@@ -118,11 +121,23 @@ internal object ScreenshotPaymentDetailEvidenceExtractor {
         .replace("料技集团", "科技集团")
         .takeIf(String::isNotBlank)
 
+    private fun String.parsePaymentAmount(): Double? = replace('．', '.')
+        .replace(",", "")
+        .replace("，", "")
+        .toDoubleOrNull()
+
     private fun String.isOcrPlaceholderMerchant(): Boolean =
         all { char -> !char.isLetterOrDigit() && char !in '\u4e00'..'\u9fff' }
 
     private fun String.isStoredValuePurchase(): Boolean =
         listOf("Gift Card", "GiftCard", "礼品卡", "充值卡", "储值卡").any { contains(it, ignoreCase = true) }
+
+    /** 商品面值不是支付币种；优先按实际结算金额旁的币种裁决。 */
+    private fun String.settlementRegion(): Region = when {
+        contains("人民币") || contains("元(") || contains("元（") || contains('¥') || contains('￥') -> Region.CN
+        contains('$') || contains("美元") -> Region.US
+        else -> Region.CN
+    }
 
     private fun String.isTransferRecord(): Boolean =
         contains("转账时间") ||

@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -76,6 +77,8 @@ import com.nanzhufeng.expensecapture.ui.common.sourceMark
 import com.nanzhufeng.expensecapture.ui.common.filterChipSurface
 import com.nanzhufeng.expensecapture.ui.common.tintedListBorder
 import com.nanzhufeng.expensecapture.ui.presentation.MoneyText
+import com.nanzhufeng.expensecapture.ui.navigation.MainBottomFilterBarBottomInset
+import com.nanzhufeng.expensecapture.ui.navigation.MainBottomNavigationContentInset
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerPageDirection
 import com.nanzhufeng.expensecapture.viewmodel.LedgerGroupMode
@@ -115,6 +118,7 @@ fun CapturePanelScreen(
     onDeleteExpense: (ExpenseEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalAppSkinTokens.current
     val groupMode = interactionState.groupMode
     val sourceFilter = interactionState.sourceFilter
     val categoryFilter = interactionState.categoryFilter
@@ -149,12 +153,15 @@ fun CapturePanelScreen(
         interactionState.resetExpansion()
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp)
-                .padding(top = 40.dp, bottom = 5.dp),
+                .padding(top = 40.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             LedgerHeader(
@@ -178,6 +185,7 @@ fun CapturePanelScreen(
 
             LazyColumn(
                 state = listState,
+                contentPadding = PaddingValues(bottom = MainBottomNavigationContentInset + 58.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.weight(1f)
             ) {
@@ -284,16 +292,21 @@ fun CapturePanelScreen(
                 }
             }
 
-            if (!isFlatDailySpending) {
+        }
+
+        if (!isFlatDailySpending) {
             LedgerBottomFilterBar(
                 groupMode = groupMode,
                 sourceFilter = sourceFilter,
                 categoryFilter = categoryFilter,
                 range = selectedDateFilter,
                 rangeLabel = ledgerRangeLabel(selectedDateFilter, customStart, customEnd),
-                onOpen = { interactionState.activeSheet = it }
+                onOpen = { interactionState.activeSheet = it },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = MainBottomFilterBarBottomInset)
             )
-            }
         }
 
         interactionState.activeSheet?.let { sheet ->
@@ -815,33 +828,26 @@ private fun LedgerBottomFilterBar(
     categoryFilter: L1Category?,
     range: LedgerDateFilter,
     rangeLabel: String,
-    onOpen: (LedgerSheet) -> Unit
+    onOpen: (LedgerSheet) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val accent = LocalAppSkinTokens.current.primaryAccent
     FilterBar(
-        modifier = Modifier
-            .padding(bottom = 8.dp)
-            .softLayerShadow(
-                RoundedCornerShape(22.dp),
-                elevation = 6.dp,
-                ambientAlpha = 0x06,
-                spotAlpha = 0x12
-            ),
+        modifier = modifier,
         items = listOf(
-            FilterBarItemSpec("time", groupMode.label, accent) {
+            FilterBarItemSpec("time", groupMode.label, SuishoujiColors.WarmOrange) {
                 onOpen(LedgerSheet.TIME)
             },
             FilterBarItemSpec(
                 "category",
                 categoryFilter?.label ?: "全部分类",
-                accent
+                SuishoujiColors.MossGreen
             ) { onOpen(LedgerSheet.CATEGORY) },
             FilterBarItemSpec(
                 "source",
                 sourceFilter?.displayLabel() ?: "全部平台",
-                accent
+                SuishoujiColors.MistBlue
             ) { onOpen(LedgerSheet.SOURCE) },
-            FilterBarItemSpec("range", rangeLabel, accent) {
+            FilterBarItemSpec("range", rangeLabel, SuishoujiColors.WarmOrange) {
                 onOpen(LedgerSheet.MORE)
             }
         )

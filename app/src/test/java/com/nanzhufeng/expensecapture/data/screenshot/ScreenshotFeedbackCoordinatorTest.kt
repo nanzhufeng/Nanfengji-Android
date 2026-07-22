@@ -24,7 +24,7 @@ class ScreenshotFeedbackCoordinatorTest {
                 probes += signal.captureKey
                 meituanCandidates()
             },
-            show = { signal, _, _ -> prompts += signal.captureKey }
+            show = { signal, _, _ -> prompts += signal.captureKey; true }
         )
 
         val outcome = coordinator.submit(
@@ -62,7 +62,7 @@ class ScreenshotFeedbackCoordinatorTest {
         val prompts = mutableListOf<String>()
         val coordinator = coordinator(
             now = { 6_000L },
-            show = { signal, _, _ -> prompts += signal.captureKey }
+            show = { signal, _, _ -> prompts += signal.captureKey; true }
         )
 
         val outcome = coordinator.submit(
@@ -78,7 +78,7 @@ class ScreenshotFeedbackCoordinatorTest {
         val prompts = mutableListOf<String>()
         val coordinator = coordinator(
             probe = { ordinaryCandidates() },
-            show = { signal, _, _ -> prompts += signal.captureKey }
+            show = { signal, _, _ -> prompts += signal.captureKey; true }
         )
 
         val outcome = coordinator.submit(
@@ -154,6 +154,55 @@ class ScreenshotFeedbackCoordinatorTest {
         assertEquals(ScreenshotFeedbackOutcome.PROMPTED, submit.await())
         assertEquals("full", fullOcr.await())
         assertEquals(listOf("probe-start", "probe-finish", "full-ocr-start"), events)
+    }
+
+    @Test
+    fun `full OCR waits until the processing prompt is actually attached`() = runTest {
+        val promptAttached = CompletableDeferred<Unit>()
+        val events = mutableListOf<String>()
+        val coordinator = coordinator(
+            show = { _, _, _ ->
+                events += "prompt-attach-start"
+                promptAttached.await()
+                events += "prompt-attached"
+                true
+            }
+        )
+        val submit = async {
+            coordinator.submit(
+                signal("attach-wait.jpg", ScreenshotFeedbackSource.MEDIA_INSERTED, 1_000L, 1_050L)
+            )
+        }
+        val fullOcr = async {
+            coordinator.awaitBeforeFullOcr("attach-wait.jpg")
+            events += "full-ocr-start"
+        }
+
+        runCurrent()
+        assertEquals(listOf("prompt-attach-start"), events)
+        assertFalse(submit.isCompleted)
+        assertFalse(fullOcr.isCompleted)
+
+        promptAttached.complete(Unit)
+
+        assertEquals(ScreenshotFeedbackOutcome.PROMPTED, submit.await())
+        fullOcr.await()
+        assertEquals(
+            listOf("prompt-attach-start", "prompt-attached", "full-ocr-start"),
+            events
+        )
+    }
+
+    @Test
+    fun `failed prompt attachment is explicit and still releases full OCR`() = runTest {
+        val coordinator = coordinator(show = { _, _, _ -> false })
+
+        val outcome = coordinator.submit(
+            signal("attach-failed.jpg", ScreenshotFeedbackSource.MEDIA_INSERTED, 1_000L, 1_050L)
+        )
+        coordinator.awaitBeforeFullOcr("attach-failed.jpg")
+
+        assertEquals(ScreenshotFeedbackOutcome.PRESENTATION_FAILED, outcome)
     }
 
     @Test
@@ -233,7 +282,7 @@ class ScreenshotFeedbackCoordinatorTest {
     private fun coordinator(
         now: () -> Long = { 1_100L },
         probe: suspend (ScreenshotFeedbackSignal) -> List<OcrTextCandidate> = { meituanCandidates() },
-        show: (ScreenshotFeedbackSignal, Long, Long) -> Unit = { _, _, _ -> },
+        show: suspend (ScreenshotFeedbackSignal, Long, Long) -> Boolean = { _, _, _ -> true },
         onProbeFailure: (ScreenshotFeedbackSignal, Exception) -> Unit = { _, _ -> }
     ) = ScreenshotFeedbackCoordinator(
         probe = probe,

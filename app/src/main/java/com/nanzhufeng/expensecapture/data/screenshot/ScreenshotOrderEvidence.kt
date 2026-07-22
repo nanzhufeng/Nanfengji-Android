@@ -12,7 +12,8 @@ internal data class ScreenshotOrderEvidence(
     val platform: ScreenshotPlatform?,
     val orderId: String?,
     val itemCount: Int?,
-    val deliveryAddress: String?
+    val deliveryAddress: String?,
+    val productSignatures: Set<String>
 ) {
     companion object {
         fun from(rawText: String, event: ParsedExpenseEvent): ScreenshotOrderEvidence? =
@@ -45,8 +46,20 @@ internal data class ScreenshotOrderEvidence(
                 platform = platformOf(rawText),
                 orderId = orderId,
                 itemCount = itemCount,
-                deliveryAddress = deliveryAddress
+                deliveryAddress = deliveryAddress,
+                productSignatures = lines.mapNotNull { line -> line.toProductSignature() }.toSet()
             )
+        }
+
+        private fun String.toProductSignature(): String? {
+            val source = trim()
+            if (source.length !in 4..80 || source.endsWith('>') || source.endsWith('＞') || source.endsWith('〉')) return null
+            if (ignoredProductSignatureLabels.any(source::contains)) return null
+            if (currencyAmountPattern.containsMatchIn(source)) return null
+            val normalized = source
+                .lowercase()
+                .filter { it.isLetterOrDigit() || it in '\u4e00'..'\u9fff' }
+            return normalized.takeIf { it.length >= 6 }
         }
 
         private fun platformOf(rawText: String): ScreenshotPlatform? = when {
@@ -64,5 +77,12 @@ internal data class ScreenshotOrderEvidence(
 
         private fun String.normalizeAddress(): String =
             filter { it.isLetterOrDigit() || it in '\u4e00'..'\u9fff' }
+
+        private val currencyAmountPattern = Regex("[¥￥Yy]\\s*\\d")
+        private val ignoredProductSignatureLabels = listOf(
+            "订单", "实付", "合计", "支付", "商品费用", "规格", "数量", "打包费", "配送费",
+            "退货", "免运费", "保障", "会员", "感谢", "感謝", "再次光临", "再次光臨", "申请售后",
+            "联系商家", "联系骑手", "更多", "展开商品", "专属权益", "本单已", "送达"
+        )
     }
 }

@@ -54,4 +54,32 @@ class ScreenshotProcessingFeedbackWindowTest {
         assertTrue(window.canStartPreflight(nowMillis = 5_999L))
         assertFalse(window.canStartPreflight(nowMillis = 6_000L))
     }
+
+    @Test
+    fun `cold process wake gets a fresh bounded probe budget`() {
+        val window = ScreenshotProcessingFeedbackWindow(
+            capturedAtMillis = 1_000L,
+            signalAtMillis = 7_000L
+        )
+
+        assertTrue(window.canStartPreflight(nowMillis = 9_999L))
+        assertFalse(window.canStartPreflight(nowMillis = 10_000L))
+        assertEquals(
+            7_200L,
+            window.reserveProcessingPresentationAtIfEligible(
+                nowMillis = 7_200L,
+                isLikelyTransaction = true
+            )
+        )
+    }
+
+    @Test
+    fun `stale historical screenshot never receives a late processing prompt`() {
+        val window = ScreenshotProcessingFeedbackWindow(
+            capturedAtMillis = 1_000L,
+            signalAtMillis = 61_000L
+        )
+
+        assertFalse(window.canStartPreflight(nowMillis = 61_000L))
+    }
 }
