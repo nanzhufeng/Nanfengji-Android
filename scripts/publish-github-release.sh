@@ -47,19 +47,26 @@ test -n "$apk" && test -s "$apk" || {
   exit 1
 }
 
-asset_name="$(basename "$apk")"
+local_asset_name="$(basename "$apk")"
+release_date="${local_asset_name%%_*}"
+asset_name="${NANFENGJI_RELEASE_ASSET_NAME:-${release_date}_Nanfengji-Android_v1.0.0_Release.apk}"
 local_sha="$(shasum -a 256 "$apk" | awk '{print $1}')"
 local_size="$(stat -f '%z' "$apk")"
+
+transfer_dir="$(mktemp -d /tmp/nanfengji-release-transfer.XXXXXX)"
+trap '/usr/bin/trash "$transfer_dir" >/dev/null 2>&1 || true' EXIT
+upload_path="$transfer_dir/$asset_name"
+cp "$apk" "$upload_path"
 
 remote_head="$(gh api "repos/$repo/commits/main" --jq '.sha')"
 for screenshot in "${screenshots[@]}"; do
   gh api "repos/$repo/contents/$screenshot?ref=main" >/dev/null
 done
 
-gh release upload "$tag" "$apk" --repo "$repo" --clobber
+gh release upload "$tag" "$upload_path" --repo "$repo" --clobber
 
-download_dir="$(mktemp -d /tmp/nanfengji-release-verify.XXXXXX)"
-trap '/usr/bin/trash "$download_dir" >/dev/null 2>&1 || true' EXIT
+download_dir="$transfer_dir/download"
+mkdir -p "$download_dir"
 gh release download "$tag" --repo "$repo" --pattern "$asset_name" --dir "$download_dir" --clobber
 
 remote_sha="$(shasum -a 256 "$download_dir/$asset_name" | awk '{print $1}')"

@@ -43,6 +43,7 @@ class ReleaseDeliveryContractTest {
         }
         assertTrue(publishScript.contains("gh release upload"))
         assertTrue(publishScript.contains("gh release download"))
+        assertTrue(publishScript.contains("Nanfengji-Android_v1.0.0_Release.apk"))
         assertTrue(publishScript.contains("--clobber"))
         assertTrue(publishScript.contains("SHA-256"))
         assertTrue(readme.contains("GitHub Releases"))
