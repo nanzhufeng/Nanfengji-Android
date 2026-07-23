@@ -2,10 +2,11 @@
 
 ## 2026-07-23 当前 checkpoint 重新发布 GitHub（当前事实）
 
-- 私有仓库 `nanzhufeng/Nanfengji-Android` 的 `main` 已替换为当前 `ExpenseCaptureSystem/` 脱敏快照，仓库根目录不包含父级 `software-dev` 或其他工具项目。README 同步展示本次从空数据独立 AVD 重新截取的首页、流水、图表、设置四张当前界面图。
+- 私有仓库 `nanzhufeng/Nanfengji-Android` 的 `main` 已替换为当前 `ExpenseCaptureSystem/` 脱敏快照，仓库根目录不包含父级 `software-dev` 或其他工具项目。README 的首页、流水、图表、设置四图现统一来自同一份确定性合成演示账本：782 条、10 个一级分类，商家、金额、备注和时间组合均为虚构，不包含或映射真实消费记录。
 - `v1.0.0` Release 已覆盖为 `20260723_Nanfengji-Android_v1.0.0_Release.apk`，大小 `92,685,084` 字节；从 GitHub 反向下载后 SHA-256 为 `c9b25e1302c7e5403ce08ca9d8ceb89e5ea67d2c71080230997441f6cf866ac2`，与本地冻结正式包完全一致。
 - 远端源码继续排除 `verification/`、`artifacts/`、真实账单与数据库、APK/AAB、签名、凭据、`local.properties` 和构建缓存；Release APK 只作为发布资产存在，不混入源码树。本轮发布未操作 OPPO，也未重跑已完成的功能门禁。
 - 本节只同步当前 GitHub 交付事实；消费日历、筛选承托、截图/OCR、六皮肤和其他已完成模块不重复沉淀。远端精确 `main` 与 `v1.0.0` ref 由最终发布核验和报告锁定，文档不自引用提交哈希。
+- 合成账本由 `scripts/generate-github-demo-ledger.py` 生成，脚本固定随机种子并只允许写入 `/tmp/nanfengji-github-fixture.*` 下的空数据库；演示数据不会编入 APK，也不能写入真实设备或真实账本。
 
 ## 2026-07-23 第六次增量正式沉淀与本地 checkpoint（当前事实）
 
