@@ -143,21 +143,8 @@ private fun Modifier.glassCausticHighlights(): Modifier = drawWithCache {
             1f to Color.Transparent
         )
     )
-    val leftEdgeStartY = size.height * 0.30f
-    val leftEdgeEndY = size.height * 0.74f
     val rightEdgeStartY = size.height * 0.16f
     val rightEdgeEndY = size.height * 0.58f
-    val leftEdgeHalo = Brush.verticalGradient(
-        colorStops = arrayOf(
-            0f to Color.Transparent,
-            0.22f to Color.White.copy(alpha = 0.045f),
-            0.48f to Color.White.copy(alpha = 0.12f),
-            0.78f to Color.White.copy(alpha = 0.035f),
-            1f to Color.Transparent
-        ),
-        startY = leftEdgeStartY,
-        endY = leftEdgeEndY
-    )
     val rightEdgeHalo = Brush.verticalGradient(
         colorStops = arrayOf(
             0f to Color.Transparent,
@@ -168,17 +155,6 @@ private fun Modifier.glassCausticHighlights(): Modifier = drawWithCache {
         ),
         startY = rightEdgeStartY,
         endY = rightEdgeEndY
-    )
-    val leftEdgeCore = Brush.verticalGradient(
-        colorStops = arrayOf(
-            0f to Color.Transparent,
-            0.18f to Color.White.copy(alpha = 0.06f),
-            0.46f to Color.White.copy(alpha = 0.34f),
-            0.76f to Color.White.copy(alpha = 0.07f),
-            1f to Color.Transparent
-        ),
-        startY = leftEdgeStartY,
-        endY = leftEdgeEndY
     )
     val rightEdgeCore = Brush.verticalGradient(
         colorStops = arrayOf(
@@ -193,14 +169,6 @@ private fun Modifier.glassCausticHighlights(): Modifier = drawWithCache {
     )
     onDrawBehind {
         val bottomY = size.height - 1.5.dp.toPx()
-        val leftEdgeGlint = Path().apply {
-            moveTo(1.8.dp.toPx(), size.height * 0.30f)
-            cubicTo(
-                0.4.dp.toPx(), size.height * 0.42f,
-                0.6.dp.toPx(), size.height * 0.62f,
-                3.1.dp.toPx(), size.height * 0.74f
-            )
-        }
         val rightEdgeGlint = Path().apply {
             moveTo(size.width - 2.4.dp.toPx(), size.height * 0.16f)
             cubicTo(
@@ -210,19 +178,9 @@ private fun Modifier.glassCausticHighlights(): Modifier = drawWithCache {
             )
         }
         drawPath(
-            leftEdgeGlint,
-            leftEdgeHalo,
-            style = Stroke(width = 3.8.dp.toPx(), cap = StrokeCap.Round)
-        )
-        drawPath(
             rightEdgeGlint,
             rightEdgeHalo,
             style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round)
-        )
-        drawPath(
-            leftEdgeGlint,
-            leftEdgeCore,
-            style = Stroke(width = 1.05.dp.toPx(), cap = StrokeCap.Round)
         )
         drawPath(
             rightEdgeGlint,

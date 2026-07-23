@@ -35,17 +35,43 @@ class SpendingCalendarDataTest {
     }
 
     @Test
-    fun monthItemsAlwaysExposeTwelveMonthsAndPercentagesUseVisibleTotal() {
+    fun monthItemsUseFebruaryToNextJanuaryAndPercentagesUseVisibleTotal() {
         val result = SpendingCalendarAggregator.items(
-            dailyAmounts = amounts("2026-01-01" to 25.0, "2026-07-12" to 75.0, "2025-07-12" to 999.0),
+            dailyAmounts = amounts(
+                "2026-01-01" to 999.0,
+                "2026-02-01" to 25.0,
+                "2026-07-12" to 75.0,
+                "2027-01-15" to 100.0
+            ),
             granularity = SpendingCalendarGranularity.MONTH,
             anchorDate = LocalDate.of(2026, 7, 10)
         )
 
         assertEquals(12, result.size)
         assertEquals(100.0, result.items.sumOf { it.percentage }, 0.001)
+        assertEquals("2月", result.items.first().label)
+        assertEquals(LocalDate.of(2026, 2, 1), result.items.first().startDate)
+        assertEquals("1月", result.items.last().label)
+        assertEquals(LocalDate.of(2027, 1, 31), result.items.last().endDate)
         assertEquals(25.0, result.items.first().amount, 0.001)
-        assertEquals(75.0, result.items[6].amount, 0.001)
+        assertEquals(75.0, result.items[5].amount, 0.001)
+        assertEquals(100.0, result.items.last().amount, 0.001)
+        assertEquals(200.0, result.total, 0.001)
+    }
+
+    @Test
+    fun januaryBelongsToTheCycleThatStartedThePreviousFebruary() {
+        val range = SpendingCalendarCyclePolicy.visibleRange(
+            SpendingCalendarGranularity.MONTH,
+            LocalDate.of(2026, 1, 10)
+        )
+
+        assertEquals(LocalDate.of(2025, 2, 1), range.startDate)
+        assertEquals(LocalDate.of(2026, 1, 31), range.endDate)
+        assertEquals(
+            "2025年2月-2026年1月",
+            SpendingCalendarCyclePolicy.title(SpendingCalendarGranularity.MONTH, LocalDate.of(2026, 1, 10))
+        )
     }
 
     @Test
@@ -60,18 +86,60 @@ class SpendingCalendarDataTest {
     }
 
     @Test
-    fun yearItemsExposeAStableTenYearWindow() {
+    fun yearItemsUseSevenToSixAsTheStableTenYearWindow() {
         val result = SpendingCalendarAggregator.items(
-            dailyAmounts = amounts("2024-03-01" to 20.0, "2026-07-01" to 80.0),
+            dailyAmounts = amounts(
+                "2016-12-31" to 999.0,
+                "2017-01-01" to 20.0,
+                "2026-07-01" to 80.0,
+                "2027-01-01" to 999.0
+            ),
             granularity = SpendingCalendarGranularity.YEAR,
             anchorDate = LocalDate.of(2026, 7, 10)
         )
 
         assertEquals(10, result.size)
-        assertEquals("2021年", result.items.first().label)
-        assertEquals(20.0, result.items[3].amount, 0.001)
-        assertEquals(80.0, result.items[5].amount, 0.001)
+        assertEquals("2017年", result.items.first().label)
+        assertEquals("2026年", result.items.last().label)
+        assertEquals(20.0, result.items.first().amount, 0.001)
+        assertEquals(80.0, result.items.last().amount, 0.001)
         assertEquals(100.0, result.items.sumOf { it.percentage }, 0.001)
+        assertEquals(
+            "2017-2026年",
+            SpendingCalendarCyclePolicy.title(SpendingCalendarGranularity.YEAR, LocalDate.of(2026, 7, 10))
+        )
+    }
+
+    @Test
+    fun yearCycleSwitchesAtTheStartOfASevenYear() {
+        assertEquals(
+            SpendingCalendarDateRange(LocalDate.of(2017, 1, 1), LocalDate.of(2026, 12, 31)),
+            SpendingCalendarCyclePolicy.visibleRange(
+                SpendingCalendarGranularity.YEAR,
+                LocalDate.of(2026, 12, 31)
+            )
+        )
+        assertEquals(
+            SpendingCalendarDateRange(LocalDate.of(2027, 1, 1), LocalDate.of(2036, 12, 31)),
+            SpendingCalendarCyclePolicy.visibleRange(
+                SpendingCalendarGranularity.YEAR,
+                LocalDate.of(2027, 1, 1)
+            )
+        )
+    }
+
+    @Test
+    fun cycleNavigationUsesTheSamePolicyAsTitlesAndRanges() {
+        val anchor = LocalDate.of(2026, 7, 10)
+
+        assertEquals(
+            LocalDate.of(2025, 7, 10),
+            SpendingCalendarCyclePolicy.previousAnchor(SpendingCalendarGranularity.MONTH, anchor)
+        )
+        assertEquals(
+            LocalDate.of(2036, 7, 10),
+            SpendingCalendarCyclePolicy.nextAnchor(SpendingCalendarGranularity.YEAR, anchor)
+        )
     }
 
     @Test

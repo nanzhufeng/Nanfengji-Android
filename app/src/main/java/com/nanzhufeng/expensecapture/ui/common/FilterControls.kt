@@ -79,12 +79,12 @@ fun FilterBar(
 internal fun filterBarPlate(background: Color, textPrimary: Color): Brush =
     Brush.verticalGradient(
         colorStops = arrayOf(
-        0f to lerp(background, textPrimary, 0.035f),
-        0.56f to lerp(background, textPrimary, 0.050f),
-        0.78f to lerp(background, textPrimary, 0.028f),
-        1f to background.copy(alpha = 0f)
+            0f to lerp(background, textPrimary, 0.035f),
+            0.52f to lerp(background, textPrimary, 0.050f),
+            0.80f to lerp(background, textPrimary, 0.046f),
+            1f to lerp(background, textPrimary, 0.042f)
+        )
     )
-)
 
 @Composable
 fun FilterBarItem(

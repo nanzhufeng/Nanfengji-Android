@@ -38,6 +38,100 @@ data class SpendingCalendarDateRange(
 )
 
 /**
+ * Owns every visible period boundary used by the spending calendar.
+ *
+ * A month cycle runs from February through the following January. A year
+ * cycle always contains ten calendar years whose first year ends in 7 and
+ * whose last year ends in 6, for example 2017-2026.
+ */
+object SpendingCalendarCyclePolicy {
+    private const val MonthsPerCycle = 12
+    private const val YearsPerCycle = 10
+    private const val FirstYearLastDigit = 7
+
+    fun visibleRange(
+        granularity: SpendingCalendarGranularity,
+        anchorDate: LocalDate
+    ): SpendingCalendarDateRange = when (granularity) {
+        SpendingCalendarGranularity.DAY, SpendingCalendarGranularity.WEEK ->
+            SpendingCalendarDateRange(
+                anchorDate.withDayOfMonth(1),
+                anchorDate.withDayOfMonth(anchorDate.lengthOfMonth())
+            )
+        SpendingCalendarGranularity.MONTH -> {
+            val start = monthCycleStart(anchorDate)
+            val lastMonth = start.plusMonths((MonthsPerCycle - 1).toLong())
+            SpendingCalendarDateRange(start, lastMonth.withDayOfMonth(lastMonth.lengthOfMonth()))
+        }
+        SpendingCalendarGranularity.YEAR -> {
+            val startYear = decadeStartYear(anchorDate.year)
+            SpendingCalendarDateRange(
+                LocalDate.of(startYear, 1, 1),
+                LocalDate.of(startYear + YearsPerCycle - 1, 12, 31)
+            )
+        }
+    }
+
+    fun monthStarts(anchorDate: LocalDate): List<LocalDate> {
+        val start = monthCycleStart(anchorDate)
+        return List(MonthsPerCycle) { offset -> start.plusMonths(offset.toLong()) }
+    }
+
+    fun years(anchorDate: LocalDate): IntRange {
+        val start = decadeStartYear(anchorDate.year)
+        return start..(start + YearsPerCycle - 1)
+    }
+
+    fun title(
+        granularity: SpendingCalendarGranularity,
+        anchorDate: LocalDate
+    ): String = when (granularity) {
+        SpendingCalendarGranularity.DAY, SpendingCalendarGranularity.WEEK ->
+            "${anchorDate.year}年${anchorDate.monthValue}月"
+        SpendingCalendarGranularity.MONTH -> {
+            val range = visibleRange(granularity, anchorDate)
+            "${range.startDate.year}年${range.startDate.monthValue}月-" +
+                "${range.endDate.year}年${range.endDate.monthValue}月"
+        }
+        SpendingCalendarGranularity.YEAR -> {
+            val range = visibleRange(granularity, anchorDate)
+            "${range.startDate.year}-${range.endDate.year}年"
+        }
+    }
+
+    fun previousAnchor(
+        granularity: SpendingCalendarGranularity,
+        anchorDate: LocalDate
+    ): LocalDate = shiftAnchor(granularity, anchorDate, direction = -1)
+
+    fun nextAnchor(
+        granularity: SpendingCalendarGranularity,
+        anchorDate: LocalDate
+    ): LocalDate = shiftAnchor(granularity, anchorDate, direction = 1)
+
+    private fun monthCycleStart(anchorDate: LocalDate): LocalDate {
+        val startYear = if (anchorDate.monthValue >= 2) anchorDate.year else anchorDate.year - 1
+        return LocalDate.of(startYear, 2, 1)
+    }
+
+    private fun decadeStartYear(year: Int): Int =
+        year - Math.floorMod(year - FirstYearLastDigit, YearsPerCycle)
+
+    private fun shiftAnchor(
+        granularity: SpendingCalendarGranularity,
+        anchorDate: LocalDate,
+        direction: Int
+    ): LocalDate = when (granularity) {
+        SpendingCalendarGranularity.DAY, SpendingCalendarGranularity.WEEK ->
+            anchorDate.plusMonths(direction.toLong())
+        SpendingCalendarGranularity.MONTH ->
+            anchorDate.plusYears(direction.toLong())
+        SpendingCalendarGranularity.YEAR ->
+            anchorDate.plusYears(direction.toLong() * YearsPerCycle)
+    }
+}
+
+/**
  * Keeps the bar chart comparable between months without allowing an outlier
  * to make ordinary daily spending visually disappear.
  */
@@ -105,13 +199,11 @@ object SpendingCalendarAggregator {
                         RawSpendingPeriod("第${index + 1}周", visibleStart, visibleEnd, amounts.filterKeys { it in visibleStart..visibleEnd }.values.sum())
                     }.toList()
             }
-            SpendingCalendarGranularity.MONTH -> (1..12).map { month ->
-                val start = anchorDate.withMonth(month).withDayOfMonth(1)
+            SpendingCalendarGranularity.MONTH -> SpendingCalendarCyclePolicy.monthStarts(anchorDate).map { start ->
                 val end = start.withDayOfMonth(start.lengthOfMonth())
-                RawSpendingPeriod("${month}月", start, end, amounts.filterKeys { it in start..end }.values.sum())
+                RawSpendingPeriod("${start.monthValue}月", start, end, amounts.filterKeys { it in start..end }.values.sum())
             }
-            SpendingCalendarGranularity.YEAR -> (-5..4).map { offset ->
-                val year = anchorDate.year + offset
+            SpendingCalendarGranularity.YEAR -> SpendingCalendarCyclePolicy.years(anchorDate).map { year ->
                 val start = LocalDate.of(year, 1, 1)
                 val end = LocalDate.of(year, 12, 31)
                 RawSpendingPeriod("${year}年", start, end, amounts.filterKeys { it in start..end }.values.sum())
@@ -126,23 +218,8 @@ object SpendingCalendarAggregator {
     fun visibleRange(
         granularity: SpendingCalendarGranularity,
         anchorDate: LocalDate
-    ): SpendingCalendarDateRange = when (granularity) {
-        SpendingCalendarGranularity.DAY, SpendingCalendarGranularity.WEEK ->
-            SpendingCalendarDateRange(
-                anchorDate.withDayOfMonth(1),
-                anchorDate.withDayOfMonth(anchorDate.lengthOfMonth())
-            )
-        SpendingCalendarGranularity.MONTH ->
-            SpendingCalendarDateRange(
-                anchorDate.withDayOfYear(1),
-                anchorDate.withDayOfYear(anchorDate.lengthOfYear())
-            )
-        SpendingCalendarGranularity.YEAR -> {
-            val start = anchorDate.minusYears(5).withDayOfYear(1)
-            val endYear = anchorDate.plusYears(4)
-            SpendingCalendarDateRange(start, endYear.withDayOfYear(endYear.lengthOfYear()))
-        }
-    }
+    ): SpendingCalendarDateRange =
+        SpendingCalendarCyclePolicy.visibleRange(granularity, anchorDate)
 
     private data class RawSpendingPeriod(val label: String, val startDate: LocalDate, val endDate: LocalDate, val amount: Double)
 }

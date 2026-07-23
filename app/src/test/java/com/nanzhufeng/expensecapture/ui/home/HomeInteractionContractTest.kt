@@ -13,6 +13,9 @@ class HomeInteractionContractTest {
     private val calendarSource = File(
         "src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt"
     ).readText()
+    private val calendarDataSource = File(
+        "src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarData.kt"
+    ).readText()
 
     @Test
     fun spendingSummariesFollowTimeOrderAndKeepIndependentLedgerFilters() {
@@ -63,6 +66,21 @@ class HomeInteractionContractTest {
             2,
             Regex("aspectRatio\\(CalendarTileAspectRatio\\)").findAll(calendarSource).count()
         )
+    }
+
+    @Test
+    fun spendingCalendarUsesOneCyclePolicyForRangesTitlesAndNavigation() {
+        assertTrue(calendarDataSource.contains("object SpendingCalendarCyclePolicy"))
+        assertTrue(calendarDataSource.contains("SpendingCalendarCyclePolicy.monthStarts(anchorDate)"))
+        assertTrue(calendarDataSource.contains("SpendingCalendarCyclePolicy.years(anchorDate)"))
+        assertTrue(calendarSource.contains("SpendingCalendarCyclePolicy.title(granularity, anchorDate)"))
+        assertTrue(calendarSource.contains("SpendingCalendarCyclePolicy.visibleRange(granularity, anchorDate)"))
+        assertTrue(calendarSource.contains("SpendingCalendarCyclePolicy.previousAnchor(granularity, anchorDate)"))
+        assertTrue(calendarSource.contains("SpendingCalendarCyclePolicy.nextAnchor(granularity, anchorDate)"))
+        assertFalse(calendarDataSource.contains("(1..12).map"))
+        assertFalse(calendarDataSource.contains("(-5..4).map"))
+        assertFalse(calendarSource.contains("anchorDate.year - 5"))
+        assertFalse(calendarSource.contains("anchorDate.year + 4"))
     }
 
     @Test

@@ -9,9 +9,12 @@
 | 目标平台 | Android 手机与折叠屏 |
 | 应用包名 | `com.nanzhufeng.expensecapture` |
 | 当前分支 | `codex/nanfengji-import-ui-anr-six-skin-checkpoint-20260719` |
-| 当前源码基准 | 本轮本地 checkpoint（当前分支 tip）；精确提交号由 checkpoint 完成后报告 |
+| 当前本地源码基准 | 本轮本地 checkpoint（当前分支 tip；精确提交号由最终报告提供） |
+| GitHub 正式源码 | `nanzhufeng/Nanfengji-Android` 的 `main`：`3997907370f68ec7e65c24cb3ac335a8b2b07b52`；本轮未重新推送 |
 | 正式产物 | `app/build/outputs/apk/nanfeng/20260723_南枫记-Android_v1.0.0_正式版.apk` |
-| 冻结 APK SHA-256 | `613b476dd3d9fb8d43de0050eeb4adaed180185491f0317b4edeb75e96e44e9c`（只标识本 checkpoint 产物；Android 签名/ZIP 元数据使连续重建不保证字节级复现） |
+| 当前本地正式 APK SHA-256 | `c9b25e1302c7e5403ce08ca9d8ceb89e5ea67d2c71080230997441f6cf866ac2` |
+| GitHub Release | `v1.0.0`：`20260723_Nanfengji-Android_v1.0.0_Release.apk` |
+| GitHub Release APK SHA-256 | `53794296841b68158273b1569706785aa0ed7d21c6c1670d2552dd79c4d50867` |
 
 本文件描述当前正式基准，不承担历史流水账。历史决策看 [decision-log.md](decision-log.md)，当前交接看 [CURRENT_HANDOFF.md](CURRENT_HANDOFF.md)，完整经验与证据分类看 [app-development-experience-audit.md](app-development-experience-audit.md)，通俗的问题时间线看 [项目问题复盘](project-problem-retrospective/README.md)。
 
@@ -183,15 +186,16 @@ Android 常规视觉基线是目标设备实际生效的外屏视口；折叠展
 
 ## 9. 当前正式基准
 
-- JVM：972 项强制重跑，0 失败、0 错误、1 项条件跳过。
+- JVM：979 项强制重跑，0 失败、0 错误、1 项条件跳过。
 - Android 测试源码编译、Release lint/build：通过。
 - 六皮肤设计基线：19/19。
 - 六套皮肤 × 七类状态矩阵：42/42。
 - 真实 16 图生产回放：761 条自动可信、2 个完整预填候选组；最终 10 个复核项包含 2 个可确认订单与 8 个只读对账提醒。
-- OPPO 最近一次已同签名覆盖并验收同源码链正式包 `f2218f96…36e8e7`：主导航选中态在真实流水与图表页实看通过，App 数据目录 inode `1663076` 未变，`stopped=false` 且截图前台服务保持运行。本轮 checkpoint 未重复安装冻结包 `613b476d…44e9c`。
+- OPPO 已同签名覆盖当前正式包 `c9b25e13…66ac2`，设备与本地 APK 哈希一致；App 数据目录 inode `1663076` 未变，`stopped=false` 且截图前台服务 `isForeground=true`。本轮未写入、删除、恢复或修改账本。
 - Find N5 外屏已验证皮肤纵向滚筒、连续透视、实时预览、取消恢复与拖拽卡位状态；模拟器不证明物理马达强弱。
 - 独立 Find N5 规格 AVD 已验证四页同材质导航、局部折射、圆形按钮亮底/遮挡/按压态；本轮 checkpoint 未占用 OPPO 或其他任务模拟器。
-- 独立 Find N5 规格 AVD 与 OPPO 已分别验证流水四项、图表三项共用紧凑灰色筛选承托板；列表内容仍可延伸到承托板和导航后方。
+- 独立 Find N5 规格 AVD 已验证流水四项、图表三项共用边界完整且不透明的灰色筛选承托板；承托板不再通过透明渐隐掩盖圆球交界，列表内容仍可延伸到承托板和导航后方。
+- 消费日历范围、标题、格子与翻页统一由 `SpendingCalendarCyclePolicy` 计算：年视图采用 7–6 十年段，月视图采用 2 月至次年 1 月；周/月/年金额字号按布局角色固定，密集日格才按长度分档。独立 AVD 已实看，当前包已安装 OPPO但本轮未重做真机日历视觉复验。
 
 ## 10. 尚存风险
 

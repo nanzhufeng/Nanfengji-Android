@@ -4,7 +4,7 @@
 
 南枫记当前正式基准已经具备可沉淀条件：核心录入、图片导入、人工复核、导出、六皮肤、折叠屏、后台生命周期和直接操纵反馈均有代码、自动契约与真实设备证据。最重要的跨项目结论不是某个 OCR 正则或某组像素，而是：把用户任务放在唯一领域所有者中，用证据分级、部分成功、预填复核、真实进度和分层验收保护它；重复反馈必须升级为共享规则和机器门禁。
 
-2026-07-23 本轮继续只做增量更新：新增主导航选中项的轻量半透明玻璃规则，以及按主题、按时间线整理反复问题的解释索引。此前已经稳定沉淀且没有变化的 OCR、导入导出、分类、皮肤基础、截图后台架构、系统手势、圆形主操作和玻璃折射规则不重复改写。
+2026-07-23 本轮继续只做增量更新：新增消费日历的统一业务周期与金额字号规则、主导航边缘杂色清理，以及“不得用模糊、透明渐隐或灰板掩盖相邻组件缺陷”的根因治理规则。此前已经稳定沉淀且没有变化的 OCR、导入导出、分类、皮肤基础、截图后台架构、系统手势、圆形主操作、玻璃折射、问题索引与 Obsidian 归档规则不重复改写。
 
 本轮不创建第二个竞争 Skill。跨项目规则更新到现有 `develop-apps-with-nanfeng-product-standards` 与 `design-apps-with-nanfengji-ui`，项目事实保留在本文件、[context.md](context.md)、[architecture-governance.md](architecture-governance.md)、[CURRENT_HANDOFF.md](CURRENT_HANDOFF.md) 和 [decision-log.md](decision-log.md)。
 
@@ -12,13 +12,13 @@
 
 | 证据层 | 锁定结果 |
 |---|---|
-| 源码 | 本轮本地 checkpoint（当前分支 tip）；精确提交号在 checkpoint 完成后报告，文档不自引用提交哈希 |
-| 正式构建 | `20260723_南枫记-Android_v1.0.0_正式版.apk`，本 checkpoint 冻结产物 SHA-256 `613b476dd3d9fb8d43de0050eeb4adaed180185491f0317b4edeb75e96e44e9c`；该值不冒充连续构建可复现哈希 |
-| 自动门禁 | JVM 972 项强制重跑、0 失败、0 错误、1 条件跳过；Android 测试源码、Release lint/build、六皮肤 19/19、截图裁决/反馈、共享模态、筛选与主导航合同通过 |
+| 源码 | 本轮本地 checkpoint（当前分支 tip；精确提交号由最终报告提供）；GitHub `main` 仍为上次脱敏正式快照 `3997907370f68ec7e65c24cb3ac335a8b2b07b52`，本轮未重新推送 |
+| 正式构建 | 本地 `20260723_南枫记-Android_v1.0.0_正式版.apk`，SHA-256 `c9b25e1302c7e5403ce08ca9d8ceb89e5ea67d2c71080230997441f6cf866ac2`；GitHub Release 仍是上次资产，不冒充已同步 |
+| 自动门禁 | JVM 979 项强制重跑、0 失败、0 错误、1 条件跳过；Android 测试源码、Release lint/build、六皮肤 19/19、消费日历、筛选承托与主导航合同通过 |
 | 真实图片回放 | 16 张长账单；761 条自动可信、2 个完整预填确认组；没有用月总额虚构流水 |
-| 视觉基准 | 未变页面沿用六皮肤 42/42 [视觉矩阵](../verification/six-skin-matrix-20260719/)；玻璃导航沿用专项证据，新增筛选承托板使用 [filter-plate-20260722](../verification/filter-plate-20260722/) 的独立 AVD 持久证据；OPPO 同视口截图因含真实账目只保留在项目外私有目录，不冒充公开基线或重新完成整套矩阵 |
+| 视觉基准 | 未变页面沿用六皮肤 42/42 [视觉矩阵](../verification/six-skin-matrix-20260719/)；本轮筛选承托板根因修复使用 [filter-plate-root-cause-20260723](../verification/filter-plate-root-cause-20260723/) 的流水/图表独立 AVD 证据；消费日历使用同一 AVD 的真实测试账本实看，不冒充重新完成整套矩阵 |
 | 性能证据 | 冷启动历史回补与首帧竞争已分离；证据在 [性能目录](../verification/performance-20260719/) |
-| 真机 | OPPO 最近一次已同签名覆盖并验收同源码链正式包 `f2218f96…36e8e7`：主导航轻量选中态实看通过，数据 inode `1663076` 未变、`stopped=false` 且截图前台服务保持运行。本次沉淀未重复操作真机，也未把 checkpoint 冻结包 `613b476d…44e9c` 冒充已安装包 |
+| 真机 | OPPO 已同签名覆盖当前正式包 `c9b25e13…66ac2`，设备与本地 APK 哈希一致；数据 inode `1663076` 未变、`stopped=false` 且截图前台服务 `isForeground=true`。本轮未写账，也未再次展开消费日历做真机视觉复验 |
 
 可信度顺序为：当前可运行代码与最新真实设备证据 > 用户最后确认的设计与规格 > 当前交接顶部事实 > 历史说明。
 
@@ -69,7 +69,8 @@
 | 圆形主操作几何 | `+` 不能出现白边、额外白底、完整亮圈或方形按压阴影 | 背景缺口、可见圆球、外层阴影和点击 indication 分属不同尺寸/裁切顺序，抗锯齿与像素取整把底层暴露出来 | 可见圆球覆盖略小缺口；外层不再拥有完整圆阴影，点击反馈在 `CircleShape` 裁切后创建；体积只在圆内用连续明暗和局部柔光表达 | `BottomNavigationGlassContractTest` 固定缺口覆盖余量、clip-before-clickable、禁止外层阴影和锐利圆弧 | 独立 AVD 亮色背景、遮挡、正常态和真实长按态截图 | 本轮未操作 OPPO | 不同密度的抗锯齿仍需设备抽样 | A/B/C/D/E |
 | 图表质感 | 环图不要硬边假阴影；交互应发生在选中扇区 | 把阴影画在图形上、整体渐变代替几何体积 | 接触阴影位于图形后方，从接触处向外模糊；细高光沿外轮廓；近白中心匹配所在卡片色相；选中扇区提亮/位移/弹性 | 图表源码与色板契约、截图基线 | 六皮肤图表矩阵 | OPPO 当前图表实看 | 视觉为感知质量，仍需设备截图审查 | A/B |
 | 同色圆心体积 | 中心球不能比周围近白卡片灰一个档位，也不能出现色阶或硬边 | 把“中性”误解成硬编码纯灰/纯白；明暗集中在最后窄环 | 以 `surface → surfaceRaised` 为近白基底，亮心到暗边九节点单调过渡；不跟随选中系列染色 | `UiPolishSourceContractTest` 固定卡片色相与连续径向节点 | 独立 AVD 图表画面复核 | OPPO 铜棕皮肤中心与卡片通道差约 1，9 项图例与交互不变 | 不同面板对近白层次的感知仍需视觉抽样 | A/B/C/D |
-| 固定筛选层与承托板 | 流水不能多出遮挡内容的底部灰板；筛选按钮孤立时又需要一条整体承托 | 外层 `Column` 安全内边距截短列表视口；共享筛选曾用 98% 白底大胶囊，随后又完全失去分组 | 滚动内容用自身 `contentPadding` 保证可达；固定筛选为独立覆盖层；唯一 `FilterBar` 只绘制紧贴按钮行的自适应灰色承托板 | `FilterControlsContractTest`、`BottomNavigationGlassContractTest` | 独立 AVD 流水四项/图表三项同视口 | OPPO 13,868 条真实流水中内容继续延伸到承托板与导航后方 | 其他密度下的细边与灰阶仍需六皮肤专项抽样 | A/B/C/D/E |
+| 固定筛选层与承托板 | 流水不能多出遮挡内容的底部灰板；筛选按钮需要整体承托，但不能靠含糊边缘隐藏 `+` 白边 | 外层 `Column` 曾截短列表视口；承托板又把底部 7dp 降到透明，用相邻组件退化掩盖圆球/缺口问题 | 滚动内容用自身 `contentPadding` 保证可达；唯一 `FilterBar` 绘制紧贴按钮行且边界完整的不透明灰色承托板；圆球交界只由 `MainBottomBar` 的形状、裁切和底绘负责 | `FilterControlsContractTest`、`BottomNavigationGlassContractTest` | [独立 AVD 流水/图表根因证据](../verification/filter-plate-root-cause-20260723/) | 当前正式包已安装 OPPO，数据保持；本轮未重复做筛选视觉真机截图 | 其他密度下的抗锯齿与灰阶仍需六皮肤专项抽样 | A/B/C/D/E |
+| 消费日历周期与金额密度 | 年份要按 2017–2026 这类 7–6 十年段；月份从 2 月开始；周/月/年金额不应因位数变长就过度缩小 | 范围、标题、格子和翻页分别计算；月份固定 1–12；宽松格子仍复用按字符长度缩字策略 | `SpendingCalendarCyclePolicy` 唯一计算范围、序列、标题与翻页；月份为 2 月至次年 1 月；周/月/年按布局角色固定字号，只有密集日格保留长度分档 | `SpendingCalendarDataTest`、`SpendingCalendarFormatTest`、`HomeInteractionContractTest` | 独立 Find N5 规格 AVD 使用 13,865 条测试账本实看日/周/月/年 | 当前正式包已安装 OPPO；本轮未再次展开日历做真机视觉复验 | 其他字体缩放与语言长度仍需响应式抽样 | A/B/C/D/E |
 | 导出 | XLSX/图片失败无提示；CSV/XLSX重复字段；文件名不统一 | 文件选择前提示、格式各自实现、成功早于持久写入完成 | 选择位置后显示真实导出进度；CSV/XLSX统一中文用户列；去除金额和商户重复列；统一下划线命名；关闭流后才完成 | 格式结构、文件名、进度与失败契约 | 大账本 CSV/XLSX/图片/备份导出 | OPPO 显示进行中与最终成功/失败 | 第三方查看器的居中显示不由 CSV 控制 | A/B/D |
 | 性能与 ANR | 首次切页偶发 ANR | 历史证据回补在冷启动与 Compose 字体布局/JIT 竞争 | 历史回补保持幂等但延迟到首帧稳定后；性能验收不在首帧前循环启动 UI 自动化进程 | 调度延迟与工作唯一性契约 | 最差冷编译与普通冷启动 | OPPO 同构建首帧和任务完成 | 模拟器 JIT 波动不等于真机性能 | A/B/D |
 | 交付与数据 | 正式包必须保留真账本，不能拿测试包冒险 | 把构建成功、模拟器安装和正式交付混为一层 | 稳定签名、正式命名、非调试包；真机先核证书再覆盖；安装前后核对数据与关键记录 | Release lint/build、产物命名契约 | 模拟器隔离安装 | OPPO `pm install -r --user 0`、包哈希和数据保留证据 | 完整恢复仍是独立高风险流程 | A/B/D/E |
@@ -102,6 +103,8 @@
 23. **系统手势所有权与视觉布局必须分离。** 精确屏幕边缘手势由平台系统处理；修复系统栏策略时不得顺手移动已确认的导航、筛选或内容几何。分别验证边缘手势与内容区滚动，不能用抬高控件规避冲突。
 24. **玻璃选中项应保持材质连续性。** 选中态可以更亮或轻微抬升，但综合色与透明度仍应属于同一玻璃家族；禁止用接近实心的底、完整拉丝白线或重暗带把它做成另一种厚塑料按钮。
 25. **长期项目复盘使用解释索引，不复制真相。** 高频主题独立成篇，按时间写清现象、根因、解决办法与最终经验；技术结论链接回代码、决策和当前交接，不能重新发明第二套事实。
+26. **不能牺牲相邻组件掩盖缺陷。** 白边、硬边或漏底必须回到产生缺陷的形状所有者、裁切顺序、抗锯齿覆盖和图层合成修复；禁止给周围控件加模糊、透明渐隐、灰板或遮罩来降低可见度。
+27. **业务周期只能有一个计算所有者。** 可见范围、格子、标题、查询和翻页必须消费同一周期策略；金额字号应优先按布局角色与空间密度确定，不能在空间充足时仅因位数增加而任意缩小。
 
 ## 6. 仅属于当前 App 的事实与规则
 
@@ -132,6 +135,7 @@
 - 禁止让无序历史决定“最近处理”，或让旧进度/旧终态覆盖新会话。
 - 禁止页面根覆盖共享渐变背景，或用暗底暗水印、统一死白水印和全页主题染色制造身份。
 - 禁止为固定筛选截短整个内容视口；需要分组时只使用共享控件自身的紧凑承托板。
+- 禁止通过模糊、透明渐隐、灰板或遮罩弱化其他组件的白边、漏底和裁切错误；必须修复缺陷的形状与合成所有者。
 
 ## 8. 机器可执行防回归资产
 
@@ -146,7 +150,8 @@
 - 液态玻璃、四页综合色与圆形主操作几何：[BottomNavigationGlassContractTest](../app/src/test/java/com/nanzhufeng/expensecapture/ui/navigation/BottomNavigationGlassContractTest.kt)。
 - 独立模拟器定向证据：[glass-navigation-20260721](../verification/glass-navigation-20260721/)。
 - 截图反馈会话与有序处理历史：[ScreenshotCaptureReliabilityTest](../app/src/test/java/com/nanzhufeng/expensecapture/data/screenshot/ScreenshotCaptureReliabilityTest.kt)。
-- 流水/图表紧凑筛选承托板：[FilterControlsContractTest](../app/src/test/java/com/nanzhufeng/expensecapture/ui/common/FilterControlsContractTest.kt)、[filter-plate-20260722](../verification/filter-plate-20260722/)。
+- 流水/图表紧凑筛选承托板：[FilterControlsContractTest](../app/src/test/java/com/nanzhufeng/expensecapture/ui/common/FilterControlsContractTest.kt)、[filter-plate-root-cause-20260723](../verification/filter-plate-root-cause-20260723/)。
+- 消费日历统一业务周期与金额字号：[SpendingCalendarDataTest](../app/src/test/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarDataTest.kt)、[SpendingCalendarFormatTest](../app/src/test/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarFormatTest.kt)、[HomeInteractionContractTest](../app/src/test/java/com/nanzhufeng/expensecapture/ui/home/HomeInteractionContractTest.kt)。
 - Android 底部系统手势与原导航几何：[BottomNavigationGlassContractTest](../app/src/test/java/com/nanzhufeng/expensecapture/ui/navigation/BottomNavigationGlassContractTest.kt)、[system-gesture-20260722](../verification/system-gesture-20260722/)。
 - 共享沉淀校验：`validate_app_experience_distillation.py` 检查经验审计、项目 context、占位符、秘密模式和本地链接。
 
@@ -175,8 +180,8 @@
 | 等级 | 本轮可声明结果 |
 |---|---|
 | 文档与 Skill | 审计、context、SOP、模板和校验脚本完成并通过校验 |
-| 自动测试 | JVM 972 项已强制重跑，0 失败、0 错误、1 条件跳过；六皮肤基线 19/19，沉淀校验与 Skill quick validate 另行执行 |
+| 自动测试 | JVM 979 项已强制重跑，0 失败、0 错误、1 条件跳过；六皮肤基线 19/19，沉淀校验与 Skill quick validate 另行执行 |
 | 构建 | Android 测试源码、Release lint 与 Release 构建在本轮实际执行并通过 |
-| 模拟器 / 集成 | 未变页面继承 42/42 视觉矩阵与既有回放证据；新增选中项使用独立 Find N5 规格 AVD 完成四页同视口复核，不冒充完整矩阵重跑 |
-| 真机 | 同源码链正式包 `f2218f96…36e8e7` 已在 OPPO 同签名覆盖并实看真实流水/图表选中态；数据 inode 不变、`stopped=false`、截图前台服务保持运行。本次沉淀未再次安装 checkpoint 冻结包 |
+| 模拟器 / 集成 | 未变页面继承 42/42 视觉矩阵与既有回放证据；本轮仅以独立 Find N5 规格 AVD 验证消费日历与流水/图表筛选承托板，不冒充完整矩阵重跑 |
+| 真机 | 当前正式包 `c9b25e13…66ac2` 已在 OPPO 同签名覆盖，设备与本地 APK 哈希一致；数据 inode 不变、`stopped=false`、截图前台服务保持运行。本轮未写账，也未把安装冒充消费日历真机视觉复验 |
 | 真实服务 / 外部平台 | 已验证的受支持平台页面和 ColorOS 路径成立；其他 OEM、地区和系统版本仍为风险 |

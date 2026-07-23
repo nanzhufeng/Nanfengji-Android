@@ -211,10 +211,10 @@ fun SpendingCalendarCard(
     var selectedItem by state::selectedItem
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val result = SpendingCalendarAggregator.items(dailyAmounts, granularity, anchorDate)
-    val titleDate = periodTitle(granularity, anchorDate)
+    val titleDate = SpendingCalendarCyclePolicy.title(granularity, anchorDate)
 
     LaunchedEffect(granularity, anchorDate) {
-        onCalendarRangeChange(SpendingCalendarAggregator.visibleRange(granularity, anchorDate))
+        onCalendarRangeChange(SpendingCalendarCyclePolicy.visibleRange(granularity, anchorDate))
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -257,19 +257,11 @@ fun SpendingCalendarCard(
                 title = titleDate,
                 onTitleClick = { showDatePicker = true },
                 onPrevious = {
-                    anchorDate = when (granularity) {
-                        SpendingCalendarGranularity.DAY, SpendingCalendarGranularity.WEEK -> anchorDate.minusMonths(1)
-                        SpendingCalendarGranularity.MONTH -> anchorDate.minusYears(1)
-                        SpendingCalendarGranularity.YEAR -> anchorDate.minusYears(10)
-                    }
+                    anchorDate = SpendingCalendarCyclePolicy.previousAnchor(granularity, anchorDate)
                     selectedItem = null
                 },
                 onNext = {
-                    anchorDate = when (granularity) {
-                        SpendingCalendarGranularity.DAY, SpendingCalendarGranularity.WEEK -> anchorDate.plusMonths(1)
-                        SpendingCalendarGranularity.MONTH -> anchorDate.plusYears(1)
-                        SpendingCalendarGranularity.YEAR -> anchorDate.plusYears(10)
-                    }
+                    anchorDate = SpendingCalendarCyclePolicy.nextAnchor(granularity, anchorDate)
                     selectedItem = null
                 }
             )
@@ -531,6 +523,16 @@ private fun SpendingTile(
     val selected = selectedItem?.startDate == item.startDate && selectedItem?.endDate == item.endDate
     val showWeekRange = granularity == SpendingCalendarGranularity.WEEK
     val amountText = formatDisplay(item, mode)
+    val amountFontSize = if (mode == SpendingDisplayMode.AMOUNT) {
+        calendarTileAmountFontSize(amountText, granularity, expandedLayout, compactLayout)
+    } else {
+        when {
+            expandedLayout && showWeekRange -> 16
+            expandedLayout -> 15
+            showWeekRange -> 14
+            else -> 13
+        }
+    }
     val background = if (selected) colors.calendarSelected else colors.calendarCell
     val dateColor = if (selected) colors.primaryAccent else colors.textPrimary
     val amountColor = when {
@@ -561,6 +563,7 @@ private fun SpendingTile(
             }
             .padding(horizontal = when {
                 expandedLayout -> 2.dp
+                granularity == SpendingCalendarGranularity.YEAR -> 1.dp
                 compactLayout -> 1.dp
                 else -> 3.dp
             })
@@ -607,19 +610,12 @@ private fun SpendingTile(
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
-            fontSize = if (mode == SpendingDisplayMode.AMOUNT) {
-                calendarTileAmountFontSize(amountText, expandedLayout, compactLayout).sp
-            } else when {
-                expandedLayout && showWeekRange -> 16.sp
-                expandedLayout -> 15.sp
-                showWeekRange -> 14.sp
-                else -> 13.sp
-            },
-            lineHeight = when {
-                expandedLayout && showWeekRange -> 19.sp
-                expandedLayout -> 18.sp
-                showWeekRange -> 17.sp
-                else -> 14.sp
+            fontSize = amountFontSize.sp,
+            lineHeight = (amountFontSize + 3).sp,
+            letterSpacing = if (mode == SpendingDisplayMode.AMOUNT && granularity == SpendingCalendarGranularity.YEAR) {
+                (-0.25).sp
+            } else {
+                0.sp
             },
             fontWeight = FontWeight.Bold,
             color = if (selected) colors.primaryAccent else amountColor
@@ -752,22 +748,20 @@ internal fun formatCalendarSummaryAmount(amount: Double): String =
 
 internal fun calendarTileAmountFontSize(
     text: String,
+    granularity: SpendingCalendarGranularity,
     expandedLayout: Boolean,
     compactLayout: Boolean
 ): Int = when {
-    expandedLayout -> 15
-    compactLayout && text.length <= 5 -> 11
-    compactLayout && text.length <= 7 -> 9
-    compactLayout -> 7
-    text.length <= 5 -> 12
-    text.length <= 7 -> 10
-    else -> 8
+    granularity != SpendingCalendarGranularity.DAY && expandedLayout -> 16
+    granularity != SpendingCalendarGranularity.DAY && compactLayout -> 13
+    granularity != SpendingCalendarGranularity.DAY -> 14
+    expandedLayout -> 17
+    compactLayout && text.length <= 5 -> 12
+    compactLayout && text.length <= 7 -> 10
+    compactLayout -> 8
+    text.length <= 5 -> 13
+    text.length <= 7 -> 11
+    else -> 9
 }
 
 private fun axisLabel(amount: Double): String = String.format(Locale.US, "¥%,.0f", amount)
-
-private fun periodTitle(granularity: SpendingCalendarGranularity, anchorDate: LocalDate): String = when (granularity) {
-    SpendingCalendarGranularity.DAY, SpendingCalendarGranularity.WEEK -> anchorDate.format(DateTimeFormatter.ofPattern("yyyy年M月"))
-    SpendingCalendarGranularity.MONTH -> anchorDate.format(DateTimeFormatter.ofPattern("yyyy年"))
-    SpendingCalendarGranularity.YEAR -> "${anchorDate.year - 5}-${anchorDate.year + 4}年"
-}

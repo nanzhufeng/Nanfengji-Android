@@ -105,7 +105,9 @@ class BottomNavigationGlassContractTest {
         assertTrue(filterBar.contains("filterBarPlate(colors.background, colors.textPrimary)"))
         assertTrue(filterBar.contains("Brush.verticalGradient"))
         assertFalse(filterBar.contains(".border("))
-        assertTrue(filterControls.contains("1f to background.copy(alpha = 0f)"))
+        assertFalse(filterControls.contains("background.copy(alpha = 0f)"))
+        assertFalse(filterControls.contains("Color.Transparent"))
+        assertTrue(filterControls.contains("1f to lerp(background, textPrimary, 0.042f)"))
         assertTrue(filterBar.contains("bottom = FilterBarPlateBottomPadding"))
         assertFalse(filterBar.contains("colors.surface.copy(alpha = 0.98f)"))
         assertFalse(filterBar.contains("RoundedCornerShape(22.dp)"))
@@ -126,6 +128,32 @@ class BottomNavigationGlassContractTest {
             .substringBefore("private fun ReportFilterSheet(")
         assertFalse(ledgerWrapper.contains("padding(bottom = 8.dp)"))
         assertFalse(reportsWrapper.contains("padding(bottom = 8.dp)"))
+    }
+
+    @Test
+    fun filterPlateDoesNotHideCenterOrbDefectsWithBlurOrTransparency() {
+        val filterControls = File(
+            "src/main/java/com/nanzhufeng/expensecapture/ui/common/FilterControls.kt"
+        ).readText()
+        val navigation = File(
+            "src/main/java/com/nanzhufeng/expensecapture/ui/navigation/MainBottomBar.kt"
+        ).readText()
+        val filterBar = filterControls
+            .substringAfter("fun FilterBar(")
+            .substringBefore("@Composable\nfun FilterBarItem")
+        val plate = filterControls
+            .substringAfter("internal fun filterBarPlate")
+            .substringBefore("@Composable\nfun FilterBarItem")
+        val orb = navigation
+            .substringAfter("private fun centerOrbBackdrop")
+            .substringBefore("private fun centerOrbFill")
+
+        assertFalse(filterBar.contains("blur("))
+        assertFalse(filterBar.contains("graphicsLayer"))
+        assertFalse(plate.contains("Color.Transparent"))
+        assertFalse(plate.contains("copy(alpha ="))
+        assertTrue(orb.contains("Brush.verticalGradient"))
+        assertFalse(orb.contains("copy(alpha ="))
     }
 
     @Test
@@ -275,7 +303,9 @@ class BottomNavigationGlassContractTest {
             .substringAfter("private fun Modifier.glassCausticHighlights(")
             .substringBefore("private fun Modifier.glassOpticalBody(")
 
-        assertTrue(highlights.contains("leftEdgeGlint"))
+        assertFalse(highlights.contains("leftEdgeGlint"))
+        assertFalse(highlights.contains("leftEdgeHalo"))
+        assertFalse(highlights.contains("leftEdgeCore"))
         assertTrue(highlights.contains("rightEdgeGlint"))
         assertTrue(highlights.contains("lowerShade"))
         assertFalse(highlights.contains("innerBevelHalo"))
