@@ -12,8 +12,8 @@
 
 | 证据层 | 锁定结果 |
 |---|---|
-| 源码 | 本轮本地 checkpoint（当前分支 tip；精确提交号由最终报告提供）；GitHub `main` 仍为上次脱敏正式快照 `3997907370f68ec7e65c24cb3ac335a8b2b07b52`，本轮未重新推送 |
-| 正式构建 | 本地 `20260723_南枫记-Android_v1.0.0_正式版.apk`，SHA-256 `c9b25e1302c7e5403ce08ca9d8ceb89e5ea67d2c71080230997441f6cf866ac2`；GitHub Release 仍是上次资产，不冒充已同步 |
+| 源码 | 本轮本地 checkpoint（当前分支 tip；精确提交号由最终报告提供）；GitHub `main` 已替换为同一代码链的当前脱敏快照，精确提交以远端 ref 为准 |
+| 正式构建 | 本地 `20260723_南枫记-Android_v1.0.0_正式版.apk` 与 GitHub Release `20260723_Nanfengji-Android_v1.0.0_Release.apk` 均为 SHA-256 `c9b25e1302c7e5403ce08ca9d8ceb89e5ea67d2c71080230997441f6cf866ac2` |
 | 自动门禁 | JVM 979 项强制重跑、0 失败、0 错误、1 条件跳过；Android 测试源码、Release lint/build、六皮肤 19/19、消费日历、筛选承托与主导航合同通过 |
 | 真实图片回放 | 16 张长账单；761 条自动可信、2 个完整预填确认组；没有用月总额虚构流水 |
 | 视觉基准 | 未变页面沿用六皮肤 42/42 [视觉矩阵](../verification/six-skin-matrix-20260719/)；本轮筛选承托板根因修复使用 [filter-plate-root-cause-20260723](../verification/filter-plate-root-cause-20260723/) 的流水/图表独立 AVD 证据；消费日历使用同一 AVD 的真实测试账本实看，不冒充重新完成整套矩阵 |

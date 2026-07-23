@@ -10,11 +10,11 @@
 | 应用包名 | `com.nanzhufeng.expensecapture` |
 | 当前分支 | `codex/nanfengji-import-ui-anr-six-skin-checkpoint-20260719` |
 | 当前本地源码基准 | 本轮本地 checkpoint（当前分支 tip；精确提交号由最终报告提供） |
-| GitHub 正式源码 | `nanzhufeng/Nanfengji-Android` 的 `main`：`3997907370f68ec7e65c24cb3ac335a8b2b07b52`；本轮未重新推送 |
+| GitHub 正式源码 | `nanzhufeng/Nanfengji-Android` 的 `main` 当前脱敏快照；精确提交以远端 `main` ref 为准 |
 | 正式产物 | `app/build/outputs/apk/nanfeng/20260723_南枫记-Android_v1.0.0_正式版.apk` |
 | 当前本地正式 APK SHA-256 | `c9b25e1302c7e5403ce08ca9d8ceb89e5ea67d2c71080230997441f6cf866ac2` |
 | GitHub Release | `v1.0.0`：`20260723_Nanfengji-Android_v1.0.0_Release.apk` |
-| GitHub Release APK SHA-256 | `53794296841b68158273b1569706785aa0ed7d21c6c1670d2552dd79c4d50867` |
+| GitHub Release APK SHA-256 | `c9b25e1302c7e5403ce08ca9d8ceb89e5ea67d2c71080230997441f6cf866ac2` |
 
 本文件描述当前正式基准，不承担历史流水账。历史决策看 [decision-log.md](decision-log.md)，当前交接看 [CURRENT_HANDOFF.md](CURRENT_HANDOFF.md)，完整经验与证据分类看 [app-development-experience-audit.md](app-development-experience-audit.md)，通俗的问题时间线看 [项目问题复盘](project-problem-retrospective/README.md)。
 
