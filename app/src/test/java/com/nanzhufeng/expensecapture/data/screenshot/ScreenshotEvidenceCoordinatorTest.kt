@@ -282,11 +282,10 @@ class ScreenshotEvidenceCoordinatorTest {
     }
 
     @Test
-    fun statusTextWithDirectYuanAmountIsNotUsedAsTransactionEvidence() {
+    fun corroboratedGaodeRideRolesEnterTransactionAnalysis() {
         val coordinator = ScreenshotEvidenceCoordinator(FakeScreenshotCapturePersistence())
 
         assertTrue(
-            !
             coordinator.isLikelyTransaction(
                 listOf(
                     candidateText(
@@ -301,6 +300,23 @@ class ScreenshotEvidenceCoordinatorTest {
                 )
             )
         )
+    }
+
+    @Test
+    fun isolatedRideStatusOrAmountStillDoesNotEnterTransactionAnalysis() {
+        val coordinator = ScreenshotEvidenceCoordinator(FakeScreenshotCapturePersistence())
+
+        listOf(
+            "支付成功\n12.93元",
+            "全程1公里，5分钟",
+            "高德打车\n最高立减200元",
+            "实时单\n某师傅·苏A12345"
+        ).forEach { rawText ->
+            assertTrue(
+                rawText,
+                !coordinator.isLikelyTransaction(listOf(candidateText(rawText)))
+            )
+        }
     }
 
     @Test

@@ -451,7 +451,8 @@ class ScreenshotEvidenceCoordinator(
         // 金额文本必须带明确小数或货币上下文，不据此推测整数或小数点。
         val directYuanAmountSignal = Regex("\\d+(?:[.．]\\d{1,2})\\s*元").containsMatchIn(normalized)
         return (paymentDetailSignal && (amountSignal || signedAmountSignal || directYuanAmountSignal)) ||
-            ScreenshotCompactOrderEvidenceExtractor.isOrderPage(this)
+            ScreenshotCompactOrderEvidenceExtractor.isOrderPage(this) ||
+            ScreenshotRideOrderEvidenceExtractor.isGaodeRidePage(this)
     }
 
     private fun String.normalizeCaptureLabels(): String =

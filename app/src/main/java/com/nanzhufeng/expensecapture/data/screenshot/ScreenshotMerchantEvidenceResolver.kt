@@ -187,7 +187,11 @@ internal object ScreenshotMerchantEvidenceResolver {
                             snippet = line,
                             candidateIndex = candidateIndex,
                             dimensions = dimensions,
-                            role = if (belongsToActiveOrderDetail) MerchantRole.ORDER_STORE else MerchantRole.ORDER_HEADER,
+                            role = if (belongsToActiveOrderDetail) {
+                                MerchantRole.ORDER_DETAIL_HEADER
+                            } else {
+                                MerchantRole.ORDER_HEADER
+                            },
                             sourcePriority = sourcePriority,
                             region = region
                         )
@@ -501,9 +505,10 @@ internal object ScreenshotMerchantEvidenceResolver {
 
     private enum class MerchantRole(val priority: Int) {
         ORDER_STORE(0),
-        EXPLICIT_STORE(1),
-        PAYMENT_PAYEE(2),
-        ORDER_HEADER(3)
+        ORDER_DETAIL_HEADER(1),
+        EXPLICIT_STORE(2),
+        PAYMENT_PAYEE(3),
+        ORDER_HEADER(4)
     }
 
     private enum class MerchantSupportDimension {
@@ -522,7 +527,8 @@ internal object ScreenshotMerchantEvidenceResolver {
         "^\\s*(商户全称|商家|收款方|商户)(?:\\s*[:：]\\s*|\\s+)([^\\n|｜]{2,48})"
     )
     private val pageActionPattern = Regex(
-        "^(?:查看(?:权益|详情|订单|物流|全部)|申请退款|联系商家|再来一单|去评价|展开更多)[>＞。]?$"
+        "^(?:(?:点击)?(?:展开|收起)(?:更多|详情|商品)?\\s*[>＞〉<＜‹⌄∨vV^︿⌃へ]?|" +
+            "查看(?:权益|详情|订单|物流|全部)|申请退款|联系商家|再来一单|去评价)[>＞。]?$"
     )
     private val workflowStatusPattern = Regex(
         "(?:正在(?:备餐|备货|拣货|打包|制作|出餐|配送|送货|派送)|[已己](?:开启|关闭|接单|完成|送达|取消|退款)|服务中)"

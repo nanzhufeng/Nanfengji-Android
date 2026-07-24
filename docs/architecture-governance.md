@@ -20,9 +20,10 @@
 |---|---|---|---|---|
 | 用户备注 | `ExpenseEntity.userRemark`、`LedgerRemarkPolicy.resolve/withUserRemark` | 列表、两个编辑入口、手工记录、导出、备份恢复 | 页面直接拼接 `merchant/rawText` 作为另一套备注；保存备注时改写原始证据 | 已统一 |
 | 分类目录、默认值和显示顺序 | `CategoryCatalog`、`CategoryRepository` | 记一笔、编辑、分类管理、导入、自动分类 | 页面保存私有分类顺序；只改新安装默认值而忽略旧数据库展示 | 已统一 |
-| 截图提示会话与已处理媒体历史 | `ScreenshotFeedbackCoordinator`、`ScreenshotCaptureOverlay`、`ScreenshotCapturePreferences` | FileObserver、MediaStore、前台服务、复核浮层、最终结果 | 用无序集合截尾实现最近历史；无关截图关闭当前提示；迟到进度/旧终态覆盖新会话；完整 OCR 补发已错过时限的处理中提示 | 已统一：有序有限历史承担幂等，`captureKey` 隔离单活动会话，处理中保证最小可见时间，复核先接管且终态拒绝倒灌；按平台继续真机验收 |
+| 截图提示会话、实际挂载与已处理媒体历史 | `ScreenshotFeedbackCoordinator`、`ScreenshotCaptureOverlay`、`ScreenshotCapturePreferences`、`ScreenshotCaptureCommitPolicy` | FileObserver、MediaStore、前台服务、复核浮层、最终结果 | 用无序集合截尾实现最近历史；无关截图关闭当前提示；迟到进度/旧终态覆盖新会话；把调用 `show` 当成用户已看到；在终态挂载前标记已处理或删除外部截图 | 已统一：有序有限历史承担幂等，`captureKey` 隔离单活动会话；快速预判漏判时完整 OCR 可建立会话；处理中与终态以 `WindowManager` 实际挂载为提交边界，终态未挂载不得写已处理历史或删除外部截图 |
 | 截图字段、订单身份、去重和最终动作 | `ScreenshotOrderDecisionCore` | 截图分析与证据执行 | OCR、平台、裁剪、兼容模块独立裁决；页面状态参与去重 | 已统一，按平台继续真机验收 |
-| 截图商户复合证据 | `ScreenshotMerchantEvidenceResolver` | 订单页 OCR 适配、`ScreenshotOrderDecisionCore`、待核对候选 | 仅凭权益、页面动作或单个不确定词认定商户；把订单店铺、支付收款主体、商家小程序和 OCR 变体一律并列冲突；裁剪模块自行给出最终商户 | 已统一：按语义角色、OCR 来源等级和原图逻辑位置裁决；低级别变体只作别名，真冲突保留全部候选供人工选择 |
+| 截图商户复合证据 | `ScreenshotMerchantEvidenceResolver` | 订单页 OCR 适配、`ScreenshotOrderDecisionCore`、待核对候选 | 仅凭权益、页面动作或单个不确定词认定商户；让“点击收起/展开/查看详情”等控件进入商家竞争；把订单店铺、支付收款主体、商家小程序和 OCR 变体一律并列冲突；裁剪模块自行给出最终商户 | 已统一：先过滤页面操作角色，再按商品费用区、店铺实体、结算语义、OCR 来源和原图位置协同裁决；任一单条线索不得独自决定商户，真正同级冲突保留候选供人工选择 |
+| 聚合行程订单证据 | `ScreenshotRideOrderEvidenceExtractor` | 高德/聚合打车页面适配、平台分类、字段贡献、`ScreenshotOrderDecisionCore` | 用品牌词、完成状态、实时单、司机、路线或孤立金额中的任何一项直接判定平台和订单；按承运商或车型建立白名单；让优惠或附加价替代结算总额 | 已统一：品牌或聚合页结构、完成状态、路线/司机/车辆/行程动作、结算金额必须由不同角色相互印证；无品牌紧凑页、动态调价、预约单与不同承运商共用同一模型，角色不足或冲突时不自动写账 |
 | 自动分类裁决 | `AutomaticCategoryDecisionCore`、`CategorySemanticCatalog` | 截图、通知、图片和导入适配器 | 平台或关键词单独决定结果；页面或导入器复制分类优先级 | 已统一；美团仅在无更强商品语义时作食品兜底 |
 | 待核对消费及用户操作 | `CaptureReviewCoordinator`、`CaptureReviewRepository`、`CaptureReviewPrefillPolicy` | 截图、通知、首页入口、提示器、完整备份 | 输入适配器直接写账或静默丢弃异常；提示层判断字段/分类；恢复时重分类；冲突存在却向用户展示空白表单 | 已统一；Room 任务为进程死亡后的唯一事实，已确认字段保留，单候选自动补齐，多候选完整呈现供用户选择 |
 | 截图证据持久化与动作执行 | `ScreenshotEvidenceCoordinator` | `screenshot_evidence`、账本、最终提示 | 执行层替换核心动作或泛化具体失败原因 | 已统一 |

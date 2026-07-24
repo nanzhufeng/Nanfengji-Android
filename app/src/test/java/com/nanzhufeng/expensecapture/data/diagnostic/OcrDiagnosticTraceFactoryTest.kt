@@ -149,6 +149,8 @@ class OcrDiagnosticTraceFactoryTest {
                 capturedAt = 1_720_000_000_000,
                 observedAt = 1_720_000_000_100,
                 rawText = "支付成功",
+                parsedAmount = 12.34,
+                parsedMerchant = "测试商店",
                 decision = ScreenshotCaptureDecision.REQUIRES_REVIEW,
                 decisionReason = "订单证据已保存，等待确认"
             )
@@ -156,6 +158,8 @@ class OcrDiagnosticTraceFactoryTest {
 
         assertEquals("IMPORTED", trace.parse.screenshotDecision)
         assertEquals("订单证据已保存，等待确认", trace.parse.screenshotReason)
+        assertEquals("测试商店", trace.parse.screenshotMerchant)
+        assertEquals(12.34, trace.parse.screenshotAmount ?: 0.0, 0.001)
         assertNull(trace.imageImportSummary)
     }
 

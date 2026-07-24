@@ -19,6 +19,7 @@ import com.nanzhufeng.expensecapture.data.evidence.EvidenceInput
 import com.nanzhufeng.expensecapture.data.evidence.ImageEvidenceIngestion
 import com.nanzhufeng.expensecapture.data.importexport.ImageTextRecognizer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -28,7 +29,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal object ScreenshotWatchPaths {
     fun relativeDirectories(): List<String> = listOf(
@@ -93,6 +96,20 @@ internal object ScreenshotCaptureStoragePolicy {
             ScreenshotCaptureDecision.IMPORTED,
             ScreenshotCaptureDecision.DUPLICATE
         )
+}
+
+internal object ScreenshotCaptureCommitPolicy {
+    fun shouldCommitSeen(
+        decision: ScreenshotCaptureDecision,
+        terminalAttached: Boolean
+    ): Boolean = decision == ScreenshotCaptureDecision.IGNORED || terminalAttached
+
+    fun shouldDeleteExternal(
+        decision: ScreenshotCaptureDecision,
+        hasAllFilesAccess: Boolean,
+        terminalAttached: Boolean
+    ): Boolean = terminalAttached &&
+        ScreenshotCaptureStoragePolicy.shouldDelete(decision, hasAllFilesAccess)
 }
 
 class ScreenshotAutoCaptureManager(
@@ -405,6 +422,26 @@ class ScreenshotAutoCaptureManager(
             val uri = Uri.parse(candidate.contentUri)
             val captureKey = candidate.feedbackCaptureKey()
             feedbackCoordinator.awaitBeforeFullOcr(captureKey)
+            val processingSignal = ScreenshotFeedbackSignal(
+                captureKey = captureKey,
+                source = ScreenshotFeedbackSource.MEDIA_INSERTED,
+                capturedAtMillis = candidate.createdAtMillis,
+                signalAtMillis = System.currentTimeMillis(),
+                open = {
+                    context.contentResolver.openInputStream(uri)
+                        ?: error("无法读取截图 ${candidate.id}")
+                }
+            )
+            val processingRequested = AtomicBoolean(false)
+            val processingAttached = CompletableDeferred<Boolean>()
+            fun ensureProcessingFeedback() {
+                if (!processingRequested.compareAndSet(false, true)) return
+                feedbackScope.launch {
+                    processingAttached.complete(
+                        captureOverlay.showProcessingNowAndAwait(processingSignal)
+                    )
+                }
+            }
             try {
                 var captureFeedback: ScreenshotCaptureFeedback? = null
                 val result = ingestion.runAutomatic(
@@ -417,7 +454,10 @@ class ScreenshotAutoCaptureManager(
                         source = EvidenceAssetSource.AUTO_SCREENSHOT,
                         capturedAt = candidate.createdAtMillis
                     ),
-                    hasAllFilesAccess = hasAllFilesAccess(),
+                    // 外部截图只能在用户真正看见终态后删除；否则提示挂载失败会把
+                    // 同一截图永久吞掉，后续扫描也无法恢复。
+                    hasAllFilesAccess = false,
+                    onProcessingStarted = ::ensureProcessingFeedback,
                     isLikelyTransaction = coordinator::isLikelyTransaction,
                     capture = { asset, ocr ->
                         coordinator.captureWithFeedback(
@@ -448,22 +488,63 @@ class ScreenshotAutoCaptureManager(
                         captureOverlay.dismiss(captureKey)
                     }
                     is AutomaticImageIngestionResult.Captured -> {
-                        Log.i(TAG, "截图 ${candidate.id} 已裁决：${result.decision}，私有资源=${result.asset.assetId}，外部删除=${result.externalDeleted}")
-                        preferences.markSeen(candidate.id)
                         if (result.decision == ScreenshotCaptureDecision.IGNORED) {
-                            captureOverlay.dismiss(captureKey)
-                        } else if (
-                            result.decision == ScreenshotCaptureDecision.REQUIRES_REVIEW &&
-                            captureFeedback?.reviewTaskKey != null
-                        ) {
-                            // 首提示仍完全由 ScreenshotFeedbackCoordinator 决定；这里只处理最终复核入口。
-                            reviewPromptPresenter?.present(
-                                taskKey = requireNotNull(captureFeedback?.reviewTaskKey),
-                                issue = captureFeedback?.userFacingReason
-                            )
+                            preferences.markSeen(candidate.id)
                             captureOverlay.dismiss(captureKey)
                         } else {
-                            captureOverlay.show(result.decision, captureFeedback?.userFacingReason, captureKey)
+                            ensureProcessingFeedback()
+                            val processingWasAttached =
+                                withTimeoutOrNull(FEEDBACK_ATTACH_TIMEOUT_MILLIS) {
+                                    processingAttached.await()
+                                } ?: false
+                            val terminalAttached =
+                                withTimeoutOrNull(FEEDBACK_ATTACH_TIMEOUT_MILLIS) {
+                                    captureOverlay.showAndAwait(
+                                        result.decision,
+                                        captureFeedback?.userFacingReason,
+                                        captureKey
+                                    )
+                                } ?: false
+                            val externalDeleted = if (
+                                ScreenshotCaptureCommitPolicy.shouldDeleteExternal(
+                                    decision = result.decision,
+                                    hasAllFilesAccess = hasAllFilesAccess(),
+                                    terminalAttached = terminalAttached
+                                )
+                            ) {
+                                context.contentResolver.delete(uri, null, null) > 0
+                            } else {
+                                false
+                            }
+                            if (
+                                ScreenshotCaptureCommitPolicy.shouldCommitSeen(
+                                    decision = result.decision,
+                                    terminalAttached = terminalAttached
+                                )
+                            ) {
+                                preferences.markSeen(candidate.id)
+                            } else {
+                                Log.w(
+                                    TAG,
+                                    "截图 ${candidate.id} 已裁决但提示未挂载；保留未处理状态等待重试，" +
+                                        "processingAttached=$processingWasAttached"
+                                )
+                            }
+                            if (
+                                result.decision == ScreenshotCaptureDecision.REQUIRES_REVIEW &&
+                                captureFeedback?.reviewTaskKey != null
+                            ) {
+                                reviewPromptPresenter?.present(
+                                    taskKey = requireNotNull(captureFeedback?.reviewTaskKey),
+                                    issue = captureFeedback?.userFacingReason
+                                )
+                            }
+                            Log.i(
+                                TAG,
+                                "截图 ${candidate.id} 已裁决：${result.decision}，" +
+                                    "处理中挂载=$processingWasAttached，终态挂载=$terminalAttached，" +
+                                    "私有资源=${result.asset.assetId}，外部删除=$externalDeleted"
+                            )
                         }
                     }
                 }
@@ -570,6 +651,7 @@ class ScreenshotAutoCaptureManager(
         const val TAG = "NanfengScreenshot"
         const val COLD_START_FILE_CATCH_UP_WINDOW_MILLIS = 5_000L
         const val COLD_START_FILE_STABILITY_DELAY_MILLIS = 80L
+        const val FEEDBACK_ATTACH_TIMEOUT_MILLIS = 7_000L
         const val SCAN_DIAGNOSTIC_INTERVAL_MS = 30_000L
         const val MEDIASTORE_CLOCK_SKEW_SECONDS = 2L
         const val MEDIASTORE_ITEM_READY_RETRY_DELAY_MS = 100L

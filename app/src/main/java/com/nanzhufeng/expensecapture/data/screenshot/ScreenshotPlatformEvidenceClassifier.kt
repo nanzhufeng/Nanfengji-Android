@@ -63,6 +63,7 @@ internal object ScreenshotPlatformEvidenceClassifier {
         directDecision(merchantLines)?.let { return it }
         directDecision(paymentLines)?.let { return it }
         directDecision(pageLines)?.let { return it }
+        corroboratedGaodeDecision(orderLines)?.let { return it }
         strongCombinationDecision(orderLines)?.let { return it }
         importantCombinationDecision(orderLines)?.let { return it }
         return other()
@@ -125,6 +126,20 @@ internal object ScreenshotPlatformEvidenceClassifier {
     private fun PlatformEvidenceLine.normalized(): String =
         text.replace(Regex("\\s+"), "").lowercase(Locale.ROOT)
 
+    private fun corroboratedGaodeDecision(
+        lines: List<PlatformEvidenceLine>
+    ): ScreenshotPlatformDecision? {
+        val rawText = lines.joinToString("\n", transform = PlatformEvidenceLine::text)
+        if (!ScreenshotRideOrderEvidenceExtractor.hasCorroboratedGaodePlatform(rawText)) return null
+        val snippets = ScreenshotRideOrderEvidenceExtractor.platformEvidenceSnippets(rawText).toSet()
+        val matched = lines.filter { line -> line.text.trim() in snippets }
+        return ScreenshotPlatformDecision(
+            platform = ScreenshotPlatform.GAODE,
+            tier = PlatformDecisionTier.IMPORTANT_COMBINATION,
+            matchedEvidence = matched
+        )
+    }
+
     private fun String.containsAny(labels: Set<String>): Boolean = labels.any(::contains)
 
     private data class PlatformRule(
@@ -134,9 +149,8 @@ internal object ScreenshotPlatformEvidenceClassifier {
 
     private val directRules = listOf(
         PlatformRule(ScreenshotPlatform.ALIPAY, setOf("支付宝", "花呗", "北京银行信用购")),
-        PlatformRule(ScreenshotPlatform.DIDI, setOf("滴滴出行", "滴滴", "全程")),
+        PlatformRule(ScreenshotPlatform.DIDI, setOf("滴滴出行", "滴滴")),
         PlatformRule(ScreenshotPlatform.JD, setOf("京东", "京东白条", "白条", "自营", "plus专属客服")),
-        PlatformRule(ScreenshotPlatform.GAODE, setOf("高德打车")),
         PlatformRule(ScreenshotPlatform.WECHAT_PAY, setOf("微信支付", "零钱", "商家小程序", "财付通支付", "微信转账")),
         PlatformRule(ScreenshotPlatform.TAOBAO, setOf("淘宝闪购", "淘宝订单")),
         PlatformRule(ScreenshotPlatform.PINDUODUO, setOf("拼单", "拼小圈", "再次拼单")),
@@ -156,7 +170,6 @@ internal object ScreenshotPlatformEvidenceClassifier {
     private val importantRules = listOf(
         PlatformRule(ScreenshotPlatform.ALIPAY, setOf("账单分类", "账单管理", "付款方式", "支付时间")),
         PlatformRule(ScreenshotPlatform.JD, setOf("合计", "售后", "支付方式")),
-        PlatformRule(ScreenshotPlatform.GAODE, setOf("费用说明", "实时单", "再来一单", "呼叫返程")),
         PlatformRule(ScreenshotPlatform.PINDUODUO, setOf("实付", "退货包运费", "商品快照", "退款成功"))
     )
 }

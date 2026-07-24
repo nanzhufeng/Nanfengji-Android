@@ -79,4 +79,51 @@ class ScreenshotCaptureReliabilityTest {
             )
         )
     }
+
+    @Test
+    fun fullOcrTerminalCanStartAFeedbackSessionWhenFastProbeMissed() {
+        assertTrue(
+            ScreenshotOverlaySessionPolicy.canPresentTerminal(
+                activeCaptureKey = null,
+                pendingProcessingKey = null,
+                requestedCaptureKey = "order-confirmed-by-full-ocr"
+            )
+        )
+    }
+
+    @Test
+    fun recognizedScreenshotIsConsumedOnlyAfterItsTerminalPromptActuallyAttaches() {
+        assertFalse(
+            ScreenshotCaptureCommitPolicy.shouldCommitSeen(
+                ScreenshotCaptureDecision.IMPORTED,
+                terminalAttached = false
+            )
+        )
+        assertFalse(
+            ScreenshotCaptureCommitPolicy.shouldDeleteExternal(
+                ScreenshotCaptureDecision.IMPORTED,
+                hasAllFilesAccess = true,
+                terminalAttached = false
+            )
+        )
+        assertTrue(
+            ScreenshotCaptureCommitPolicy.shouldCommitSeen(
+                ScreenshotCaptureDecision.IMPORTED,
+                terminalAttached = true
+            )
+        )
+        assertTrue(
+            ScreenshotCaptureCommitPolicy.shouldDeleteExternal(
+                ScreenshotCaptureDecision.IMPORTED,
+                hasAllFilesAccess = true,
+                terminalAttached = true
+            )
+        )
+        assertTrue(
+            ScreenshotCaptureCommitPolicy.shouldCommitSeen(
+                ScreenshotCaptureDecision.IGNORED,
+                terminalAttached = false
+            )
+        )
+    }
 }

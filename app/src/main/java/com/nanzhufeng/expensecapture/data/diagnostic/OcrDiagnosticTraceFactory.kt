@@ -118,7 +118,9 @@ object OcrDiagnosticTraceFactory {
         events = events.map { event -> event.toTrace() },
         decisions = candidateDecisions.map { decision -> decision.toTrace() },
         screenshotDecision = screenshotDecision?.name ?: screenshotEvidence?.decision?.name,
-        screenshotReason = screenshotEvidence?.decisionReason
+        screenshotReason = screenshotEvidence?.decisionReason,
+        screenshotMerchant = screenshotEvidence?.parsedMerchant,
+        screenshotAmount = screenshotEvidence?.parsedAmount
     )
 
     private fun ParsedExpenseEvent.toTrace(): OcrDiagnosticEventTrace = OcrDiagnosticEventTrace(

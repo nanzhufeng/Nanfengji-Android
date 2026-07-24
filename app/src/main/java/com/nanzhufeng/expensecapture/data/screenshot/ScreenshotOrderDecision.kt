@@ -56,6 +56,7 @@ internal data class ResolvedOrderFacts(
     val orderId: String?,
     val deliveryAddress: String?,
     val itemCount: Int?,
+    val journeySignature: String?,
     val productSignatures: Set<String>,
     val transactionTimestamp: Long,
     val timeSource: ScreenshotTransactionTimeSource,
@@ -134,35 +135,39 @@ internal object ScreenshotOrderDecisionCore {
             candidates = input.candidates,
             capturedAt = input.capturedAt
         )
+        val rideOrderEvidence = ScreenshotRideOrderEvidenceExtractor.extract(rawText, input.capturedAt)
         val compatibilityEvents = ImageTextExpenseParser.parseRecognizedOcrCandidates(
             candidates = input.candidates,
             importedAt = input.capturedAt
         ).events
         val contributions = buildList {
-            val hasOrderPageFields = pageEvidence.merchant != null || pageEvidence.settlementAmount != null
-            pageEvidence.merchant?.let { evidence ->
-                add(ScreenshotFieldContribution.Merchant(evidence.value, ScreenshotContributionSource.ORDER_PAGE, 0, evidence.snippets))
-            }
-            pageEvidence.settlementAmount?.let { evidence ->
-                add(ScreenshotFieldContribution.SettlementAmount(evidence.value, ScreenshotContributionSource.ORDER_PAGE, 0, evidence.snippets))
-            }
-            pageEvidence.platform
-                ?.takeIf { evidence -> evidence.confidence >= MIN_FINAL_PLATFORM_CONFIDENCE }
-                ?.let { evidence ->
-                add(ScreenshotFieldContribution.Platform(evidence.value, ScreenshotContributionSource.ORDER_PAGE, 0, evidence.snippets))
-            }
-            if (hasOrderPageFields) {
-                add(
-                    ScreenshotFieldContribution.Timestamp(
-                        pageEvidence.timestamp.epochMillis,
-                        pageEvidence.timestamp.source,
-                        ScreenshotContributionSource.ORDER_PAGE,
-                        0,
-                        emptyList()
+            rideOrderEvidence?.fields?.let(::addAll)
+            if (rideOrderEvidence == null) {
+                val hasOrderPageFields = pageEvidence.merchant != null || pageEvidence.settlementAmount != null
+                pageEvidence.merchant?.let { evidence ->
+                    add(ScreenshotFieldContribution.Merchant(evidence.value, ScreenshotContributionSource.ORDER_PAGE, 0, evidence.snippets))
+                }
+                pageEvidence.settlementAmount?.let { evidence ->
+                    add(ScreenshotFieldContribution.SettlementAmount(evidence.value, ScreenshotContributionSource.ORDER_PAGE, 0, evidence.snippets))
+                }
+                pageEvidence.platform
+                    ?.takeIf { evidence -> evidence.confidence >= MIN_FINAL_PLATFORM_CONFIDENCE }
+                    ?.let { evidence ->
+                    add(ScreenshotFieldContribution.Platform(evidence.value, ScreenshotContributionSource.ORDER_PAGE, 0, evidence.snippets))
+                }
+                if (hasOrderPageFields) {
+                    add(
+                        ScreenshotFieldContribution.Timestamp(
+                            pageEvidence.timestamp.epochMillis,
+                            pageEvidence.timestamp.source,
+                            ScreenshotContributionSource.ORDER_PAGE,
+                            0,
+                            emptyList()
+                        )
                     )
-                )
-                pageEvidence.productHints.forEach { hint ->
-                    add(ScreenshotFieldContribution.ProductHint(hint, ScreenshotContributionSource.ORDER_PAGE, 0, listOf(hint)))
+                    pageEvidence.productHints.forEach { hint ->
+                        add(ScreenshotFieldContribution.ProductHint(hint, ScreenshotContributionSource.ORDER_PAGE, 0, listOf(hint)))
+                    }
                 }
             }
             ScreenshotCompactOrderEvidenceExtractor.extract(rawText, input.candidates, input.capturedAt)?.fields?.let(::addAll)
@@ -304,6 +309,7 @@ internal object ScreenshotOrderDecisionCore {
             orderId = identity?.orderId,
             deliveryAddress = identity?.deliveryAddress,
             itemCount = identity?.itemCount,
+            journeySignature = identity?.journeySignature,
             productSignatures = identity?.productSignatures.orEmpty(),
             transactionTimestamp = timestamp.value,
             timeSource = timestamp.timeSource,
@@ -685,6 +691,13 @@ internal object ScreenshotOrderDecisionCore {
                 return comparison(historical, DISTINCT_ORDER, "different-platform")
             }
         }
+        if (current.journeySignature != null && previousIdentity?.journeySignature != null) {
+            return if (current.journeySignature == previousIdentity.journeySignature) {
+                comparison(historical, SAME_ORDER, "same-ride-time")
+            } else {
+                comparison(historical, DISTINCT_ORDER, "different-ride-time")
+            }
+        }
 
         val sameAddress = current.deliveryAddress != null &&
             previousIdentity?.deliveryAddress != null &&
@@ -844,7 +857,7 @@ internal object ScreenshotOrderDecisionCore {
 
     /** 只看订单、账单、支付或行程的直接字段，不把配送/完成等状态当作交易门槛。 */
     private fun String.hasTransactionStructure(): Boolean =
-        Regex(
+        ScreenshotRideOrderEvidenceExtractor.isGaodeRidePage(this) || Regex(
             "(?:订单信息|商品费用|账单详情|商[户戶]全称|收款方\\s*[:：]?|支付金额|付款金额|交易金额|" +
                 "订单(?:号|号码)|交易单号|支付时间|付款时间|行程详情|费用明细|收货地址|配送地址)"
         ).containsMatchIn(normalizeOrderLabels())

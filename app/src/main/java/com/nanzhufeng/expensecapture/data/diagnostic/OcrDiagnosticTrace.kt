@@ -70,7 +70,9 @@ data class OcrDiagnosticParseTrace(
     val events: List<OcrDiagnosticEventTrace>,
     val decisions: List<OcrDiagnosticDecisionTrace>,
     val screenshotDecision: String? = null,
-    val screenshotReason: String? = null
+    val screenshotReason: String? = null,
+    val screenshotMerchant: String? = null,
+    val screenshotAmount: Double? = null
 )
 
 @Serializable

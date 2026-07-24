@@ -6,6 +6,7 @@ import com.nanzhufeng.expensecapture.domain.model.SourceType
 
 internal enum class ScreenshotContributionSource {
     ORDER_PAGE,
+    RIDE_ORDER,
     COMPACT_ORDER,
     COMMERCE_ORDER,
     PAYMENT_DETAIL,

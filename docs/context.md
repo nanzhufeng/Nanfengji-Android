@@ -11,8 +11,8 @@
 | 当前分支 | `codex/nanfengji-import-ui-anr-six-skin-checkpoint-20260719` |
 | 当前本地源码基准 | 本轮本地 checkpoint（当前分支 tip；精确提交号由最终报告提供） |
 | GitHub 正式源码 | `nanzhufeng/Nanfengji-Android` 的 `main` 当前脱敏快照；精确提交以远端 `main` ref 为准 |
-| 正式产物 | `app/build/outputs/apk/nanfeng/20260723_南枫记-Android_v1.0.0_正式版.apk` |
-| 当前本地正式 APK SHA-256 | `c9b25e1302c7e5403ce08ca9d8ceb89e5ea67d2c71080230997441f6cf866ac2` |
+| 正式产物 | `app/build/outputs/apk/nanfeng/20260724_南枫记-Android_v1.0.0_正式版.apk` |
+| 当前本地正式 APK SHA-256 | `411f1ab23021fe05b5814798a1d7e97fd3d28e0980e87467d0034eeac5d3c3df` |
 | GitHub Release | `v1.0.0`：`20260723_Nanfengji-Android_v1.0.0_Release.apk` |
 | GitHub Release APK SHA-256 | `c9b25e1302c7e5403ce08ca9d8ceb89e5ea67d2c71080230997441f6cf866ac2` |
 

@@ -23,6 +23,54 @@ class ScreenshotMerchantEvidenceResolverTest {
     }
 
     @Test
+    fun `expand and collapse controls never enter merchant candidates`() {
+        listOf("点击收起", "点击收起へ", "收起⌃", "展开详情∨").forEach { control ->
+            val result = ScreenshotMerchantEvidenceResolver.resolve(
+                listOf(
+                    candidate(
+                        """
+                        订单已完成
+                        商品费用
+                        $control
+                        山野小馆(中心店)>
+                        实付款 ¥32.93
+                        """.trimIndent()
+                    )
+                )
+            )
+
+            assertEquals(control, "山野小馆(中心店)", result.evidence?.value)
+            assertFalse(control, control in result.candidateValues)
+            assertTrue(control, result.rejectedEvidence.any { it.contains(control) })
+        }
+    }
+
+    @Test
+    fun `product fee store outranks a different arrow title elsewhere on the order page`() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate(
+                    """
+                    16:34-16:49预计送达
+                    模糊的顶部标题>
+                    订单信息
+                    下单时间 2026-07-24 16:16:35
+                    支付方式 月付(实付¥31.38)
+                    商品费用
+                    山野小馆(中心店)>
+                    共6件
+                    合计¥31.38
+                    """.trimIndent()
+                )
+            )
+        )
+
+        assertEquals("山野小馆(中心店)", result.evidence?.value)
+        assertFalse(result.conflict)
+        assertFalse(result.candidateValues.any { it.contains("模糊的顶部标题") })
+    }
+
+    @Test
     fun unlabeledMerchantNeedsTwoIndependentSupportDimensions() {
         val randomTitle = ScreenshotMerchantEvidenceResolver.resolve(
             listOf(candidate("今日特惠>\n实付款 ¥27.25"))

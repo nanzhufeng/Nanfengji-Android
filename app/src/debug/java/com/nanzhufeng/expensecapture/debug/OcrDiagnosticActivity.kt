@@ -268,6 +268,14 @@ private fun TraceCard(trace: OcrDiagnosticTrace) {
         Text(trace.sourceName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         Text("${trace.sourceImageWidth} × ${trace.sourceImageHeight} · ${trace.mode} · ${trace.completedAtMillis - trace.startedAtMillis}ms", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("候选 ${trace.candidates.size} · 事件 ${trace.parse.events.size} · 截图裁决 ${trace.parse.screenshotDecision ?: "—"}", style = MaterialTheme.typography.bodySmall)
+        if (trace.parse.screenshotMerchant != null || trace.parse.screenshotAmount != null) {
+            Text(
+                "最终字段：${trace.parse.screenshotMerchant ?: "—"} · " +
+                    (trace.parse.screenshotAmount?.let { amount -> "¥${"%.2f".format(Locale.ROOT, amount)}" } ?: "—"),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
         trace.imageImportDayReconciliations
             .filter { it.differenceCents != 0L }
             .take(3)

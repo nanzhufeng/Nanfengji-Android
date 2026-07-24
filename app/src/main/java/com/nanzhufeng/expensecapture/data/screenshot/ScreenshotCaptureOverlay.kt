@@ -35,12 +35,37 @@ class ScreenshotCaptureOverlay(private val context: Context) {
     private var pendingProcessingResult: ((Boolean) -> Unit)? = null
     private var pendingTerminal: Runnable? = null
     private var pendingTerminalKey: String? = null
+    private var pendingTerminalResult: ((Boolean) -> Unit)? = null
     private var activeCaptureKey: String? = null
     private var processingVisibleAtMillis: Long? = null
     private val removeLater = Runnable(::remove)
 
     fun show(decision: ScreenshotCaptureDecision, detail: String? = null, captureKey: String? = null) {
-        if (!Settings.canDrawOverlays(context)) return
+        enqueueTerminal(decision, detail, captureKey)
+    }
+
+    internal suspend fun showAndAwait(
+        decision: ScreenshotCaptureDecision,
+        detail: String? = null,
+        captureKey: String? = null
+    ): Boolean {
+        val attached = CompletableDeferred<Boolean>()
+        enqueueTerminal(decision, detail, captureKey) { success ->
+            attached.complete(success)
+        }
+        return attached.await()
+    }
+
+    private fun enqueueTerminal(
+        decision: ScreenshotCaptureDecision,
+        detail: String?,
+        captureKey: String?,
+        onResult: ((Boolean) -> Unit)? = null
+    ) {
+        if (!Settings.canDrawOverlays(context)) {
+            onResult?.invoke(false)
+            return
+        }
         handler.post {
             if (!ScreenshotOverlaySessionPolicy.canPresentTerminal(
                     activeCaptureKey = activeCaptureKey,
@@ -49,11 +74,15 @@ class ScreenshotCaptureOverlay(private val context: Context) {
                 )
             ) {
                 Log.i(TAG, "terminal_ignored captureKey=${captureKey.orEmpty()} active=${activeCaptureKey.orEmpty()} pending=${pendingProcessingKey.orEmpty()}")
+                onResult?.invoke(false)
                 return@post
             }
             cancelPendingProcessing(captureKey)
             val label = when (decision) {
-                ScreenshotCaptureDecision.IGNORED -> return@post
+                ScreenshotCaptureDecision.IGNORED -> {
+                    onResult?.invoke(false)
+                    return@post
+                }
                 ScreenshotCaptureDecision.IMPORTED -> "南枫记已入账"
                 ScreenshotCaptureDecision.DUPLICATE -> "南枫记已识别，重复记录未入账"
                 ScreenshotCaptureDecision.REQUIRES_REVIEW -> detail
@@ -69,7 +98,7 @@ class ScreenshotCaptureOverlay(private val context: Context) {
                     ?.let { "南枫记未入账：$it" }
                     ?: "南枫记未入账：交易失败或已取消"
             }
-            showTerminalText(label, captureKey, decision.name)
+            showTerminalText(label, captureKey, decision.name, onResult)
         }
     }
 
@@ -138,6 +167,15 @@ class ScreenshotCaptureOverlay(private val context: Context) {
             attached.complete(success)
         }
         return attached.await()
+    }
+
+    internal suspend fun showProcessingNowAndAwait(signal: ScreenshotFeedbackSignal): Boolean {
+        val nowMillis = System.currentTimeMillis()
+        return showProcessingAtAndAwait(
+            signal = signal,
+            presentationAtMillis = nowMillis,
+            deadlineMillis = nowMillis + PROCESSING_ATTACH_GRACE_MILLIS
+        )
     }
 
     private fun scheduleProcessing(
@@ -214,7 +252,12 @@ class ScreenshotCaptureOverlay(private val context: Context) {
         }
     }
 
-    private fun showTerminalText(label: String, captureKey: String?, terminalKind: String) {
+    private fun showTerminalText(
+        label: String,
+        captureKey: String?,
+        terminalKind: String,
+        onResult: ((Boolean) -> Unit)? = null
+    ) {
         cancelPendingTerminal()
         handler.removeCallbacks(removeLater)
         val delay = ScreenshotOverlaySessionPolicy.terminalDelayMillis(
@@ -224,18 +267,26 @@ class ScreenshotCaptureOverlay(private val context: Context) {
             nowMillis = System.currentTimeMillis()
         )
         if (delay <= 0L) {
-            showTerminalNow(label, captureKey, terminalKind)
+            showTerminalNow(label, captureKey, terminalKind, onResult)
         } else {
             pendingTerminalKey = captureKey
+            pendingTerminalResult = onResult
             pendingTerminal = Runnable {
                 pendingTerminal = null
                 pendingTerminalKey = null
-                showTerminalNow(label, captureKey, terminalKind)
+                val scheduledResult = pendingTerminalResult
+                pendingTerminalResult = null
+                showTerminalNow(label, captureKey, terminalKind, scheduledResult)
             }.also { handler.postDelayed(it, delay) }
         }
     }
 
-    private fun showTerminalNow(label: String, captureKey: String?, terminalKind: String) {
+    private fun showTerminalNow(
+        label: String,
+        captureKey: String?,
+        terminalKind: String,
+        onResult: ((Boolean) -> Unit)? = null
+    ) {
         showText(
             label = label,
             durationMillis = 4_500,
@@ -247,6 +298,7 @@ class ScreenshotCaptureOverlay(private val context: Context) {
                     "terminal_attached captureKey=${captureKey.orEmpty()} kind=$terminalKind " +
                         "attachedAt=${System.currentTimeMillis()} reusedView=$reusedView"
                 )
+                onResult?.invoke(true)
             },
             onFailure = { error ->
                 Log.e(
@@ -255,6 +307,7 @@ class ScreenshotCaptureOverlay(private val context: Context) {
                         "type=${error::class.java.simpleName}",
                     error
                 )
+                onResult?.invoke(false)
             }
         )
     }
@@ -366,6 +419,8 @@ class ScreenshotCaptureOverlay(private val context: Context) {
         pendingTerminal?.let(handler::removeCallbacks)
         pendingTerminal = null
         pendingTerminalKey = null
+        pendingTerminalResult?.invoke(false)
+        pendingTerminalResult = null
     }
 
     private fun remove() {
@@ -377,6 +432,7 @@ class ScreenshotCaptureOverlay(private val context: Context) {
 
     private companion object {
         const val TAG = "NanfengScreenshot"
+        const val PROCESSING_ATTACH_GRACE_MILLIS = 5_000L
     }
 }
 

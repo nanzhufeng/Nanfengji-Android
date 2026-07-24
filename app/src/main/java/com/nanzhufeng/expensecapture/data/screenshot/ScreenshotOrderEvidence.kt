@@ -13,6 +13,7 @@ internal data class ScreenshotOrderEvidence(
     val orderId: String?,
     val itemCount: Int?,
     val deliveryAddress: String?,
+    val journeySignature: String?,
     val productSignatures: Set<String>
 ) {
     companion object {
@@ -40,13 +41,15 @@ internal data class ScreenshotOrderEvidence(
             val hasOrderPageStructure = rawText.contains("订单信息") &&
                 rawText.contains("商品费") &&
                 Regex("[合台][计計]").containsMatchIn(rawText)
-            if (orderId == null && itemCount == null && !hasOrderPageStructure) return null
+            val journeySignature = ScreenshotRideOrderEvidenceExtractor.journeySignature(rawText)
+            if (orderId == null && itemCount == null && !hasOrderPageStructure && journeySignature == null) return null
             return ScreenshotOrderEvidence(
                 amountCents = amountCents,
                 platform = platformOf(rawText),
                 orderId = orderId,
                 itemCount = itemCount,
                 deliveryAddress = deliveryAddress,
+                journeySignature = journeySignature,
                 productSignatures = lines.mapNotNull { line -> line.toProductSignature() }.toSet()
             )
         }
@@ -70,7 +73,8 @@ internal data class ScreenshotOrderEvidence(
             rawText.contains("淘宝闪购") || rawText.contains("淘宝订单") -> ScreenshotPlatform.TAOBAO
             rawText.contains("拼多多") -> ScreenshotPlatform.PINDUODUO
             rawText.contains("滴滴") -> ScreenshotPlatform.DIDI
-            rawText.contains("高德") -> ScreenshotPlatform.GAODE
+            rawText.contains("高德") || ScreenshotRideOrderEvidenceExtractor.isGaodeRidePage(rawText) ->
+                ScreenshotPlatform.GAODE
             rawText.contains("中国银行") || rawText.contains("银行卡") -> ScreenshotPlatform.BANK_CARD
             else -> null
         }
