@@ -1,6 +1,17 @@
 package com.nanzhufeng.expensecapture.data.screenshot
 
 /**
+ * 系统事件是主入口，短周期补扫只负责修复 OEM 丢事件。
+ *
+ * 补扫必须明显早于 5 秒首提示截止，不能让“兜底发现截图”和“提示已超时”
+ * 使用同一个周期。
+ */
+internal object ScreenshotCaptureLatencyPolicy {
+    const val FALLBACK_SCAN_INTERVAL_MILLIS = 1_500L
+    const val MAX_PREFLIGHT_OCR_MILLIS = 2_500L
+}
+
+/**
  * 截图完成后用于“正在录入”提示的目标时间与硬截止窗口。
  *
  * 常驻观察器命中时尽量在 0.8 秒内稳定展示；进程被系统回收后，Content URI Job

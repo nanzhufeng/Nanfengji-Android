@@ -33,10 +33,10 @@ interface ScreenshotEvidenceDao : HistoricalEvidenceSource {
 
     @Query(
         """
-        SELECT * FROM screenshot_evidence
-        WHERE decision IN ('IMPORTED', 'DUPLICATE')
-           OR (decision = 'REQUIRES_REVIEW' AND decisionReason LIKE '%关联流水已删除%')
-        ORDER BY capturedAt DESC, id DESC
+        SELECT screenshot_evidence.* FROM screenshot_evidence
+        INNER JOIN expenses ON expenses.id = screenshot_evidence.linkedExpenseId
+        WHERE screenshot_evidence.decision IN ('IMPORTED', 'DUPLICATE')
+        ORDER BY screenshot_evidence.capturedAt DESC, screenshot_evidence.id DESC
         """
     )
     suspend fun listDedupHistory(): List<ScreenshotEvidenceEntity>

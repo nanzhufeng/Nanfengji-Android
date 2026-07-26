@@ -11,8 +11,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,11 +51,17 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.nanzhufeng.expensecapture.ui.common.accessibleContentColor
 import com.nanzhufeng.expensecapture.ui.common.isCompactPhoneWidth
 import com.nanzhufeng.expensecapture.ui.common.liquidGlassRefraction
@@ -83,6 +92,57 @@ internal val MainBottomNavigationContentInset = BottomBarContainerHeight
 internal val MainBottomFilterBarBottomInset = MainBottomNavigationContentInset - 3.dp
 internal const val BottomBarEdgeShadeAlpha = 0.11f
 private val BottomBarInnerShade = Color.Black.copy(alpha = BottomBarEdgeShadeAlpha)
+
+internal fun isCenterActionHit(
+    x: Float,
+    y: Float,
+    width: Float,
+    height: Float
+): Boolean {
+    if (width <= 0f || height <= 0f) return false
+    val radius = minOf(width, height) / 2f
+    val deltaX = x - width / 2f
+    val deltaY = y - height / 2f
+    return deltaX * deltaX + deltaY * deltaY <= radius * radius
+}
+
+private fun Modifier.consumeBottomNavigationBlankInput(): Modifier =
+    pointerInput(Unit) {
+        detectTapGestures(onTap = {})
+    }
+
+@Composable
+private fun RowScope.NavigationBlankSpace() {
+    Spacer(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .consumeBottomNavigationBlankInput()
+    )
+}
+
+private fun Modifier.exactCircularCreateAction(onCreate: () -> Unit): Modifier =
+    semantics(mergeDescendants = true) {
+        contentDescription = "记一笔"
+        role = Role.Button
+        onClick {
+            onCreate()
+            true
+        }
+    }.pointerInput(onCreate) {
+        detectTapGestures { tap ->
+            if (
+                isCenterActionHit(
+                    x = tap.x,
+                    y = tap.y,
+                    width = size.width.toFloat(),
+                    height = size.height.toFloat()
+                )
+            ) {
+                onCreate()
+            }
+        }
+    }
 
 private fun BottomBarGlassOverlay(navColor: Color): Brush = Brush.verticalGradient(
     colorStops = arrayOf(
@@ -528,9 +588,21 @@ internal fun MainBottomBar(
         val horizontalInset = bottomBarHorizontalInsetFor(maxWidth)
         val itemHorizontalPadding = bottomBarItemHorizontalPaddingFor(maxWidth)
         val barShape = CenterNotchedPillShape()
+        // 系统区只作为最底层兜底；主导航、标签与中央圆球必须位于其上，不能被 inset 覆盖。
+        if (systemNavigationGestureHeight > 0.dp) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(systemNavigationGestureHeight)
+                    .align(Alignment.BottomCenter)
+                    .zIndex(0f)
+                    .consumeBottomNavigationBlankInput()
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .zIndex(1f)
                 .padding(horizontal = horizontalInset, vertical = BottomBarVerticalPadding)
         ) {
             Box(
@@ -569,14 +641,22 @@ internal fun MainBottomBar(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                        .padding(horizontal = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.Start
                 ) {
                     BottomItem(MainTab.HOME, selectedTab, onSelect, itemHorizontalPadding)
+                    NavigationBlankSpace()
                     BottomItem(MainTab.LEDGER, selectedTab, onSelect, itemHorizontalPadding)
-                    Box(modifier = Modifier.size(CenterOrbDiameter))
+                    NavigationBlankSpace()
+                    Box(
+                        modifier = Modifier
+                            .size(CenterOrbDiameter)
+                            .consumeBottomNavigationBlankInput()
+                    )
+                    NavigationBlankSpace()
                     BottomItem(MainTab.REPORTS, selectedTab, onSelect, itemHorizontalPadding)
+                    NavigationBlankSpace()
                     BottomItem(MainTab.SETTINGS, selectedTab, onSelect, itemHorizontalPadding)
                 }
             }
@@ -591,7 +671,7 @@ internal fun MainBottomBar(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(CircleShape)
-                        .clickable(onClick = onCreate)
+                        .exactCircularCreateAction(onCreate)
                         .background(centerOrbBackdrop(colors.background, colors.centerAction))
                         .background(centerOrbFill(colors.centerAction))
                         .background(centerGlassOverlay())
@@ -602,19 +682,6 @@ internal fun MainBottomBar(
                     Text("+", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = createContentColor)
                 }
             }
-        }
-        // 页面与玻璃材质可以延伸到系统手势区，但 App 点击层不能进入该区域。
-        // 透明隔离层只拒绝普通点击；从屏幕底边开始的 Home/最近任务手势仍由 Android 优先接管。
-        if (systemNavigationGestureHeight > 0.dp) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(systemNavigationGestureHeight)
-                    .align(Alignment.BottomCenter)
-                    .pointerInput(systemNavigationGestureHeight) {
-                        detectTapGestures(onTap = {})
-                    }
-            )
         }
     }
 }

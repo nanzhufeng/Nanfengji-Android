@@ -91,6 +91,11 @@ class OcrDiagnosticRunnerInstrumentedTest {
                     "merchant=${merchant.evidence?.value}|conflict=${merchant.conflict}|" +
                         "candidates=${merchant.candidateValues}|snippets=${merchant.evidence?.snippets}"
                 )
+                appendLine(
+                    "platform=${screenshotAnalysis.orderEvidence.platform?.value}|" +
+                        "confidence=${screenshotAnalysis.orderEvidence.platform?.confidence}|" +
+                        "snippets=${screenshotAnalysis.orderEvidence.platform?.snippets}"
+                )
                 screenshotAnalysis.orderDecision.eventDecisions.forEachIndexed { index, decision ->
                     val event = decision.event
                     appendLine(

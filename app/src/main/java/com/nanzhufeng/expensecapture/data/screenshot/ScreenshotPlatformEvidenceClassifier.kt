@@ -31,7 +31,8 @@ internal enum class PlatformEvidenceArea {
 }
 
 internal enum class PlatformDecisionTier {
-    STRONG,
+    CORROBORATED_BRAND,
+    CORROBORATED_COMBINATION,
     IMPORTANT_COMBINATION,
     OTHER
 }
@@ -60,29 +61,48 @@ internal object ScreenshotPlatformEvidenceClassifier {
             it.area != PlatformEvidenceArea.MERCHANT && it.area != PlatformEvidenceArea.PAYMENT
         }
 
-        directDecision(merchantLines)?.let { return it }
-        directDecision(paymentLines)?.let { return it }
-        directDecision(pageLines)?.let { return it }
+        corroboratedBrandDecision(merchantLines, orderLines)?.let { return it }
         corroboratedGaodeDecision(orderLines)?.let { return it }
-        strongCombinationDecision(orderLines)?.let { return it }
+        corroboratedCombinationDecision(orderLines)?.let { return it }
+        corroboratedBrandDecision(pageLines, orderLines)?.let { return it }
+        corroboratedBrandDecision(paymentLines, orderLines)?.let { return it }
         importantCombinationDecision(orderLines)?.let { return it }
         return other()
     }
 
-    private fun directDecision(lines: List<PlatformEvidenceLine>): ScreenshotPlatformDecision? {
-        val matches = directRules.flatMap { rule ->
-            lines.filter { it.normalized().containsAny(rule.labels) }.map { rule.platform to it }
+    private fun corroboratedBrandDecision(
+        candidateLines: List<PlatformEvidenceLine>,
+        allLines: List<PlatformEvidenceLine>
+    ): ScreenshotPlatformDecision? {
+        val matches = brandRules.flatMap { rule ->
+            candidateLines.mapNotNull { candidate ->
+                if (!candidate.normalized().containsAny(rule.labels)) return@mapNotNull null
+                val context = allLines.firstOrNull { context ->
+                    context != candidate &&
+                        context.area in corroboratingOrderAreas &&
+                        !context.normalized().containsAny(rule.labels)
+                } ?: return@mapNotNull null
+                CorroboratedBrandMatch(rule.platform, candidate, context)
+            }
         }
-        val platforms = matches.map { it.first }.distinct()
+        val platforms = matches.map { it.platform }.distinct()
         return when (platforms.size) {
             0 -> null
-            1 -> strong(platforms.single(), matches.map { it.second }.distinct())
-            else -> other(matches.map { it.second }.distinct())
+            1 -> ScreenshotPlatformDecision(
+                platform = platforms.single(),
+                tier = PlatformDecisionTier.CORROBORATED_BRAND,
+                matchedEvidence = matches
+                    .flatMap { match -> listOf(match.brand, match.context) }
+                    .distinct()
+            )
+            else -> other(
+                matches.flatMap { match -> listOf(match.brand, match.context) }.distinct()
+            )
         }
     }
 
-    private fun strongCombinationDecision(lines: List<PlatformEvidenceLine>): ScreenshotPlatformDecision? {
-        val matches = strongCombinationRules.mapNotNull { rule ->
+    private fun corroboratedCombinationDecision(lines: List<PlatformEvidenceLine>): ScreenshotPlatformDecision? {
+        val matches = corroboratedCombinationRules.mapNotNull { rule ->
             val matched = rule.labels.mapNotNull { label ->
                 lines.firstOrNull { it.normalized().contains(label) }
             }
@@ -91,7 +111,11 @@ internal object ScreenshotPlatformEvidenceClassifier {
         val platforms = matches.map { it.first }.distinct()
         return when (platforms.size) {
             0 -> null
-            1 -> strong(platforms.single(), matches.flatMap { it.second }.distinct())
+            1 -> ScreenshotPlatformDecision(
+                platform = platforms.single(),
+                tier = PlatformDecisionTier.CORROBORATED_COMBINATION,
+                matchedEvidence = matches.flatMap { it.second }.distinct()
+            )
             else -> other(matches.flatMap { it.second }.distinct())
         }
     }
@@ -114,11 +138,6 @@ internal object ScreenshotPlatformEvidenceClassifier {
             else -> other(matches.flatMap { it.second }.distinct())
         }
     }
-
-    private fun strong(
-        platform: ScreenshotPlatform,
-        matchedEvidence: List<PlatformEvidenceLine>
-    ) = ScreenshotPlatformDecision(platform, PlatformDecisionTier.STRONG, matchedEvidence)
 
     private fun other(matchedEvidence: List<PlatformEvidenceLine> = emptyList()) =
         ScreenshotPlatformDecision(ScreenshotPlatform.OTHER, PlatformDecisionTier.OTHER, matchedEvidence)
@@ -147,22 +166,38 @@ internal object ScreenshotPlatformEvidenceClassifier {
         val labels: Set<String>
     )
 
-    private val directRules = listOf(
-        PlatformRule(ScreenshotPlatform.ALIPAY, setOf("支付宝", "花呗", "北京银行信用购")),
-        PlatformRule(ScreenshotPlatform.DIDI, setOf("滴滴出行", "滴滴")),
-        PlatformRule(ScreenshotPlatform.JD, setOf("京东", "京东白条", "白条", "自营", "plus专属客服")),
-        PlatformRule(ScreenshotPlatform.WECHAT_PAY, setOf("微信支付", "零钱", "商家小程序", "财付通支付", "微信转账")),
-        PlatformRule(ScreenshotPlatform.TAOBAO, setOf("淘宝闪购", "淘宝订单")),
-        PlatformRule(ScreenshotPlatform.PINDUODUO, setOf("拼单", "拼小圈", "再次拼单")),
-        PlatformRule(ScreenshotPlatform.MEITUAN, setOf("美团")),
-        PlatformRule(ScreenshotPlatform.BANK_CARD, setOf("银行卡", "信用卡"))
+    private data class CorroboratedBrandMatch(
+        val platform: ScreenshotPlatform,
+        val brand: PlatformEvidenceLine,
+        val context: PlatformEvidenceLine
     )
 
-    private val strongCombinationRules = listOf(
+    private val corroboratingOrderAreas = setOf(
+        PlatformEvidenceArea.ORDER_HEADER,
+        PlatformEvidenceArea.ORDER_DETAIL,
+        PlatformEvidenceArea.SETTLEMENT
+    )
+
+    private val brandRules = listOf(
+        PlatformRule(ScreenshotPlatform.ALIPAY, setOf("支付宝")),
+        PlatformRule(ScreenshotPlatform.DIDI, setOf("滴滴出行")),
+        PlatformRule(ScreenshotPlatform.JD, setOf("京东")),
+        PlatformRule(ScreenshotPlatform.WECHAT_PAY, setOf("微信支付")),
+        PlatformRule(ScreenshotPlatform.TAOBAO, setOf("淘宝闪购", "淘宝")),
+        PlatformRule(ScreenshotPlatform.PINDUODUO, setOf("拼多多")),
+        PlatformRule(ScreenshotPlatform.MEITUAN, setOf("美团")),
+        PlatformRule(ScreenshotPlatform.BANK_CARD, setOf("银行账单"))
+    )
+
+    private val corroboratedCombinationRules = listOf(
         PlatformRule(ScreenshotPlatform.ALIPAY, setOf("账单详情", "全部账单")),
+        PlatformRule(ScreenshotPlatform.ALIPAY, setOf("账单详情", "付款方式", "支付时间")),
         PlatformRule(ScreenshotPlatform.ALIPAY, setOf("全部账单", "付款方式", "支付时间")),
         PlatformRule(ScreenshotPlatform.WECHAT_PAY, setOf("商户全称", "账单服务")),
-        PlatformRule(ScreenshotPlatform.PINDUODUO, setOf("订单号", "联系商家")),
+        PlatformRule(ScreenshotPlatform.TAOBAO, setOf("闪购", "改订单信息")),
+        PlatformRule(ScreenshotPlatform.TAOBAO, setOf("闪购", "蜂鸟准时达")),
+        PlatformRule(ScreenshotPlatform.TAOBAO, setOf("闪购", "集点返红包")),
+        PlatformRule(ScreenshotPlatform.TAOBAO, setOf("改订单信息", "蜂鸟准时达")),
         PlatformRule(ScreenshotPlatform.MEITUAN, setOf("黑金会员", "安心闪购")),
         PlatformRule(ScreenshotPlatform.MEITUAN, setOf("黑金会员", "美团快送"))
     )

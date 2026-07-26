@@ -8,6 +8,37 @@ import org.junit.Test
 
 class BottomNavigationGlassContractTest {
     @Test
+    fun createActionUsesAnExactCircleAndNavigationBlankSpaceOwnsItsInput() {
+        assertTrue(isCenterActionHit(29f, 29f, 58f, 58f))
+        assertTrue(isCenterActionHit(29f, 1f, 58f, 58f))
+        assertFalse(isCenterActionHit(0f, 0f, 58f, 58f))
+        assertFalse(isCenterActionHit(57f, 57f, 58f, 58f))
+
+        val source = File(
+            "src/main/java/com/nanzhufeng/expensecapture/ui/navigation/MainBottomBar.kt"
+        ).readText()
+        val navigation = source
+            .substringAfter("internal fun MainBottomBar(")
+            .substringBefore("@Composable\nprivate fun BottomItem")
+        val tabRow = navigation.indexOf("Row(")
+        val createAction = navigation.indexOf(".exactCircularCreateAction(onCreate)")
+        val systemIsolation = navigation.indexOf(".zIndex(0f)")
+        val navigationContent = navigation.indexOf(".zIndex(1f)")
+
+        assertEquals(4, "NavigationBlankSpace()".toRegex().findAll(navigation).count())
+        assertTrue(source.contains(".weight(1f)"))
+        assertTrue(source.contains(".fillMaxHeight()"))
+        assertTrue(source.contains("detectTapGestures(onTap = {})"))
+        assertTrue(navigation.contains(".size(CenterOrbDiameter)\n                            .consumeBottomNavigationBlankInput()"))
+        assertTrue(createAction > tabRow)
+        assertTrue(systemIsolation >= 0)
+        assertTrue(systemIsolation < navigationContent)
+        assertTrue(navigationContent < tabRow)
+        assertFalse(navigation.contains("Arrangement.SpaceBetween"))
+        assertFalse(navigation.contains(".clickable(onClick = onCreate)"))
+    }
+
+    @Test
     fun interactiveSurfacesStayBetweenNavigationGlassAndFormerOpaqueButtons() {
         assertTrue(BottomBarSelectionFoundationAlpha < BottomBarStableTopcoatAlpha)
         assertEquals(0.62f, BottomBarSelectionFoundationAlpha, 0.0001f)
@@ -206,7 +237,8 @@ class BottomNavigationGlassContractTest {
         )
         assertTrue(createOrb.contains(".centerOrbDepth()"))
         assertTrue(createOrb.contains(".centerOrbSpecularVolume()"))
-        assertTrue(createOrb.indexOf(".clip(CircleShape)") < createOrb.indexOf(".clickable(onClick = onCreate)"))
+        assertTrue(createOrb.contains(".exactCircularCreateAction(onCreate)"))
+        assertFalse(createOrb.contains(".clickable(onClick = onCreate)"))
         assertFalse(createOrb.contains(".shadow("))
         assertTrue(source.contains("CenterNotchRadius = 27.25.dp"))
         assertTrue(source.contains("CenterOrbDiameter = 58.dp"))

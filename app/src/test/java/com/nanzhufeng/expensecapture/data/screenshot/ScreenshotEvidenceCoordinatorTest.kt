@@ -320,6 +320,71 @@ class ScreenshotEvidenceCoordinatorTest {
     }
 
     @Test
+    fun orderPageRoleCombinationStartsFeedbackEvenWhenQuickOcrMissesTheAmountDigits() {
+        val coordinator = ScreenshotEvidenceCoordinator(FakeScreenshotCapturePersistence())
+        val partialPreflight = """
+            商家正在备餐
+            改订单信息
+            联系商家
+            取消订单
+            价格明细
+            实付
+            订单号
+        """.trimIndent()
+
+        assertTrue(coordinator.isLikelyTransaction(listOf(candidateText(partialPreflight))))
+    }
+
+    @Test
+    fun activeDeliveryOrderStartsFeedbackWithoutSettlementAmount() {
+        val coordinator = ScreenshotEvidenceCoordinator(FakeScreenshotCapturePersistence())
+        val activeDeliveryPage = """
+            骑士正赶往商家
+            距商家707m｜5分钟
+            商家已出餐
+            Hi～我是您的订单助手
+            预计13:29-13:44
+            送至 天成时代商务广场
+            改订单信息
+            联系商家
+            联系骑士
+            催单
+            取消订单
+        """.trimIndent()
+
+        assertTrue(coordinator.isLikelyTransaction(listOf(candidateText(activeDeliveryPage))))
+    }
+
+    @Test
+    fun isolatedDeliveryWordsStillDoNotStartFeedback() {
+        val coordinator = ScreenshotEvidenceCoordinator(FakeScreenshotCapturePersistence())
+
+        listOf(
+            "骑士",
+            "预计13:29-13:44",
+            "联系骑士",
+            "商家已出餐",
+            "送至 天成时代商务广场"
+        ).forEach { rawText ->
+            assertTrue(rawText, !coordinator.isLikelyTransaction(listOf(candidateText(rawText))))
+        }
+    }
+
+    @Test
+    fun isolatedOrderControlOrServicePromiseDoesNotStartFeedback() {
+        val coordinator = ScreenshotEvidenceCoordinator(FakeScreenshotCapturePersistence())
+
+        listOf(
+            "联系商家",
+            "修改",
+            "服务 超20分钟免单 送达赔2元 可叠加红包",
+            "价格明细"
+        ).forEach { rawText ->
+            assertTrue(rawText, !coordinator.isLikelyTransaction(listOf(candidateText(rawText))))
+        }
+    }
+
+    @Test
     fun refundWithAmbiguousAmountsIsRetainedForReviewWithoutExpense() = runTest {
         val store = FakeScreenshotCapturePersistence()
         val coordinator = ScreenshotEvidenceCoordinator(store)
@@ -1545,8 +1610,10 @@ class ScreenshotEvidenceCoordinatorTest {
     }
 
     @Test
-    fun `same order remains deduplicated after its prior automatic ledger row was deleted`() = runTest {
-        val store = FakeScreenshotCapturePersistence()
+    fun `same order can be imported again after its prior automatic ledger row was deleted`() = runTest {
+        val store = FakeScreenshotCapturePersistence().apply {
+            includeDetachedEvidenceInDedupHistory = true
+        }
         val coordinator = ScreenshotEvidenceCoordinator(store)
         val firstOrder = """
             商品费用
@@ -1569,7 +1636,7 @@ class ScreenshotEvidenceCoordinatorTest {
             ScreenshotCaptureDecision.IMPORTED,
             coordinator.capture(candidate(2_131L, createdAtMillis = 1_000L), listOf(candidateText(firstOrder)))
         )
-        // 用户删掉误入的流水后，原始截图证据仍须在一小时窗口内阻止同单重入账。
+        // 原始截图证据继续保留用于追溯，但用户删除流水后，它不再代表一条现存账目。
         store.savedEvents.clear()
         store.evidenceRows[0] = store.evidenceRows.single().copy(
             id = 1L,
@@ -1579,10 +1646,10 @@ class ScreenshotEvidenceCoordinatorTest {
         )
 
         assertEquals(
-            ScreenshotCaptureDecision.DUPLICATE,
+            ScreenshotCaptureDecision.IMPORTED,
             coordinator.capture(candidate(2_132L, createdAtMillis = 1_000L + 28_000L), listOf(candidateText(repeatedOrder)))
         )
-        assertTrue(store.savedEvents.isEmpty())
+        assertEquals(1, store.savedEvents.size)
     }
 
     @Test
@@ -1676,6 +1743,7 @@ class ScreenshotEvidenceCoordinatorTest {
         var repairCalls = 0
         var insertResult: Long? = null
         var existingByMediaStoreId: ScreenshotEvidenceEntity? = null
+        var includeDetachedEvidenceInDedupHistory = false
 
         override suspend fun insertEvidence(evidence: ScreenshotEvidenceEntity): Long {
             insertResult?.let { return it }
@@ -1722,11 +1790,15 @@ class ScreenshotEvidenceCoordinatorTest {
             }
 
         override suspend fun listDedupHistory(): List<ScreenshotEvidenceEntity> = evidenceRows.filter { evidence ->
-            evidence.decision in setOf(
-                ScreenshotCaptureDecision.IMPORTED,
-                ScreenshotCaptureDecision.DUPLICATE
-            ) || (
-                evidence.decision == ScreenshotCaptureDecision.REQUIRES_REVIEW &&
+            (
+                evidence.linkedExpenseId != null &&
+                    evidence.decision in setOf(
+                        ScreenshotCaptureDecision.IMPORTED,
+                        ScreenshotCaptureDecision.DUPLICATE
+                    )
+                ) || (
+                includeDetachedEvidenceInDedupHistory &&
+                    evidence.decision == ScreenshotCaptureDecision.REQUIRES_REVIEW &&
                     evidence.decisionReason.contains("关联流水已删除")
                 )
         }

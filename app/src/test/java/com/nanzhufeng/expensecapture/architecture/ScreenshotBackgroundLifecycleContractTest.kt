@@ -40,6 +40,13 @@ class ScreenshotBackgroundLifecycleContractTest {
         assertTrue(manager.contains("catchUpRecentScreenshotFiles"))
         assertTrue(manager.contains("ScreenshotWatchPaths.recentScreenshotFiles"))
         assertTrue(manager.contains("冷启动补扫截图文件"))
+        val reconcile = manager.substringAfter("private suspend fun reconcile()")
+            .substringBefore("private fun queryCandidate")
+        assertTrue(reconcile.contains("feedbackCoordinator.submit(processingSignal)"))
+        assertTrue(
+            reconcile.indexOf("feedbackCoordinator.submit(processingSignal)") <
+                reconcile.indexOf("ingestion.runAutomatic")
+        )
     }
 
     @Test

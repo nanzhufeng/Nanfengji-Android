@@ -19,6 +19,44 @@ import org.junit.Test
 
 class ScreenshotOrderDecisionTest {
     @Test
+    fun `corroborated Taobao delivery roles set the order source without a single deciding label`() {
+        val rawText = """
+            商家正在备餐
+            改订单信息
+            集点返红包
+            闪购 山野牛肉汤(中心城店)>
+            蜂鸟准时达
+            价格明细
+            实付 ¥38.90
+            订单号 8000000000000000000
+        """.trimIndent()
+        val result = decide(
+            candidates = listOf(
+                OcrTextCandidate(
+                    text = rawText,
+                    spatialText = rawText,
+                    lines = listOf(
+                        OcrLineBox("商家正在备餐", 50, 260, 520, 340),
+                        OcrLineBox("改订单信息", 50, 870, 420, 930),
+                        OcrLineBox("集点返红包", 50, 1380, 420, 1440),
+                        OcrLineBox("闪购 山野牛肉汤(中心城店)>", 50, 1710, 760, 1780),
+                        OcrLineBox("蜂鸟准时达", 900, 1710, 1090, 1780),
+                        OcrLineBox("价格明细", 50, 2000, 280, 2060),
+                        OcrLineBox("实付 ¥38.90", 750, 1990, 1090, 2060),
+                        OcrLineBox("订单号 8000000000000000000", 50, 2410, 900, 2470)
+                    )
+                )
+            ),
+            capturedAt = CAPTURE_213
+        )
+
+        val event = result.eventDecisions.single().event
+        assertEquals("闪购 山野牛肉汤(中心城店)", event.merchant)
+        assertEquals(38.90, event.amount, 0.001)
+        assertEquals(SourceType.TAOBAO, event.sourceType)
+    }
+
+    @Test
     fun `same merchant and amount without order or structural anchors remains distinct`() {
         val rawText = "收款方：测试服务公司\n支付金额：¥23.40"
         val previous = HistoricalOrderFacts(

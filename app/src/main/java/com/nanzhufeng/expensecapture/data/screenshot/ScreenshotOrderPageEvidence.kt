@@ -77,7 +77,8 @@ internal object ScreenshotOrderPageEvidenceExtractor {
             value = platform,
             snippets = decision.matchedEvidence.map(PlatformEvidenceLine::text).distinct(),
             confidence = when (decision.tier) {
-                PlatformDecisionTier.STRONG -> 8
+                PlatformDecisionTier.CORROBORATED_BRAND -> 8
+                PlatformDecisionTier.CORROBORATED_COMBINATION -> 8
                 PlatformDecisionTier.IMPORTANT_COMBINATION -> 5
                 PlatformDecisionTier.OTHER -> 0
             }
@@ -130,12 +131,16 @@ internal object ScreenshotOrderPageEvidenceExtractor {
     private val paymentLabels = listOf("支付方式", "付款方式", "付款渠道", "退款方式")
     private val directPaymentPlatformLabels = listOf("花呗", "白条", "信用卡", "银行卡", "零钱", "财付通")
     private val settlementLabels = listOf("实付款", "合计", "支付金额", "付款金额", "交易金额", "实付")
-    private val headerLabels = listOf("账单详情", "全部账单", "订单信息", "支付详情", "商品费用", "配送地址", "收款方", "支付方式", "实付款")
+    private val headerLabels = listOf(
+        "账单详情", "全部账单", "订单信息", "订单已完成", "订单完成", "交易成功", "支付成功",
+        "支付详情", "商品费用", "配送地址", "收款方", "支付方式", "实付款"
+    )
     private val orderDetailLabels = listOf(
         "订单信息", "订单号", "订单编号", "商品费用", "商品快照", "服务保障", "交易快照",
         "配送", "黑金会员", "安心闪购", "拼单", "拼小圈", "再次拼单", "账单服务",
         "行程", "全程", "费用说明", "实时单", "再来一单", "高德打车", "退货包运费",
-        "退款成功", "售后", "账单分类", "账单管理", "支付时间", "商品说明"
+        "退款成功", "售后", "账单分类", "账单管理", "支付时间", "商品说明",
+        "蜂鸟准时达", "集点返红包", "改订单信息"
     )
     private val directPlatformLabels = listOf("支付宝", "京东", "微信支付", "高德打车", "美团", "淘宝闪购", "淘宝", "拼多多")
 }

@@ -870,7 +870,7 @@ internal object ScreenshotOrderDecisionCore {
     private const val MIN_MATCHING_PRODUCT_SIGNATURES = 2
     private const val MIN_MERCHANT_SIMILARITY = 0.6
     private const val MAX_MERCHANT_OCR_EDIT_DISTANCE = 1
-    /** 通用订单词只能作为平台提示，不能进入最终事实或阻断去重。 */
+    /** 通用订单词只能作为平台提示；只有直接标识或平台专属的相互印证组合可进入最终来源。 */
     private const val MIN_FINAL_PLATFORM_CONFIDENCE = 8
     private const val SAME_ORDER = "SAME_ORDER"
     private const val DISTINCT_ORDER = "DISTINCT_ORDER"

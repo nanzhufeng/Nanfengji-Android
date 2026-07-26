@@ -102,6 +102,7 @@ import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.Region
 import com.nanzhufeng.expensecapture.domain.model.SourceType
+import com.nanzhufeng.expensecapture.domain.model.displayLabel
 import com.nanzhufeng.expensecapture.ui.common.SuishoujiColors
 import com.nanzhufeng.expensecapture.ui.common.AppHapticEvent
 import com.nanzhufeng.expensecapture.ui.common.accessibleContentColor
@@ -123,7 +124,6 @@ import com.nanzhufeng.expensecapture.ui.common.ExpandedEditFieldColumnCount
 import com.nanzhufeng.expensecapture.ui.common.ExpandedNumberPadMaxWidth
 import com.nanzhufeng.expensecapture.ui.common.editFieldColumnCountFor
 import com.nanzhufeng.expensecapture.ui.common.readingMaxWidthFor
-import com.nanzhufeng.expensecapture.viewmodel.displayLabel
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter

@@ -362,6 +362,7 @@ internal object ScreenshotMerchantEvidenceResolver {
     private fun classifyRole(line: String): TextRole = when {
         pageActionPattern.containsMatchIn(line) -> TextRole.PAGE_ACTION
         workflowStatusPattern.containsMatchIn(line) -> TextRole.NON_MERCHANT
+        servicePromisePattern.containsMatchIn(line) -> TextRole.NON_MERCHANT
         line.trim().trim('>', '＞', '〉').trim() in platformOnlyLabels -> TextRole.NON_MERCHANT
         statusOrNonMerchantLabels.any(line::contains) ||
             courtesyCopyLabels.any(line::contains) ||
@@ -528,10 +529,14 @@ internal object ScreenshotMerchantEvidenceResolver {
     )
     private val pageActionPattern = Regex(
         "^(?:(?:点击)?(?:展开|收起)(?:更多|详情|商品)?\\s*[>＞〉<＜‹⌄∨vV^︿⌃へ]?|" +
-            "查看(?:权益|详情|订单|物流|全部)|申请退款|联系商家|再来一单|去评价)[>＞。]?$"
+            "查看(?:权益|详情|订单|物流|全部)|申请退款|联系商家|再来一单|去评价|" +
+            "修改|设置|复制|催单|取消订单|开发票|改订单信息)[>＞〉。]?$"
     )
     private val workflowStatusPattern = Regex(
         "(?:正在(?:备餐|备货|拣货|打包|制作|出餐|配送|送货|派送)|[已己](?:开启|关闭|接单|完成|送达|取消|退款)|服务中)"
+    )
+    private val servicePromisePattern = Regex(
+        "^(?:服务|保障)\\s+.*(?:免单|送达赔|配送赔|可叠加红包|赔付|红包)"
     )
     private val statusOrNonMerchantLabels = listOf("订单", "实付款", "合计", "支付", "期待时间", "订单信息", "展开商品")
     private val courtesyCopyLabels = listOf(

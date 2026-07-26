@@ -59,6 +59,7 @@ import com.nanzhufeng.expensecapture.domain.model.CategoryCatalog
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.SourceType
+import com.nanzhufeng.expensecapture.domain.model.displayLabel
 import com.nanzhufeng.expensecapture.ui.common.SuishoujiColors
 import com.nanzhufeng.expensecapture.ui.common.accessibleContentColor
 import com.nanzhufeng.expensecapture.ui.common.FilterBar
@@ -86,7 +87,6 @@ import com.nanzhufeng.expensecapture.viewmodel.LedgerGroupSummary
 import com.nanzhufeng.expensecapture.viewmodel.LedgerPresentationMode
 import com.nanzhufeng.expensecapture.viewmodel.LedgerReadStatus
 import com.nanzhufeng.expensecapture.viewmodel.LedgerUiState
-import com.nanzhufeng.expensecapture.viewmodel.displayLabel
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate

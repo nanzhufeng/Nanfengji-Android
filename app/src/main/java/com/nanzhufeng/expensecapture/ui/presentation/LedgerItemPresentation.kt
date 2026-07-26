@@ -5,7 +5,7 @@ import com.nanzhufeng.expensecapture.domain.finance.netAmount
 import com.nanzhufeng.expensecapture.domain.ledger.LedgerRemarkPolicy
 import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.model.Region
-import com.nanzhufeng.expensecapture.viewmodel.displayLabel
+import com.nanzhufeng.expensecapture.domain.model.displayLabel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter

@@ -12,6 +12,7 @@ import com.nanzhufeng.expensecapture.domain.ledger.mutation.LedgerMutationResult
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.LedgerMutationService
 import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.SourceType
+import com.nanzhufeng.expensecapture.domain.model.displayLabel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -42,22 +43,6 @@ fun List<SourceStatus>.recordMethodStatuses(): List<SourceStatus> {
     val bySource = associateBy { it.source }
     return listOf(SourceType.CSV, SourceType.IMAGE, SourceType.MANUAL)
         .mapNotNull(bySource::get)
-}
-
-fun SourceType.displayLabel(): String = when (this) {
-    SourceType.ALIPAY -> "支付宝"
-    SourceType.WECHAT_PAY -> "微信"
-    SourceType.BANK_CARD -> "银行卡"
-    SourceType.CREDIT_CARD -> "信用卡"
-    SourceType.JD_BAITIAO -> "京东白条"
-    SourceType.MEITUAN_MONTHLY_PAY -> "美团"
-    SourceType.TAOBAO -> "淘宝"
-    SourceType.PINDUODUO -> "拼多多"
-    SourceType.CSV, SourceType.XLSX -> "表格导入"
-    SourceType.IMAGE -> "图片导入"
-    SourceType.MANUAL -> "手动记账"
-    SourceType.SUBSCRIPTION_PLAN -> "订阅计划"
-    SourceType.UNKNOWN -> "未知来源"
 }
 
 private fun SourceType.recordMode(): String = when (this) {

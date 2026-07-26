@@ -58,6 +58,38 @@ class ScreenshotFeedbackCoordinatorTest {
     }
 
     @Test
+    fun `published media retries a transient irrelevant file probe`() = runTest {
+        var probeCount = 0
+        val promptedSources = mutableListOf<ScreenshotFeedbackSource>()
+        val coordinator = coordinator(
+            probe = {
+                probeCount += 1
+                if (probeCount == 1) ordinaryCandidates() else meituanCandidates()
+            },
+            show = { signal, _, _ ->
+                promptedSources += signal.source
+                true
+            }
+        )
+
+        assertEquals(
+            ScreenshotFeedbackOutcome.SILENT_IRRELEVANT,
+            coordinator.submit(
+                signal("same.jpg", ScreenshotFeedbackSource.FILE_COMPLETED, 1_000L, 1_020L)
+            )
+        )
+        assertEquals(
+            ScreenshotFeedbackOutcome.PROMPTED,
+            coordinator.submit(
+                signal("same.jpg", ScreenshotFeedbackSource.MEDIA_INSERTED, 1_000L, 1_080L)
+            )
+        )
+
+        assertEquals(2, probeCount)
+        assertEquals(listOf(ScreenshotFeedbackSource.MEDIA_INSERTED), promptedSources)
+    }
+
+    @Test
     fun `probe at the hard deadline stays silent`() = runTest {
         val prompts = mutableListOf<String>()
         val coordinator = coordinator(

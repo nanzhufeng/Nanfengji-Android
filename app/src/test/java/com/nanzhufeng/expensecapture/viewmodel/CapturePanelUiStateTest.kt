@@ -3,6 +3,7 @@ package com.nanzhufeng.expensecapture.viewmodel
 import com.nanzhufeng.expensecapture.data.notification.NotificationSourceSetup
 import com.nanzhufeng.expensecapture.data.repository.LedgerSourceStatus
 import com.nanzhufeng.expensecapture.domain.model.SourceType
+import com.nanzhufeng.expensecapture.domain.model.displayLabel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -49,5 +50,6 @@ class CapturePanelUiStateTest {
         )
         assertTrue(state.notificationSourceSetups.isEmpty())
         assertEquals("美团", SourceType.MEITUAN_MONTHLY_PAY.displayLabel())
+        assertEquals("京东", SourceType.JD_BAITIAO.displayLabel())
     }
 }

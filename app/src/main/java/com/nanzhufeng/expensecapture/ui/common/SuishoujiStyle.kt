@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.Region
 import com.nanzhufeng.expensecapture.domain.model.SourceType
+import com.nanzhufeng.expensecapture.domain.model.displayMark
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 
 object SuishoujiColors {
@@ -309,21 +310,7 @@ fun sourceAccent(source: SourceType): Color = when (source) {
     SourceType.UNKNOWN -> Color(0xFF8A7A70)
 }
 
-fun sourceMark(source: SourceType): String = when (source) {
-    SourceType.MANUAL -> "手"
-    SourceType.WECHAT_PAY -> "微"
-    SourceType.ALIPAY -> "支"
-    SourceType.BANK_CARD -> "银"
-    SourceType.CREDIT_CARD -> "卡"
-    SourceType.JD_BAITIAO -> "白"
-    SourceType.MEITUAN_MONTHLY_PAY -> "月"
-    SourceType.TAOBAO -> "淘"
-    SourceType.PINDUODUO -> "拼"
-    SourceType.CSV, SourceType.XLSX -> "表"
-    SourceType.IMAGE -> "图"
-    SourceType.SUBSCRIPTION_PLAN -> "会"
-    SourceType.UNKNOWN -> "?"
-}
+fun sourceMark(source: SourceType): String = source.displayMark()
 
 fun warmHeroBrush(): Brush = Brush.linearGradient(
     listOf(

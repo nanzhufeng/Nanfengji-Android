@@ -229,6 +229,46 @@ class ScreenshotMerchantEvidenceResolverTest {
     }
 
     @Test
+    fun `order controls and delivery promises never compete with the store`() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate(
+                    text = """
+                        商家正在备餐>
+                        送至 某商务广场
+                        修改>
+                        服务 超20分钟免单 送达赔2元 可叠加红包>
+                        改订单信息
+                        联系商家
+                        催单
+                        取消订单
+                        开发票
+                        闪购 山野牛肉汤(中心城店)>
+                        价格明细
+                        总优惠 ¥36.50 实付 ¥38.90
+                        订单号 8000000000000000000 复制
+                    """.trimIndent(),
+                    lines = listOf(
+                        OcrLineBox("商家正在备餐>", 50, 260, 520, 340),
+                        OcrLineBox("修改>", 180, 620, 340, 680),
+                        OcrLineBox("服务 超20分钟免单 送达赔2元 可叠加红包>", 50, 720, 1040, 790),
+                        OcrLineBox("闪购 山野牛肉汤(中心城店)>", 50, 1710, 760, 1780),
+                        OcrLineBox("价格明细", 50, 2000, 280, 2060),
+                        OcrLineBox("总优惠 ¥36.50 实付 ¥38.90", 610, 1990, 1090, 2060),
+                        OcrLineBox("订单号 8000000000000000000 复制", 50, 2410, 1090, 2470)
+                    )
+                )
+            )
+        )
+
+        assertEquals("闪购 山野牛肉汤(中心城店)", result.evidence?.value)
+        assertFalse(result.conflict)
+        assertEquals(listOf("闪购 山野牛肉汤(中心城店)"), result.candidateValues)
+        assertTrue(result.rejectedEvidence.any { it.startsWith("修改") })
+        assertTrue(result.rejectedEvidence.any { it.startsWith("服务") })
+    }
+
+    @Test
     fun `only the order subject above settlement competes as merchant on a dense order page`() {
         val result = ScreenshotMerchantEvidenceResolver.resolve(
             listOf(

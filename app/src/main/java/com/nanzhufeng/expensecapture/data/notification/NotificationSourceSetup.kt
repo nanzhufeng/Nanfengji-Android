@@ -1,6 +1,8 @@
 package com.nanzhufeng.expensecapture.data.notification
 
 import com.nanzhufeng.expensecapture.data.db.NotificationEvidenceEntity
+import com.nanzhufeng.expensecapture.domain.model.SourceType
+import com.nanzhufeng.expensecapture.domain.model.displayLabel
 
 enum class NotificationSourcePlatform(
     val displayName: String,
@@ -23,9 +25,9 @@ enum class NotificationSourcePlatform(
         guidance = "通知辅助：普通订单格式待真实系统通知验证。"
     ),
     JD_BAITIAO(
-        displayName = "京东金融 / 白条",
+        displayName = SourceType.JD_BAITIAO.displayLabel(),
         packageName = "com.jd.jrapp",
-        guidance = "通知辅助：仅明确写白条支付时才识别来源。"
+        guidance = "通知辅助：京东交易仍以截图识别为准。"
     ),
     MEITUAN(
         displayName = "美团",

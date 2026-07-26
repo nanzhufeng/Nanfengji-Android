@@ -30,11 +30,11 @@ class ScreenshotPlatformEvidenceClassifierTest {
         )
 
         assertEquals(ScreenshotPlatform.JD, decision.platform)
-        assertEquals(PlatformDecisionTier.STRONG, decision.tier)
+        assertEquals(PlatformDecisionTier.CORROBORATED_BRAND, decision.tier)
     }
 
     @Test
-    fun alipayNeedsAllBillsAlongsideBillDetailUnlessItHasDirectBrandEvidence() {
+    fun alipayNeedsCorroboratedBillStructureOrBrandAndOrderContext() {
         assertEquals(
             ScreenshotPlatform.OTHER,
             ScreenshotPlatformEvidenceClassifier.classify(
@@ -51,9 +51,18 @@ class ScreenshotPlatformEvidenceClassifierTest {
             ).platform
         )
         assertEquals(
-            ScreenshotPlatform.ALIPAY,
+            ScreenshotPlatform.OTHER,
             ScreenshotPlatformEvidenceClassifier.classify(
                 listOf(line("付款方式：花呗", PlatformEvidenceArea.PAYMENT))
+            ).platform
+        )
+        assertEquals(
+            ScreenshotPlatform.ALIPAY,
+            ScreenshotPlatformEvidenceClassifier.classify(
+                listOf(
+                    line("支付宝", PlatformEvidenceArea.ORDER_HEADER),
+                    line("交易金额 ¥17.50", PlatformEvidenceArea.SETTLEMENT)
+                )
             ).platform
         )
     }
@@ -70,36 +79,67 @@ class ScreenshotPlatformEvidenceClassifierTest {
         )
 
         assertEquals(ScreenshotPlatform.ALIPAY, decision.platform)
-        assertEquals(PlatformDecisionTier.STRONG, decision.tier)
+        assertEquals(PlatformDecisionTier.CORROBORATED_COMBINATION, decision.tier)
     }
 
     @Test
-    fun directPlatformTermsClassifyDidiWechatPinduoduoAndBankCard() {
+    fun explicitPlatformBrandsNeedIndependentOrderContext() {
         val cases = listOf(
-            "滴滴出行 全程12.5公里" to ScreenshotPlatform.DIDI,
-            "零钱" to ScreenshotPlatform.WECHAT_PAY,
-            "再次拼单" to ScreenshotPlatform.PINDUODUO,
-            "信用卡支付" to ScreenshotPlatform.BANK_CARD,
-            "京东白条" to ScreenshotPlatform.JD
+            "滴滴出行" to ScreenshotPlatform.DIDI,
+            "微信支付" to ScreenshotPlatform.WECHAT_PAY,
+            "拼多多" to ScreenshotPlatform.PINDUODUO,
+            "京东" to ScreenshotPlatform.JD
         )
 
         cases.forEach { (text, platform) ->
+            assertEquals(
+                text,
+                ScreenshotPlatform.OTHER,
+                ScreenshotPlatformEvidenceClassifier.classify(
+                    listOf(line(text, PlatformEvidenceArea.ORDER_DETAIL))
+                ).platform
+            )
             val decision = ScreenshotPlatformEvidenceClassifier.classify(
-                listOf(line(text, PlatformEvidenceArea.ORDER_DETAIL))
+                listOf(
+                    line(text, PlatformEvidenceArea.ORDER_DETAIL),
+                    line("订单信息", PlatformEvidenceArea.ORDER_HEADER)
+                )
             )
             assertEquals(text, platform, decision.platform)
-            assertEquals(text, PlatformDecisionTier.STRONG, decision.tier)
+            assertEquals(text, PlatformDecisionTier.CORROBORATED_BRAND, decision.tier)
         }
+    }
+
+    @Test
+    fun repeatedBrandMentionsWithoutIndependentOrderContextStayOtherAndNeverCrash() {
+        val decision = ScreenshotPlatformEvidenceClassifier.classify(
+            listOf(
+                line("中国互联网企业京东的商业模式", PlatformEvidenceArea.ORDER_DETAIL),
+                line("京东在全国拥有物流体系", PlatformEvidenceArea.ORDER_HEADER)
+            )
+        )
+
+        assertEquals(ScreenshotPlatform.OTHER, decision.platform)
+        assertEquals(PlatformDecisionTier.OTHER, decision.tier)
     }
 
     @Test
     fun taobaoFlashSaleHasAnExplicitSourceMapping() {
         assertEquals(SourceType.TAOBAO, ScreenshotPlatform.TAOBAO.sourceType)
+        assertEquals(
+            ScreenshotPlatform.OTHER,
+            ScreenshotPlatformEvidenceClassifier.classify(
+                listOf(line("淘宝闪购", PlatformEvidenceArea.ORDER_HEADER))
+            ).platform
+        )
         val decision = ScreenshotPlatformEvidenceClassifier.classify(
-            listOf(line("淘宝闪购", PlatformEvidenceArea.ORDER_HEADER))
+            listOf(
+                line("淘宝闪购", PlatformEvidenceArea.ORDER_HEADER),
+                line("改订单信息", PlatformEvidenceArea.ORDER_DETAIL)
+            )
         )
         assertEquals(ScreenshotPlatform.TAOBAO, decision.platform)
-        assertEquals(PlatformDecisionTier.STRONG, decision.tier)
+        assertEquals(PlatformDecisionTier.CORROBORATED_COMBINATION, decision.tier)
     }
 
     @Test
@@ -135,7 +175,7 @@ class ScreenshotPlatformEvidenceClassifierTest {
     }
 
     @Test
-    fun strongCombinationsClassifyWechatPinduoduoAndMeituan() {
+    fun strongCombinationsClassifyWechatAndMeituanButGenericOrderControlsDoNotDecidePinduoduo() {
         val wechat = ScreenshotPlatformEvidenceClassifier.classify(
             listOf(
                 line("商户全称", PlatformEvidenceArea.ORDER_DETAIL),
@@ -156,8 +196,52 @@ class ScreenshotPlatformEvidenceClassifierTest {
         )
 
         assertEquals(ScreenshotPlatform.WECHAT_PAY, wechat.platform)
-        assertEquals(ScreenshotPlatform.PINDUODUO, pinduoduo.platform)
+        assertEquals(ScreenshotPlatform.OTHER, pinduoduo.platform)
         assertEquals(ScreenshotPlatform.MEITUAN, meituan.platform)
+    }
+
+    @Test
+    fun `taobao delivery roles classify only when multiple areas corroborate`() {
+        val decision = ScreenshotPlatformEvidenceClassifier.classify(
+            listOf(
+                line("闪购 山野牛肉汤(中心城店)", PlatformEvidenceArea.MERCHANT),
+                line("改订单信息", PlatformEvidenceArea.ORDER_DETAIL),
+                line("蜂鸟准时达", PlatformEvidenceArea.ORDER_DETAIL),
+                line("集点返红包", PlatformEvidenceArea.ORDER_DETAIL)
+            )
+        )
+
+        assertEquals(ScreenshotPlatform.TAOBAO, decision.platform)
+        assertEquals(PlatformDecisionTier.CORROBORATED_COMBINATION, decision.tier)
+        assertTrue(decision.matchedEvidence.size >= 2)
+    }
+
+    @Test
+    fun `payment instrument cannot override corroborated Taobao order platform`() {
+        val decision = ScreenshotPlatformEvidenceClassifier.classify(
+            listOf(
+                line("闪购 山野牛肉汤(中心城店)", PlatformEvidenceArea.MERCHANT),
+                line("改订单信息", PlatformEvidenceArea.ORDER_DETAIL),
+                line("蜂鸟准时达", PlatformEvidenceArea.ORDER_DETAIL),
+                line("付款方式：花呗", PlatformEvidenceArea.PAYMENT),
+                line("实付 ¥38.90", PlatformEvidenceArea.SETTLEMENT)
+            )
+        )
+
+        assertEquals(ScreenshotPlatform.TAOBAO, decision.platform)
+        assertEquals(PlatformDecisionTier.CORROBORATED_COMBINATION, decision.tier)
+    }
+
+    @Test
+    fun `payment instruments never decide the consumption platform by themselves`() {
+        listOf("花呗", "京东白条", "零钱", "信用卡支付", "银行卡支付").forEach { text ->
+            val decision = ScreenshotPlatformEvidenceClassifier.classify(
+                listOf(line(text, PlatformEvidenceArea.PAYMENT))
+            )
+
+            assertEquals(text, ScreenshotPlatform.OTHER, decision.platform)
+            assertEquals(text, PlatformDecisionTier.OTHER, decision.tier)
+        }
     }
 
     @Test

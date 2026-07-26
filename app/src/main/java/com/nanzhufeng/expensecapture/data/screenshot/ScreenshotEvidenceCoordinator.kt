@@ -57,7 +57,8 @@ class ScreenshotEvidenceCoordinator(
     fun isLikelyTransaction(recognizedCandidates: List<OcrTextCandidate>): Boolean {
         val analysis = analyze(recognizedCandidates, nowMillis())
         return analysis.decision != ScreenshotAnalysisDecision.IRRELEVANT ||
-            analysis.rawText.isPotentialTransactionScreenshot()
+            analysis.rawText.isPotentialTransactionScreenshot() ||
+            ScreenshotPromptEvidencePolicy.hasCorroboratedOrderRoles(analysis.rawText)
     }
 
     suspend fun revalidateAutomaticLedger() = mutationGate.withWritePermit {
@@ -198,6 +199,14 @@ class ScreenshotEvidenceCoordinator(
                     hasExplicitOrderTime = analysis.orderDecision.facts?.timeSource == ScreenshotTransactionTimeSource.ORDER_TIME
                 )
                 ScreenshotLedgerAction.DUPLICATE_ORDER -> {
+                    if (eventDecision.matchedExpenseId == null) {
+                        return@map persistence.saveParsedEvent(
+                            event = eventDecision.event,
+                            provenDistinctOrder = eventDecision.provenDistinctOrder,
+                            hasExplicitOrderTime =
+                                analysis.orderDecision.facts?.timeSource == ScreenshotTransactionTimeSource.ORDER_TIME
+                        )
+                    }
                     if (eventDecision.repairMatchedExpense) {
                         historicalRows.firstOrNull { it.id == eventDecision.matchedEvidenceId }
                             ?.let { matched -> persistence.repairLinkedAutomaticExpense(matched, eventDecision.event) }
@@ -281,8 +290,6 @@ class ScreenshotEvidenceCoordinator(
         val reason = when {
             ledgerResult.matchedSubscriptionPlan -> "已关联订阅计划流水，未重复入账"
             ledgerResult.repairedExisting -> "已用更完整的截图证据修正现有流水"
-            eventDecision.ledgerAction == ScreenshotLedgerAction.DUPLICATE_ORDER && eventDecision.matchedExpenseId == null ->
-                "订单事实与历史截图一致，关联流水已删除，未重新入账"
             eventDecision.ledgerAction == ScreenshotLedgerAction.DUPLICATE_ORDER -> "订单事实与已入账截图一致，未重复入账"
             !ledgerResult.inserted -> "重复截图，未重复入账"
             event.eventType == EventType.TRANSFER -> "已记录储值或充值，不计入生活支出"

@@ -103,7 +103,7 @@ class ScreenshotCaptureForegroundService : Service() {
         if (pulseJob?.isActive == true) return
         pulseJob = serviceScope.launch {
             while (isActive) {
-                delay(OBSERVATION_PULSE_MS)
+                delay(ScreenshotCaptureLatencyPolicy.FALLBACK_SCAN_INTERVAL_MILLIS)
                 requestReconcile()
             }
         }
@@ -144,7 +144,6 @@ class ScreenshotCaptureForegroundService : Service() {
     companion object {
         private const val CHANNEL_ID = "screenshot_auto_capture"
         private const val NOTIFICATION_ID = 3011
-        private const val OBSERVATION_PULSE_MS = 5_000L
         private const val TAG = "NanfengScreenshot"
 
         fun startIfEnabled(context: Context) {

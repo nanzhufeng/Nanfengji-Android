@@ -163,6 +163,7 @@ class ScreenshotAutoCaptureManager(
 
         private fun handleChange(uri: Uri?) {
             val signalAtMillis = System.currentTimeMillis()
+            Log.i(TAG, "MediaStore 变化信号到达：uri=$uri")
             feedbackScope.launch {
                 try {
                     handleMediaStoreChange(uri, signalAtMillis)
@@ -421,16 +422,32 @@ class ScreenshotAutoCaptureManager(
         eligibleCandidates.forEach { candidate ->
             val uri = Uri.parse(candidate.contentUri)
             val captureKey = candidate.feedbackCaptureKey()
-            feedbackCoordinator.awaitBeforeFullOcr(captureKey)
+            val signalAtMillis = System.currentTimeMillis()
+            val captureClock = ScreenshotCaptureClock.resolve(
+                mediaDateTakenMillis = candidate.createdAtMillis,
+                displayName = candidate.displayName,
+                signalAtMillis = signalAtMillis
+            )
             val processingSignal = ScreenshotFeedbackSignal(
                 captureKey = captureKey,
                 source = ScreenshotFeedbackSource.MEDIA_INSERTED,
-                capturedAtMillis = candidate.createdAtMillis,
-                signalAtMillis = System.currentTimeMillis(),
+                capturedAtMillis = captureClock.capturedAtMillis,
+                signalAtMillis = signalAtMillis,
                 open = {
                     context.contentResolver.openInputStream(uri)
                         ?: error("无法读取截图 ${candidate.id}")
                 }
+            )
+            Log.i(
+                TAG,
+                "补扫发现截图并进入快速提示：$captureKey，" +
+                    "截图后=${signalAtMillis - captureClock.capturedAtMillis}ms"
+            )
+            val preflightOutcome = feedbackCoordinator.submit(processingSignal)
+            Log.i(
+                TAG,
+                "补扫快速提示完成：$captureKey，结果=$preflightOutcome，" +
+                    "截图后=${System.currentTimeMillis() - captureClock.capturedAtMillis}ms"
             )
             val processingRequested = AtomicBoolean(false)
             val processingAttached = CompletableDeferred<Boolean>()

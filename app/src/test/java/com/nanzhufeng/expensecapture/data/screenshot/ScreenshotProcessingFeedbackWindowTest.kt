@@ -82,4 +82,20 @@ class ScreenshotProcessingFeedbackWindowTest {
 
         assertFalse(window.canStartPreflight(nowMillis = 61_000L))
     }
+
+    @Test
+    fun `fallback scan leaves enough time for preflight before five second deadline`() {
+        assertTrue(
+            ScreenshotCaptureLatencyPolicy.FALLBACK_SCAN_INTERVAL_MILLIS <= 1_500L
+        )
+        assertTrue(
+            ScreenshotCaptureLatencyPolicy.FALLBACK_SCAN_INTERVAL_MILLIS <
+                ScreenshotProcessingFeedbackWindow.PROCESSING_FEEDBACK_HARD_WINDOW_MILLIS
+        )
+        assertTrue(
+            ScreenshotCaptureLatencyPolicy.FALLBACK_SCAN_INTERVAL_MILLIS +
+                ScreenshotCaptureLatencyPolicy.MAX_PREFLIGHT_OCR_MILLIS <
+                ScreenshotProcessingFeedbackWindow.PROCESSING_FEEDBACK_HARD_WINDOW_MILLIS
+        )
+    }
 }

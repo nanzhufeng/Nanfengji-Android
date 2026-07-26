@@ -119,7 +119,9 @@ internal class ScreenshotFeedbackCoordinator(
     private val nowMillis: () -> Long = System::currentTimeMillis
 ) {
     private data class Entry(
+        val source: ScreenshotFeedbackSource,
         val completion: CompletableDeferred<ScreenshotFeedbackOutcome> = CompletableDeferred(),
+        var outcome: ScreenshotFeedbackOutcome = ScreenshotFeedbackOutcome.PROBING,
         var finalized: Boolean = false
     )
 
@@ -129,14 +131,32 @@ internal class ScreenshotFeedbackCoordinator(
     suspend fun submit(signal: ScreenshotFeedbackSignal): ScreenshotFeedbackOutcome {
         val (entry, ownsProbe) = synchronized(stateLock) {
             entries[signal.captureKey]?.let { existing ->
-                existing to false
-            } ?: Entry().also { created ->
+                if (existing.canRetryWith(signal.source)) {
+                    Entry(source = signal.source).also { replacement ->
+                        entries[signal.captureKey] = replacement
+                    } to true
+                } else {
+                    existing to false
+                }
+            } ?: Entry(source = signal.source).also { created ->
                 entries[signal.captureKey] = created
                 trimEntriesLocked()
             }.let { created -> created to true }
         }
 
-        if (!ownsProbe) return entry.completion.await()
+        if (!ownsProbe) {
+            val outcome = entry.completion.await()
+            // 文件写入信号可能先于 MediaStore 正式发布，第一次 OCR 若读到过渡帧，
+            // 后到的完整媒体行必须拥有一次重新预判机会，不能永久复用静默结果。
+            return if (signal.source == ScreenshotFeedbackSource.MEDIA_INSERTED) {
+                val shouldRetry = synchronized(stateLock) {
+                    entries[signal.captureKey] === entry && entry.canRetryWith(signal.source)
+                }
+                if (shouldRetry) submit(signal) else outcome
+            } else {
+                outcome
+            }
+        }
 
         val outcome = try {
             runProbe(signal, entry)
@@ -148,6 +168,9 @@ internal class ScreenshotFeedbackCoordinator(
             ScreenshotFeedbackOutcome.SILENT_TIMEOUT
         }
 
+        synchronized(stateLock) {
+            entry.outcome = outcome
+        }
         return if (entry.completion.complete(outcome)) {
             outcome
         } else {
@@ -185,7 +208,10 @@ internal class ScreenshotFeedbackCoordinator(
             capturedAtMillis = capturedAt,
             signalAtMillis = signal.signalAtMillis
         )
-        val budgetMillis = window.remainingProbeMillis(nowMillis())
+        val budgetMillis = minOf(
+            window.remainingProbeMillis(nowMillis()),
+            ScreenshotCaptureLatencyPolicy.MAX_PREFLIGHT_OCR_MILLIS
+        )
         if (budgetMillis <= 0L) return ScreenshotFeedbackOutcome.SILENT_TIMEOUT
 
         val candidates = withTimeoutOrNull(budgetMillis) {
@@ -220,6 +246,13 @@ internal class ScreenshotFeedbackCoordinator(
         entry.finalized
     }
 
+    private fun Entry.canRetryWith(nextSource: ScreenshotFeedbackSource): Boolean =
+        !finalized &&
+            source == ScreenshotFeedbackSource.FILE_COMPLETED &&
+            nextSource == ScreenshotFeedbackSource.MEDIA_INSERTED &&
+            completion.isCompleted &&
+            outcome in retryableFileOutcomes
+
     private fun trimEntriesLocked() {
         while (entries.size > MAX_TRACKED_SCREENSHOTS) {
             val iterator = entries.entries.iterator()
@@ -233,5 +266,10 @@ internal class ScreenshotFeedbackCoordinator(
     private companion object {
         const val MAX_TRACKED_SCREENSHOTS = 64
         const val EMPTY_READ_RETRY_DELAY_MILLIS = 80L
+        val retryableFileOutcomes = setOf(
+            ScreenshotFeedbackOutcome.SILENT_IRRELEVANT,
+            ScreenshotFeedbackOutcome.SILENT_TIMEOUT,
+            ScreenshotFeedbackOutcome.PRESENTATION_FAILED
+        )
     }
 }
