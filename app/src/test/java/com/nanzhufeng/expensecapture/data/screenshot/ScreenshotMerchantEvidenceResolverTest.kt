@@ -269,6 +269,62 @@ class ScreenshotMerchantEvidenceResolverTest {
     }
 
     @Test
+    fun `dense delivery page classifies non merchant roles before merchant arbitration`() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate(
+                    text = """
+                        个商家正在备餐
+                        送至星河商务中心2号楼3单元502 13800001234
+                        服务超20分钟免单12:27后送达赔2.1元可叠加红包>
+                        改订单信息 联系商家
+                        ¥10 下1单,返10元外卖红包
+                        闪购南枫牛肉汤(星河中心店)>
+                        价格明细
+                        总优惠¥33.5 实付¥41.9
+                        收货信息
+                        支付方式
+                        支付宝免密支付
+                    """.trimIndent(),
+                    lines = listOf(
+                        OcrLineBox("个商家正在备餐", 19, 139, 427, 194),
+                        OcrLineBox(
+                            "送至星河商务中心2号楼3单元502 13800001234",
+                            50,
+                            311,
+                            1090,
+                            390
+                        ),
+                        OcrLineBox(
+                            "服务超20分钟免单12:27后送达赔2.1元可叠加红包>",
+                            50,
+                            470,
+                            1085,
+                            525
+                        ),
+                        OcrLineBox("改订单信息 联系商家", 53, 626, 426, 666),
+                        OcrLineBox("¥10 下1单,返10元外卖红包", 87, 868, 703, 914),
+                        OcrLineBox("闪购南枫牛肉汤(星河中心店)>", 49, 1113, 686, 1157),
+                        OcrLineBox("价格明细", 50, 1386, 227, 1428),
+                        OcrLineBox("总优惠¥33.5 实付¥41.9", 640, 1386, 1090, 1428),
+                        OcrLineBox("收货信息", 52, 1540, 204, 1576),
+                        OcrLineBox("支付方式", 52, 2415, 225, 2458),
+                        OcrLineBox("支付宝免密支付", 819, 2482, 1088, 2518)
+                    )
+                )
+            )
+        )
+
+        assertEquals("闪购南枫牛肉汤(星河中心店)", result.evidence?.value)
+        assertFalse(result.conflict)
+        assertEquals(listOf("闪购南枫牛肉汤(星河中心店)"), result.candidateValues)
+        assertTrue(result.rejectedEvidence.any { it.startsWith("服务超20分钟免单") })
+        assertTrue(result.rejectedEvidence.any { it.startsWith("送至星河商务中心") })
+        assertTrue(result.rejectedEvidence.any { it.contains("外卖红包") })
+        assertTrue(result.rejectedEvidence.any { it.contains("支付宝免密支付") })
+    }
+
+    @Test
     fun `only the order subject above settlement competes as merchant on a dense order page`() {
         val result = ScreenshotMerchantEvidenceResolver.resolve(
             listOf(

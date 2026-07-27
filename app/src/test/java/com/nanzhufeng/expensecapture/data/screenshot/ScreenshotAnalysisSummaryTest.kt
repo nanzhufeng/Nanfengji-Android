@@ -197,7 +197,7 @@ class ScreenshotAnalysisSummaryTest {
                     capturedAt = 1_000L,
                     rawText = rawText,
                     parsedAmount = 32.93,
-                    parsedMerchant = "福来魏·凉皮大王肉夹馍(泰元商业街店)",
+                    parsedMerchant = "南枫记·示例餐厅(星河中心店)",
                     analysisSummary = ""
                 )
             )
@@ -230,7 +230,7 @@ class ScreenshotAnalysisSummaryTest {
 
         assertEquals(listOf(24.8, 12.0), summary?.events?.map(ScreenshotAnalysisEventSummary::amount))
         assertEquals(
-            listOf("福来魏·凉皮大王肉夹馍(泰元商业街衔店)", "神券包"),
+            listOf("南枫记·示例餐厅(星河中心衔店)", "神券包"),
             summary?.events?.map(ScreenshotAnalysisEventSummary::merchant)
         )
         assertTrue(summary?.events.orEmpty().all { it.timestamp != null })

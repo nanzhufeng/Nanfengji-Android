@@ -58,12 +58,12 @@ internal object ScreenshotFindN5OrderFixtures {
                 下单时间 2026-07-13 13:15:42
                 支付方式 美团月付(实付¥36.8)
                 商品费用
-                福来魏·凉皮大王肉夹馍(泰元商业街店))
+                南枫记·示例餐厅(星河中心店))
                 |共6件 | 合计¥24.8
                 随单购买
                 |神券包查看> | 合计¥12
             """.trimIndent(),
-            spatialText = "商品费用\n福来魏·凉皮大王肉夹馍(泰元商业街店)) | 进商家粉丝群\n|共6件 | 合计¥24.8",
+            spatialText = "商品费用\n南枫记·示例餐厅(星河中心店)) | 进商家粉丝群\n|共6件 | 合计¥24.8",
             lines = emptyList(),
             origin = OcrRecognitionEvidence(
                 recognizerKind = OcrRecognizerKind.CHINESE,
@@ -71,7 +71,7 @@ internal object ScreenshotFindN5OrderFixtures {
             )
         ),
         OcrTextCandidate(
-            text = "商品费用\n福來魏·涼皮大王肉夾饃(泰元商业街店)〉\n合计¥24.8",
+            text = "商品费用\n南楓記·示例餐廳(星河中心店)〉\n合计¥24.8",
             spatialText = "",
             lines = emptyList(),
             origin = OcrRecognitionEvidence(
@@ -102,7 +102,7 @@ fun `Find N5 Fulaiwei candidate topology keeps source merchant despite tradition
         CAPTURED_AT
     )
 
-    assertEquals("福来魏·凉皮大王肉夹馍(泰元商业街店)", result.merchant?.value)
+    assertEquals("南枫记·示例餐厅(星河中心店)", result.merchant?.value)
     assertEquals(24.8, result.settlementAmount?.value ?: 0.0, 0.001)
     assertTrue(result.isCertified)
 }

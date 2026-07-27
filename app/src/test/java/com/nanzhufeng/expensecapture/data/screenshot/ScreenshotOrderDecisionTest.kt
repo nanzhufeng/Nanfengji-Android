@@ -154,7 +154,7 @@ class ScreenshotOrderDecisionTest {
             订单信息
             订单号码 302211070536462493
             商品费用
-            福来魏·凉皮大王肉夹馍(泰元商业街店)>
+            南枫记·示例餐厅(星河中心店)>
             共7件
             合计¥32.93
         """.trimIndent()
@@ -164,13 +164,13 @@ class ScreenshotOrderDecisionTest {
             capturedAt = CAPTURE_225,
             rawText = previousRaw,
             parsedAmount = 32.93,
-            parsedMerchant = "福来魏·凉皮大王肉夹馍(泰元商业街店)",
+            parsedMerchant = "南枫记·示例餐厅(星河中心店)",
             analysisSummary = ""
         )
         val worse = ScreenshotFindN5OrderFixtures.fulaiweiCompleted225Candidates().map { candidate ->
             candidate.copy(
-                text = candidate.text.replace("凉皮大王肉夹馍(泰元商业街衔店)", "凉皮大王肉史慎(奉元商业街店)"),
-                spatialText = candidate.spatialText.replace("凉皮大王肉夹馍(泰元商业街衔店)", "凉皮大王肉史慎(奉元商业街店)")
+                text = candidate.text.replace("示例餐厅(星河中心衔店)", "示例餐庁(星河中心店)"),
+                spatialText = candidate.spatialText.replace("示例餐厅(星河中心衔店)", "示例餐庁(星河中心店)")
             )
         }
 

@@ -57,7 +57,7 @@ internal object ScreenshotFindN5OrderFixtures {
                 订单信息
                 配送地址测试商务广场(1号楼)
                 商品费用
-                福来魏·凉皮大王肉夹馍(泰元商业街店)〉
+                南枫记·示例餐厅(星河中心店)〉
                 共7件
                 合计¥3293
             """.trimIndent(),
@@ -67,12 +67,12 @@ internal object ScreenshotFindN5OrderFixtures {
                 订单信息
                 配送地址测试商务广场(1号楼)
                 商品费用
-                福来魏·凉皮大王肉夹馍(泰元商业街店)〉
+                南枫记·示例餐厅(星河中心店)〉
                 共7件 | 合计¥3293
             """.trimIndent(),
             lines = listOf(
                 OcrLineBox("商品费用", 58, 2195, 233, 2239),
-                OcrLineBox("福来魏·凉皮大王肉夹馍(泰元商业街店)〉", 57, 2303, 647, 2334),
+                OcrLineBox("南枫记·示例餐厅(星河中心店)〉", 57, 2303, 647, 2334),
                 OcrLineBox("共7件", 434, 2432, 513, 2462),
                 OcrLineBox("合计¥3293", 851, 2415, 1081, 2470)
             ),
@@ -90,11 +90,11 @@ internal object ScreenshotFindN5OrderFixtures {
             preprocess = OcrPreprocessKind.SOURCE
         ),
         realCandidate(
-            text = "商品费用\n福来魏·凉皮大王肉夹馍(泰元商业街店)〉\n共7件\n合计¥32.93",
-            spatialText = "商品费用\n福来魏·凉皮大王肉夹馍(泰元商业街店)〉\n共7件 | 合计¥32.93",
+            text = "商品费用\n南枫记·示例餐厅(星河中心店)〉\n共7件\n合计¥32.93",
+            spatialText = "商品费用\n南枫记·示例餐厅(星河中心店)〉\n共7件 | 合计¥32.93",
             lines = listOf(
                 OcrLineBox("商品费用", 164, 1174, 655, 1293),
-                OcrLineBox("福来魏·凉皮大王肉夹馍(泰元商业街店)〉", 162, 1471, 1818, 1562),
+                OcrLineBox("南枫记·示例餐厅(星河中心店)〉", 162, 1471, 1818, 1562),
                 OcrLineBox("共7件", 1216, 1831, 1442, 1922),
                 OcrLineBox("合计¥32.93", 2389, 1798, 3038, 1944)
             ),
@@ -105,11 +105,11 @@ internal object ScreenshotFindN5OrderFixtures {
 
     fun fulaiweiCommaDecimal214Candidates(): List<OcrTextCandidate> = listOf(
         realCandidate(
-            text = "订单信息\n商品费用\n福来魏·凉皮大王肉夹馍(泰元商业街店)〉\n共7件\n合计¥3293",
-            spatialText = "订单信息\n商品费用\n福来魏·凉皮大王肉夹馍(泰元商业街店)〉\n共7件 | 合计¥3293",
+            text = "订单信息\n商品费用\n南枫记·示例餐厅(星河中心店)〉\n共7件\n合计¥3293",
+            spatialText = "订单信息\n商品费用\n南枫记·示例餐厅(星河中心店)〉\n共7件 | 合计¥3293",
             lines = listOf(
                 OcrLineBox("商品费用", 58, 1459, 233, 1502),
-                OcrLineBox("福来魏·凉皮大王肉夹馍(泰元商业街店)〉", 58, 1567, 647, 1598),
+                OcrLineBox("南枫记·示例餐厅(星河中心店)〉", 58, 1567, 647, 1598),
                 OcrLineBox("共7件", 434, 1696, 513, 1726),
                 OcrLineBox("合计¥3293", 852, 1678, 1081, 1733)
             ),
@@ -179,7 +179,7 @@ internal object ScreenshotFindN5OrderFixtures {
                 下单时间 2026-07-14 11:18:29
                 支付方式美团月付(实付¥32.93)
                 商品费用
-                福来魏·凉皮大王肉夹馍(泰元商业街衔店)>
+                南枫记·示例餐厅(星河中心衔店)>
                 共7件
                 合计¥32.93
             """.trimIndent(),
@@ -187,7 +187,7 @@ internal object ScreenshotFindN5OrderFixtures {
                 OcrLineBox("订单号码30221107 05364624 93", 45, 1599, 667, 1637),
                 OcrLineBox("下单时间 2026-07-14 11:18:29", 59, 1707, 582, 1742),
                 OcrLineBox("商品费用", 59, 2064, 234, 2106),
-                OcrLineBox("福来魏·凉皮大王肉夹馍(泰元商业街衔店)>", 57, 2170, 646, 2201),
+                OcrLineBox("南枫记·示例餐厅(星河中心衔店)>", 57, 2170, 646, 2201),
                 OcrLineBox("共7件", 416, 2297, 522, 2333),
                 OcrLineBox("合计¥32.93", 851, 2281, 1079, 2336)
             ),
@@ -206,7 +206,7 @@ internal object ScreenshotFindN5OrderFixtures {
                 下单时间 2026-07-14 11:18:29
                 支付方式美团月付(实付¥32.93)
                 商品费用
-                福来魏·凉皮大王肉夹馍(泰元商业街店)>
+                南枫记·示例餐厅(星河中心店)>
                 共7件
                 合计¥32.93
             """.trimIndent(),
@@ -215,7 +215,7 @@ internal object ScreenshotFindN5OrderFixtures {
                 OcrLineBox("下单时间 2026-07-14 11:18:29", 45, 1717, 582, 1757),
                 OcrLineBox("支付方式美团月付(实付¥32.93)", 58, 1824, 616, 1860),
                 OcrLineBox("商品费用", 58, 2074, 234, 2119),
-                OcrLineBox("福来魏·凉皮大王肉夹馍(泰元商业街店)>", 58, 2183, 647, 2214),
+                OcrLineBox("南枫记·示例餐厅(星河中心店)>", 58, 2183, 647, 2214),
                 OcrLineBox("共7件", 434, 2312, 513, 2342),
                 OcrLineBox("合计¥32.93", 851, 2295, 1081, 2349)
             ),
@@ -223,12 +223,12 @@ internal object ScreenshotFindN5OrderFixtures {
             preprocess = OcrPreprocessKind.SOURCE
         ),
         realCandidate(
-            text = "支付方式美团月付(实付¥32.93)\n商品费用\n福来魏·凉皮大王肉夹馍(泰元商业街店)〉\n共7件\n合计¥32.9",
-            spatialText = "支付方式美团月付(实付¥32.93)\n商品费用\n福来魏·凉皮大王肉夹馍(泰元商业街店)〉\n共7件 | 合计¥32.9",
+            text = "支付方式美团月付(实付¥32.93)\n商品费用\n南枫记·示例餐厅(星河中心店)〉\n共7件\n合计¥32.9",
+            spatialText = "支付方式美团月付(实付¥32.93)\n商品费用\n南枫记·示例餐厅(星河中心店)〉\n共7件 | 合计¥32.9",
             lines = listOf(
                 OcrLineBox("支付方式美团月付(实付¥32.93)", 164, 127, 1727, 230),
                 OcrLineBox("商品费用", 168, 837, 656, 956),
-                OcrLineBox("福来魏·凉皮大王肉夹馍(泰元商业街店)〉", 162, 1137, 1809, 1225),
+                OcrLineBox("南枫记·示例餐厅(星河中心店)〉", 162, 1137, 1809, 1225),
                 OcrLineBox("共7件", 1217, 1496, 1443, 1584),
                 OcrLineBox("合计¥32.9", 2387, 1456, 2972, 1602)
             ),
@@ -251,12 +251,12 @@ internal object ScreenshotFindN5OrderFixtures {
                 下单时间 2026-07-13 13:15:42
                 支付方式 美团月付(实付¥36.8)
                 商品费用
-                福来魏·凉皮大王肉夹馍(泰元商业街店))
+                南枫记·示例餐厅(星河中心店))
                 |共6件 | 合计¥24.8
                 随单购买
                 |神券包查看> | 合计¥12
             """.trimIndent(),
-            spatialText = "商品费用\n福来魏·凉皮大王肉夹馍(泰元商业街店)) | 进商家粉丝群\n|共6件 | 合计¥24.8",
+            spatialText = "商品费用\n南枫记·示例餐厅(星河中心店)) | 进商家粉丝群\n|共6件 | 合计¥24.8",
             lines = emptyList(),
             origin = OcrRecognitionEvidence(
                 recognizerKind = OcrRecognizerKind.CHINESE,
@@ -264,7 +264,7 @@ internal object ScreenshotFindN5OrderFixtures {
             )
         ),
         OcrTextCandidate(
-            text = "商品费用\n福來魏·涼皮大王肉夾饃(泰元商业街店)〉\n合计¥24.8",
+            text = "商品费用\n南楓記·示例餐廳(星河中心店)〉\n合计¥24.8",
             spatialText = "",
             lines = emptyList(),
             origin = OcrRecognitionEvidence(
@@ -294,7 +294,7 @@ internal object ScreenshotFindN5OrderFixtures {
                 下单时间2026-07-13 13:15:42
                 支付方式美团月付(实付¥36.8)
                 商品费用
-                福来魏·凉皮大王肉夹馍(泰元商业街衔店)>
+                南枫记·示例餐厅(星河中心衔店)>
                 随单购买
                 神券包查看>
                 点击收起へ
@@ -308,7 +308,7 @@ internal object ScreenshotFindN5OrderFixtures {
                 下单时间2026-07-13 13:15:42
                 支付方式美团月付(实付¥36.8)
                 商品费用
-                福来魏·凉皮大王肉夹馍(泰元商业街衔店)> | 进商家粉丝群
+                南枫记·示例餐厅(星河中心衔店)> | 进商家粉丝群
                 共6件 | 台计¥24.8
                 随单购买
                 神券包查看> | 台计¥12
@@ -373,7 +373,7 @@ internal object ScreenshotFindN5OrderFixtures {
                 支付方式美团月付(实付¥36.8)
                 商品费用
                 随单购买
-                福来魏·凉皮大王肉史馍(泰元商业街店)>
+                南枫记·示例餐庁(星河中心店)>
                 神券包查看>
                 共6件
                 台计¥ 24.8
@@ -384,7 +384,7 @@ internal object ScreenshotFindN5OrderFixtures {
                 下单时间 2026-07-13 13:15:42
                 支付方式美团月付(实付¥36.8)
                 商品费用
-                福来魏·凉皮大王肉史馍(泰元商业街店)> | 进商家粉丝群
+                南枫记·示例餐庁(星河中心店)> | 进商家粉丝群
                 共6件 | 台计¥ 24.8
                 随单购买
                 神券包查看> | 台计¥12
@@ -393,7 +393,7 @@ internal object ScreenshotFindN5OrderFixtures {
                 OcrLineBox("订单已完成", left = 59, top = 169, right = 761, bottom = 219),
                 OcrLineBox("支付方式美团月付(实付¥36.8)", left = 58, top = 1448, right = 596, bottom = 1484),
                 OcrLineBox("商品费用", left = 59, top = 1701, right = 234, bottom = 1743),
-                OcrLineBox("福来魏·凉皮大王肉史馍(泰元商业街店)>", left = 57, top = 1807, right = 648, bottom = 1838),
+                OcrLineBox("南枫记·示例餐庁(星河中心店)>", left = 57, top = 1807, right = 648, bottom = 1838),
                 OcrLineBox("|共6件", left = 433, top = 1936, right = 515, bottom = 1966),
                 OcrLineBox("台计¥ 24.8", left = 882, top = 1921, right = 1080, bottom = 1972),
                 OcrLineBox("随单购买", left = 55, top = 2101, right = 180, bottom = 2134),
@@ -415,7 +415,7 @@ internal object ScreenshotFindN5OrderFixtures {
                 订单信息
                 商品费用
                 配送骑手/支付方式等
-                福来魏·凉皮大王肉夹馍(泰元商业街店)>
+                南枫记·示例餐厅(星河中心店)>
                 共7件
                 美团快送
                 合计¥32.93
@@ -425,12 +425,12 @@ internal object ScreenshotFindN5OrderFixtures {
                 美团快送
                 订单信息
                 商品费用
-                福来魏·凉皮大王肉夹馍(泰元商业街店)> | 进商家粉丝群
+                南枫记·示例餐厅(星河中心店)> | 进商家粉丝群
                 共7件 | 合计¥32.93
             """.trimIndent(),
             lines = listOf(
                 OcrLineBox("商品费用", left = 58, top = 2195, right = 233, bottom = 2239),
-                OcrLineBox("福来魏·凉皮大王肉夹馍(泰元商业街店) 〉", left = 57, top = 2303, right = 647, bottom = 2334),
+                OcrLineBox("南枫记·示例餐厅(星河中心店) 〉", left = 57, top = 2303, right = 647, bottom = 2334),
                 OcrLineBox("|共7件", left = 434, top = 2432, right = 513, bottom = 2462),
                 OcrLineBox("合计¥32.93", left = 851, top = 2415, right = 1081, bottom = 2470)
             ),

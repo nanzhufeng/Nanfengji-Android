@@ -76,7 +76,7 @@ fun `legacy AI tools membership normalizes to AI`() {
 @Test
 fun `Meituan restaurant ignores isolated AI OCR noise`() {
     val result = CategoryClassifier.classifyExpense(
-        merchant = "福来魏·凉皮大王肉夹馍(泰元商业街店)",
+        merchant = "南枫记·示例餐厅(星河中心店)",
         note = "订单已完成 商品费用 合计¥24.8 Ai-!",
         sourceType = SourceType.MEITUAN_MONTHLY_PAY
     )

@@ -138,12 +138,12 @@ class ScreenshotOrderPageEvidenceTest {
         val result = ScreenshotOrderPageEvidenceExtractor.extract(
             candidates = listOf(
                 OcrTextCandidate(
-                    text = "订单信息\n商品费用\n福来魏·凉皮大王肉夹馍(泰元商业街店)>\n合计¥3293",
+                    text = "订单信息\n商品费用\n南枫记·示例餐厅(星河中心店)>\n合计¥3293",
                     spatialText = "",
                     lines = listOf(
                         OcrLineBox("订单信息", 59, 950, 237, 992),
                         OcrLineBox("商品费用", 58, 1459, 233, 1502),
-                        OcrLineBox("福来魏·凉皮大王肉夹馍(泰元商业街店)〉", 58, 1567, 647, 1598),
+                        OcrLineBox("南枫记·示例餐厅(星河中心店)〉", 58, 1567, 647, 1598),
                         OcrLineBox("合计¥3293", 852, 1678, 1081, 1733)
                     )
                 ),
@@ -165,12 +165,12 @@ class ScreenshotOrderPageEvidenceTest {
         val result = ScreenshotOrderPageEvidenceExtractor.extract(
             candidates = listOf(
                 OcrTextCandidate(
-                    text = "支付方式美团月付(实付¥32.93)\n商品费用\n福来魏·凉皮大王肉夹馍(泰元商业街店)>\n合计¥32.93",
+                    text = "支付方式美团月付(实付¥32.93)\n商品费用\n南枫记·示例餐厅(星河中心店)>\n合计¥32.93",
                     spatialText = "",
                     lines = listOf(
                         OcrLineBox("支付方式美团月付(实付¥32.93)", 58, 120, 616, 156),
                         OcrLineBox("商品费用", 58, 360, 234, 405),
-                        OcrLineBox("福来魏·凉皮大王肉夹馍(泰元商业街店)>", 58, 470, 647, 501),
+                        OcrLineBox("南枫记·示例餐厅(星河中心店)>", 58, 470, 647, 501),
                         OcrLineBox("合计¥32.93", 851, 580, 1081, 634)
                     )
                 ),
@@ -450,7 +450,7 @@ class ScreenshotOrderPageEvidenceTest {
             capturedAt = CAPTURED_AT
         )
 
-        assertEquals("福来魏·凉皮大王肉夹馍(泰元商业街店)", result.merchant?.value)
+        assertEquals("南枫记·示例餐厅(星河中心店)", result.merchant?.value)
         assertEquals(24.8, result.settlementAmount?.value ?: 0.0, 0.001)
         assertTrue(result.blockingReason, result.isCertified)
     }

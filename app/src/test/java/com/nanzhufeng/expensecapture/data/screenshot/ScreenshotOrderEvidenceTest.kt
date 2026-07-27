@@ -27,11 +27,11 @@ class ScreenshotOrderEvidenceTest {
     @Test
     fun `same address and item count identify one order while page status is ignored`() {
         val deliveryPage = ScreenshotOrderEvidence.from(
-            "订单信息\n配送地址天成时代商务广场(1号楼一单元914)\n商品费用\n福来魏·凉皮大王肉夹馍(泰元商业街店)>\n共7件\n骑手正在为您送货\n合计¥32.93",
+            "订单信息\n配送地址星河商务中心(1号楼一单元914)\n商品费用\n南枫记·示例餐厅(星河中心店)>\n共7件\n骑手正在为您送货\n合计¥32.93",
             32.93
         )
         val completedPage = ScreenshotOrderEvidence.from(
-            "订单已完成\n订单信息\n配送地址天成时代商务广场(1号楼一单元914)\n商品费用\n福来魏·凉涼皮大王肉夹馍(泰元商业街店)>\n共7件\n合计¥32.93",
+            "订单已完成\n订单信息\n配送地址星河商务中心(1号楼一单元914)\n商品费用\n南枫记·示例餐庁(星河中心店)>\n共7件\n合计¥32.93",
             32.93
         )
 

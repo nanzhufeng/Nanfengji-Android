@@ -156,9 +156,9 @@ class ScreenshotEvidenceCoordinatorTest {
             contentUri = "content://media/227",
             capturedAt = 1_784_005_370_935L,
             observedAt = 1_784_005_370_935L,
-            rawText = "订单信息\n商品费用\n凉皮大王肉史慎(奉元商业街店)>\n共7件\n合计¥32.93",
+            rawText = "订单信息\n商品费用\n凉皮大王肉史慎(星河中心店)>\n共7件\n合计¥32.93",
             parsedAmount = 32.93,
-            parsedMerchant = "福来魏·凉皮大王肉夹馍(泰元商业街店)",
+            parsedMerchant = "南枫记·示例餐厅(星河中心店)",
             linkedExpenseId = 13_229L,
             decision = ScreenshotCaptureDecision.IMPORTED,
             decisionReason = "历史正确账目"
@@ -344,7 +344,7 @@ class ScreenshotEvidenceCoordinatorTest {
             商家已出餐
             Hi～我是您的订单助手
             预计13:29-13:44
-            送至 天成时代商务广场
+            送至 星河商务中心
             改订单信息
             联系商家
             联系骑士
@@ -364,7 +364,7 @@ class ScreenshotEvidenceCoordinatorTest {
             "预计13:29-13:44",
             "联系骑士",
             "商家已出餐",
-            "送至 天成时代商务广场"
+            "送至 星河商务中心"
         ).forEach { rawText ->
             assertTrue(rawText, !coordinator.isLikelyTransaction(listOf(candidateText(rawText))))
         }
@@ -645,7 +645,7 @@ class ScreenshotEvidenceCoordinatorTest {
                         "星马快送超市（相城店） >\n" +
                         "奇多 妙脆角魔力烧烤味玉米角 40g/袋\n" +
                         "实付款 ¥33.09\n安心闪购\n订单信息\n期望时间 6月30日16:21-16:36\n" +
-                        "配送地址 天成时代商务广场"
+                        "配送地址 星河商务中心"
                 )
             )
         )
@@ -696,7 +696,7 @@ class ScreenshotEvidenceCoordinatorTest {
             recognizedCandidates = listOf(
                 candidateText(
                     "订单己完成\n订单信息\n配送服务美团快送\n" +
-                        "商品费用\n福来魏·凉皮大王肉夹馍(泰元业街店) >\n台计¥24.80"
+                        "商品费用\n南枫记·示例餐厅(星河中店) >\n台计¥24.80"
                 )
             )
         )
@@ -1254,7 +1254,7 @@ class ScreenshotEvidenceCoordinatorTest {
                     下单时间2026-07-13 13:15:42
                     支付方式美团月付(实付¥36.8)
                     商品费用
-                    福来魏·凉皮大王肉夹馍(奉元商业街店)>
+                    南枫记·示例餐厅(星河中心店)>
                     |共6件 | 合计¥24.8
                     随单购买
                     |神券包查看> | 合计¥12
@@ -1283,7 +1283,7 @@ class ScreenshotEvidenceCoordinatorTest {
                     下单时间 2026-07-13 13:15:42
                     支付方式美团月付(实付¥36.8)
                     商品费用
-                    福来魏·凉皮大王肉夹馍(泰元商业街店)>
+                    南枫记·示例餐厅(星河中心店)>
                     随单购买
                     神券包查看>
                     点击收起
@@ -1314,7 +1314,7 @@ class ScreenshotEvidenceCoordinatorTest {
                     下单时间 2026-07-13 13:15:42
                     支付方式美团月付(实付¥36.8)
                     商品费用
-                    福来魏·凉皮大王肉夹馍(泰元商业街店)>
+                    南枫记·示例餐厅(星河中心店)>
                     进商家粉丝群
                     已优惠30.6元¥24.8
                     Ai-!
@@ -1331,7 +1331,7 @@ class ScreenshotEvidenceCoordinatorTest {
 
         assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
         assertEquals(listOf(24.8, 12.0), store.savedEvents.map(ParsedExpenseEvent::amount))
-        assertEquals("福来魏·凉皮大王肉夹馍(泰元商业街店)", store.savedEvents.first().merchant)
+        assertEquals("南枫记·示例餐厅(星河中心店)", store.savedEvents.first().merchant)
         assertEquals(L1Category.FOOD, store.savedEvents.first().l1Category)
         assertEquals("外卖聚餐", store.savedEvents.first().l2Category)
         assertEquals("神券包", store.savedEvents.last().merchant)
@@ -1351,7 +1351,7 @@ class ScreenshotEvidenceCoordinatorTest {
                     青山基金本次消费将助力商家捐赠青山公益
                     支付方式美团月付(实付¥36.8)
                     商品费用
-                    福来魏·凉皮大王肉夹馍(泰元商业街店)>
+                    南枫记·示例餐厅(星河中心店)>
                     随单购买
                     神券包 查看>
                     已优惠30.6元¥24.8
@@ -1361,7 +1361,7 @@ class ScreenshotEvidenceCoordinatorTest {
                     尊敬的黑金会员，订单已完成
                     支付方式美团月付(实付¥36.8)
                     商品费用
-                    福来魏·凉皮大王肉夹馍(泰元商业街店)> | 进商家粉丝群
+                    南枫记·示例餐厅(星河中心店)> | 进商家粉丝群
                     已优惠30.6元¥24.8
                     随单购买
                     神券包 查看> | *12
@@ -1464,7 +1464,7 @@ class ScreenshotEvidenceCoordinatorTest {
                         订单号码 $orderId
                         支付方式美团月付(实付¥36.8)
                         商品费用
-                        福来魏·凉皮大王肉史馍(泰元商业街店)>
+                        南枫记·示例餐庁(星河中心店)>
                         共6件
                         合计¥24.8
                         """.trimIndent()
@@ -1519,10 +1519,10 @@ class ScreenshotEvidenceCoordinatorTest {
             尊敬的黑金会员，骑手正在为您送货
             11:52-12:07
             订单信息
-            配送地址天成时代商务广场(1号楼一单元914)
+            配送地址星河商务中心(1号楼一单元914)
             南**(先生)152****7648
             商品费用
-            福来魏·凉皮大王肉夹馍(泰元商业街店)>
+            南枫记·示例餐厅(星河中心店)>
             共7件
             美团快送
             合计¥32.93
@@ -1531,10 +1531,10 @@ class ScreenshotEvidenceCoordinatorTest {
             尊敬的黑金会员，订单已完成
             更多 申请售后 联系骑手
             订单信息
-            配送地址天成时代商务广场(1号楼一单元914)
+            配送地址星河商务中心(1号楼一单元914)
             南**(先生)152****7648
             商品费用
-            福来魏·凉涼皮大王肉夹馍(泰元商业街店)>
+            南枫记·示例餐庁(星河中心店)>
             避风塘堡
             共7件
             费用明细
@@ -1574,9 +1574,9 @@ class ScreenshotEvidenceCoordinatorTest {
         val deliveryPageWithoutOrderNumber = """
             骑手正在为您送货
             订单信息
-            配送地址天成时代商务广场(1号楼一单元914)
+            配送地址星河商务中心(1号楼一单元914)
             商品费用
-            福来魏·凉皮大王肉夹馍(泰元商业街店)>
+            南枫记·示例餐厅(星河中心店)>
             共7件
             合计¥32.93
         """.trimIndent()
@@ -1585,9 +1585,9 @@ class ScreenshotEvidenceCoordinatorTest {
             订单信息
             订单号码 30221107 05364624 93
             下单时间 2026-07-14 11:18:29
-            配送迷她址天成时代商务广场(1号楼一单元914)
+            配送迷她址星河商务中心(1号楼一单元914)
             商品费用
-            福来魏·凉皮大王肉夹馍(泰元商业街衔店)>
+            南枫记·示例餐厅(星河中心衔店)>
             共7件
             合计¥32.93
         """.trimIndent()
@@ -1619,7 +1619,7 @@ class ScreenshotEvidenceCoordinatorTest {
             商品费用
             满住喜超市(相城中心店)>
             展开商品(共18件)
-            配送地址天成时代商务广场(1号楼一单元914)
+            配送地址星河商务中心(1号楼一单元914)
             期望时间7月12日19:56-20:11
             实付款¥27.65
         """.trimIndent()
@@ -1627,7 +1627,7 @@ class ScreenshotEvidenceCoordinatorTest {
             商品费用
             満往喜超市(相城中心心店)>
             展开商品(共18件)
-            配送地址天成时代商务广场(1号楼一单元914)
+            配送地址星河商务中心(1号楼一单元914)
             期望时间7月12日19:56-20:11
             实付款¥27.65
         """.trimIndent()
