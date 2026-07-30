@@ -8,6 +8,7 @@
 - OPPO 安装后连续两个诊断周期均为 `MediaStore 增量扫描：匹配路径=1`，0 条进入新截图处理；旧 `112` 条全历史遍历已消失。保留的 1 条属于游标重叠窗口，会被媒体 ID 幂等过滤，不会重跑 OCR。
 - 真机阶段轨迹还确认另一条独立事实：一张新截图写入后，ColorOS Hans 曾冻结进程约 51 秒，直到解冻才交付系统信号；设备已是前台服务、active standby、标准电池白名单和允许后台运行，PARTIAL_WAKE_LOCK 仍会被 Hans 再次冻结。该耗电方案已撤销并加入禁止回归合同。App 只能在获得执行机会后立即处理，不能把 OEM 冻结伪装成 OCR 或补扫慢。
 - 最终强制门禁：JVM 1027 项，0 失败、0 错误、1 条件跳过；Android 测试源码、Release lint/build 与 `git diff --check` 通过。正式包为 `app/build/outputs/apk/nanfeng/20260730_南枫记-Android_v1.0.0_正式版.apk`，大小 `92,750,620` 字节，SHA-256 `6c123a2dfcce6d5dbed11a2f8594a47a27b8c4f06b43c5e185bd53cd760158f3`；已同签名保留数据覆盖 OPPO，安装前后 `ceDataInode=1663076`、`stopped=false`，截图前台服务正常。
+- 私有 GitHub `main` 已替换为当前脱敏源码快照，README 的首页、流水、图表、设置四图由同一正式 Release 和同一份 811 条确定性合成账本生成；数据结构接近真实长期使用，但商家、金额、备注和时间组合均为虚构。`v1.0.0` Release 只保留 `20260730_Nanfengji-Android_v1.0.0_Release.apk`，大小与 SHA-256 已从 GitHub 反向下载核验，和本地正式包完全一致。远端精确提交由 `main`/`v1.0.0` ref 锁定，避免在提交正文中形成自引用。
 
 ## 2026-07-29 截图首提示低延迟通道与阶段追踪（当前事实）
 
