@@ -40,13 +40,27 @@ class ScreenshotBackgroundLifecycleContractTest {
         assertTrue(manager.contains("catchUpRecentScreenshotFiles"))
         assertTrue(manager.contains("ScreenshotWatchPaths.recentScreenshotFiles"))
         assertTrue(manager.contains("冷启动补扫截图文件"))
-        val reconcile = manager.substringAfter("private suspend fun reconcile()")
+        val discovery = manager.substringAfter("private fun discoverAndClaimCandidates()")
+            .substringBefore("private suspend fun preflightAndEnqueue")
+        val processing = manager.substringAfter("private suspend fun processCandidate")
             .substringBefore("private fun queryCandidate")
-        assertTrue(reconcile.contains("feedbackCoordinator.submit(processingSignal)"))
+        assertFalse(discovery.contains("revalidateAutomaticLedger"))
+        assertFalse(discovery.contains("ingestion.runAutomatic"))
+        assertTrue(processing.contains("feedbackCoordinator.submit(processingSignal)"))
         assertTrue(
-            reconcile.indexOf("feedbackCoordinator.submit(processingSignal)") <
-                reconcile.indexOf("ingestion.runAutomatic")
+            processing.indexOf("feedbackCoordinator.submit(processingSignal)") <
+                processing.indexOf("ingestion.runAutomatic")
         )
+        assertTrue(manager.contains("inFlightCandidateIds"))
+        assertTrue(manager.contains("scheduleAutomaticLedgerRevalidation"))
+        assertTrue(manager.contains("processingMutex.withLock"))
+        assertTrue(manager.contains("preferences.discoveryQueryAfterMillis()"))
+        assertTrue(manager.contains("preferences.advanceDiscoveryCursor"))
+        assertFalse(manager.contains("listAfter(settings.watermarkMillis)"))
+        val itemSignal = manager.substringAfter("private suspend fun handleMediaStoreChange")
+            .substringBefore("private suspend fun awaitPublishedCandidate")
+        assertFalse(itemSignal.contains("listAfter("))
+        assertTrue(itemSignal.contains("awaitPublishedCandidate(itemUri)"))
     }
 
     @Test
@@ -98,6 +112,10 @@ class ScreenshotBackgroundLifecycleContractTest {
         assertTrue(manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE"))
         assertTrue(service.contains("START_STICKY"))
         assertTrue(service.contains("startObserving"))
+        assertFalse(service.contains("ScreenshotCaptureRuntimeLease"))
+        assertFalse(service.contains("runtimeLease.start()"))
+        assertFalse(service.contains("runtimeLease.close()"))
+        assertFalse(manifest.contains("android.permission.WAKE_LOCK"))
         assertFalse(service.contains("ScreenshotCaptureTriggerScheduler.ensureScheduled"))
         assertTrue(application.contains("ScreenshotCaptureForegroundService.startIfEnabled"))
         assertFalse(

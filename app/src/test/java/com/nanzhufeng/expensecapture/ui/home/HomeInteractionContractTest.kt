@@ -125,4 +125,20 @@ class HomeInteractionContractTest {
         assertTrue(monthlySection.contains("containerColor = colors.calendarSurface"))
         assertTrue(monthlySection.contains("colors.calendarSurface"))
     }
+
+    @Test
+    fun allHomeRelativeDateTextConsumesTheObservedUiDate() {
+        val overviewSection = homeSource.substringAfter("private fun HomeSpendingOverview(")
+            .substringBefore("internal data class HomeSpendingRangeLabels")
+        val monthlySection = homeSource.substringAfter("private fun MonthlyDailySpendCard(")
+            .substringBefore("private fun MonthAxisLabel(")
+        val monthlyBuilder = homeSource.substringAfter("private fun buildMonthlyDailySpend(")
+
+        assertTrue(overviewSection.contains("state.currentDate"))
+        assertFalse(overviewSection.contains("LocalDate.now()"))
+        assertTrue(monthlySection.contains("currentDate: LocalDate"))
+        assertFalse(monthlySection.contains("LocalDate.now()"))
+        assertTrue(monthlyBuilder.contains("currentDate: LocalDate"))
+        assertFalse(monthlyBuilder.contains("LocalDate.now()"))
+    }
 }

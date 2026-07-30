@@ -138,7 +138,10 @@ fun HomeScreen(
                 )
             }
             item {
-                MonthlyDailySpendCard(dailyAmounts = state.currentMonthDailyAmounts)
+                MonthlyDailySpendCard(
+                    dailyAmounts = state.currentMonthDailyAmounts,
+                    currentDate = state.currentDate
+                )
             }
         }
     }
@@ -277,7 +280,7 @@ private fun HomeSpendingOverview(
     onOpenLedger: (LedgerDateFilter) -> Unit,
     onOpenHomeSpendingLedger: (LedgerDateFilter) -> Unit
 ) {
-    val ranges = homeSpendingRangeLabels(LocalDate.now())
+    val ranges = homeSpendingRangeLabels(state.currentDate)
     val items = listOf(
         GroupedActionItem(
             key = "today",
@@ -374,14 +377,16 @@ internal fun homeSpendingRangeLabels(today: LocalDate): HomeSpendingRangeLabels 
 private val CHINESE_DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy年M月d日")
 
 @Composable
-private fun MonthlyDailySpendCard(dailyAmounts: Map<LocalDate, Double>) {
+private fun MonthlyDailySpendCard(
+    dailyAmounts: Map<LocalDate, Double>,
+    currentDate: LocalDate
+) {
     val colors = LocalAppSkinTokens.current
     val haptics = rememberAppHapticFeedback()
-    val dailyRows = buildMonthlyDailySpend(dailyAmounts)
+    val dailyRows = buildMonthlyDailySpend(dailyAmounts, currentDate)
     val total = dailyRows.sumOf { it.amount }
-    val today = LocalDate.now()
-    var selectedDay by remember(dailyRows.size, today.dayOfMonth) {
-        mutableStateOf(today.dayOfMonth.coerceIn(1, dailyRows.size.coerceAtLeast(1)))
+    var selectedDay by remember(dailyRows.size, currentDate.dayOfMonth) {
+        mutableStateOf(currentDate.dayOfMonth.coerceIn(1, dailyRows.size.coerceAtLeast(1)))
     }
     val selectedDaySafe = selectedDay.coerceIn(1, dailyRows.size.coerceAtLeast(1))
     val selectedAmount = dailyRows.getOrNull(selectedDaySafe - 1)?.amount ?: 0.0
@@ -428,7 +433,7 @@ private fun MonthlyDailySpendCard(dailyAmounts: Map<LocalDate, Double>) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("本月每日支出统计", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-                    Text("${today.monthValue}月 · 总支出 ${MoneyText.cny(total)}", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                    Text("${currentDate.monthValue}月 · 总支出 ${MoneyText.cny(total)}", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                 }
                 Box(
                     modifier = Modifier
@@ -689,11 +694,13 @@ private data class DailySpend(
     val amount: Double
 )
 
-private fun buildMonthlyDailySpend(dailyAmounts: Map<LocalDate, Double>): List<DailySpend> {
-    val today = LocalDate.now()
-    val firstDay = today.withDayOfMonth(1)
+private fun buildMonthlyDailySpend(
+    dailyAmounts: Map<LocalDate, Double>,
+    currentDate: LocalDate
+): List<DailySpend> {
+    val firstDay = currentDate.withDayOfMonth(1)
     val totals = dailyAmounts
-        .filterKeys { date -> date.year == today.year && date.month == today.month }
+        .filterKeys { date -> date.year == currentDate.year && date.month == currentDate.month }
         .mapKeys { (date, _) -> date.dayOfMonth }
 
     return (1..firstDay.lengthOfMonth()).map { day ->

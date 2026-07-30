@@ -7,6 +7,52 @@ import org.junit.Test
 
 class ScreenshotCaptureReliabilityTest {
     @Test
+    fun legacyInstallMigratesToRecentCatchUpInsteadOfRescanningAllHistory() {
+        assertEquals(
+            700_000L,
+            ScreenshotDiscoveryCursorPolicy.migratedCursorMillis(
+                activationWatermarkMillis = 100_000L,
+                nowMillis = 1_000_000L
+            )
+        )
+        assertEquals(
+            950_000L,
+            ScreenshotDiscoveryCursorPolicy.migratedCursorMillis(
+                activationWatermarkMillis = 950_000L,
+                nowMillis = 1_000_000L
+            )
+        )
+    }
+
+    @Test
+    fun discoveryCursorQueriesOnlyARecentLookbackWithoutChangingActivationBoundary() {
+        val activation = 1_000L
+        val cursor = 100_000L
+
+        assertEquals(
+            70_000L,
+            ScreenshotDiscoveryCursorPolicy.queryAfterMillis(
+                activationWatermarkMillis = activation,
+                discoveryCursorMillis = cursor
+            )
+        )
+        assertEquals(
+            100_000L,
+            ScreenshotDiscoveryCursorPolicy.nextCursorMillis(
+                currentCursorMillis = cursor,
+                latestPublishedAtMillis = 90_000L
+            )
+        )
+        assertEquals(
+            120_000L,
+            ScreenshotDiscoveryCursorPolicy.nextCursorMillis(
+                currentCursorMillis = cursor,
+                latestPublishedAtMillis = 120_000L
+            )
+        )
+    }
+
+    @Test
     fun orderedSeenHistoryNeverAlternatesRecentlyProcessedMediaIds() {
         val migrated = ScreenshotSeenHistory.decode(
             encodedOrder = null,

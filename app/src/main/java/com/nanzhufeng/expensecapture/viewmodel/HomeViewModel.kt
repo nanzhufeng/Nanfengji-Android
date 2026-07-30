@@ -36,6 +36,7 @@ enum class HomeReadStatus {
 }
 
 data class HomeUiState(
+    val currentDate: LocalDate,
     val status: HomeReadStatus = HomeReadStatus.LOADING,
     val todayTotal: Double = 0.0,
     val weekTotal: Double = 0.0,
@@ -53,6 +54,7 @@ private data class HomeCalendarRange(
 )
 
 private data class HomeBaseRead(
+    val currentDate: LocalDate,
     val today: LedgerSummary,
     val week: LedgerSummary,
     val year: LedgerSummary,
@@ -73,7 +75,7 @@ class HomeViewModel(
     private val calendarRange = MutableStateFlow(
         HomeCalendarRange(initialMonthStart, initialMonthStart.withDayOfMonth(initialMonthStart.lengthOfMonth()))
     )
-    private val _uiState = MutableStateFlow(HomeUiState())
+    private val _uiState = MutableStateFlow(HomeUiState(currentDate = initialDate))
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     init {
@@ -88,6 +90,7 @@ class HomeViewModel(
             }
             combine(baseReads, calendarReads, captureReviewRepository?.observePendingCount() ?: flowOf(0)) { base, calendarBuckets, pendingCount ->
                 HomeUiState(
+                    currentDate = base.currentDate,
                     status = if (base.all.recordCount == 0) HomeReadStatus.EMPTY else HomeReadStatus.READY,
                     todayTotal = base.today.spendingCny,
                     weekTotal = base.week.spendingCny,
@@ -100,6 +103,7 @@ class HomeViewModel(
             }.catch { error ->
                 emit(
                     HomeUiState(
+                        currentDate = _uiState.value.currentDate,
                         status = HomeReadStatus.ERROR,
                         errorMessage = error.message?.let { "读取失败：$it" } ?: "读取失败，请重试"
                     )
@@ -128,7 +132,7 @@ class HomeViewModel(
                 zoneId
             )
         ) { todaySummary, weekSummary, yearSummary, allSummary, monthBuckets ->
-            HomeBaseRead(todaySummary, weekSummary, yearSummary, allSummary, monthBuckets)
+            HomeBaseRead(today, todaySummary, weekSummary, yearSummary, allSummary, monthBuckets)
         }
     }
 

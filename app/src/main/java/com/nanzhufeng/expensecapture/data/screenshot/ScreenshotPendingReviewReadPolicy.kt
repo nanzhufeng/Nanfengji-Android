@@ -1,0 +1,64 @@
+package com.nanzhufeng.expensecapture.data.screenshot
+
+import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewCase
+import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewIssueCode
+import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewSourceKind
+import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewState
+import com.nanzhufeng.expensecapture.domain.model.CategoryCatalog
+import com.nanzhufeng.expensecapture.domain.model.CategoryClassifier
+
+/**
+ * 待核对截图的当前规则读取模型。
+ *
+ * 数据库继续保留当时的原始裁决，便于审计；尚未完成的截图任务每次读取时重新应用
+ * 当前商家角色规则。规则升级后，旧版误收的页面操作、服务承诺等假候选不会永久
+ * 留在界面中；两个真实商家仍保持冲突，且这里绝不自动写账或删除任务。
+ */
+internal object ScreenshotPendingReviewReadPolicy {
+    fun apply(case: CaptureReviewCase): CaptureReviewCase {
+        if (
+            case.sourceKind != CaptureReviewSourceKind.SCREENSHOT ||
+            case.state != CaptureReviewState.PENDING ||
+            case.issues.none { it.code == CaptureReviewIssueCode.MERCHANT_CONFLICT }
+        ) {
+            return case
+        }
+
+        val merchantCandidates = ScreenshotMerchantTextRoleClassifier.distinctEligibleCandidates(
+            buildList {
+                case.draft.merchant?.let(::add)
+                case.issues
+                    .filter { it.code == CaptureReviewIssueCode.MERCHANT_CONFLICT }
+                    .flatMapTo(this, com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewIssue::candidateValues)
+            }
+        )
+        if (merchantCandidates.size != 1) return case
+
+        val remainingIssues = case.issues.filterNot {
+            it.code == CaptureReviewIssueCode.MERCHANT_CONFLICT
+        }
+        val firstRemainingIssue = remainingIssues.firstOrNull()
+        val merchant = merchantCandidates.single()
+        val inferredCategory = CategoryClassifier.classifyExpense(
+            merchant = merchant,
+            note = case.draft.rawText,
+            amount = case.draft.amount,
+            sourceType = case.draft.sourceType
+        )
+        val l1 = case.draft.l1Category ?: inferredCategory.l1
+        val l2 = case.draft.l2Category
+            ?: inferredCategory.l2.takeIf { inferredCategory.l1 == l1 }
+            ?: CategoryCatalog.defaultL2(l1)
+        return case.copy(
+            reasonCode = firstRemainingIssue?.code ?: CaptureReviewIssueCode.STATUS_UNCERTAIN,
+            reasonMessage = firstRemainingIssue?.message
+                ?: "旧版商家候选已按当前规则收敛，请确认后录入",
+            draft = case.draft.copy(
+                merchant = merchant,
+                l1Category = l1,
+                l2Category = l2
+            ),
+            issues = remainingIssues
+        )
+    }
+}

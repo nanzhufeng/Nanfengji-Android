@@ -12,10 +12,10 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 
-AS_OF = date(2026, 7, 23)
+AS_OF = date(2026, 7, 30)
 START = date(2025, 2, 1)
 ZONE = ZoneInfo("Asia/Shanghai")
-SEED = 20260723
+SEED = 20260730
 
 
 @dataclass(frozen=True)

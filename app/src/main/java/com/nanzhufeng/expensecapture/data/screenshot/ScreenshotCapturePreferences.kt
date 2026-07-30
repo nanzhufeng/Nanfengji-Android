@@ -26,7 +26,8 @@ class SharedPreferencesScreenshotCapturePreferences internal constructor(
         val settings = ScreenshotCaptureSettings(enabled = true, watermarkMillis = nowMillis)
         synchronized(seenLock) { seenOrder = emptyList() }
         preferences.edit().putBoolean(ENABLED, true).putBoolean(DESIRED_ENABLED, true)
-            .putLong(WATERMARK, nowMillis).putStringSet(SEEN_IDS, emptySet())
+            .putLong(WATERMARK, nowMillis).putLong(DISCOVERY_CURSOR, nowMillis)
+            .putStringSet(SEEN_IDS, emptySet())
             .putString(SEEN_ID_ORDER, "").apply()
         mutableSettings.value = settings
     }
@@ -34,11 +35,53 @@ class SharedPreferencesScreenshotCapturePreferences internal constructor(
     fun disable() {
         synchronized(seenLock) { seenOrder = emptyList() }
         preferences.edit().putBoolean(ENABLED, false).putBoolean(DESIRED_ENABLED, false)
+            .putLong(DISCOVERY_CURSOR, 0L)
             .putStringSet(SEEN_IDS, emptySet()).putString(SEEN_ID_ORDER, "").apply()
         mutableSettings.value = mutableSettings.value.copy(enabled = false)
     }
 
     fun seenIds(): Set<Long> = synchronized(seenLock) { seenOrder.toSet() }
+
+    /**
+     * “用户何时启用”与“MediaStore 已发现到哪里”是两个概念。
+     *
+     * 启用水位线永不前移，防止把启用前图片当成新截图；发现游标持续前移并保留
+     * 一个很小的回看窗口，只为承接 ColorOS 延迟发布，禁止每轮重扫全部历史。
+     */
+    fun discoveryQueryAfterMillis(): Long = synchronized(seenLock) {
+        val activationWatermarkMillis = mutableSettings.value.watermarkMillis
+        val discoveryCursorMillis = if (preferences.contains(DISCOVERY_CURSOR)) {
+            preferences.getLong(DISCOVERY_CURSOR, activationWatermarkMillis)
+        } else {
+            ScreenshotDiscoveryCursorPolicy.migratedCursorMillis(
+                activationWatermarkMillis = activationWatermarkMillis,
+                nowMillis = System.currentTimeMillis()
+            ).also { migrated ->
+                preferences.edit().putLong(DISCOVERY_CURSOR, migrated).commit()
+            }
+        }
+        ScreenshotDiscoveryCursorPolicy.queryAfterMillis(
+            activationWatermarkMillis = activationWatermarkMillis,
+            discoveryCursorMillis = discoveryCursorMillis
+        )
+    }
+
+    fun advanceDiscoveryCursor(latestPublishedAtMillis: Long) {
+        if (latestPublishedAtMillis <= 0L) return
+        synchronized(seenLock) {
+            val current = preferences.getLong(
+                DISCOVERY_CURSOR,
+                mutableSettings.value.watermarkMillis
+            )
+            val next = ScreenshotDiscoveryCursorPolicy.nextCursorMillis(
+                currentCursorMillis = current,
+                latestPublishedAtMillis = latestPublishedAtMillis
+            )
+            if (next != current) {
+                preferences.edit().putLong(DISCOVERY_CURSOR, next).apply()
+            }
+        }
+    }
 
     fun markSeen(id: Long) {
         synchronized(seenLock) {
@@ -63,6 +106,7 @@ class SharedPreferencesScreenshotCapturePreferences internal constructor(
             .putBoolean(DESIRED_ENABLED, desired)
             .putBoolean(ENABLED, false)
             .putLong(WATERMARK, 0L)
+            .putLong(DISCOVERY_CURSOR, 0L)
             .putStringSet(SEEN_IDS, emptySet())
             .putString(SEEN_ID_ORDER, "")
             .commit()
@@ -85,10 +129,37 @@ class SharedPreferencesScreenshotCapturePreferences internal constructor(
         const val ENABLED = "enabled"
         const val DESIRED_ENABLED = "desired_enabled"
         const val WATERMARK = "watermark"
+        const val DISCOVERY_CURSOR = "discovery_cursor"
         const val SEEN_IDS = "seen_ids"
         const val SEEN_ID_ORDER = "seen_id_order"
         const val MAX_SEEN = 2_048
     }
+}
+
+internal object ScreenshotDiscoveryCursorPolicy {
+    private const val COLOR_OS_PUBLICATION_LOOKBACK_MILLIS = 30_000L
+    private const val LEGACY_CURSOR_MIGRATION_LOOKBACK_MILLIS = 5 * 60_000L
+
+    fun migratedCursorMillis(
+        activationWatermarkMillis: Long,
+        nowMillis: Long
+    ): Long = maxOf(
+        activationWatermarkMillis,
+        nowMillis - LEGACY_CURSOR_MIGRATION_LOOKBACK_MILLIS
+    )
+
+    fun queryAfterMillis(
+        activationWatermarkMillis: Long,
+        discoveryCursorMillis: Long
+    ): Long = maxOf(
+        activationWatermarkMillis,
+        discoveryCursorMillis - COLOR_OS_PUBLICATION_LOOKBACK_MILLIS
+    )
+
+    fun nextCursorMillis(
+        currentCursorMillis: Long,
+        latestPublishedAtMillis: Long
+    ): Long = maxOf(currentCursorMillis, latestPublishedAtMillis)
 }
 
 /** Stable process-restart-safe order for already consumed MediaStore rows. */

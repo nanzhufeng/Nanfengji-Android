@@ -13,13 +13,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -117,7 +114,6 @@ private fun RowScope.NavigationBlankSpace() {
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight()
-            .consumeBottomNavigationBlankInput()
     )
 }
 
@@ -572,9 +568,6 @@ internal fun MainBottomBar(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppSkinTokens.current
-    val systemNavigationGestureHeight = WindowInsets.navigationBars
-        .asPaddingValues()
-        .calculateBottomPadding()
     val createContentColor = accessibleContentColor(
         background = colors.centerAction,
         lightCandidate = colors.textOnHeavy,
@@ -588,17 +581,13 @@ internal fun MainBottomBar(
         val horizontalInset = bottomBarHorizontalInsetFor(maxWidth)
         val itemHorizontalPadding = bottomBarItemHorizontalPaddingFor(maxWidth)
         val barShape = CenterNotchedPillShape()
-        // 系统区只作为最底层兜底；主导航、标签与中央圆球必须位于其上，不能被 inset 覆盖。
-        if (systemNavigationGestureHeight > 0.dp) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(systemNavigationGestureHeight)
-                    .align(Alignment.BottomCenter)
-                    .zIndex(0f)
-                    .consumeBottomNavigationBlankInput()
-            )
-        }
+        // 整块导航占用区只保留一个空白输入所有者；高层标签与圆球仍处理自己的动作。
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(0f)
+                .consumeBottomNavigationBlankInput()
+        )
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -652,7 +641,6 @@ internal fun MainBottomBar(
                     Box(
                         modifier = Modifier
                             .size(CenterOrbDiameter)
-                            .consumeBottomNavigationBlankInput()
                     )
                     NavigationBlankSpace()
                     BottomItem(MainTab.REPORTS, selectedTab, onSelect, itemHorizontalPadding)

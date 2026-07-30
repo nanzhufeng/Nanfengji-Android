@@ -2,6 +2,7 @@ package com.nanzhufeng.expensecapture.data.review
 
 import com.nanzhufeng.expensecapture.data.db.CaptureReviewDao
 import com.nanzhufeng.expensecapture.data.db.CaptureReviewEntity
+import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotPendingReviewReadPolicy
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewCase
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewDraft
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewIssue
@@ -50,6 +51,25 @@ class RoomCaptureReviewRepositoryTest {
         assertEquals(CaptureReviewState.USER_REJECTED, retained.state)
         assertEquals(251L, retained.sourceEvidenceId)
         assertNull(retained.linkedExpenseId)
+    }
+
+    @Test
+    fun currentScreenshotReadPolicyIsAppliedToObservedAndDirectPendingReads() = runTest {
+        val dao = FakeCaptureReviewDao()
+        val repository = RoomCaptureReviewRepository(
+            dao = dao,
+            pendingReadPolicy = ScreenshotPendingReviewReadPolicy::apply
+        )
+        repository.createPending(reviewCase())
+
+        val observed = repository.observePending().first().single()
+        val direct = requireNotNull(repository.get("screenshot:251"))
+        val stored = dao.listAll().single()
+
+        assertEquals("满佳喜超市", observed.draft.merchant)
+        assertEquals(CaptureReviewIssueCode.STATUS_UNCERTAIN, observed.reasonCode)
+        assertEquals(observed, direct)
+        assertTrue(stored.issuesJson.contains("查看权益"))
     }
 
     private fun reviewCase() = CaptureReviewCase(

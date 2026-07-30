@@ -230,9 +230,9 @@ internal object ScreenshotOrderDecisionCore {
                         pageEvidence = pageEvidence,
                         merchantEvidence = merchantEvidence,
                         amountEvidence = amountEvidence,
-                        merchantCandidates = (
+                        merchantCandidates = ScreenshotMerchantTextRoleClassifier.distinctEligibleCandidates(
                             merchantResolution.candidates.map { it.value } + pageEvidence.merchantCandidateEvidence
-                            ).distinct(),
+                        ),
                         amountCandidates = (
                             amountResolution.candidates.map { it.value.toString() } + pageEvidence.settlementCandidateEvidence
                             ).distinct(),
@@ -274,9 +274,9 @@ internal object ScreenshotOrderDecisionCore {
                     pageEvidence = pageEvidence,
                     merchantEvidence = merchantEvidence,
                     amountEvidence = amountEvidence,
-                    merchantCandidates = (
+                    merchantCandidates = ScreenshotMerchantTextRoleClassifier.distinctEligibleCandidates(
                         merchantResolution.candidates.map { it.value } + pageEvidence.merchantCandidateEvidence
-                        ).distinct(),
+                    ),
                     amountCandidates = (
                         amountResolution.candidates.map { it.value.toString() } + pageEvidence.settlementCandidateEvidence
                         ).distinct(),
@@ -558,6 +558,7 @@ internal object ScreenshotOrderDecisionCore {
 
     private fun List<ScreenshotFieldContribution>.resolveMerchant(): FieldResolution<ScreenshotFieldContribution.Merchant> {
         val values = filterIsInstance<ScreenshotFieldContribution.Merchant>()
+            .filter { ScreenshotMerchantTextRoleClassifier.canBecomeMerchant(it.value) }
         val priority = values.minOfOrNull(ScreenshotFieldContribution.Merchant::priority)
             ?: return FieldResolution(null, conflict = false)
         val winners = values.filter { it.priority == priority }

@@ -8,7 +8,7 @@ import org.junit.Test
 
 class BottomNavigationGlassContractTest {
     @Test
-    fun createActionUsesAnExactCircleAndNavigationBlankSpaceOwnsItsInput() {
+    fun createActionUsesAnExactCircleAndTheWholeNavigationRegionOwnsBlankInput() {
         assertTrue(isCenterActionHit(29f, 29f, 58f, 58f))
         assertTrue(isCenterActionHit(29f, 1f, 58f, 58f))
         assertFalse(isCenterActionHit(0f, 0f, 58f, 58f))
@@ -29,7 +29,27 @@ class BottomNavigationGlassContractTest {
         assertTrue(source.contains(".weight(1f)"))
         assertTrue(source.contains(".fillMaxHeight()"))
         assertTrue(source.contains("detectTapGestures(onTap = {})"))
-        assertTrue(navigation.contains(".size(CenterOrbDiameter)\n                            .consumeBottomNavigationBlankInput()"))
+        assertEquals(
+            1,
+            ".consumeBottomNavigationBlankInput()".toRegex(RegexOption.LITERAL)
+                .findAll(navigation)
+                .count()
+        )
+        assertTrue(
+            navigation.contains(
+                ".fillMaxSize()\n                .zIndex(0f)\n                .consumeBottomNavigationBlankInput()"
+            )
+        )
+        assertFalse(
+            navigation.contains(
+                ".size(CenterOrbDiameter)\n                            .consumeBottomNavigationBlankInput()"
+            )
+        )
+        assertFalse(
+            source.substringAfter("private fun RowScope.NavigationBlankSpace()")
+                .substringBefore("private fun Modifier.exactCircularCreateAction")
+                .contains(".consumeBottomNavigationBlankInput()")
+        )
         assertTrue(createAction > tabRow)
         assertTrue(systemIsolation >= 0)
         assertTrue(systemIsolation < navigationContent)
@@ -98,9 +118,11 @@ class BottomNavigationGlassContractTest {
         assertTrue(navigation.contains(".height(BottomBarContainerHeight)"))
         assertFalse(navigation.contains("windowInsetsPadding"))
         assertFalse(navigation.contains("mainBottomNavigationSafeInset"))
-        assertTrue(navigation.contains("WindowInsets.navigationBars"))
-        assertTrue(navigation.contains("systemNavigationGestureHeight"))
-        assertTrue(navigation.contains("detectTapGestures(onTap = {})"))
+        assertTrue(
+            navigation.contains(
+                ".fillMaxSize()\n                .zIndex(0f)\n                .consumeBottomNavigationBlankInput()"
+            )
+        )
         assertFalse(navigation.contains("navigationBarsPadding()"))
         assertTrue(home.contains("PaddingValues(bottom = MainBottomNavigationContentInset + 7.dp)"))
         assertTrue(ledger.contains("contentPadding = PaddingValues(bottom = MainBottomNavigationContentInset + 58.dp)"))

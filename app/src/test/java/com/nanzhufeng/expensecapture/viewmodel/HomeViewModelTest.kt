@@ -14,6 +14,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -106,6 +107,27 @@ class HomeViewModelTest {
 
         assertEquals(HomeReadStatus.ERROR, viewModel.uiState.value.status)
         assertTrue(viewModel.uiState.value.errorMessage.orEmpty().contains("读取失败"))
+    }
+
+    @Test
+    fun crossingMidnightUpdatesTheDateEvenWhenTheVisibleAmountsAreEqual() = runTest {
+        val currentDates = MutableStateFlow(today)
+        val repository = FakeHomeLedgerQueryRepository(today, zone)
+        val viewModel = HomeViewModel(
+            repository = repository,
+            zoneId = zone,
+            currentDates = currentDates,
+            dispatcher = StandardTestDispatcher(testScheduler)
+        )
+        advanceUntilIdle()
+        assertEquals(today, viewModel.uiState.value.currentDate)
+
+        val tomorrow = today.plusDays(1)
+        currentDates.value = tomorrow
+        advanceUntilIdle()
+
+        assertEquals(tomorrow, viewModel.uiState.value.currentDate)
+        assertTrue(repository.summaryQueries.any { it.startInclusive == tomorrow.startMillis(zone) })
     }
 
     private class FakeHomeLedgerQueryRepository(

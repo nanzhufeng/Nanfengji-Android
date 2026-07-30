@@ -93,8 +93,11 @@ internal fun capturePanelUiStates(
 
 internal fun currentDateFlow(
     zoneId: ZoneId = ZoneId.systemDefault(),
-    nowMillis: () -> Long = System::currentTimeMillis
+    nowMillis: () -> Long = System::currentTimeMillis,
+    maxRefreshIntervalMillis: Long = 60_000L,
+    delayMillis: suspend (Long) -> Unit = { delay(it) }
 ): Flow<LocalDate> = flow {
+    require(maxRefreshIntervalMillis >= 250L)
     while (true) {
         val now = Instant.ofEpochMilli(nowMillis()).atZone(zoneId)
         emit(now.toLocalDate())
@@ -103,7 +106,8 @@ internal fun currentDateFlow(
             .atStartOfDay(zoneId)
             .toInstant()
             .toEpochMilli()
-        delay((nextDayStartMillis - nowMillis()).coerceAtLeast(250L) + 50L)
+        val untilNextDay = (nextDayStartMillis - nowMillis()).coerceAtLeast(250L)
+        delayMillis(minOf(untilNextDay, maxRefreshIntervalMillis))
     }
 }.distinctUntilChanged()
 

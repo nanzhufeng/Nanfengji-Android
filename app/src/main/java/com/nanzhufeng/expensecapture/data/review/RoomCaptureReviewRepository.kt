@@ -22,14 +22,16 @@ internal class RoomCaptureReviewRepository(
     private val dao: CaptureReviewDao,
     private val screenshotEvidenceDao: ScreenshotEvidenceDao? = null,
     private val notificationEvidenceDao: NotificationEvidenceDao? = null,
-    private val runInTransaction: suspend (suspend () -> Unit) -> Unit = { block -> block() }
+    private val runInTransaction: suspend (suspend () -> Unit) -> Unit = { block -> block() },
+    private val pendingReadPolicy: (CaptureReviewCase) -> CaptureReviewCase = { it }
 ) : CaptureReviewRepository {
     override fun observePending(): Flow<List<CaptureReviewCase>> =
-        dao.observePending().map { rows -> rows.map(::toCase) }
+        dao.observePending().map { rows -> rows.map(::toCase).map(pendingReadPolicy) }
 
     override fun observePendingCount(): Flow<Int> = dao.observePendingCount()
 
-    override suspend fun get(taskKey: String): CaptureReviewCase? = dao.get(taskKey)?.let(::toCase)
+    override suspend fun get(taskKey: String): CaptureReviewCase? =
+        dao.get(taskKey)?.let(::toCase)?.let(pendingReadPolicy)
 
     override suspend fun createPending(case: CaptureReviewCase): Boolean =
         dao.insertIgnore(toEntity(case)) != -1L

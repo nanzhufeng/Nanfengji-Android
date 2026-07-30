@@ -123,6 +123,7 @@ import com.nanzhufeng.expensecapture.ui.settings.SubscriptionPlansScreen
 import com.nanzhufeng.expensecapture.ui.theme.ExpenseCaptureTheme
 import com.nanzhufeng.expensecapture.viewmodel.CategoryManagerViewModel
 import com.nanzhufeng.expensecapture.viewmodel.AppNavigationViewModel
+import com.nanzhufeng.expensecapture.viewmodel.AppCurrentDateClock
 import com.nanzhufeng.expensecapture.viewmodel.AnalyticsViewModel
 import com.nanzhufeng.expensecapture.viewmodel.CapturePanelViewModel
 import dev.chrisbanes.haze.HazeDefaults
@@ -149,6 +150,7 @@ import java.time.ZoneId
 class MainActivity : ComponentActivity() {
     private lateinit var dataTransfer: MainActivityDataTransfer
     private val exportOperationUiGate = ExportOperationUiGate()
+    private val appCurrentDateClock = AppCurrentDateClock()
     companion object {
         const val EXTRA_CAPTURE_REVIEW_TASK_KEY = "capture_review_task_key"
         private const val TAG = "ExpenseImageImport"
@@ -194,6 +196,10 @@ class MainActivity : ComponentActivity() {
         registerDataLaunchers(app)
 
         setContent {
+            LaunchedEffect(appCurrentDateClock) {
+                appCurrentDateClock.monitor()
+            }
+            val currentDate by appCurrentDateClock.currentDate.collectAsState()
             var selectedSkin by remember { mutableStateOf(app.appSkinPreferenceStore.read()) }
             ExpenseCaptureTheme(skin = selectedSkin) {
                 AppSurfaceBackground {
@@ -245,9 +251,20 @@ class MainActivity : ComponentActivity() {
                             reconcile = { app.subscriptionCoordinator.reconcile() }
                         )
                     }
-                    val homeViewModel = remember { HomeViewModel(app.ledgerQueries, app.captureReviewRepository) }
+                    val homeViewModel = remember {
+                        HomeViewModel(
+                            app.ledgerQueries,
+                            app.captureReviewRepository,
+                            currentDates = appCurrentDateClock.currentDate
+                        )
+                    }
                     val ledgerViewModel = remember { LedgerViewModel(app.ledgerQueries) }
-                    val analyticsViewModel = remember { AnalyticsViewModel(app.ledgerQueries) }
+                    val analyticsViewModel = remember {
+                        AnalyticsViewModel(
+                            app.ledgerQueries,
+                            currentDates = appCurrentDateClock.currentDate
+                        )
+                    }
                     val subscriptionDraftStore = remember { app.subscriptionEditorDraftStore }
                     val captureState by viewModel.uiState.collectAsState()
                     val homeState by homeViewModel.uiState.collectAsState()
@@ -263,12 +280,14 @@ class MainActivity : ComponentActivity() {
                         ledgerInteractionState.customEnd,
                         ledgerInteractionState.groupMode,
                         ledgerInteractionState.sourceFilter,
-                        ledgerInteractionState.categoryFilter
+                        ledgerInteractionState.categoryFilter,
+                        currentDate
                     ) {
                         val range = ledgerDateRange(
                             navigationState.ledgerDateFilter,
                             ledgerInteractionState.customStart,
-                            ledgerInteractionState.customEnd
+                            ledgerInteractionState.customEnd,
+                            today = currentDate
                         )
                         val entry = when (navigationState.ledgerEntryMode) {
                             LedgerEntryMode.HOME_SPENDING -> LedgerEntryFilters(
@@ -840,6 +859,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        appCurrentDateClock.refresh()
         (application as ExpenseCaptureApplication).captureReviewPromptPresenter.setAppForeground(true)
         onNotificationPermissionUpdated?.invoke(isNotificationListenerEnabled())
         val app = application as ExpenseCaptureApplication
@@ -1461,7 +1481,7 @@ private fun ledgerDateRange(
     filter: LedgerDateFilter,
     customStart: String,
     customEnd: String,
-    today: LocalDate = LocalDate.now(),
+    today: LocalDate,
     zoneId: ZoneId = ZoneId.systemDefault()
 ): Pair<Long?, Long?> = when (filter) {
     LedgerDateFilter.ALL -> null to null

@@ -20,6 +20,7 @@ import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -226,12 +227,16 @@ object ImageTextRecognizer {
     }
 
     suspend fun recognizePromptPreflightCandidatesFromInput(
-        open: () -> InputStream
+        open: () -> InputStream,
+        onInputReady: (() -> Unit)? = null,
+        onRecognizerAcquired: (() -> Unit)? = null
     ): List<OcrTextCandidate> {
         val source = open().use(BitmapFactory::decodeStream) ?: return emptyList()
         val probe = source.scaledForPromptPreflight()
+        onInputReady?.invoke()
         return try {
             promptRecognizerMutex.withLock {
+                onRecognizerAcquired?.invoke()
                 val candidate = promptRecognizer.processToOcrCandidate(
                     InputImage.fromBitmap(probe, 0),
                     OcrRecognitionEvidence(
@@ -544,10 +549,16 @@ object ImageTextRecognizer {
     }
 
     private fun Bitmap.scaledForPromptPreflight(): Bitmap {
-        val maxInputSide = 1_600
-        val currentMaxSide = maxOf(width, height)
-        if (currentMaxSide <= maxInputSide) return this
-        val scale = maxInputSide.toFloat() / currentMaxSide.toFloat()
+        // Find N5 外屏为 1140×2616。旧实现按最长边压到 1600，实际文字宽度只剩
+        // 约 697px，订单角色容易漏读并退化为等待完整 OCR。快速通道现在优先保持
+        // 原生文字宽度，同时以总像素上限约束内存和识别耗时。
+        val widthScale = PROMPT_PREFLIGHT_MAX_WIDTH.toFloat() / width.toFloat()
+        val pixelScale = sqrt(
+            PROMPT_PREFLIGHT_MAX_PIXELS.toDouble() /
+                (width.toDouble() * height.toDouble())
+        ).toFloat()
+        val scale = minOf(1f, widthScale, pixelScale)
+        if (scale >= 0.999f) return this
         return Bitmap.createScaledBitmap(
             this,
             (width * scale).toInt().coerceAtLeast(1),
@@ -555,6 +566,9 @@ object ImageTextRecognizer {
             true
         )
     }
+
+    private const val PROMPT_PREFLIGHT_MAX_WIDTH = 1_200
+    private const val PROMPT_PREFLIGHT_MAX_PIXELS = 3_200_000
 
     private suspend fun Bitmap.forEachLongScreenshotTile(
         tileHeight: Int = (width * 2).coerceIn(1400, 2600).coerceAtMost(height),

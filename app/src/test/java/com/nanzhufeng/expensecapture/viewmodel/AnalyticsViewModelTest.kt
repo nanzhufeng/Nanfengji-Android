@@ -17,6 +17,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -91,6 +92,27 @@ class AnalyticsViewModelTest {
         assertEquals(BarMode.SOURCE, state.barMode)
         assertEquals(LocalDate.of(2026, 7, 1).startMillis(zone), state.query.startInclusive)
         assertEquals(LocalDate.of(2026, 7, 16).startMillis(zone), state.query.endExclusive)
+    }
+
+    @Test
+    fun relativeRangeRebuildsWhenTheSharedAppDateCrossesMidnight() = runTest {
+        val repository = FakeAnalyticsRepository()
+        val currentDates = MutableStateFlow(today)
+        val viewModel = AnalyticsViewModel(
+            repository,
+            zone,
+            currentDates,
+            StandardTestDispatcher(testScheduler)
+        )
+        viewModel.updateRange(ReportRange.TODAY)
+        advanceUntilIdle()
+        assertEquals(today.startMillis(zone), viewModel.uiState.value.query.startInclusive)
+
+        val tomorrow = today.plusDays(1)
+        currentDates.value = tomorrow
+        advanceUntilIdle()
+
+        assertEquals(tomorrow.startMillis(zone), viewModel.uiState.value.query.startInclusive)
     }
 
     private class FakeAnalyticsRepository : LedgerQueryRepository {

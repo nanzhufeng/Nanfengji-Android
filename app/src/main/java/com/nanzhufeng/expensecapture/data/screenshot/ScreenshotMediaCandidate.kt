@@ -6,7 +6,8 @@ data class ScreenshotMediaCandidate(
     val relativePath: String,
     val createdAtMillis: Long,
     val displayName: String? = null,
-    val isPending: Boolean = false
+    val isPending: Boolean = false,
+    val publishedAtMillis: Long = createdAtMillis
 )
 
 internal object ScreenshotCaptureKey {
@@ -39,6 +40,7 @@ object ScreenshotCandidatePolicy {
         seenIds: Set<Long>
     ): Boolean =
         candidate.relativePath in ScreenshotWatchPaths.mediaStoreRelativeDirectories() &&
+            !candidate.isPending &&
             candidate.createdAtMillis > watermarkMillis &&
             candidate.id !in seenIds
 }

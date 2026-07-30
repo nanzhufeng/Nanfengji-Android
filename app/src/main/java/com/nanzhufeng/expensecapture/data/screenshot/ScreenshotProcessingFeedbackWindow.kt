@@ -28,7 +28,7 @@ internal class ScreenshotProcessingFeedbackWindow(
     private val captureDeadlineMillis = capturedAtMillis + hardWindowMillis
     private val coldWakeDeadlineMillis = if (
         signalAtMillis >= capturedAtMillis &&
-        signalAtMillis - capturedAtMillis <= MAX_COLD_WAKE_LATENCY_MILLIS
+        signalAtMillis - capturedAtMillis <= MAX_RECOVERABLE_SIGNAL_LATENCY_MILLIS
     ) {
         signalAtMillis + COLD_WAKE_PROBE_BUDGET_MILLIS
     } else {
@@ -64,6 +64,9 @@ internal class ScreenshotProcessingFeedbackWindow(
         const val PROCESSING_FEEDBACK_TARGET_MILLIS = 800L
         const val PROCESSING_FEEDBACK_HARD_WINDOW_MILLIS = 5_000L
         const val COLD_WAKE_PROBE_BUDGET_MILLIS = 3_000L
-        const val MAX_COLD_WAKE_LATENCY_MILLIS = 15_000L
+        // ColorOS 即使显示前台服务仍可能冻结进程，真实日志曾让 FileObserver 与
+        // ContentObserver 延迟约 51 秒一起到达。迟到的当前截图仍应立刻预判；
+        // 真正历史图片由启用水位线与增量发现游标排除。
+        const val MAX_RECOVERABLE_SIGNAL_LATENCY_MILLIS = 5 * 60_000L
     }
 }

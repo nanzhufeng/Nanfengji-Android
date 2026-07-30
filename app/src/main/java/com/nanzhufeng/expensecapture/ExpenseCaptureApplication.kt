@@ -50,6 +50,7 @@ import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotAutoCaptureManage
 import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureForegroundService
 import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureTriggerScheduler
 import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotEvidenceCoordinator
+import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotPendingReviewReadPolicy
 import com.nanzhufeng.expensecapture.data.screenshot.AutomaticLedgerRemarkCleanup
 import com.nanzhufeng.expensecapture.data.screenshot.RoomAutomaticLedgerRemarkCleanupStore
 import com.nanzhufeng.expensecapture.data.screenshot.SharedPreferencesScreenshotCapturePreferences
@@ -226,7 +227,8 @@ class ExpenseCaptureApplication : Application() {
             dao = database.captureReviewDao(),
             screenshotEvidenceDao = database.screenshotEvidenceDao(),
             notificationEvidenceDao = database.notificationEvidenceDao(),
-            runInTransaction = { block -> database.withTransaction { block() } }
+            runInTransaction = { block -> database.withTransaction { block() } },
+            pendingReadPolicy = ScreenshotPendingReviewReadPolicy::apply
         )
         notificationCaptureCoordinator = NotificationCaptureCoordinator(
             RoomNotificationCapturePersistence(

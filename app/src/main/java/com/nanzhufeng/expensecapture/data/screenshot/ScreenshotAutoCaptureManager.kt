@@ -31,6 +31,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal object ScreenshotWatchPaths {
@@ -119,15 +120,26 @@ class ScreenshotAutoCaptureManager(
     private val ingestion: ImageEvidenceIngestion,
     private val reviewPromptPresenter: CaptureReviewPromptSink? = null
 ) {
-    private val reconcileMutex = Mutex()
+    private val scanMutex = Mutex()
+    private val processingMutex = Mutex()
+    private val inFlightCandidateIds = ConcurrentHashMap.newKeySet<Long>()
+    private val latencyTraces = ConcurrentHashMap<String, ScreenshotCaptureLatencyTrace>()
     private var lastScanDiagnosticAt = 0L
     private var reconcileRequest: (() -> Unit)? = null
-    private var automaticLedgerRevalidated = false
+    private val automaticLedgerRevalidationStarted = AtomicBoolean(false)
     private val captureOverlay = ScreenshotCaptureOverlay(context)
     private val feedbackScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val feedbackCoordinator = ScreenshotFeedbackCoordinator(
         probe = { signal ->
-            ImageTextRecognizer.recognizePromptPreflightCandidatesFromInput(signal.open).also { candidates ->
+            ImageTextRecognizer.recognizePromptPreflightCandidatesFromInput(
+                open = signal.open,
+                onInputReady = {
+                    signal.latencyTrace?.mark(ScreenshotCaptureLatencyStage.PREFLIGHT_INPUT_READY)
+                },
+                onRecognizerAcquired = {
+                    signal.latencyTrace?.mark(ScreenshotCaptureLatencyStage.PREFLIGHT_ACQUIRED)
+                }
+            ).also { candidates ->
                 Log.i(TAG, "截图提示 OCR：${signal.captureKey}，候选=${candidates.size}")
             }
         },
@@ -138,7 +150,18 @@ class ScreenshotAutoCaptureManager(
                 TAG,
                 "截图提示预判命中：${signal.captureKey}，来源=${signal.source}，完成于截图后 ${elapsed}ms"
             )
-            captureOverlay.showProcessingAtAndAwait(signal, presentationAtMillis, deadlineMillis)
+            captureOverlay.showProcessingAtAndAwait(
+                signal,
+                presentationAtMillis,
+                deadlineMillis
+            ).also { attached ->
+                if (attached) {
+                    signal.latencyTrace?.mark(ScreenshotCaptureLatencyStage.OVERLAY_ATTACHED)
+                    signal.latencyTrace?.let { trace ->
+                        Log.i(TAG, "截图提示耗时：${trace.summary("processing_attached")}")
+                    }
+                }
+            }
         },
         onProbeFailure = { signal, error ->
             Log.w(
@@ -147,6 +170,9 @@ class ScreenshotAutoCaptureManager(
                     "类型=${error::class.java.simpleName}，原因=${error.message.orEmpty()}",
                 error
             )
+            signal.latencyTrace?.let { trace ->
+                Log.w(TAG, "截图提示耗时：${trace.summary("preflight_failed")}")
+            }
         }
     )
     private val observedMediaUris: List<Uri> = buildList {
@@ -199,12 +225,26 @@ class ScreenshotAutoCaptureManager(
         reconcileRequest = null
         feedbackCoordinator.clear()
         feedbackScope.coroutineContext.cancelChildren()
+        inFlightCandidateIds.clear()
+        latencyTraces.clear()
+        automaticLedgerRevalidationStarted.set(false)
     }
 
     suspend fun reconcileNow() {
-        reconcileMutex.withLock {
-            reconcile()
+        val candidates = scanMutex.withLock {
+            discoverAndClaimCandidates()
         }
+        candidates.forEach { candidate ->
+            feedbackScope.launch {
+                runCatching {
+                    preflightAndEnqueue(candidate)
+                }.onFailure { error ->
+                    if (error is CancellationException) throw error
+                    Log.e(TAG, "截图 ${candidate.id} 后台处理失败", error)
+                }
+            }
+        }
+        scheduleAutomaticLedgerRevalidation()
     }
 
     /** 系统内容 Job 的公开入口；未打开 App 时也走与前台观察完全相同的反馈和录入链路。 */
@@ -313,6 +353,14 @@ class ScreenshotAutoCaptureManager(
             displayName = captureKey,
             signalAtMillis = signalAtMillis
         )
+        val latencyTrace = traceFor(
+            captureKey = captureKey,
+            capturedAtMillis = captureClock.capturedAtMillis,
+            source = ScreenshotFeedbackSource.FILE_COMPLETED,
+            signalAtMillis = signalAtMillis
+        ).also { trace ->
+            trace.mark(ScreenshotCaptureLatencyStage.CANDIDATE_READY)
+        }
         feedbackScope.launch {
             val outcome = feedbackCoordinator.submit(
                 ScreenshotFeedbackSignal(
@@ -320,7 +368,8 @@ class ScreenshotAutoCaptureManager(
                     source = ScreenshotFeedbackSource.FILE_COMPLETED,
                     capturedAtMillis = captureClock.capturedAtMillis,
                     signalAtMillis = signalAtMillis,
-                    open = screenshotFile::inputStream
+                    open = screenshotFile::inputStream,
+                    latencyTrace = latencyTrace
                 )
             )
             Log.i(
@@ -328,6 +377,7 @@ class ScreenshotAutoCaptureManager(
                 "文件截图反馈完成：${screenshotFile.name}，时钟=${captureClock.source}，结果=$outcome，" +
                     "截图后=${System.currentTimeMillis() - captureClock.capturedAtMillis}ms"
             )
+            Log.i(TAG, "截图提示阶段耗时：${latencyTrace.summary(outcome.name)}")
             // OPPO 会先完成文件写入、延后登记 MediaStore；预判完成后主动请求登记和最终录入。
             MediaScannerConnection.scanFile(
                 context,
@@ -348,42 +398,54 @@ class ScreenshotAutoCaptureManager(
             // 反馈状态机，否则一次“文件尚不可读”会污染同名截图的后续完成信号。
             awaitPublishedCandidate(itemUri)
         } else {
-            listAfter(settings.watermarkMillis)
-                .asReversed()
-                .firstOrNull { item ->
-                    ScreenshotCandidatePolicy.eligibleAfter(
-                        candidate = item,
-                        watermarkMillis = settings.watermarkMillis,
-                        seenIds = preferences.seenIds()
-                    )
-                }
+            // 集合 URI 只代表“某处有变化”，具体候选交给增量发现游标统一认领。
+            // 不在这里再扫描一次，避免同一信号产生两次 MediaStore 查询。
+            null
         } ?: return
 
         if (candidate.relativePath !in ScreenshotWatchPaths.mediaStoreRelativeDirectories()) return
-        if (candidate.id in preferences.seenIds()) return
+        if (
+            !ScreenshotCandidatePolicy.eligibleAfter(
+                candidate = candidate,
+                watermarkMillis = settings.watermarkMillis,
+                seenIds = preferences.seenIds()
+            )
+        ) return
+        preferences.advanceDiscoveryCursor(candidate.publishedAtMillis)
 
         val captureClock = ScreenshotCaptureClock.resolve(
             mediaDateTakenMillis = candidate.createdAtMillis,
             displayName = candidate.displayName,
             signalAtMillis = signalAtMillis
         )
+        val captureKey = candidate.feedbackCaptureKey()
+        val latencyTrace = traceFor(
+            captureKey = captureKey,
+            capturedAtMillis = captureClock.capturedAtMillis,
+            source = ScreenshotFeedbackSource.MEDIA_INSERTED,
+            signalAtMillis = signalAtMillis
+        ).also { trace ->
+            trace.mark(ScreenshotCaptureLatencyStage.CANDIDATE_READY)
+        }
         val outcome = feedbackCoordinator.submit(
             ScreenshotFeedbackSignal(
-                captureKey = candidate.feedbackCaptureKey(),
+                captureKey = captureKey,
                 source = ScreenshotFeedbackSource.MEDIA_INSERTED,
                 capturedAtMillis = captureClock.capturedAtMillis,
                 signalAtMillis = signalAtMillis,
                 open = {
                     context.contentResolver.openInputStream(Uri.parse(candidate.contentUri))
                         ?: error("无法读取截图 ${candidate.id}")
-                }
+                },
+                latencyTrace = latencyTrace
             )
         )
         Log.i(
             TAG,
-            "媒体截图反馈完成：${candidate.feedbackCaptureKey()}，时钟=${captureClock.source}，结果=$outcome，" +
+            "媒体截图反馈完成：$captureKey，时钟=${captureClock.source}，结果=$outcome，" +
                 "截图后=${System.currentTimeMillis() - captureClock.capturedAtMillis}ms"
         )
+        Log.i(TAG, "截图提示阶段耗时：${latencyTrace.summary(outcome.name)}")
     }
 
     private suspend fun awaitPublishedCandidate(uri: Uri): ScreenshotMediaCandidate? {
@@ -404,22 +466,38 @@ class ScreenshotAutoCaptureManager(
         context.contentResolver.openInputStream(uri)?.use { true } ?: false
     }.getOrDefault(false)
 
-    private suspend fun reconcile() {
+    private fun discoverAndClaimCandidates(): List<ScreenshotMediaCandidate> {
         val settings = preferences.settings.value
         if (!settings.enabled || !hasFullImageAccess()) {
-            return
+            return emptyList()
         }
-        if (!automaticLedgerRevalidated) {
-            coordinator.revalidateAutomaticLedger()
-            automaticLedgerRevalidated = true
-        }
-        val mediaCandidates = listAfter(settings.watermarkMillis)
+        val scan = listAfter(preferences.discoveryQueryAfterMillis())
+        preferences.advanceDiscoveryCursor(scan.latestPublishedAtMillis)
+        val mediaCandidates = scan.candidates
+        val seenIds = preferences.seenIds()
         val eligibleCandidates = mediaCandidates
-            .filter { ScreenshotCandidatePolicy.eligibleAfter(it, settings.watermarkMillis, preferences.seenIds()) }
+            .filter { ScreenshotCandidatePolicy.eligibleAfter(it, settings.watermarkMillis, seenIds) }
+            .filter { candidate -> inFlightCandidateIds.add(candidate.id) }
         if (eligibleCandidates.isNotEmpty()) {
             Log.i(TAG, "发现 ${eligibleCandidates.size} 张新截图：${eligibleCandidates.joinToString { "${it.id}@${it.relativePath}" }}")
         }
-        eligibleCandidates.forEach { candidate ->
+        return eligibleCandidates
+    }
+
+    private suspend fun preflightAndEnqueue(candidate: ScreenshotMediaCandidate) {
+        val captureKey = candidate.feedbackCaptureKey()
+        try {
+            processCandidate(candidate)
+        } finally {
+            feedbackCoordinator.finish(captureKey)
+            inFlightCandidateIds.remove(candidate.id)
+            latencyTraces.remove(captureKey)?.let { trace ->
+                Log.i(TAG, "截图处理耗时汇总：${trace.summary("finished")}")
+            }
+        }
+    }
+
+    private suspend fun processCandidate(candidate: ScreenshotMediaCandidate) {
             val uri = Uri.parse(candidate.contentUri)
             val captureKey = candidate.feedbackCaptureKey()
             val signalAtMillis = System.currentTimeMillis()
@@ -428,6 +506,14 @@ class ScreenshotAutoCaptureManager(
                 displayName = candidate.displayName,
                 signalAtMillis = signalAtMillis
             )
+            val latencyTrace = traceFor(
+                captureKey = captureKey,
+                capturedAtMillis = captureClock.capturedAtMillis,
+                source = ScreenshotFeedbackSource.MEDIA_INSERTED,
+                signalAtMillis = signalAtMillis
+            ).also { trace ->
+                trace.mark(ScreenshotCaptureLatencyStage.CANDIDATE_READY)
+            }
             val processingSignal = ScreenshotFeedbackSignal(
                 captureKey = captureKey,
                 source = ScreenshotFeedbackSource.MEDIA_INSERTED,
@@ -436,7 +522,8 @@ class ScreenshotAutoCaptureManager(
                 open = {
                     context.contentResolver.openInputStream(uri)
                         ?: error("无法读取截图 ${candidate.id}")
-                }
+                },
+                latencyTrace = latencyTrace
             )
             Log.i(
                 TAG,
@@ -449,18 +536,21 @@ class ScreenshotAutoCaptureManager(
                 "补扫快速提示完成：$captureKey，结果=$preflightOutcome，" +
                     "截图后=${System.currentTimeMillis() - captureClock.capturedAtMillis}ms"
             )
+            processingMutex.withLock {
             val processingRequested = AtomicBoolean(false)
             val processingAttached = CompletableDeferred<Boolean>()
             fun ensureProcessingFeedback() {
                 if (!processingRequested.compareAndSet(false, true)) return
                 feedbackScope.launch {
-                    processingAttached.complete(
-                        captureOverlay.showProcessingNowAndAwait(processingSignal)
-                    )
+                    val attached = captureOverlay.showProcessingNowAndAwait(processingSignal)
+                    if (attached) {
+                        latencyTrace.mark(ScreenshotCaptureLatencyStage.OVERLAY_ATTACHED)
+                    }
+                    processingAttached.complete(attached)
                 }
             }
-            try {
                 var captureFeedback: ScreenshotCaptureFeedback? = null
+                latencyTrace.mark(ScreenshotCaptureLatencyStage.FULL_OCR_STARTED)
                 val result = ingestion.runAutomatic(
                     input = EvidenceInput(
                         open = {
@@ -488,16 +578,17 @@ class ScreenshotAutoCaptureManager(
                         context.contentResolver.delete(uri, null, null) > 0
                     }
                 )
+                latencyTrace.mark(ScreenshotCaptureLatencyStage.FULL_OCR_COMPLETED)
                 when (result) {
                     is AutomaticImageIngestionResult.CopyFailed -> {
                         Log.e(TAG, "截图 ${candidate.id} 私有复制失败，未 OCR、未入账、未删除外部图片：${result.reason}")
                         captureOverlay.showFailure("无法保存截图证据：${result.reason}", captureKey)
-                        return@forEach
+                        return@withLock
                     }
                     is AutomaticImageIngestionResult.RecognitionFailed -> {
                         Log.e(TAG, "截图 ${candidate.id} 私有副本 OCR 失败，未入账、未删除外部图片：${result.reason}")
                         captureOverlay.showFailure("截图文字识别失败：${result.reason}", captureKey)
-                        return@forEach
+                        return@withLock
                     }
                     is AutomaticImageIngestionResult.Ignored -> {
                         Log.i(TAG, "截图 ${candidate.id} 已静默跳过；普通截图私有副本丢弃=${result.discarded}")
@@ -522,6 +613,9 @@ class ScreenshotAutoCaptureManager(
                                         captureKey
                                     )
                                 } ?: false
+                            if (terminalAttached) {
+                                latencyTrace.mark(ScreenshotCaptureLatencyStage.TERMINAL_ATTACHED)
+                            }
                             val externalDeleted = if (
                                 ScreenshotCaptureCommitPolicy.shouldDeleteExternal(
                                     decision = result.decision,
@@ -565,10 +659,41 @@ class ScreenshotAutoCaptureManager(
                         }
                     }
                 }
-            } finally {
-                feedbackCoordinator.finish(captureKey)
+            }
+    }
+
+    private fun scheduleAutomaticLedgerRevalidation() {
+        if (!automaticLedgerRevalidationStarted.compareAndSet(false, true)) return
+        feedbackScope.launch {
+            try {
+                delay(AUTOMATIC_LEDGER_MAINTENANCE_DELAY_MILLIS)
+                coordinator.revalidateAutomaticLedger()
+                Log.i(TAG, "截图历史账本重校验完成；该维护任务未阻塞新截图发现和快速提示")
+            } catch (cancelled: CancellationException) {
+                automaticLedgerRevalidationStarted.set(false)
+                throw cancelled
+            } catch (error: Exception) {
+                automaticLedgerRevalidationStarted.set(false)
+                Log.w(TAG, "截图历史账本重校验失败，后续后台周期将重试", error)
             }
         }
+    }
+
+    private fun traceFor(
+        captureKey: String,
+        capturedAtMillis: Long,
+        source: ScreenshotFeedbackSource,
+        signalAtMillis: Long
+    ): ScreenshotCaptureLatencyTrace {
+        val trace = latencyTraces.computeIfAbsent(captureKey) {
+            ScreenshotCaptureLatencyTrace(
+                captureKey = captureKey,
+                capturedAtMillis = capturedAtMillis,
+                source = source
+            )
+        }
+        trace.mark(ScreenshotCaptureLatencyStage.SIGNAL_RECEIVED, signalAtMillis)
+        return trace
     }
 
     private fun queryCandidate(uri: Uri): ScreenshotMediaCandidate? {
@@ -592,20 +717,29 @@ class ScreenshotAutoCaptureManager(
                     cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Images.Media.IS_PENDING)) != 0
                 } else {
                     false
-                }
+                },
+                publishedAtMillis = dateAdded * 1_000L
             )
         }
     }
 
-    private fun listAfter(watermark: Long): List<ScreenshotMediaCandidate> {
+    private data class ScreenshotMediaScan(
+        val candidates: List<ScreenshotMediaCandidate>,
+        val latestPublishedAtMillis: Long
+    )
+
+    private fun listAfter(queryAfterMillis: Long): ScreenshotMediaScan {
         val projection = mediaCandidateProjection()
         val result = mutableListOf<ScreenshotMediaCandidate>()
         var matchingRowCount = 0
         var latestCapturedAt = 0L
+        var latestPublishedAt = 0L
         val relativePaths = ScreenshotWatchPaths.mediaStoreRelativeDirectories()
         val selection = "${MediaStore.Images.Media.RELATIVE_PATH} IN (${relativePaths.joinToString(",") { "?" }}) " +
             "AND ${MediaStore.Images.Media.DATE_ADDED} >= ?"
-        val selectionArgs = relativePaths + ((watermark / 1000L) - MEDIASTORE_CLOCK_SKEW_SECONDS).toString()
+        val selectionArgs = relativePaths + (
+            (queryAfterMillis / 1000L) - MEDIASTORE_CLOCK_SKEW_SECONDS
+        ).coerceAtLeast(0L).toString()
         context.contentResolver.query(
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
             projection,
@@ -618,32 +752,46 @@ class ScreenshotAutoCaptureManager(
             val addedIndex = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_ADDED)
             val pathIndex = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.RELATIVE_PATH)
             val displayNameIndex = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
+            val pendingIndex = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                cursor.getColumnIndexOrThrow(MediaStore.Images.Media.IS_PENDING)
+            } else {
+                -1
+            }
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idIndex)
-                val capturedAt = cursor.getLong(takenIndex).takeIf { it > 0 } ?: cursor.getLong(addedIndex) * 1000
+                val publishedAt = cursor.getLong(addedIndex) * 1_000L
+                val capturedAt = cursor.getLong(takenIndex).takeIf { it > 0 } ?: publishedAt
                 matchingRowCount += 1
                 latestCapturedAt = maxOf(latestCapturedAt, capturedAt)
-                if (capturedAt > watermark) {
-                    result += ScreenshotMediaCandidate(
-                        id = id,
-                        contentUri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-                            .buildUpon()
-                            .appendPath(id.toString())
-                            .build()
-                            .toString(),
-                        relativePath = cursor.getString(pathIndex).orEmpty(),
-                        createdAtMillis = capturedAt,
-                        displayName = cursor.getString(displayNameIndex)
-                    )
-                }
+                latestPublishedAt = maxOf(latestPublishedAt, publishedAt)
+                result += ScreenshotMediaCandidate(
+                    id = id,
+                    contentUri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                        .buildUpon()
+                        .appendPath(id.toString())
+                        .build()
+                        .toString(),
+                    relativePath = cursor.getString(pathIndex).orEmpty(),
+                    createdAtMillis = capturedAt,
+                    displayName = cursor.getString(displayNameIndex),
+                    isPending = pendingIndex >= 0 && cursor.getInt(pendingIndex) != 0,
+                    publishedAtMillis = publishedAt
+                )
             }
         }
         val now = System.currentTimeMillis()
         if (now - lastScanDiagnosticAt >= SCAN_DIAGNOSTIC_INTERVAL_MS) {
-            Log.i(TAG, "MediaStore 扫描：匹配路径=$matchingRowCount，最新时间=$latestCapturedAt，水位线=$watermark，候选=${result.size}")
+            Log.i(
+                TAG,
+                "MediaStore 增量扫描：匹配路径=$matchingRowCount，最新截图=$latestCapturedAt，" +
+                    "查询游标=$queryAfterMillis，候选=${result.size}"
+            )
             lastScanDiagnosticAt = now
         }
-        return result
+        return ScreenshotMediaScan(
+            candidates = result,
+            latestPublishedAtMillis = latestPublishedAt
+        )
     }
 
     private fun mediaCandidateProjection(): Array<String> = buildList {
@@ -673,5 +821,6 @@ class ScreenshotAutoCaptureManager(
         const val MEDIASTORE_CLOCK_SKEW_SECONDS = 2L
         const val MEDIASTORE_ITEM_READY_RETRY_DELAY_MS = 100L
         const val MEDIASTORE_ITEM_READY_RETRY_COUNT = 40
+        const val AUTOMATIC_LEDGER_MAINTENANCE_DELAY_MILLIS = 10_000L
     }
 }

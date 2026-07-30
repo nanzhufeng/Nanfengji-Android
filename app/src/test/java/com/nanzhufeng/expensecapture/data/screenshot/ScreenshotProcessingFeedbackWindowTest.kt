@@ -74,13 +74,31 @@ class ScreenshotProcessingFeedbackWindowTest {
     }
 
     @Test
-    fun `stale historical screenshot never receives a late processing prompt`() {
+    fun `delayed ColorOS signal still receives a fresh bounded probe budget`() {
         val window = ScreenshotProcessingFeedbackWindow(
             capturedAtMillis = 1_000L,
-            signalAtMillis = 61_000L
+            signalAtMillis = 52_000L
         )
 
-        assertFalse(window.canStartPreflight(nowMillis = 61_000L))
+        assertTrue(window.canStartPreflight(nowMillis = 52_000L))
+        assertFalse(window.canStartPreflight(nowMillis = 55_000L))
+        assertEquals(
+            52_000L,
+            window.reserveProcessingPresentationAtIfEligible(
+                nowMillis = 52_000L,
+                isLikelyTransaction = true
+            )
+        )
+    }
+
+    @Test
+    fun `truly historical screenshot remains outside late recovery window`() {
+        val window = ScreenshotProcessingFeedbackWindow(
+            capturedAtMillis = 1_000L,
+            signalAtMillis = 301_001L
+        )
+
+        assertFalse(window.canStartPreflight(nowMillis = 301_001L))
     }
 
     @Test

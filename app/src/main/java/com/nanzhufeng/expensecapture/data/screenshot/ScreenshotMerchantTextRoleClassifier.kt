@@ -1,5 +1,7 @@
 package com.nanzhufeng.expensecapture.data.screenshot
 
+import com.nanzhufeng.expensecapture.domain.engine.MerchantNormalizer
+
 /**
  * 商家候选生成前的统一文本角色所有者。
  *
@@ -28,6 +30,27 @@ internal object ScreenshotMerchantTextRoleClassifier {
 
     fun canBecomeMerchant(rawText: String): Boolean =
         classify(rawText) == MerchantTextRole.POTENTIAL_MERCHANT
+
+    /**
+     * 所有最终裁决和旧待核对读取都使用同一候选出口，避免某个适配器或旧记录绕过
+     * 文本角色过滤。这里只排除非商家角色和合并同一规范商家，不会在两个真实商家
+     * 之间替用户选择。
+     */
+    fun distinctEligibleCandidates(rawValues: Iterable<String>): List<String> =
+        rawValues.asSequence()
+            .map(::cleanCandidateValue)
+            .filter(String::isNotBlank)
+            .filter(::canBecomeMerchant)
+            .groupBy(MerchantNormalizer::normalize)
+            .filterKeys(String::isNotBlank)
+            .values
+            .map(List<String>::first)
+            .toList()
+
+    private fun cleanCandidateValue(rawValue: String): String = rawValue
+        .trim()
+        .replace(merchantLabelPrefix, "")
+        .trim()
 
     private fun String.isOnlyPageActions(): Boolean {
         var remainder = this
@@ -78,6 +101,7 @@ internal object ScreenshotMerchantTextRoleClassifier {
         .trim()
 
     private val layoutSeparatorPattern = Regex("""[\s|｜]+""")
+    private val merchantLabelPrefix = Regex("^(?:商户全称|商家|收款方|商户)\\s*[:：]?\\s*")
     private val trailingNavigationCharacters = charArrayOf('>', '＞', '〉', '<', '＜', '‹', '⌄', '∨', 'v', 'V', '^', '︿', '⌃', 'へ', '。')
     private val actionSeparatorCharacters = trailingNavigationCharacters + charArrayOf(',', '，', '·', '•', '/')
 

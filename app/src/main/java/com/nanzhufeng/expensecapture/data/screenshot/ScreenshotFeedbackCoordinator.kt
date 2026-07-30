@@ -29,7 +29,8 @@ internal data class ScreenshotFeedbackSignal(
     val source: ScreenshotFeedbackSource,
     val capturedAtMillis: Long?,
     val signalAtMillis: Long,
-    val open: () -> InputStream
+    val open: () -> InputStream,
+    val latencyTrace: ScreenshotCaptureLatencyTrace? = null
 )
 
 internal enum class ScreenshotCaptureClockSource {
@@ -203,6 +204,7 @@ internal class ScreenshotFeedbackCoordinator(
         signal: ScreenshotFeedbackSignal,
         entry: Entry
     ): ScreenshotFeedbackOutcome {
+        signal.latencyTrace?.mark(ScreenshotCaptureLatencyStage.PREFLIGHT_QUEUED)
         val capturedAt = signal.capturedAtMillis ?: signal.signalAtMillis
         val window = ScreenshotProcessingFeedbackWindow(
             capturedAtMillis = capturedAt,
@@ -223,7 +225,8 @@ internal class ScreenshotFeedbackCoordinator(
                 probe(signal)
             }
         }
-            ?: return ScreenshotFeedbackOutcome.SILENT_TIMEOUT
+        signal.latencyTrace?.mark(ScreenshotCaptureLatencyStage.PREFLIGHT_COMPLETED)
+        if (candidates == null) return ScreenshotFeedbackOutcome.SILENT_TIMEOUT
         if (isFinalized(entry)) return ScreenshotFeedbackOutcome.FINAL
         if (!isLikelyTransaction(candidates)) {
             return ScreenshotFeedbackOutcome.SILENT_IRRELEVANT
@@ -233,6 +236,7 @@ internal class ScreenshotFeedbackCoordinator(
             nowMillis = nowMillis(),
             isLikelyTransaction = true
         ) ?: return ScreenshotFeedbackOutcome.SILENT_TIMEOUT
+        signal.latencyTrace?.mark(ScreenshotCaptureLatencyStage.PROMPT_ELIGIBLE)
         if (isFinalized(entry)) return ScreenshotFeedbackOutcome.FINAL
 
         return if (showProcessing(signal, presentationAt, window.deadlineMillis)) {

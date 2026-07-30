@@ -11,8 +11,8 @@
 | 当前分支 | `codex/nanfengji-import-ui-anr-six-skin-checkpoint-20260719` |
 | 当前本地源码基准 | 本轮本地 checkpoint（当前分支 tip；精确提交号由最终报告提供） |
 | GitHub 正式源码 | `nanzhufeng/Nanfengji-Android` 的 `main` 当前脱敏快照；精确提交以远端 `main` ref 为准 |
-| 正式产物 | `app/build/outputs/apk/nanfeng/20260724_南枫记-Android_v1.0.0_正式版.apk` |
-| 当前本地正式 APK SHA-256 | `411f1ab23021fe05b5814798a1d7e97fd3d28e0980e87467d0034eeac5d3c3df` |
+| 正式产物 | `app/build/outputs/apk/nanfeng/20260729_南枫记-Android_v1.0.0_正式版.apk` |
+| 当前本地正式 APK SHA-256 | `b4f6dd9e1c56c8b78ba1fd5d7860cc059ab40f5b60a92610e7b33ecc1ca3c706` |
 | GitHub Release | `v1.0.0`：`20260723_Nanfengji-Android_v1.0.0_Release.apk` |
 | GitHub Release APK SHA-256 | `c9b25e1302c7e5403ce08ca9d8ceb89e5ea67d2c71080230997441f6cf866ac2` |
 
@@ -87,6 +87,8 @@ ExpenseCaptureSystem/
 ```text
 受支持平台截图
 → 系统截图事件 / 后台入口
+→ 短扫描锁发现并原子认领媒体 ID
+→ 快速提示通道（与历史维护、完整 OCR 分离）
 → 有序处理历史去重 + captureKey 单活动反馈会话
 → 私有原图证据库
 → 多区域、多来源 OCR 字段证据
@@ -97,6 +99,8 @@ ExpenseCaptureSystem/
 ```
 
 OCR 适配器只能贡献带来源、角色和空间位置的证据，不能直接生成最终流水。商户冲突按页面语义角色、证据来源等级和空间位置裁决，禁止通过商家白名单补丁解决。已处理媒体使用有序有限历史承担幂等，提示按截图身份隔离；无关截图、迟到进度和旧终态不能关闭或覆盖当前会话。
+
+截图阶段耗时由 `ScreenshotCaptureLatencyTrace` 统一记录，只保存时间点、来源和结果，不保存识别正文。系统信号、媒体可读、快速 OCR 排队/执行、浮层挂载、完整 OCR 与终态必须分别可测；历史账本维护不得出现在新截图发现的前置链上。
 
 ### 多图账单导入
 
