@@ -7,6 +7,28 @@ import org.junit.Test
 
 class ScreenshotCaptureReliabilityTest {
     @Test
+    fun currentItemUriBypassesHistoricalReconcileWhileCollectionSignalsKeepFallback() {
+        assertFalse(
+            ScreenshotMediaSignalRoutingPolicy.requiresReconcile(
+                hasSpecificItemUris = true,
+                allSpecificItemsHandled = true
+            )
+        )
+        assertTrue(
+            ScreenshotMediaSignalRoutingPolicy.requiresReconcile(
+                hasSpecificItemUris = true,
+                allSpecificItemsHandled = false
+            )
+        )
+        assertTrue(
+            ScreenshotMediaSignalRoutingPolicy.requiresReconcile(
+                hasSpecificItemUris = false,
+                allSpecificItemsHandled = false
+            )
+        )
+    }
+
+    @Test
     fun legacyInstallMigratesToRecentCatchUpInsteadOfRescanningAllHistory() {
         assertEquals(
             700_000L,

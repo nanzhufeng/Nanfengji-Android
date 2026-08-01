@@ -44,8 +44,14 @@ class ScreenshotCaptureForegroundService : Service() {
         createNotificationChannel()
         serviceScope.launch {
             try {
-                ImageTextRecognizer.warmPromptPreflightRecognizer()
-                Log.i(TAG, "截图提示中文识别器预热完成")
+                // 冷进程可能正由当前截图拉起。先把执行机会让给真实媒体信号，
+                // 空闲后再用独立 client 预热，不能让预热抢占当前截图。
+                delay(PROMPT_RECOGNIZER_WARMUP_IDLE_DELAY_MILLIS)
+                if (ImageTextRecognizer.warmPromptPreflightRecognizer()) {
+                    Log.i(TAG, "截图提示中文识别器预热完成")
+                } else {
+                    Log.i(TAG, "真实截图正在预判，跳过本轮识别器预热")
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -145,6 +151,7 @@ class ScreenshotCaptureForegroundService : Service() {
         private const val CHANNEL_ID = "screenshot_auto_capture"
         private const val NOTIFICATION_ID = 3011
         private const val TAG = "NanfengScreenshot"
+        internal const val PROMPT_RECOGNIZER_WARMUP_IDLE_DELAY_MILLIS = 5_000L
 
         fun startIfEnabled(context: Context) {
             val app = context.applicationContext as? ExpenseCaptureApplication ?: return

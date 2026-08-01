@@ -1,5 +1,6 @@
 package com.nanzhufeng.expensecapture.data.screenshot
 
+import com.nanzhufeng.expensecapture.data.importexport.OcrLineBox
 import com.nanzhufeng.expensecapture.data.importexport.OcrTextCandidate
 
 /** 一个可追溯字段值及支撑它的 OCR 片段。 */
@@ -52,6 +53,7 @@ internal object ScreenshotOrderPageEvidenceExtractor {
             .filter(String::isNotBlank)
             .distinct()
         val rawText = lines.joinToString("\n")
+        val paymentSuccessPage = ScreenshotPaymentSuccessPageEvidenceExtractor.extract(candidates)
         val merchant = ScreenshotMerchantEvidenceResolver.resolve(candidates)
         val settlement = ScreenshotSettlementEvidenceResolver.resolve(candidates)
         return ScreenshotOrderPageEvidence(
@@ -59,7 +61,7 @@ internal object ScreenshotOrderPageEvidenceExtractor {
             merchant = merchant.evidence,
             settlementAmount = settlement.evidence,
             timestamp = rawText.extractScreenshotTransactionTimestamp(capturedAt),
-            platform = platformEvidence(lines),
+            platform = paymentSuccessPage?.platform ?: platformEvidence(candidates, lines),
             productHints = productHints(lines),
             merchantCandidateEvidence = merchant.candidateValues,
             settlementCandidateEvidence = settlement.candidateValues,
@@ -68,9 +70,54 @@ internal object ScreenshotOrderPageEvidenceExtractor {
         )
     }
 
-    private fun platformEvidence(lines: List<String>): ScreenshotFieldEvidence<ScreenshotPlatform>? {
+    private fun platformEvidence(
+        candidates: List<OcrTextCandidate>,
+        lines: List<String>
+    ): ScreenshotFieldEvidence<ScreenshotPlatform>? {
+        val locatedLines = candidates.flatMap { candidate ->
+            val adTop = candidate.lines
+                .filter { line -> excludedPlatformText.any(normalizeLine(line.text)::contains) }
+                .minOfOrNull(OcrLineBox::top)
+            candidate.lines.map { line ->
+                PlatformEvidenceLine(
+                    text = normalizeLine(line.text),
+                    area = if (adTop != null && line.top >= adTop) {
+                        PlatformEvidenceArea.EXCLUDED
+                    } else {
+                        platformEvidenceArea(line.text)
+                    }
+                )
+            }
+        }
+        val locatedTexts = locatedLines.map { normalizeLine(it.text) }.toSet()
+        val excludedLocatedTexts = locatedLines
+            .filter { it.area == PlatformEvidenceArea.EXCLUDED }
+            .map { normalizeLine(it.text) }
+            .filter(String::isNotBlank)
+            .toSet()
+        val unlocatedLines = candidates
+            .flatMap(OcrTextCandidate::textVariants)
+            .flatMap { text ->
+                var candidateTailExcluded = false
+                text.lineSequence().map { line ->
+                    val normalized = normalizeLine(line)
+                    if (excludedPlatformText.any(normalized::contains)) candidateTailExcluded = true
+                    val matchesLocatedAdvertisement = excludedLocatedTexts.any { excluded ->
+                        normalized.contains(excluded) || excluded.contains(normalized)
+                    }
+                    PlatformEvidenceLine(
+                        text = normalized,
+                        area = if (candidateTailExcluded || matchesLocatedAdvertisement) {
+                            PlatformEvidenceArea.EXCLUDED
+                        } else {
+                            platformEvidenceArea(normalized)
+                        }
+                    )
+                }.toList()
+            }
+            .filterNot { line -> normalizeLine(line.text) in locatedTexts }
         val decision = ScreenshotPlatformEvidenceClassifier.classify(
-            lines.map { line -> PlatformEvidenceLine(line, platformEvidenceArea(line)) }
+            (locatedLines + unlocatedLines).distinct()
         )
         val platform = decision.platform.takeUnless { it == ScreenshotPlatform.OTHER } ?: return null
         return ScreenshotFieldEvidence(

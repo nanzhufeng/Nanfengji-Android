@@ -64,6 +64,64 @@ class AutomaticCategoryDecisionCoreTest {
         assertTrue(taobao is AutomaticCategoryDecision.ReviewRequired)
     }
 
+    @Test
+    fun foodDeliveryFulfillmentDefaultsToDeliveryDiningForMeituanAndTaobao() {
+        val expected = CategoryChoice(L1Category.FOOD, "外卖聚餐")
+        listOf(SourceType.MEITUAN_MONTHLY_PAY, SourceType.TAOBAO).forEach { source ->
+            val result = AutomaticCategoryDecisionCore.decide(
+                AutomaticCategoryDecisionInput(
+                    merchant = "示例餐馆",
+                    productTexts = emptyList(),
+                    sourceType = source,
+                    isFoodDeliveryOrder = true
+                )
+            )
+            assertEquals(expected, result.requireChoice())
+        }
+    }
+
+    @Test
+    fun ordinaryTaobaoShoppingDoesNotInheritFoodDeliveryCategory() {
+        val result = AutomaticCategoryDecisionCore.decide(
+            AutomaticCategoryDecisionInput(
+                merchant = "示例家居店",
+                productTexts = listOf("抽纸"),
+                sourceType = SourceType.TAOBAO,
+                isFoodDeliveryOrder = false
+            )
+        )
+
+        assertEquals(CategoryChoice(L1Category.SHOPPING, "日用百货"), result.requireChoice())
+    }
+
+    @Test
+    fun organizationIdentityOverridesStalePhonePreference() {
+        val result = AutomaticCategoryDecisionCore.decide(
+            AutomaticCategoryDecisionInput(
+                merchant = "中国共产党",
+                productTexts = listOf("支付宝支付成功"),
+                sourceType = SourceType.ALIPAY,
+                personalPreference = CategoryChoice(L1Category.DIGITAL_SERVICE, "手机话费")
+            )
+        )
+
+        assertEquals(CategoryChoice(L1Category.SOCIAL, "组织会费"), result.requireChoice())
+    }
+
+    @Test
+    fun organizationDuesTermsShareOneCategoryAcrossOrganizations() {
+        listOf("党费", "团费", "工会会费", "协会会费", "商会会费").forEach { product ->
+            val result = AutomaticCategoryDecisionCore.decide(
+                AutomaticCategoryDecisionInput(
+                    merchant = "组织缴费",
+                    productTexts = listOf(product),
+                    sourceType = SourceType.ALIPAY
+                )
+            )
+            assertEquals(product, CategoryChoice(L1Category.SOCIAL, "组织会费"), result.requireChoice())
+        }
+    }
+
     private fun assertMeituanChoice(product: String, l1: L1Category, l2: String) {
         val result = AutomaticCategoryDecisionCore.decide(
             AutomaticCategoryDecisionInput(

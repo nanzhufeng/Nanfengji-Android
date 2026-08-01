@@ -23,6 +23,22 @@ internal object ScreenshotSettlementEvidenceResolver {
             .map(::normalizeLine)
             .filter(String::isNotBlank)
         val ranked = buildList {
+            ScreenshotPaymentSuccessPageEvidenceExtractor.extract(scopedCandidates)
+                ?.chargedAmount
+                ?.let { charged ->
+                    add(
+                        RankedSettlementEvidence(
+                            amount = charged.value,
+                            tier = SettlementEvidenceTier.PRIMARY_CHARGED,
+                            dimensions = setOf(
+                                SettlementEvidenceDimension.TOTAL_SEMANTIC,
+                                SettlementEvidenceDimension.SOURCE_GEOMETRY,
+                                SettlementEvidenceDimension.ORDER_STRUCTURE
+                            ),
+                            snippets = charged.snippets
+                        )
+                    )
+                }
             addAll(primarySignedBillAmounts(scopedCandidates))
             addAll(explicitPaidRows(scopedCandidates))
             addAll(adjacentExplicitPaidRows(scopedCandidates))

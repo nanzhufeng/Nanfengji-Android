@@ -140,6 +140,23 @@ internal object ScreenshotOrderDecisionCore {
             candidates = input.candidates,
             importedAt = input.capturedAt
         ).events
+        val compatibilityMerchant = compatibilityEvents.singleOrNull()
+            ?.takeIf { event ->
+                rideOrderEvidence == null &&
+                    pageEvidence.merchant == null &&
+                    !pageEvidence.merchantConflict &&
+                    !pageEvidence.settlementAmountConflict &&
+                    pageEvidence.settlementAmount?.value?.let { amount ->
+                        abs(amount - event.amount) <= AMOUNT_TOLERANCE
+                    } == true &&
+                    rawText.hasTransactionStructure() &&
+                    rawText.hasMerchantFieldShape(event.merchant) &&
+                    ScreenshotMerchantTextRoleClassifier.canBecomeMerchant(event.merchant) &&
+                    pageEvidence.platform?.value?.sourceType
+                        ?.let { platformSource ->
+                            event.sourceType == SourceType.IMAGE || event.sourceType == platformSource
+                        } != false
+            }
         val contributions = buildList {
             rideOrderEvidence?.fields?.let(::addAll)
             if (rideOrderEvidence == null) {
@@ -173,6 +190,16 @@ internal object ScreenshotOrderDecisionCore {
             ScreenshotCompactOrderEvidenceExtractor.extract(rawText, input.candidates, input.capturedAt)?.fields?.let(::addAll)
             ScreenshotCommerceOrderEvidenceExtractor.extract(rawText, input.capturedAt)?.fields?.let(::addAll)
             ScreenshotPaymentDetailEvidenceExtractor.extract(rawText, input.capturedAt)?.fields?.let(::addAll)
+            compatibilityMerchant?.let { event ->
+                add(
+                    ScreenshotFieldContribution.Merchant(
+                        event.merchant,
+                        ScreenshotContributionSource.COMPATIBILITY,
+                        50,
+                        listOf(event.merchant, "compatibility-amount-agrees-with-order-page")
+                    )
+                )
+            }
             compatibilityEvents.singleOrNull()
                 ?.takeIf { rawText.hasExplicitMerchantAndAmountLabels() || rawText.hasLedgerRowStructure() }
                 ?.let { event ->
@@ -198,6 +225,49 @@ internal object ScreenshotOrderDecisionCore {
         val amountEvidence = amountResolution.value
         val merchant = merchantEvidence?.value
         val amount = amountEvidence?.value
+        val exactLinkedHistoricalOrderIdMatch = ScreenshotOrderEvidence.from(rawText, amount)
+            ?.orderId
+            ?.let { currentOrderId ->
+                input.historicalOrders.firstOrNull { historical ->
+                    historical.linkedExpenseId != null &&
+                    ScreenshotOrderEvidence.from(historical.rawText, historical.parsedAmount)?.orderId == currentOrderId
+                }
+            }
+        // 页面层已经看到商家身份冲突时，任何紧凑解析器或兼容回退都不得用一个标量
+        // “治愈”冲突。金额不能在这里一刀拦截：优惠券/随单购页面本来就会同时出现
+        // 主单、附单与总实付，必须先交给多事件协调器按角色和加总关系核对。
+        // 唯一例外是稳定订单号已精确命中历史证据：该路径只允许输出“重复、零写入”，
+        // 不能授权新建或修复原账，因此不需要让损坏的商家 OCR 阻断判重。
+        if (pageEvidence.merchantConflict && exactLinkedHistoricalOrderIdMatch == null) {
+            return ScreenshotOrderDecisionResult(
+                rawText = rawText,
+                facts = null,
+                eventDecisions = emptyList(),
+                overallAction = ScreenshotLedgerAction.REVIEW_REQUIRED,
+                reasonCode = ScreenshotDecisionReason.FIELD_CONFLICT,
+                trace = ScreenshotDecisionTrace(
+                    rejectedEvidence = listOf("merchant-conflict")
+                ),
+                reviewSuggestion = reviewSuggestion(
+                    rawText = rawText,
+                    capturedAt = input.capturedAt,
+                    pageEvidence = pageEvidence,
+                    merchantEvidence = merchantEvidence,
+                    amountEvidence = amountEvidence,
+                    merchantCandidates = ScreenshotMerchantTextRoleClassifier.distinctEligibleCandidates(
+                        merchantResolution.candidates.map { it.value } +
+                            pageEvidence.merchantCandidateEvidence
+                    ),
+                    amountCandidates = (
+                        amountResolution.candidates.map { it.value.toString() } +
+                            pageEvidence.settlementCandidateEvidence
+                        ).distinct(),
+                    merchantConflict = true,
+                    amountConflict = false,
+                    extractionDefect = false
+                )
+            )
+        }
         if (merchant == null || amount == null) {
             if (!rawText.hasTransactionStructure()) {
                 return ScreenshotOrderDecisionResult(
@@ -336,11 +406,23 @@ internal object ScreenshotOrderDecisionCore {
             .filter { it.priority == contributions.filterIsInstance<ScreenshotFieldContribution.ProductHint>().minOfOrNull(ScreenshotFieldContribution.ProductHint::priority) }
             .map(ScreenshotFieldContribution.ProductHint::value)
             .distinct()
+        val compatibilityCategory = compatibilityEvents.singleOrNull()?.let { event ->
+            com.nanzhufeng.expensecapture.domain.model.CategoryChoice(event.l1Category, event.l2Category)
+        }
+        val merchantCategory = CategoryClassifier.legacyClassifyExpense(
+                merchant = merchant,
+                note = "",
+                sourceType = SourceType.UNKNOWN
+            )
+        val hasMealDeliverySemantics = compatibilityCategory.isMealDeliveryDefault() ||
+            merchantCategory.isMealDeliveryDefault()
         val categoryDecision = AutomaticCategoryDecisionCore.decide(
             AutomaticCategoryDecisionInput(
                 merchant = merchant,
                 productTexts = productHints,
                 sourceType = sourceType,
+                isFoodDeliveryOrder = rawText.hasFoodDeliveryFulfillmentCue(sourceType) &&
+                    hasMealDeliverySemantics,
                 amount = amount
             )
         )
@@ -402,17 +484,34 @@ internal object ScreenshotOrderDecisionCore {
         val comparisons = mutableListOf<ScreenshotHistoryComparison>()
         val primaryDecision = decideEvent(event, facts, input.historicalOrders, comparisons)
         val splitEvents = splitMeituanCouponPackageEvents(rawText, event)
-        val eventDecisions = if (splitEvents == null) {
-            listOf(primaryDecision)
-        } else {
-            listOf(primaryDecision.copy(event = splitEvents.first())) + splitEvents.drop(1).map { additional ->
+        val eventDecisions = when {
+            pageEvidence.merchantConflict && exactLinkedHistoricalOrderIdMatch != null -> {
+                // 商家 OCR 已冲突时，稳定订单号只能证明“这张图处理过”，不能授权任何新写入。
+                // 即使页面还能拆出券包等附加事件，也必须全部沿用同一历史证据判重，且禁止修复旧账。
+                (splitEvents ?: listOf(event)).map { duplicateEvent ->
+                    ScreenshotEventDecision(
+                        event = duplicateEvent,
+                        ledgerAction = ScreenshotLedgerAction.DUPLICATE_ORDER,
+                        matchedEvidenceId = exactLinkedHistoricalOrderIdMatch.evidenceId,
+                        matchedExpenseId = exactLinkedHistoricalOrderIdMatch.linkedExpenseId,
+                        repairMatchedExpense = false,
+                        provenDistinctOrder = false
+                    )
+                }
+            }
+            splitEvents == null -> listOf(primaryDecision)
+            else -> listOf(primaryDecision.copy(event = splitEvents.first())) + splitEvents.drop(1).map { additional ->
                 decideAdditionalEvent(additional, facts, input.historicalOrders)
             }
         }
-        val overallAction = if (eventDecisions.any { it.ledgerAction == ScreenshotLedgerAction.NEW_ORDER }) {
-            ScreenshotLedgerAction.NEW_ORDER
-        } else {
-            primaryDecision.ledgerAction
+        val overallAction = when {
+            eventDecisions.all { it.ledgerAction == ScreenshotLedgerAction.DUPLICATE_ORDER } -> {
+                ScreenshotLedgerAction.DUPLICATE_ORDER
+            }
+            eventDecisions.any { it.ledgerAction == ScreenshotLedgerAction.NEW_ORDER } -> {
+                ScreenshotLedgerAction.NEW_ORDER
+            }
+            else -> primaryDecision.ledgerAction
         }
         return ScreenshotOrderDecisionResult(
             rawText = rawText,
@@ -855,6 +954,33 @@ internal object ScreenshotOrderDecisionCore {
             "(?m)^[O0]?\\d{1,2}/[O0]?\\d{1,2}\\s+\\d{1,2}:\\d{2}.*" +
                 "[-−–—]\\s*(?:[¥￥Y])?\\s*\\d+(?:[.．,，]\\d{1,2})\\s*$"
         ).containsMatchIn(this)
+
+    private fun String.hasFoodDeliveryFulfillmentCue(sourceType: SourceType): Boolean {
+        if (sourceType !in setOf(SourceType.MEITUAN_MONTHLY_PAY, SourceType.TAOBAO)) return false
+        val normalized = replace(" ", "")
+        return listOf(
+            "外卖", "蜂鸟", "商家正在备餐", "商家正在备货", "骑手", "配送中",
+            "已送达", "准时达", "预计送达", "送达时间"
+        ).any(normalized::contains)
+    }
+
+    /** Compatibility parsing may corroborate a field, but it cannot invent a merchant field. */
+    private fun String.hasMerchantFieldShape(merchant: String): Boolean {
+        val normalizedMerchant = MerchantNormalizer.normalize(merchant)
+        if (normalizedMerchant.isBlank()) return false
+        val headerPattern = Regex("(?m)^\\s*(?:[<←]\\s*)?([^>＞〉|｜]{2,64})[>＞〉]")
+        val labelPattern = Regex("(?m)^\\s*(?:商家|收款方|商户)\\s*[:：]\\s*([^\\n|｜]{2,64})")
+        return (headerPattern.findAll(this) + labelPattern.findAll(this)).any { match ->
+            val candidate = match.groupValues.getOrNull(1).orEmpty()
+            val normalizedCandidate = MerchantNormalizer.normalize(candidate)
+            normalizedCandidate == normalizedMerchant ||
+                normalizedCandidate.contains(normalizedMerchant) ||
+                normalizedMerchant.contains(normalizedCandidate)
+        }
+    }
+
+    private fun com.nanzhufeng.expensecapture.domain.model.CategoryChoice?.isMealDeliveryDefault(): Boolean =
+        this != null && l1 == L1Category.FOOD && l2 in setOf("早餐", "正餐", "外卖聚餐")
 
     /** 只看订单、账单、支付或行程的直接字段，不把配送/完成等状态当作交易门槛。 */
     private fun String.hasTransactionStructure(): Boolean =

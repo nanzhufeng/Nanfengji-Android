@@ -31,11 +31,9 @@ class CategoryRepositoryImpl(
             categoryDao.upsertAll(defaults)
             return
         }
-        val existingIdentities = existing.mapTo(mutableSetOf()) { row ->
-            Triple(row.level, row.parentKey, row.name)
-        }
+        val existingKeys = existing.mapTo(mutableSetOf()) { it.key }
         val missingBuiltIns = defaults.filter { row ->
-            Triple(row.level, row.parentKey, row.name) !in existingIdentities
+            row.key !in existingKeys
         }
         if (missingBuiltIns.isNotEmpty()) categoryDao.upsertAll(missingBuiltIns)
     }

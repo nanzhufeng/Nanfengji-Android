@@ -34,6 +34,7 @@ class AppSkinCoverageContractTest {
         ),
         "settings" to listOf(
             Surface("ui/settings/AppSkinPicker.kt", "LocalAppSkinTokens.current"),
+            Surface("ui/settings/SettingsActionGroup.kt", "LocalAppSkinTokens.current"),
             Surface("ui/settings/SettingsScreen.kt", "LocalAppSkinTokens.current"),
             Surface("ui/settings/SubscriptionPlansScreen.kt", "LocalAppSkinTokens.current"),
             Surface("ui/settings/CategoryManagerScreen.kt", "LocalAppSkinTokens.current"),

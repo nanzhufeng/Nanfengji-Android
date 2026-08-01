@@ -42,6 +42,25 @@ class ScreenshotFeedbackCoordinatorTest {
     }
 
     @Test
+    fun `eligible transaction requests the prompt at the current time`() = runTest {
+        val presentationTimes = mutableListOf<Long>()
+        val coordinator = coordinator(
+            now = { 1_300L },
+            show = { _, presentationAt, _ ->
+                presentationTimes += presentationAt
+                true
+            }
+        )
+
+        val outcome = coordinator.submit(
+            signal("immediate.jpg", ScreenshotFeedbackSource.MEDIA_INSERTED, 1_000L, 1_100L)
+        )
+
+        assertEquals(ScreenshotFeedbackOutcome.PROMPTED, outcome)
+        assertEquals(listOf(1_300L), presentationTimes)
+    }
+
+    @Test
     fun `file and media signals for the same display name probe only once`() = runTest {
         var probeCount = 0
         val coordinator = coordinator(
@@ -238,6 +257,26 @@ class ScreenshotFeedbackCoordinatorTest {
     }
 
     @Test
+    fun `stalled prompt attachment stops at the feedback deadline`() = runTest {
+        val coordinator = coordinator(
+            now = { testScheduler.currentTime },
+            show = { _, _, _ -> awaitCancellation() }
+        )
+        val submit = async {
+            coordinator.submit(
+                signal("mount-timeout.jpg", ScreenshotFeedbackSource.MEDIA_INSERTED, 0L, 0L)
+            )
+        }
+
+        runCurrent()
+        assertFalse(submit.isCompleted)
+        advanceTimeBy(5_000L)
+        runCurrent()
+
+        assertEquals(ScreenshotFeedbackOutcome.PRESENTATION_FAILED, submit.await())
+    }
+
+    @Test
     fun `full OCR proceeds only after the probe hard timeout`() = runTest {
         val events = mutableListOf<String>()
         val coordinator = coordinator(
@@ -264,7 +303,7 @@ class ScreenshotFeedbackCoordinatorTest {
         runCurrent()
         assertEquals(listOf("probe-start"), events)
         assertFalse(fullOcr.isCompleted)
-        advanceTimeBy(5_000L)
+        advanceTimeBy(ScreenshotCaptureLatencyPolicy.MAX_PREFLIGHT_OCR_MILLIS)
         runCurrent()
 
         assertEquals(ScreenshotFeedbackOutcome.SILENT_TIMEOUT, submit.await())

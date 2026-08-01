@@ -61,6 +61,13 @@ class ScreenshotBackgroundLifecycleContractTest {
             .substringBefore("private suspend fun awaitPublishedCandidate")
         assertFalse(itemSignal.contains("listAfter("))
         assertTrue(itemSignal.contains("awaitPublishedCandidate(itemUri)"))
+        assertTrue(itemSignal.contains("inFlightCandidateIds.add(candidate.id)"))
+        assertTrue(itemSignal.contains("enqueueClaimedDirectCandidate(candidate)"))
+        assertTrue(manager.contains("preflightAlreadySubmitted = true"))
+        assertTrue(manager.contains("ScreenshotMediaSignalRoutingPolicy.requiresReconcile"))
+        val observerStart = manager.substringAfter("fun startObserving")
+            .substringBefore("private fun requestReconcile")
+        assertTrue(observerStart.substringAfter("if (!observing)").contains("requestReconcile()"))
     }
 
     @Test
@@ -127,6 +134,23 @@ class ScreenshotBackgroundLifecycleContractTest {
     }
 
     @Test
+    fun `recognizer warmup cannot occupy the real screenshot preflight mutex`() {
+        val service = sourceRoot.resolve(
+            "data/screenshot/ScreenshotCaptureForegroundService.kt"
+        ).readText()
+        val recognizer = sourceRoot.resolve(
+            "data/importexport/ImageTextRecognizer.kt"
+        ).readText()
+        val warmup = recognizer.substringAfter("suspend fun warmPromptPreflightRecognizer")
+            .substringBefore("suspend fun recognizePromptPreflightCandidatesFromInput")
+
+        assertTrue(service.contains("PROMPT_RECOGNIZER_WARMUP_IDLE_DELAY_MILLIS"))
+        assertTrue(service.contains("delay(PROMPT_RECOGNIZER_WARMUP_IDLE_DELAY_MILLIS)"))
+        assertTrue(warmup.contains("warmupRecognizer"))
+        assertFalse(warmup.contains("promptRecognizerMutex.withLock"))
+    }
+
+    @Test
     fun `every system wake path heals the primary listener without activity`() {
         val job = sourceRoot.resolve(
             "data/screenshot/ScreenshotCaptureJobService.kt"
@@ -146,7 +170,7 @@ class ScreenshotBackgroundLifecycleContractTest {
         val support = sourceRoot.resolve(
             "data/screenshot/ScreenshotBackgroundStartupSupport.kt"
         ).readText()
-        val settings = sourceRoot.resolve("ui/settings/SettingsScreen.kt").readText()
+        val settings = sourceRoot.resolve("ui/settings/SettingsSourceScreen.kt").readText()
         val activity = sourceRoot.resolve("MainActivity.kt").readText()
 
         assertTrue(support.contains("否则进程被回收后，截图会等到打开 App 才处理"))

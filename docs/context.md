@@ -11,8 +11,8 @@
 | 当前分支 | `codex/nanfengji-import-ui-anr-six-skin-checkpoint-20260719` |
 | 当前本地源码基准 | 本轮本地 checkpoint（当前分支 tip；精确提交号由最终报告提供） |
 | GitHub 正式源码 | `nanzhufeng/Nanfengji-Android` 的 `main` 当前脱敏快照；精确提交以远端 `main` ref 为准 |
-| 正式产物 | `app/build/outputs/apk/nanfeng/20260730_南枫记-Android_v1.0.0_正式版.apk` |
-| 当前本地正式 APK SHA-256 | `6c123a2dfcce6d5dbed11a2f8594a47a27b8c4f06b43c5e185bd53cd760158f3` |
+| 正式产物 | `app/build/outputs/apk/nanfeng/20260801_南枫记-Android_v1.0.0_正式版.apk` |
+| 当前本地正式 APK SHA-256 | `024c58ac2cdbebbac4044a34d01cab666b71263dcae112f8d632e8ccd7d538fa` |
 | GitHub Release | `v1.0.0`：`20260730_Nanfengji-Android_v1.0.0_Release.apk` |
 | GitHub Release APK SHA-256 | `6c123a2dfcce6d5dbed11a2f8594a47a27b8c4f06b43c5e185bd53cd760158f3` |
 
@@ -190,12 +190,12 @@ Android 常规视觉基线是目标设备实际生效的外屏视口；折叠展
 
 ## 9. 当前正式基准
 
-- JVM：1011 项强制重跑，0 失败、0 错误、1 项条件跳过。
+- JVM：1052 项强制重跑，0 失败、0 错误、1 项条件跳过。
 - Android 测试源码编译、Release lint/build：通过。
 - 六皮肤设计基线：19/19。
 - 六套皮肤 × 七类状态矩阵：42/42。
 - 真实 16 图生产回放：761 条自动可信、2 个完整预填候选组；最终 10 个复核项包含 2 个可确认订单与 8 个只读对账提醒。
-- OPPO 已同签名覆盖当前正式包 `a0a7e82a…0180b`，设备与本地 APK 哈希一致；App 数据目录 inode `1663076` 未变，`stopped=false`，截图前台服务、双媒体卷 Job 与健康 Job 正常。本轮未写入、删除、恢复或修改账本。
+- OPPO 已同签名覆盖当前正式包 `024c58ac…38fa`，设备与本地 APK 哈希一致；App 数据目录 inode `1663076` 未变，`stopped=false`，截图前台服务、双媒体卷 Job 与健康 Job 正常。本轮未写入、删除、恢复或修改账本。
 - 商家候选由 `ScreenshotMerchantTextRoleClassifier` 先统一排除页面操作、履约状态、服务承诺、营销、地址/联系、付款、平台标签和订单元数据，再交给 `ScreenshotMerchantEvidenceResolver` 做复合裁决；不存在强证据一票决定，真正多个商家继续人工核对。
 - Find N5 外屏已验证皮肤纵向滚筒、连续透视、实时预览、取消恢复与拖拽卡位状态；模拟器不证明物理马达强弱。
 - 独立 Find N5 规格 AVD 已验证四页同材质导航、局部折射、圆形按钮亮底/遮挡/按压态；本轮 checkpoint 未占用 OPPO 或其他任务模拟器。

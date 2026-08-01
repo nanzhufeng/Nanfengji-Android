@@ -272,6 +272,7 @@ class CategoryCatalogTest {
             CategoryScenario("1 BIMLL汽车头枕", 75.00, L1Category.SHOPPING, "日用百货"),
             CategoryScenario("神券包", 4.90, L1Category.SHOPPING, "电商购物"),
             CategoryScenario("中国共产党宿迁市委员会组织部", 5.00, L1Category.SOCIAL, "组织会费"),
+            CategoryScenario("中国共产党", 4.80, L1Category.SOCIAL, "组织会费"),
             CategoryScenario("穹隆山景区门票", 75.50, L1Category.ENTERTAINMENT, "旅游度假"),
             CategoryScenario("海露玻璃酸钠滴眼液", 45.00, L1Category.HEALTH, "健康用品"),
             CategoryScenario("百利冷隐形眼镜润眼液", 35.00, L1Category.HEALTH, "健康用品"),

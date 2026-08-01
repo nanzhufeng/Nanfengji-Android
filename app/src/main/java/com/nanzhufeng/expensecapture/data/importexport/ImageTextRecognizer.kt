@@ -199,29 +199,31 @@ object ImageTextRecognizer {
     }
 
     /**
-     * 仅供截图完成后的 0.8 秒提示预判使用：单次中文识别、缩小输入，
-     * 不参与最终字段、事件或入账裁决。
+     * 空闲时预热 ML Kit 的中文模型。预热使用独立 client，绝不能占用真实截图
+     * [promptRecognizerMutex]；即使预热尚未完成，当前截图也可立即进入快速识别。
      */
-    suspend fun warmPromptPreflightRecognizer() {
+    suspend fun warmPromptPreflightRecognizer(): Boolean {
+        if (promptRecognizerMutex.isLocked) return false
         // ML Kit 文本识别要求输入宽高至少为 32px。
         val bitmap = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+        val warmupRecognizer = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
         try {
-            promptRecognizerMutex.withLock {
-                promptRecognizer.processToOcrCandidate(
-                    InputImage.fromBitmap(bitmap, 0),
-                    OcrRecognitionEvidence(
-                        recognizerKind = OcrRecognizerKind.CHINESE,
-                        preprocessKind = OcrPreprocessKind.SOURCE,
-                        segmentIndex = 1,
-                        segmentCount = 1,
-                        segmentTop = 0,
-                        segmentBottom = bitmap.height,
-                        sourceImageWidth = bitmap.width,
-                        sourceImageHeight = bitmap.height
-                    )
+            warmupRecognizer.processToOcrCandidate(
+                InputImage.fromBitmap(bitmap, 0),
+                OcrRecognitionEvidence(
+                    recognizerKind = OcrRecognizerKind.CHINESE,
+                    preprocessKind = OcrPreprocessKind.SOURCE,
+                    segmentIndex = 1,
+                    segmentCount = 1,
+                    segmentTop = 0,
+                    segmentBottom = bitmap.height,
+                    sourceImageWidth = bitmap.width,
+                    sourceImageHeight = bitmap.height
                 )
-            }
+            )
+            return true
         } finally {
+            warmupRecognizer.close()
             bitmap.recycle()
         }
     }

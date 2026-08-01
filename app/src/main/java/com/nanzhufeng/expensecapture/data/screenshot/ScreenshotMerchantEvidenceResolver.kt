@@ -19,8 +19,28 @@ internal object ScreenshotMerchantEvidenceResolver {
     fun resolve(candidates: List<OcrTextCandidate>): ScreenshotMerchantResolution {
         val scopedCandidates = ScreenshotOrderDetailScope.scope(candidates)
         val rejected = mutableListOf<String>()
-        val observations = scopedCandidates.flatMapIndexed { candidateIndex, candidate ->
-            candidateObservations(candidate, candidateIndex, rejected)
+        val paymentSuccessPage = ScreenshotPaymentSuccessPageEvidenceExtractor.extract(scopedCandidates)
+        val observations = buildList {
+            addAll(scopedCandidates.flatMapIndexed { candidateIndex, candidate ->
+                candidateObservations(candidate, candidateIndex, rejected)
+            })
+            paymentSuccessPage?.merchant?.let { merchant ->
+                add(
+                    MerchantObservation(
+                        value = merchant.value,
+                        snippet = merchant.snippets.joinToString(" | "),
+                        candidateIndex = PAYMENT_SUCCESS_PAGE_CANDIDATE,
+                        dimensions = setOf(
+                            MerchantSupportDimension.ORDER_LOCATION,
+                            MerchantSupportDimension.ORDER_SETTLEMENT_CONTEXT,
+                            MerchantSupportDimension.ORDER_DETAIL_REGION
+                        ),
+                        role = MerchantRole.PAYMENT_PAYEE,
+                        sourcePriority = 0,
+                        region = null
+                    )
+                )
+            }
         }
         val qualified = observations
             .groupBy { MerchantNormalizer.normalize(it.value) }
@@ -30,14 +50,19 @@ internal object ScreenshotMerchantEvidenceResolver {
             .mergeCompatibleOcrVariants()
             .mapNotNull { group -> group.toQualifiedMerchant() }
 
-        val bestRolePriority = qualified.minOfOrNull { it.role.priority }
-        val roleFinalists = qualified.filter { it.role.priority == bestRolePriority }
-        val bestSourcePriority = roleFinalists.minOfOrNull(QualifiedMerchant::sourcePriority)
-        val finalists = roleFinalists.filter { it.sourcePriority == bestSourcePriority }
-        val discarded = qualified.filterNot(finalists::contains)
-        rejected += discarded.flatMap(QualifiedMerchant::snippets)
-
-        if (finalists.size != 1) {
+        val ranked = qualified.sortedWith(
+            compareByDescending<QualifiedMerchant>(QualifiedMerchant::semanticSupportCount)
+                .thenByDescending(QualifiedMerchant::ocrVoteCount)
+                .thenBy { MerchantNormalizer.normalize(it.value) }
+        )
+        val winner = ranked.firstOrNull()
+        val competing = if (winner == null) {
+            emptyList()
+        } else {
+            ranked.drop(1).filterNot(winner::hasDecisiveConsensusOver)
+        }
+        if (winner == null || competing.isNotEmpty()) {
+            val finalists = if (winner == null) emptyList() else listOf(winner) + competing
             return ScreenshotMerchantResolution(
                 conflict = finalists.size > 1,
                 candidateValues = finalists.map(QualifiedMerchant::value).distinct(),
@@ -46,7 +71,9 @@ internal object ScreenshotMerchantEvidenceResolver {
             )
         }
 
-        val merchant = finalists.single()
+        val discarded = ranked.drop(1)
+        rejected += discarded.flatMap(QualifiedMerchant::snippets)
+        val merchant = winner
         return ScreenshotMerchantResolution(
             evidence = ScreenshotFieldEvidence(
                 value = merchant.value,
@@ -72,6 +99,12 @@ internal object ScreenshotMerchantEvidenceResolver {
             .distinct()
         val hasOrderSettlementContext = lines.any { it.contains("订单") } &&
             lines.any { it.contains("实付") || it.contains("合计") }
+        val hasRefundSettlementContext = ScreenshotRefundEvidenceExtractor.isRefund(lines.joinToString("\n")) &&
+            lines.any { it.contains("实付") || it.contains("合计") || it.contains("退款金额") }
+        val hasPaymentSettlementContext =
+            lines.any { line -> paymentBillDetailHeaders.any(line::contains) } &&
+                lines.any { line -> paymentSuccessLabels.any(line::contains) } &&
+                lines.any { line -> line.isPrimarySignedPaymentAmount() }
         val firstSettlementTop = candidate.lines
             .filter { line -> line.text.isSettlementAnchor() }
             .minOfOrNull(OcrLineBox::top)
@@ -82,15 +115,37 @@ internal object ScreenshotMerchantEvidenceResolver {
                     ?.let { match ->
                         val label = match.groupValues.getOrNull(1).orEmpty()
                         val value = match.groupValues.getOrNull(2)?.toMerchantValue() ?: return@let
+                        val region = candidate.regionForLine(line)
+                        val settlementTopForMerchant = region?.let {
+                            candidate.lines.firstSettlementTopInSamePane(it)
+                        } ?: firstSettlementTop
+                        if (
+                            region != null &&
+                            settlementTopForMerchant != null &&
+                            region.top >= settlementTopForMerchant
+                        ) {
+                            rejected += line
+                            return@let
+                        }
+                        val dimensions = buildSet {
+                            add(MerchantSupportDimension.EXPLICIT_LABEL)
+                            if (hasOrderSettlementContext || hasPaymentSettlementContext || hasRefundSettlementContext) {
+                                add(MerchantSupportDimension.ORDER_SETTLEMENT_CONTEXT)
+                            }
+                            if (region != null && candidate.lines.hasOrderDetailAnchorNear(region)) {
+                                add(MerchantSupportDimension.ORDER_DETAIL_REGION)
+                                add(MerchantSupportDimension.ORDER_LOCATION)
+                            }
+                        }
                         add(
                             MerchantObservation(
                                 value = value,
                                 snippet = line,
                                 candidateIndex = candidateIndex,
-                                dimensions = setOf(MerchantSupportDimension.EXPLICIT_LABEL),
+                                dimensions = dimensions,
                                 role = label.toMerchantRole(),
                                 sourcePriority = sourcePriority,
-                                region = candidate.regionForLine(line)
+                                region = region
                             )
                         )
                     }
@@ -161,8 +216,22 @@ internal object ScreenshotMerchantEvidenceResolver {
                 )
             }
 
-            lines.filter(ScreenshotMerchantTextRoleClassifier::canBecomeMerchant)
-                .mapNotNull { line -> merchantHeaderPattern.find(line)?.groupValues?.getOrNull(1)?.toMerchantValue()?.let { it to line } }
+            // OCR can merge the store header and a delivery badge into one visual line, for
+            // example "闪购 示例餐馆> 蜂鸟准时达".  Classifying the whole merged line first
+            // incorrectly rejects the real store because the suffix has a status role.  Split
+            // the semantic field at the header delimiter, then classify only the store span.
+            lines.mapNotNull { line ->
+                val merchant = merchantHeaderPattern.find(line)
+                    ?.groupValues
+                    ?.getOrNull(1)
+                    ?.toMerchantValue()
+                    ?: return@mapNotNull null
+                if (!ScreenshotMerchantTextRoleClassifier.canBecomeMerchant(merchant)) {
+                    rejected += line
+                    return@mapNotNull null
+                }
+                merchant to line
+            }
                 .forEach { (merchant, line) ->
                     val region = candidate.regionForLine(line)
                     val settlementTopForMerchant = region?.let { candidate.lines.firstSettlementTopInSamePane(it) }
@@ -172,11 +241,18 @@ internal object ScreenshotMerchantEvidenceResolver {
                         return@forEach
                     }
                     val dimensions = supportFor(merchant, MerchantSupportDimension.ORDER_CONTEXT).toMutableSet()
-                    if (region != null && settlementTopForMerchant != null && region.top < settlementTopForMerchant) {
+                    val isNearestHeaderBeforeSettlement = region != null &&
+                        settlementTopForMerchant != null &&
+                        candidate.lines.isNearestMerchantHeaderBeforeSettlement(
+                            merchant = region,
+                            settlementTop = settlementTopForMerchant
+                        )
+                    if (isNearestHeaderBeforeSettlement) {
                         dimensions += MerchantSupportDimension.ORDER_LOCATION
                     }
-                    val belongsToActiveOrderDetail = region != null &&
-                        candidate.lines.hasOrderDetailAnchorNear(region)
+                    val belongsToActiveOrderDetail = region?.let { merchantRegion ->
+                        isNearestHeaderBeforeSettlement && candidate.lines.hasOrderDetailAnchorNear(merchantRegion)
+                    } == true
                     if (belongsToActiveOrderDetail) {
                         dimensions += MerchantSupportDimension.ORDER_DETAIL_REGION
                         dimensions += MerchantSupportDimension.ORDER_LOCATION
@@ -202,14 +278,14 @@ internal object ScreenshotMerchantEvidenceResolver {
     }
 
     private fun List<MerchantObservation>.toQualifiedMerchant(): QualifiedMerchant? {
-        val direct = filter { MerchantSupportDimension.EXPLICIT_LABEL in it.dimensions }
-        if (direct.isNotEmpty()) return buildQualifiedMerchant()
-
         val support = flatMapTo(linkedSetOf()) { it.dimensions }
         if (map(MerchantObservation::candidateIndex).distinct().size >= 2) {
             support += MerchantSupportDimension.CROSS_OCR
         }
-        return takeIf { support.size >= 2 }?.buildQualifiedMerchant(support)
+        val consensusDimensions = support.toConsensusDimensions()
+        val hasContext = consensusDimensions.any { it in contextualConsensusDimensions }
+        return takeIf { hasContext && consensusDimensions.size >= 2 }
+            ?.buildQualifiedMerchant(support)
     }
 
     /**
@@ -245,9 +321,11 @@ internal object ScreenshotMerchantEvidenceResolver {
                     leftObservation.region?.matches(rightObservation.region) == true
             }
         }
-        if (sameVisualField) return true
         val longest = maxOf(left.length, right.length)
         if (longest < MIN_OCR_VARIANT_LENGTH) return false
+        if (sameVisualField) {
+            return merchantSimilarity(left, right) >= MIN_OCR_VARIANT_SIMILARITY
+        }
         val bothAnchored = any { MerchantSupportDimension.ORDER_LOCATION in it.dimensions } &&
             other.any { MerchantSupportDimension.ORDER_LOCATION in it.dimensions }
         return bothAnchored && merchantSimilarity(left, right) >= MIN_OCR_VARIANT_SIMILARITY
@@ -299,11 +377,40 @@ internal object ScreenshotMerchantEvidenceResolver {
         return QualifiedMerchant(
             value = representative.value,
             snippets = map(MerchantObservation::snippet).distinct(),
-            confidence = if (MerchantSupportDimension.EXPLICIT_LABEL in support) 9 else 5 + support.size.coerceAtMost(3),
-            role = minBy { it.role.priority }.role,
-            sourcePriority = representative.sourcePriority
+            confidence = (
+                4 +
+                    support.toConsensusDimensions().size +
+                    map(MerchantObservation::candidateIndex).distinct().size.coerceAtMost(2)
+                ).coerceAtMost(9),
+            supportDimensions = support.toConsensusDimensions(),
+            candidateIndices = map(MerchantObservation::candidateIndex).toSet()
         )
     }
+
+    private fun Set<MerchantSupportDimension>.toConsensusDimensions(): Set<MerchantConsensusDimension> =
+        buildSet {
+            if (MerchantSupportDimension.EXPLICIT_LABEL in this@toConsensusDimensions) {
+                add(MerchantConsensusDimension.LABEL)
+            }
+            if (
+                MerchantSupportDimension.ORDER_LOCATION in this@toConsensusDimensions ||
+                MerchantSupportDimension.ORDER_DETAIL_REGION in this@toConsensusDimensions
+            ) {
+                add(MerchantConsensusDimension.ORDER_REGION)
+            }
+            if (MerchantSupportDimension.ORDER_CONTEXT in this@toConsensusDimensions) {
+                add(MerchantConsensusDimension.ORDER_CONTEXT)
+            }
+            if (MerchantSupportDimension.ORDER_SETTLEMENT_CONTEXT in this@toConsensusDimensions) {
+                add(MerchantConsensusDimension.SETTLEMENT_CONTEXT)
+            }
+            if (MerchantSupportDimension.ENTITY_SEMANTICS in this@toConsensusDimensions) {
+                add(MerchantConsensusDimension.ENTITY_SEMANTICS)
+            }
+            if (MerchantSupportDimension.CROSS_OCR in this@toConsensusDimensions) {
+                add(MerchantConsensusDimension.OCR_AGREEMENT)
+            }
+        }
 
     private fun supportFor(
         value: String,
@@ -356,6 +463,33 @@ internal object ScreenshotMerchantEvidenceResolver {
         .filter { line -> line.text.isSettlementAnchor() }
         .filter { line -> merchant.sameVisualPane(line.toMerchantRegion()) }
         .minOfOrNull(OcrLineBox::top)
+
+    /**
+     * 同一视觉栏可能同时出现入口、促销卡片和订单主体。只有结算区之前最近的合格
+     * 标题行能获得订单位置证据；“只要位于实付上方”不能授权所有箭头文本成为商家。
+     */
+    private fun List<OcrLineBox>.isNearestMerchantHeaderBeforeSettlement(
+        merchant: MerchantRegion,
+        settlementTop: Int
+    ): Boolean {
+        val nearest = asSequence()
+            .map { line -> line to normalizeLine(line.text) }
+            .filter { (line, text) ->
+                val merchantSpan = merchantHeaderPattern.find(text)
+                    ?.groupValues
+                    ?.getOrNull(1)
+                    ?.toMerchantValue()
+                line.top < settlementTop &&
+                    merchant.sameVisualPane(line.toMerchantRegion()) &&
+                    merchantSpan != null &&
+                    ScreenshotMerchantTextRoleClassifier.canBecomeMerchant(merchantSpan)
+            }
+            .maxByOrNull { (line, _) -> line.top }
+            ?.first
+            ?.toMerchantRegion()
+            ?: return false
+        return merchant.matches(nearest)
+    }
 
     private fun String.isOrderDetailStructureAnchor(): Boolean = orderDetailStructureLabels.any(::contains)
 
@@ -451,9 +585,27 @@ internal object ScreenshotMerchantEvidenceResolver {
         val value: String,
         val snippets: List<String>,
         val confidence: Int,
-        val role: MerchantRole,
-        val sourcePriority: Int
-    )
+        val supportDimensions: Set<MerchantConsensusDimension>,
+        val candidateIndices: Set<Int>
+    ) {
+        val semanticSupportCount: Int
+            get() = supportDimensions.count { it != MerchantConsensusDimension.OCR_AGREEMENT }
+        val ocrVoteCount: Int
+            get() = candidateIndices.size
+
+        fun hasDecisiveConsensusOver(other: QualifiedMerchant): Boolean {
+            val semanticLead = semanticSupportCount - other.semanticSupportCount
+            val voteLead = ocrVoteCount - other.ocrVoteCount
+            val activeOrderConsensus =
+                MerchantConsensusDimension.ORDER_REGION in supportDimensions &&
+                    MerchantConsensusDimension.SETTLEMENT_CONTEXT in supportDimensions &&
+                    MerchantConsensusDimension.ORDER_REGION !in other.supportDimensions
+            return semanticLead >= 2 ||
+                (semanticLead >= 1 && activeOrderConsensus) ||
+                (semanticLead >= 1 && ocrVoteCount >= 2 && voteLead >= 1) ||
+                (semanticLead == 0 && ocrVoteCount >= 3 && voteLead >= 2)
+        }
+    }
 
     private data class MerchantRegion(
         val left: Int,
@@ -503,6 +655,19 @@ internal object ScreenshotMerchantEvidenceResolver {
         ENTITY_SEMANTICS,
         CROSS_OCR
     }
+    private enum class MerchantConsensusDimension {
+        LABEL,
+        ORDER_REGION,
+        ORDER_CONTEXT,
+        SETTLEMENT_CONTEXT,
+        ENTITY_SEMANTICS,
+        OCR_AGREEMENT
+    }
+    private val contextualConsensusDimensions = setOf(
+        MerchantConsensusDimension.ORDER_REGION,
+        MerchantConsensusDimension.ORDER_CONTEXT,
+        MerchantConsensusDimension.SETTLEMENT_CONTEXT
+    )
     private val merchantHeaderPattern = Regex("^\\s*(?:[<←\\s]*)?([^>＞。｜]{2,48})[>＞。]")
     private val merchantLabelPattern = Regex(
         "^\\s*(商户全称|商家|收款方|商户)(?:\\s*[:：]\\s*|\\s+)([^\\n|｜]{2,48})"
@@ -528,4 +693,5 @@ internal object ScreenshotMerchantEvidenceResolver {
     private const val MAX_PANE_EDGE_DISTANCE = 240
     private const val MAX_PANE_CENTER_DISTANCE = 520
     private const val MAX_DETAIL_ANCHOR_DISTANCE = 1_400
+    private const val PAYMENT_SUCCESS_PAGE_CANDIDATE = -1
 }

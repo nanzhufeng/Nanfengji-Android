@@ -239,7 +239,12 @@ internal class ScreenshotFeedbackCoordinator(
         signal.latencyTrace?.mark(ScreenshotCaptureLatencyStage.PROMPT_ELIGIBLE)
         if (isFinalized(entry)) return ScreenshotFeedbackOutcome.FINAL
 
-        return if (showProcessing(signal, presentationAt, window.deadlineMillis)) {
+        val mountBudgetMillis = window.remainingProbeMillis(nowMillis())
+        if (mountBudgetMillis <= 0L) return ScreenshotFeedbackOutcome.PRESENTATION_FAILED
+        val attached = withTimeoutOrNull(mountBudgetMillis) {
+            showProcessing(signal, presentationAt, window.deadlineMillis)
+        } ?: false
+        return if (attached) {
             ScreenshotFeedbackOutcome.PROMPTED
         } else {
             ScreenshotFeedbackOutcome.PRESENTATION_FAILED

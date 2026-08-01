@@ -97,6 +97,34 @@ class CategoryRepositoryImplTest {
     }
 
     @Test
+    fun ensureSeededPreservesRestoredBuiltInRenameAndDisabledStateByStableKey() = runTest {
+        val dao = FakeCategoryDao()
+        val repository = CategoryRepositoryImpl(dao, nowProvider = { 2500L })
+        repository.ensureSeeded()
+        val key = ManagedCategoryEntity.defaultL2Key(L1Category.FOOD, 1)
+        val restored = requireNotNull(dao.findByKey(key)).copy(
+            name = "日常用餐",
+            enabled = false,
+            updatedAt = 2400L
+        )
+        dao.upsert(restored)
+
+        repository.ensureSeeded()
+
+        assertEquals(restored, dao.findByKey(key))
+        assertEquals(
+            1,
+            dao.listAll().count { it.key == key }
+        )
+        assertFalse(
+            repository.enabledGroupsSnapshot()
+                .first { it.l1 == L1Category.FOOD }
+                .l2Options
+                .any { it.key == key }
+        )
+    }
+
+    @Test
     fun disablingL1CategoryIsRejected() = runTest {
         val dao = FakeCategoryDao()
         val repository = CategoryRepositoryImpl(dao, nowProvider = { 3000L })

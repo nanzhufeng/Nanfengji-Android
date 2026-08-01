@@ -1,6 +1,14 @@
 package com.nanzhufeng.expensecapture.domain.model
 
-internal enum class CategoryEvidenceKind { EXPLICIT, PRODUCT, MERCHANT_TYPE, PERSONAL_PREFERENCE, PLATFORM_FALLBACK, LEGACY_SEMANTIC }
+internal enum class CategoryEvidenceKind {
+    EXPLICIT,
+    FOOD_DELIVERY_FULFILLMENT,
+    PRODUCT,
+    MERCHANT_TYPE,
+    PERSONAL_PREFERENCE,
+    PLATFORM_FALLBACK,
+    LEGACY_SEMANTIC
+}
 
 internal data class CategoryEvidence(
     val choice: CategoryChoice,
@@ -14,6 +22,8 @@ internal data class AutomaticCategoryDecisionInput(
     val sourceType: SourceType,
     val explicitChoice: CategoryChoice? = null,
     val personalPreference: CategoryChoice? = null,
+    /** 已由订单结构确认是餐饮配送；平台名称本身不能把普通购物标成外卖。 */
+    val isFoodDeliveryOrder: Boolean = false,
     val primaryCategory: String = "",
     val secondaryCategory: String = "",
     val amount: Double? = null
@@ -38,6 +48,23 @@ internal object AutomaticCategoryDecisionCore {
             return AutomaticCategoryDecision.Resolved(
                 choice,
                 listOf(CategoryEvidence(choice, CategoryEvidenceKind.EXPLICIT, "明确指定分类"))
+            )
+        }
+
+        if (
+            input.isFoodDeliveryOrder &&
+            input.sourceType in setOf(SourceType.MEITUAN_MONTHLY_PAY, SourceType.TAOBAO)
+        ) {
+            val choice = CategoryChoice(L1Category.FOOD, "外卖聚餐")
+            return AutomaticCategoryDecision.Resolved(
+                choice,
+                listOf(
+                    CategoryEvidence(
+                        choice,
+                        CategoryEvidenceKind.FOOD_DELIVERY_FULFILLMENT,
+                        "餐饮配送订单"
+                    )
+                )
             )
         }
 

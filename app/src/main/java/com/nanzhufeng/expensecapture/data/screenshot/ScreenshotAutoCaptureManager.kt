@@ -113,6 +113,17 @@ internal object ScreenshotCaptureCommitPolicy {
         ScreenshotCaptureStoragePolicy.shouldDelete(decision, hasAllFilesAccess)
 }
 
+/**
+ * 具体图片 URI 已经指向当下截图时，直接处理该条记录；只有集合信号或具体记录尚未
+ * 发布完成时才进入游标补扫。补扫是漏信号兜底，不能成为每张新截图的必经前台路径。
+ */
+internal object ScreenshotMediaSignalRoutingPolicy {
+    fun requiresReconcile(
+        hasSpecificItemUris: Boolean,
+        allSpecificItemsHandled: Boolean
+    ): Boolean = !hasSpecificItemUris || !allSpecificItemsHandled
+}
+
 class ScreenshotAutoCaptureManager(
     private val context: Context,
     private val preferences: SharedPreferencesScreenshotCapturePreferences,
@@ -191,14 +202,15 @@ class ScreenshotAutoCaptureManager(
             val signalAtMillis = System.currentTimeMillis()
             Log.i(TAG, "MediaStore 变化信号到达：uri=$uri")
             feedbackScope.launch {
+                var directItemHandled = false
                 try {
-                    handleMediaStoreChange(uri, signalAtMillis)
+                    directItemHandled = handleMediaStoreChange(uri, signalAtMillis)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
                     Log.w(TAG, "MediaStore 截图反馈处理失败：$uri", error)
                 } finally {
-                    requestReconcile()
+                    if (!directItemHandled) requestReconcile()
                 }
             }
         }
@@ -257,11 +269,19 @@ class ScreenshotAutoCaptureManager(
         // OPPO 会让 external 与 external_primary 同时命中同一张截图。集合 URI 只扫描一次，
         // 避免冷启动时重复预判；系统若给出具体图片 URI，则逐张处理真实变更。
         val signals: List<Uri?> = if (itemUris.isNotEmpty()) itemUris else listOf(null)
-        signals.forEach { uri ->
+        val directResults = signals.map { uri ->
             runCatching { handleMediaStoreChange(uri, signalAtMillis) }
                 .onFailure { error -> Log.w(TAG, "系统截图 URI 预判失败：$uri", error) }
+                .getOrDefault(false)
         }
-        reconcileNow()
+        if (
+            ScreenshotMediaSignalRoutingPolicy.requiresReconcile(
+                hasSpecificItemUris = itemUris.isNotEmpty(),
+                allSpecificItemsHandled = directResults.all { it }
+            )
+        ) {
+            reconcileNow()
+        }
     }
 
     /**
@@ -285,8 +305,8 @@ class ScreenshotAutoCaptureManager(
             startWatchingScreenshotFiles()
             observing = true
             catchUpRecentScreenshotFiles()
+            requestReconcile()
         }
-        requestReconcile()
     }
 
     private fun requestReconcile() {
@@ -388,64 +408,84 @@ class ScreenshotAutoCaptureManager(
         }
     }
 
-    private suspend fun handleMediaStoreChange(uri: Uri?, signalAtMillis: Long) {
+    private suspend fun handleMediaStoreChange(uri: Uri?, signalAtMillis: Long): Boolean {
         val settings = preferences.settings.value
-        if (!settings.enabled || !hasFullImageAccess()) return
+        if (!settings.enabled || !hasFullImageAccess()) return true
 
-        val itemUri = uri?.takeIf { it.lastPathSegment?.toLongOrNull() != null }
-        val candidate = if (itemUri != null) {
-            // OPPO/Android 会先公布 IS_PENDING 行，再完成图片写入。未发布的图片不能交给
-            // 反馈状态机，否则一次“文件尚不可读”会污染同名截图的后续完成信号。
-            awaitPublishedCandidate(itemUri)
-        } else {
-            // 集合 URI 只代表“某处有变化”，具体候选交给增量发现游标统一认领。
-            // 不在这里再扫描一次，避免同一信号产生两次 MediaStore 查询。
-            null
-        } ?: return
+        val itemUri = uri?.takeIf { it.lastPathSegment?.toLongOrNull() != null } ?: return false
+        // OPPO/Android 会先公布 IS_PENDING 行，再完成图片写入。未发布的图片不能交给
+        // 反馈状态机，否则一次“文件尚不可读”会污染同名截图的后续完成信号。
+        val candidate = awaitPublishedCandidate(itemUri) ?: return false
 
-        if (candidate.relativePath !in ScreenshotWatchPaths.mediaStoreRelativeDirectories()) return
+        if (candidate.relativePath !in ScreenshotWatchPaths.mediaStoreRelativeDirectories()) return true
         if (
             !ScreenshotCandidatePolicy.eligibleAfter(
                 candidate = candidate,
                 watermarkMillis = settings.watermarkMillis,
                 seenIds = preferences.seenIds()
             )
-        ) return
+        ) return true
         preferences.advanceDiscoveryCursor(candidate.publishedAtMillis)
 
-        val captureClock = ScreenshotCaptureClock.resolve(
-            mediaDateTakenMillis = candidate.createdAtMillis,
-            displayName = candidate.displayName,
-            signalAtMillis = signalAtMillis
-        )
-        val captureKey = candidate.feedbackCaptureKey()
-        val latencyTrace = traceFor(
-            captureKey = captureKey,
-            capturedAtMillis = captureClock.capturedAtMillis,
-            source = ScreenshotFeedbackSource.MEDIA_INSERTED,
-            signalAtMillis = signalAtMillis
-        ).also { trace ->
-            trace.mark(ScreenshotCaptureLatencyStage.CANDIDATE_READY)
-        }
-        val outcome = feedbackCoordinator.submit(
-            ScreenshotFeedbackSignal(
-                captureKey = captureKey,
-                source = ScreenshotFeedbackSource.MEDIA_INSERTED,
-                capturedAtMillis = captureClock.capturedAtMillis,
-                signalAtMillis = signalAtMillis,
-                open = {
-                    context.contentResolver.openInputStream(Uri.parse(candidate.contentUri))
-                        ?: error("无法读取截图 ${candidate.id}")
-                },
-                latencyTrace = latencyTrace
+        // 具体 URI 已经确定当下截图，必须在预判前先取得处理所有权。否则预判期间
+        // pulse/backfill 可能先认领同一 ID，把 current-event 路径重新退化成补扫路径。
+        if (!inFlightCandidateIds.add(candidate.id)) return true
+
+        try {
+            val captureClock = ScreenshotCaptureClock.resolve(
+                mediaDateTakenMillis = candidate.createdAtMillis,
+                displayName = candidate.displayName,
+                signalAtMillis = signalAtMillis
             )
-        )
-        Log.i(
-            TAG,
-            "媒体截图反馈完成：$captureKey，时钟=${captureClock.source}，结果=$outcome，" +
-                "截图后=${System.currentTimeMillis() - captureClock.capturedAtMillis}ms"
-        )
-        Log.i(TAG, "截图提示阶段耗时：${latencyTrace.summary(outcome.name)}")
+            val captureKey = candidate.feedbackCaptureKey()
+            val latencyTrace = traceFor(
+                captureKey = captureKey,
+                capturedAtMillis = captureClock.capturedAtMillis,
+                source = ScreenshotFeedbackSource.MEDIA_INSERTED,
+                signalAtMillis = signalAtMillis
+            ).also { trace ->
+                trace.mark(ScreenshotCaptureLatencyStage.CANDIDATE_READY)
+            }
+            val outcome = feedbackCoordinator.submit(
+                ScreenshotFeedbackSignal(
+                    captureKey = captureKey,
+                    source = ScreenshotFeedbackSource.MEDIA_INSERTED,
+                    capturedAtMillis = captureClock.capturedAtMillis,
+                    signalAtMillis = signalAtMillis,
+                    open = {
+                        context.contentResolver.openInputStream(Uri.parse(candidate.contentUri))
+                            ?: error("无法读取截图 ${candidate.id}")
+                    },
+                    latencyTrace = latencyTrace
+                )
+            )
+            Log.i(
+                TAG,
+                "媒体截图反馈完成：$captureKey，时钟=${captureClock.source}，结果=$outcome，" +
+                    "截图后=${System.currentTimeMillis() - captureClock.capturedAtMillis}ms"
+            )
+            Log.i(TAG, "截图提示阶段耗时：${latencyTrace.summary(outcome.name)}")
+            enqueueClaimedDirectCandidate(candidate)
+            return true
+        } catch (cancelled: CancellationException) {
+            inFlightCandidateIds.remove(candidate.id)
+            throw cancelled
+        } catch (error: Exception) {
+            inFlightCandidateIds.remove(candidate.id)
+            throw error
+        }
+    }
+
+    private fun enqueueClaimedDirectCandidate(candidate: ScreenshotMediaCandidate) {
+        feedbackScope.launch {
+            try {
+                preflightAndEnqueue(candidate, preflightAlreadySubmitted = true)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e(TAG, "截图 ${candidate.id} 直接处理失败", error)
+            }
+        }
     }
 
     private suspend fun awaitPublishedCandidate(uri: Uri): ScreenshotMediaCandidate? {
@@ -484,10 +524,13 @@ class ScreenshotAutoCaptureManager(
         return eligibleCandidates
     }
 
-    private suspend fun preflightAndEnqueue(candidate: ScreenshotMediaCandidate) {
+    private suspend fun preflightAndEnqueue(
+        candidate: ScreenshotMediaCandidate,
+        preflightAlreadySubmitted: Boolean = false
+    ) {
         val captureKey = candidate.feedbackCaptureKey()
         try {
-            processCandidate(candidate)
+            processCandidate(candidate, preflightAlreadySubmitted)
         } finally {
             feedbackCoordinator.finish(captureKey)
             inFlightCandidateIds.remove(candidate.id)
@@ -497,7 +540,10 @@ class ScreenshotAutoCaptureManager(
         }
     }
 
-    private suspend fun processCandidate(candidate: ScreenshotMediaCandidate) {
+    private suspend fun processCandidate(
+        candidate: ScreenshotMediaCandidate,
+        preflightAlreadySubmitted: Boolean
+    ) {
             val uri = Uri.parse(candidate.contentUri)
             val captureKey = candidate.feedbackCaptureKey()
             val signalAtMillis = System.currentTimeMillis()
@@ -525,24 +571,35 @@ class ScreenshotAutoCaptureManager(
                 },
                 latencyTrace = latencyTrace
             )
-            Log.i(
-                TAG,
-                "补扫发现截图并进入快速提示：$captureKey，" +
-                    "截图后=${signalAtMillis - captureClock.capturedAtMillis}ms"
-            )
-            val preflightOutcome = feedbackCoordinator.submit(processingSignal)
-            Log.i(
-                TAG,
-                "补扫快速提示完成：$captureKey，结果=$preflightOutcome，" +
-                    "截图后=${System.currentTimeMillis() - captureClock.capturedAtMillis}ms"
-            )
+            if (!preflightAlreadySubmitted) {
+                Log.i(
+                    TAG,
+                    "补扫发现截图并进入快速提示：$captureKey，" +
+                        "截图后=${signalAtMillis - captureClock.capturedAtMillis}ms"
+                )
+                val preflightOutcome = feedbackCoordinator.submit(processingSignal)
+                Log.i(
+                    TAG,
+                    "补扫快速提示完成：$captureKey，结果=$preflightOutcome，" +
+                        "截图后=${System.currentTimeMillis() - captureClock.capturedAtMillis}ms"
+                )
+            } else {
+                Log.i(TAG, "当前截图按具体 MediaStore URI 直接进入完整处理：$captureKey")
+            }
             processingMutex.withLock {
             val processingRequested = AtomicBoolean(false)
             val processingAttached = CompletableDeferred<Boolean>()
             fun ensureProcessingFeedback() {
                 if (!processingRequested.compareAndSet(false, true)) return
                 feedbackScope.launch {
-                    val attached = captureOverlay.showProcessingNowAndAwait(processingSignal)
+                    val attached = try {
+                        captureOverlay.showProcessingNowAndAwait(processingSignal)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        Log.w(TAG, "截图处理中提示挂载失败：$captureKey", error)
+                        false
+                    }
                     if (attached) {
                         latencyTrace.mark(ScreenshotCaptureLatencyStage.OVERLAY_ATTACHED)
                     }

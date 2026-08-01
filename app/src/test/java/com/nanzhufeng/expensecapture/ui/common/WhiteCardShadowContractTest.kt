@@ -10,6 +10,7 @@ class WhiteCardShadowContractTest {
         val shared = File("src/main/java/com/nanzhufeng/expensecapture/ui/common/SuishoujiStyle.kt").readText()
         val files = listOf(
             "src/main/java/com/nanzhufeng/expensecapture/ui/common/GroupedActionCard.kt",
+            "src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsActionGroup.kt",
             "src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeScreen.kt",
             "src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt",
             "src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseCard.kt",

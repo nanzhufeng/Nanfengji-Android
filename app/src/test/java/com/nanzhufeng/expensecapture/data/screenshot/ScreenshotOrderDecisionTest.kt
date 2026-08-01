@@ -19,6 +19,72 @@ import org.junit.Test
 
 class ScreenshotOrderDecisionTest {
     @Test
+    fun `Alipay payment success page ignores Taobao advertisement and resolves merchant charged amount`() {
+        val result = decide(
+            candidates = listOf(alipayPaymentSuccessCandidate()),
+            capturedAt = CAPTURE_213
+        )
+
+        assertEquals(ScreenshotLedgerAction.NEW_ORDER, result.overallAction)
+        val event = result.eventDecisions.single().event
+        assertEquals("中国共产党南枫市委员会组织部", event.merchant)
+        assertEquals(4.80, event.amount, 0.001)
+        assertEquals(SourceType.ALIPAY, event.sourceType)
+        assertEquals(L1Category.SOCIAL, event.l1Category)
+        assertEquals("组织会费", event.l2Category)
+    }
+
+    @Test
+    fun `Alipay payment success page without discount still resolves equal charged and original amount`() {
+        val result = decide(
+            candidates = listOf(
+                alipayPaymentSuccessCandidate(
+                    chargedAmount = "12.80",
+                    originalAmount = "12.80",
+                    discountAmount = null
+                )
+            ),
+            capturedAt = CAPTURE_213
+        )
+
+        val event = result.eventDecisions.single().event
+        assertEquals("中国共产党南枫市委员会组织部", event.merchant)
+        assertEquals(12.80, event.amount, 0.001)
+        assertEquals(SourceType.ALIPAY, event.sourceType)
+    }
+
+    @Test
+    fun `Alipay payment success page does not require reward copy when discount and method corroborate`() {
+        val result = decide(
+            candidates = listOf(alipayPaymentSuccessCandidate(includeRewards = false)),
+            capturedAt = CAPTURE_213
+        )
+
+        val event = result.eventDecisions.single().event
+        assertEquals(4.80, event.amount, 0.001)
+        assertEquals(SourceType.ALIPAY, event.sourceType)
+    }
+
+    @Test
+    fun `unattributed payment result keeps image source instead of adopting advertisement platform`() {
+        val result = decide(
+            candidates = listOf(
+                alipayPaymentSuccessCandidate(
+                    chargedAmount = "12.80",
+                    originalAmount = "12.80",
+                    discountAmount = null,
+                    includeRewards = false
+                )
+            ),
+            capturedAt = CAPTURE_213
+        )
+
+        val event = result.eventDecisions.single().event
+        assertEquals(12.80, event.amount, 0.001)
+        assertEquals(SourceType.IMAGE, event.sourceType)
+    }
+
+    @Test
     fun `corroborated Taobao delivery roles set the order source without a single deciding label`() {
         val rawText = """
             商家正在备餐
@@ -54,6 +120,47 @@ class ScreenshotOrderDecisionTest {
         assertEquals("闪购 山野牛肉汤(中心城店)", event.merchant)
         assertEquals(38.90, event.amount, 0.001)
         assertEquals(SourceType.TAOBAO, event.sourceType)
+    }
+
+    @Test
+    fun `merged Taobao merchant and delivery badge still produce one importable food delivery event`() {
+        val rawText = """
+            商家正在备餐
+            改订单信息
+            闪购 暖野牛肉汤(中心店)> 蜂鸟准时达
+            价格明细
+            总优惠 ¥3.00
+            实付 ¥38.90
+            订单号 8000000000000000001
+            订单时间 2026-08-01 13:58:20
+        """.trimIndent()
+
+        val result = decide(
+            candidates = listOf(
+                OcrTextCandidate(
+                    text = rawText,
+                    spatialText = rawText,
+                    lines = listOf(
+                        OcrLineBox("商家正在备餐", 42, 180, 520, 250),
+                        OcrLineBox("改订单信息", 42, 300, 420, 360),
+                        OcrLineBox("闪购 暖野牛肉汤(中心店)> 蜂鸟准时达", 42, 405, 1092, 449),
+                        OcrLineBox("价格明细", 42, 670, 310, 730),
+                        OcrLineBox("总优惠 ¥3.00", 650, 610, 1092, 665),
+                        OcrLineBox("实付 ¥38.90", 720, 670, 1092, 730),
+                        OcrLineBox("订单号 8000000000000000001", 42, 1405, 900, 1465),
+                        OcrLineBox("订单时间 2026-08-01 13:58:20", 42, 1818, 900, 1880)
+                    )
+                )
+            ),
+            capturedAt = CAPTURE_213
+        )
+
+        assertEquals(ScreenshotLedgerAction.NEW_ORDER, result.overallAction)
+        val event = result.eventDecisions.single().event
+        assertEquals("闪购 暖野牛肉汤(中心店)", event.merchant)
+        assertEquals(38.90, event.amount, 0.001)
+        assertEquals(SourceType.TAOBAO, event.sourceType)
+        assertEquals("外卖聚餐", event.l2Category)
     }
 
     @Test
@@ -546,6 +653,75 @@ class ScreenshotOrderDecisionTest {
     }
 
     @Test
+    fun `exact order id never lets merchant conflict create a new coupon event`() {
+        val orderId = "8000000000000000001"
+        val base = ScreenshotFindN5OrderFixtures.fulaiweiEvidence208Candidates()
+        val first = base.first()
+        val firstWithOrderId = first.copy(
+            text = first.text + "\n订单号 $orderId",
+            spatialText = first.spatialText + "\n订单号 $orderId"
+        )
+        val conflicting = firstWithOrderId.copy(
+            text = firstWithOrderId.text.replace("南枫记·示例餐厅(星河中心衔店)", "另一家示例餐厅(星河中心店)"),
+            spatialText = firstWithOrderId.spatialText.replace(
+                "南枫记·示例餐厅(星河中心衔店)",
+                "另一家示例餐厅(星河中心店)"
+            )
+        )
+        val historical = HistoricalOrderFacts(
+            evidenceId = 901L,
+            linkedExpenseId = 902L,
+            capturedAt = CAPTURE_213,
+            rawText = "订单号 $orderId\n实付¥36.8",
+            parsedAmount = 36.8,
+            parsedMerchant = "历史示例商家",
+            analysisSummary = ""
+        )
+
+        val replay = decide(
+            candidates = listOf(firstWithOrderId, conflicting) + base.drop(1),
+            capturedAt = CAPTURE_213 + 5 * 60_000L,
+            history = listOf(historical)
+        )
+
+        assertEquals(ScreenshotLedgerAction.DUPLICATE_ORDER, replay.overallAction)
+        assertTrue(replay.eventDecisions.isNotEmpty())
+        assertTrue(replay.eventDecisions.all { it.ledgerAction == ScreenshotLedgerAction.DUPLICATE_ORDER })
+        assertTrue(replay.eventDecisions.all { it.matchedEvidenceId == 901L })
+        assertTrue(replay.eventDecisions.all { it.matchedExpenseId == 902L })
+        assertTrue(replay.eventDecisions.none { it.repairMatchedExpense })
+    }
+
+    @Test
+    fun `deleted exact order id cannot bypass merchant conflict`() {
+        val orderId = "8000000000000000002"
+        val first = "订单信息\n商品费用\n甲餐厅>\n实付¥18.00\n订单号 $orderId"
+        val second = "订单信息\n商品费用\n乙餐厅>\n实付¥18.00\n订单号 $orderId"
+        val detachedHistory = HistoricalOrderFacts(
+            evidenceId = 903L,
+            linkedExpenseId = null,
+            capturedAt = CAPTURE_213,
+            rawText = "订单号 $orderId\n实付¥18.00",
+            parsedAmount = 18.0,
+            parsedMerchant = "历史示例商家",
+            analysisSummary = ""
+        )
+
+        val replay = decide(
+            candidates = listOf(
+                OcrTextCandidate(first, first, emptyList()),
+                OcrTextCandidate(second, second, emptyList())
+            ),
+            capturedAt = CAPTURE_213 + 5 * 60_000L,
+            history = listOf(detachedHistory)
+        )
+
+        assertEquals(ScreenshotLedgerAction.REVIEW_REQUIRED, replay.overallAction)
+        assertEquals(ScreenshotDecisionReason.FIELD_CONFLICT, replay.reasonCode)
+        assertTrue(replay.eventDecisions.isEmpty())
+    }
+
+    @Test
     fun `legacy screenshot extractors contribute fields without final events`() {
         val compact = ScreenshotCompactOrderEvidenceExtractor.extract(
             rawText = "商品费用\n测试餐厅>\n合计¥18.80",
@@ -699,6 +875,58 @@ class ScreenshotOrderDecisionTest {
             historicalOrders = history
         )
     )
+
+    private fun alipayPaymentSuccessCandidate(
+        chargedAmount: String = "4.80",
+        originalAmount: String = "5.00",
+        discountAmount: String? = "0.20",
+        includeRewards: Boolean = true
+    ): OcrTextCandidate {
+        val text = buildList {
+            discountAmount?.let { add("百次立减") }
+            add("中国共产党南枫市委员会组织部")
+            add("交易方式")
+            if (includeRewards) add("账单贴纸+1 学分+50")
+            add("支付成功")
+            add("¥$chargedAmount")
+            add("淘宝闪购")
+            add("广告")
+            add("Y$originalAmount")
+            discountAmount?.let { add("-¥$it") }
+        }.joinToString("\n")
+        val spatialText = buildList {
+            add("支付成功")
+            add("¥$chargedAmount")
+            add("中国共产党南枫市委员会组织部 | Y$originalAmount")
+            discountAmount?.let { add("百次立减 | -¥$it") }
+            add("交易方式 | 北京银行信用购")
+            if (includeRewards) add("账单贴纸+1 | 学分+50")
+            add("广告")
+            add("淘宝 | 淘宝闪购")
+        }.joinToString("\n")
+        return OcrTextCandidate(
+            text = text,
+            spatialText = spatialText,
+            lines = buildList {
+                add(OcrLineBox("支付成功", 438, 186, 690, 241))
+                add(OcrLineBox("¥$chargedAmount", 415, 319, 717, 414))
+                add(OcrLineBox("中国共产党南枫市委员会组织部", 71, 520, 650, 556))
+                add(OcrLineBox("Y$originalAmount", 966, 523, 1073, 553))
+                discountAmount?.let {
+                    add(OcrLineBox("百次立减", 69, 594, 218, 630))
+                    add(OcrLineBox("-¥$it", 944, 597, 1073, 627))
+                }
+                add(OcrLineBox("交易方式", 68, 668, 217, 704))
+                add(OcrLineBox("北京银行信用购", 790, 667, 1070, 704))
+                if (includeRewards) {
+                    add(OcrLineBox("账单贴纸+1", 159, 793, 390, 842))
+                    add(OcrLineBox("学分+50", 470, 793, 620, 842))
+                }
+                add(OcrLineBox("广告", 995, 1472, 1065, 1495))
+                add(OcrLineBox("淘宝闪购", 221, 2083, 385, 2122))
+            }
+        )
+    }
 
     private fun history(
         evidenceId: Long,

@@ -131,7 +131,8 @@ class BottomNavigationGlassContractTest {
         assertFalse(ledger.contains(".background(colors.background)"))
         assertTrue(reports.contains(".padding(bottom = MainBottomFilterBarBottomInset)"))
         assertTrue(reports.contains("bottom = MainBottomNavigationContentInset + 58.dp"))
-        assertTrue(settings.contains("contentPadding = PaddingValues(bottom = 112.dp)"))
+        assertTrue(settings.contains("contentPadding = PaddingValues(bottom = SettingsBottomContentInset)"))
+        assertTrue(settings.contains("SettingsBottomContentInset = MainBottomNavigationContentInset + 38.dp"))
     }
 
     @Test

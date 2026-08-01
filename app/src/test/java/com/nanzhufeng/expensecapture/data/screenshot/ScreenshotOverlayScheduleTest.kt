@@ -1,6 +1,8 @@
 package com.nanzhufeng.expensecapture.data.screenshot
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScreenshotOverlayScheduleTest {
@@ -22,6 +24,31 @@ class ScreenshotOverlayScheduleTest {
             ScreenshotOverlaySchedule.delayMillis(
                 presentationAtEpochMillis = 1_752L,
                 nowEpochMillis = 1_800L
+            )
+        )
+    }
+
+    @Test
+    fun `cancelled or deadline requests can never attach late`() {
+        assertTrue(
+            ScreenshotOverlayPresentationPolicy.canAttach(
+                nowMillis = 999L,
+                deadlineMillis = 1_000L,
+                requestActive = true
+            )
+        )
+        assertFalse(
+            ScreenshotOverlayPresentationPolicy.canAttach(
+                nowMillis = 1_000L,
+                deadlineMillis = 1_000L,
+                requestActive = true
+            )
+        )
+        assertFalse(
+            ScreenshotOverlayPresentationPolicy.canAttach(
+                nowMillis = 900L,
+                deadlineMillis = 1_000L,
+                requestActive = false
             )
         )
     }

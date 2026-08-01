@@ -236,6 +236,13 @@ object CategoryClassifier {
             hasAny(compactLower, "midjourney", "runway") || hasAny(text, "人工智能", "AI工具") ->
                 CategoryChoice(L1Category.MEMBERSHIP, "AI")
 
+            hasAny(
+                text,
+                "党费", "团费", "组织会费", "工会会费", "协会会费", "商会会费",
+                "中国共产党", "共产主义青年团", "共青团委员会", "工会委员会", "委员会组织部", "组织部"
+            ) ->
+                CategoryChoice(L1Category.SOCIAL, "组织会费")
+
             hasAny(text, "话费", "手机费", "Ultra Mobile", "PayGo") ||
                 hasAny(merchantAndNote, "缴费机构", "数费机构") ->
                 CategoryChoice(L1Category.DIGITAL_SERVICE, "手机话费")
@@ -255,7 +262,7 @@ object CategoryClassifier {
             // 语义才归外卖；饮料、零食、闪购日用品仍按各自商品语义继续裁决。
             isMeituanOrder && hasAny(
                 merchantAndNote,
-                "午餐", "晚餐", "中餐", "早午晚餐", "米饭", "炒饭", "餐饮", "餐厅", "饭店", "菜馆",
+                "午餐", "晚餐", "中餐", "早午晚餐", "米饭", "炒饭", "餐饮", "餐厅", "餐馆", "饭店", "菜馆",
                 "汉堡", "凉皮", "肉夹馍", "面馆", "面条", "米线", "粉丝", "饺子", "馄饨", "麻辣烫",
                 "冒菜", "黄焖鸡", "猪脚饭", "烧鸭饭", "快餐", "套餐", "小吃", "卤味", "烤串", "串串",
                 "烧烤", "烤肉", "火锅", "披萨", "炸鸡", "烫饭", "肥肠", "小酥肉"
@@ -264,7 +271,7 @@ object CategoryClassifier {
             hasAny(text, "早餐") -> CategoryChoice(L1Category.FOOD, "早餐")
             hasAny(
                 text,
-                "午餐", "晚餐", "中餐", "早午晚餐", "米饭", "炒饭", "餐饮", "餐厅", "饭店", "菜馆",
+                "午餐", "晚餐", "中餐", "早午晚餐", "米饭", "炒饭", "餐饮", "餐厅", "餐馆", "饭店", "菜馆",
                 "汉堡", "凉皮", "肉夹馍", "面馆", "面条", "米线", "粉丝", "饺子", "馄饨", "麻辣烫",
                 "冒菜", "黄焖鸡", "猪脚饭", "烧鸭饭", "快餐", "套餐", "小吃", "卤味", "烧烤", "烤肉",
                 "火锅", "披萨", "炸鸡"
@@ -355,8 +362,6 @@ object CategoryClassifier {
                 CategoryChoice(L1Category.SOCIAL, "红包礼金")
             hasAny(text, "礼物") ->
                 CategoryChoice(L1Category.SOCIAL, "礼物")
-            hasAny(text, "党费", "会费", "委员会组织部", "组织部") ->
-                CategoryChoice(L1Category.SOCIAL, "组织会费")
             hasAny(text, "人情", "社交", "聚会") ->
                 CategoryChoice(L1Category.SOCIAL, "社交往来")
 

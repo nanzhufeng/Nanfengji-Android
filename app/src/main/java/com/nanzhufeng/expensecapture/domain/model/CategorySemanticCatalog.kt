@@ -14,6 +14,10 @@ internal object CategorySemanticCatalog {
     private data class SemanticRule(val choice: CategoryChoice, val keywords: Set<String>)
 
     private val productRules = listOf(
+        SemanticRule(
+            CategoryChoice(L1Category.SOCIAL, "组织会费"),
+            setOf("党费", "团费", "组织会费", "工会会费", "协会会费", "商会会费")
+        ),
         SemanticRule(CategoryChoice(L1Category.MEMBERSHIP, "Apple"), setOf("Apple Gift Card", "Apple GiftCard")),
         SemanticRule(CategoryChoice(L1Category.FOOD, "零食水果"), setOf("QQ糖", "辣条", "雪糕", "零食", "水果")),
         SemanticRule(CategoryChoice(L1Category.HEALTH, "药品"), setOf("处方药", "感冒药", "退烧药", "胃药", "药品")),
@@ -22,6 +26,10 @@ internal object CategorySemanticCatalog {
     )
 
     private val merchantRules = listOf(
+        SemanticRule(
+            CategoryChoice(L1Category.SOCIAL, "组织会费"),
+            setOf("中国共产党", "共产主义青年团", "共青团委员会", "工会委员会", "委员会组织部")
+        ),
         SemanticRule(CategoryChoice(L1Category.HEALTH, "药品"), setOf("药店", "药房"))
     )
 }

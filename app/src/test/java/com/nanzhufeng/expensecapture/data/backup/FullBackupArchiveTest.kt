@@ -54,6 +54,37 @@ class FullBackupArchiveTest {
     }
 
     @Test
+    fun `v2 round trip preserves renamed and disabled built in category`() = runTest {
+        val original = imageFile("managed-category-state")
+        val base = FullBackupFixtures.complete(original)
+        val renamedAndDisabled = BackupManagedCategory(
+            key = "l2:FOOD:default:1",
+            level = 2,
+            parentKey = "l1:FOOD",
+            l1Category = "FOOD",
+            name = "日常用餐",
+            sortOrder = 1,
+            enabled = false,
+            builtIn = true,
+            createdAt = 2025,
+            updatedAt = 2026
+        )
+
+        val restored = FullBackupArchive.readFromBytes(
+            FullBackupArchive.writeToBytes(
+                base.copy(managedCategories = base.managedCategories + renamedAndDisabled),
+                password = null
+            ),
+            password = null
+        )
+
+        assertEquals(
+            renamedAndDisabled,
+            restored.managedCategories.single { it.key == renamedAndDisabled.key }
+        )
+    }
+
+    @Test
     fun `v1 expense json without user remark decodes as legacy null`() {
         val current = FullBackupFixtures.complete(imageFile("legacy-remark"))
             .expenses.first()

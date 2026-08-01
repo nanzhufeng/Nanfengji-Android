@@ -6,11 +6,16 @@ import org.junit.Test
 
 class SettingsExportVisibilityContractTest {
     @Test
-    fun expandedExportActionsMoveAboveTheFloatingNavigation() {
+    fun expandedExportActionsStayInScrollableContentWithNavigationClearance() {
         val source = File("src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsScreen.kt").readText()
+        val dataSection = source.substringAfter("private fun SettingsDataSection(")
+            .substringBefore("private fun ExportActionsPanel(")
 
-        assertTrue(source.contains("settingsListState.animateScrollToItem"))
-        assertTrue(source.contains("onExportPanelExpanded"))
-        assertTrue(source.contains("contentPadding = PaddingValues(bottom = 112.dp)"))
+        assertTrue(dataSection.contains("if (exportPanelVisible)"))
+        assertTrue(dataSection.contains("ExportActionsPanel("))
+        assertTrue(source.contains("contentPadding = PaddingValues(bottom = SettingsBottomContentInset)"))
+        assertTrue(source.contains("SettingsBottomContentInset = MainBottomNavigationContentInset + 38.dp"))
+        assertTrue("不得按设置项数量硬编码滚动位置", !source.contains("animateScrollToItem"))
+        assertTrue("不得为展开面板保留延时滚动回调", !source.contains("onExportPanelExpanded"))
     }
 }

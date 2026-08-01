@@ -11,11 +11,17 @@ import android.util.Log
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.TextView
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 
 internal object ScreenshotOverlaySchedule {
     fun delayMillis(presentationAtEpochMillis: Long, nowEpochMillis: Long): Long =
         (presentationAtEpochMillis - nowEpochMillis).coerceAtLeast(0L)
+}
+
+internal object ScreenshotOverlayPresentationPolicy {
+    fun canAttach(nowMillis: Long, deadlineMillis: Long, requestActive: Boolean): Boolean =
+        requestActive && nowMillis < deadlineMillis
 }
 
 class ScreenshotCaptureOverlay(private val context: Context) {
@@ -156,6 +162,7 @@ class ScreenshotCaptureOverlay(private val context: Context) {
         deadlineMillis: Long
     ): Boolean {
         val attached = CompletableDeferred<Boolean>()
+        val requestActive = AtomicBoolean(true)
         val trace = ProcessingTrace(
             captureKey = signal.captureKey,
             source = signal.source,
@@ -163,10 +170,20 @@ class ScreenshotCaptureOverlay(private val context: Context) {
             signalAtMillis = signal.signalAtMillis,
             deadlineMillis = deadlineMillis
         )
-        scheduleProcessing(presentationAtMillis, deadlineMillis, trace) { success ->
+        scheduleProcessing(
+            presentationAtMillis = presentationAtMillis,
+            deadlineMillis = deadlineMillis,
+            trace = trace,
+            requestActive = requestActive::get
+        ) { success ->
             attached.complete(success)
         }
-        return attached.await()
+        return try {
+            attached.await()
+        } finally {
+            // 协调器超时或取消后，主线程队列中的旧请求必须立即失效，不能迟到补弹。
+            requestActive.set(false)
+        }
     }
 
     internal suspend fun showProcessingNowAndAwait(signal: ScreenshotFeedbackSignal): Boolean {
@@ -182,6 +199,7 @@ class ScreenshotCaptureOverlay(private val context: Context) {
         presentationAtMillis: Long,
         deadlineMillis: Long,
         trace: ProcessingTrace?,
+        requestActive: (() -> Boolean)? = null,
         onResult: ((Boolean) -> Unit)? = null
     ) {
         if (!Settings.canDrawOverlays(context)) {
@@ -190,6 +208,16 @@ class ScreenshotCaptureOverlay(private val context: Context) {
             return
         }
         handler.post {
+            if (
+                !ScreenshotOverlayPresentationPolicy.canAttach(
+                    nowMillis = System.currentTimeMillis(),
+                    deadlineMillis = deadlineMillis,
+                    requestActive = requestActive?.invoke() != false
+                )
+            ) {
+                onResult?.invoke(false)
+                return@post
+            }
             if (trace?.captureKey != null && trace.captureKey != activeCaptureKey) {
                 cancelPendingTerminal()
             }
@@ -201,14 +229,9 @@ class ScreenshotCaptureOverlay(private val context: Context) {
                     return@post
                 }
             }
-            if (System.currentTimeMillis() > deadlineMillis) {
-                trace?.let { logProcessingFailed(it, "deadline_missed_before_schedule") }
-                onResult?.invoke(false)
-                return@post
-            }
             val showAt = presentationAtMillis.coerceAtMost(deadlineMillis)
             if (System.currentTimeMillis() >= showAt) {
-                showProcessingNow(trace, onResult)
+                showProcessingNow(trace, onResult, requestActive)
                 return@post
             }
             pendingProcessingKey = trace?.captureKey
@@ -218,8 +241,14 @@ class ScreenshotCaptureOverlay(private val context: Context) {
                 pendingProcessingKey = null
                 val scheduledResult = pendingProcessingResult
                 pendingProcessingResult = null
-                if (System.currentTimeMillis() <= deadlineMillis) {
-                    showProcessingNow(trace, scheduledResult)
+                if (
+                    ScreenshotOverlayPresentationPolicy.canAttach(
+                        nowMillis = System.currentTimeMillis(),
+                        deadlineMillis = deadlineMillis,
+                        requestActive = requestActive?.invoke() != false
+                    )
+                ) {
+                    showProcessingNow(trace, scheduledResult, requestActive)
                 } else {
                     trace?.let { logProcessingFailed(it, "deadline_missed_on_main_thread") }
                     scheduledResult?.invoke(false)
@@ -321,10 +350,9 @@ class ScreenshotCaptureOverlay(private val context: Context) {
         onFailure: ((Throwable) -> Unit)? = null
     ) {
         handler.removeCallbacks(removeLater)
-        activeCaptureKey = captureKey
-        processingVisibleAtMillis = if (processing) System.currentTimeMillis() else null
         view?.let { existing ->
             existing.text = label
+            commitVisibleSession(captureKey, processing)
             handler.postDelayed(removeLater, durationMillis)
             onVisible?.invoke(true)
             return
@@ -338,6 +366,7 @@ class ScreenshotCaptureOverlay(private val context: Context) {
         }
         runCatching { windows.addView(overlay, params) }.onSuccess {
             view = overlay
+            commitVisibleSession(captureKey, processing)
             handler.postDelayed(removeLater, durationMillis)
             onVisible?.invoke(false)
         }.onFailure { error ->
@@ -346,11 +375,23 @@ class ScreenshotCaptureOverlay(private val context: Context) {
         }
     }
 
+    private fun commitVisibleSession(captureKey: String?, processing: Boolean) {
+        activeCaptureKey = captureKey
+        processingVisibleAtMillis = if (processing) System.currentTimeMillis() else null
+    }
+
     private fun showProcessingNow(
         trace: ProcessingTrace? = null,
-        onResult: ((Boolean) -> Unit)? = null
+        onResult: ((Boolean) -> Unit)? = null,
+        requestActive: (() -> Boolean)? = null
     ) {
-        if (trace != null && System.currentTimeMillis() > trace.deadlineMillis) {
+        if (
+            trace != null && !ScreenshotOverlayPresentationPolicy.canAttach(
+                nowMillis = System.currentTimeMillis(),
+                deadlineMillis = trace.deadlineMillis,
+                requestActive = requestActive?.invoke() != false
+            )
+        ) {
             logProcessingFailed(trace, "deadline_missed_before_attach")
             onResult?.invoke(false)
             return

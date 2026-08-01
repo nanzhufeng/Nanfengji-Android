@@ -22,8 +22,6 @@ import com.nanzhufeng.expensecapture.ui.home.HomeHorizontalMargin
 import com.nanzhufeng.expensecapture.ui.home.heroCardHeightFor
 import com.nanzhufeng.expensecapture.ui.home.heroCardWidthFor
 import com.nanzhufeng.expensecapture.ui.home.homeContentWidthFor
-import com.nanzhufeng.expensecapture.ui.settings.recordEntryColumnsFor
-import com.nanzhufeng.expensecapture.ui.settings.RecordEntryCardMinHeight
 import com.nanzhufeng.expensecapture.ui.settings.recordMethodActionEnabled
 import com.nanzhufeng.expensecapture.ui.settings.SkinPickerCardWidthFraction
 import com.nanzhufeng.expensecapture.ui.settings.SkinPickerMaxCardWidth
@@ -99,14 +97,6 @@ class UiLayoutMetricsTest {
     }
 
     @Test
-    fun recordEntryColumns_useTwoColumnsAtExpandedThreshold() {
-        assertEquals(1, recordEntryColumnsFor(413.dp))
-        assertEquals(1, recordEntryColumnsFor(439.dp))
-        assertEquals(2, recordEntryColumnsFor(440.dp))
-        assertEquals(2, recordEntryColumnsFor(509.dp))
-    }
-
-    @Test
     fun expandedBottomBar_movesEdgeTabsInwardWithStableItemWidth() {
         assertEquals(12.dp, bottomBarHorizontalInsetFor(384.dp))
         assertEquals(18.dp, bottomBarHorizontalInsetFor(439.dp))
@@ -143,8 +133,4 @@ class UiLayoutMetricsTest {
         assertTrue(recordMethodActionEnabled(SourceType.CSV, isImporting = false))
     }
 
-    @Test
-    fun recordSourceAndExportCardsKeepTheSameMinimumHeight() {
-        assertEquals(152.dp, RecordEntryCardMinHeight)
-    }
 }

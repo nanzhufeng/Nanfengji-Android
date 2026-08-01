@@ -208,7 +208,7 @@ class UiPolishSourceContractTest {
         val analytics = source("src/main/java/com/nanzhufeng/expensecapture/ui/analytics/AnalyticsScreen.kt")
         val settings = source("src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsScreen.kt")
         val analyticsHeader = analytics.substringAfter("Text(\"图表\"").substringBefore("when (state.status)")
-        val settingsRoot = settings.substringAfter("private fun SettingsRootScreen(").substringBefore("private fun SettingsLedgerAndCategorySection(")
+        val settingsRoot = settings.substringAfter("private fun SettingsRootScreen(").substringBefore("private fun ImportReportCard(")
 
         assertFalse(analyticsHeader.contains("外币按消费当天汇率"))
         assertFalse(settingsRoot.contains("description ="))

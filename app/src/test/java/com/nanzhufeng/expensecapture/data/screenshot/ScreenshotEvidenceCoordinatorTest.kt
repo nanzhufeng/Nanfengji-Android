@@ -439,7 +439,7 @@ class ScreenshotEvidenceCoordinatorTest {
         val store = FakeScreenshotCapturePersistence()
         val reviews = RecordingCaptureReviewRepository()
         val coordinator = ScreenshotEvidenceCoordinator(store, reviewRepository = reviews)
-        val order = "订单信息\\n商品费用\\n满佳喜超市(相城中心店)>\\nQQ糖\\n抽纸巾\\n实付款 ¥27.25"
+        val order = "订单信息\n商品费用\n满佳喜超市(相城中心店)>\nQQ糖\n抽纸巾\n实付款 ¥27.25"
 
         val feedback = coordinator.captureWithFeedback(
             candidate = candidate(251L),

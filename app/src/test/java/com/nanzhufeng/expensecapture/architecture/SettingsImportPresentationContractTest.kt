@@ -8,13 +8,15 @@ import org.junit.Test
 class SettingsImportPresentationContractTest {
     @Test
     fun screenshotCaptureStatusStaysCompactAndHidesInternalDecisionCodes() {
-        val settings = File("src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsScreen.kt").readText()
+        val settings = File("src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsSourceScreen.kt").readText()
         val summary = File("src/main/java/com/nanzhufeng/expensecapture/data/screenshot/ScreenshotAnalysisSummary.kt").readText()
 
         assertFalse(settings.contains("检测到新截图后自动读取；普通截图静默跳过，交易截图才显示处理结果。"))
-        assertTrue(settings.contains("普通截图静默跳过，交易截图才提示。"))
-        assertTrue(settings.contains("查看分析详情"))
-        assertTrue(settings.contains("latestAnalysisExpanded"))
+        assertTrue(settings.contains("仅在交易截图出现时提示"))
+        assertTrue(settings.contains("latestScreenshotDialogVisible"))
+        assertTrue(settings.contains("title = \"最近结果\""))
+        assertFalse(settings.contains("latestAnalysisExpanded"))
+        assertFalse(settings.contains("查看分析详情"))
         assertTrue(summary.contains("处理结果：\$reason"))
         assertFalse(summary.contains("分析结论：\$decision"))
     }

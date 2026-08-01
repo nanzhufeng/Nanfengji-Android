@@ -49,6 +49,86 @@ class ScreenshotOrderPageEvidenceTest {
     }
 
     @Test
+    fun advertisementTailIsScopedToItsOwnOcrCandidate() {
+        val result = ScreenshotOrderPageEvidenceExtractor.extract(
+            candidates = listOf(
+                candidate(
+                    """
+                    广告
+                    淘宝闪购
+                    """
+                ),
+                candidate(
+                    """
+                    账单详情
+                    全部账单
+                    """
+                )
+            ),
+            capturedAt = CAPTURED_AT
+        )
+
+        assertEquals(ScreenshotPlatform.ALIPAY, result.platform?.value)
+    }
+
+    @Test
+    fun paymentSuccessFieldsRemainIndependentWhenChargedAmountIsMissing() {
+        val result = ScreenshotPaymentSuccessPageEvidenceExtractor.extract(
+            listOf(
+                candidate(
+                    """
+                    支付成功
+                    南枫城市建设集团 | ¥5.00
+                    """
+                )
+            )
+        )
+
+        assertEquals("南枫城市建设集团", result?.merchant?.value)
+        assertNull(result?.chargedAmount)
+        assertNull(result?.platform)
+    }
+
+    @Test
+    fun paymentSuccessPlatformDoesNotRequireMerchantOrAmount() {
+        val result = ScreenshotPaymentSuccessPageEvidenceExtractor.extract(
+            listOf(
+                candidate(
+                    """
+                    支付成功
+                    账单贴纸+1
+                    学分+50
+                    """
+                )
+            )
+        )
+
+        assertNull(result?.merchant)
+        assertNull(result?.chargedAmount)
+        assertEquals(ScreenshotPlatform.ALIPAY, result?.platform?.value)
+    }
+
+    @Test
+    fun genericDiscountCopyReconcilesAmountWithoutClaimingPlatform() {
+        val result = ScreenshotPaymentSuccessPageEvidenceExtractor.extract(
+            listOf(
+                candidate(
+                    """
+                    支付成功
+                    ¥4.00
+                    南枫城市建设集团 | ¥5.00
+                    支付优惠 -¥1.00
+                    """
+                )
+            )
+        )
+
+        assertEquals("南枫城市建设集团", result?.merchant?.value)
+        assertEquals(4.0, result?.chargedAmount?.value ?: 0.0, 0.001)
+        assertNull(result?.platform)
+    }
+
+    @Test
     fun longMeituanOrderIsCertifiedFromIndependentPageFeatures() {
         val result = ScreenshotOrderPageEvidenceExtractor.extract(
             candidates = findN5LongMeituan3072(),

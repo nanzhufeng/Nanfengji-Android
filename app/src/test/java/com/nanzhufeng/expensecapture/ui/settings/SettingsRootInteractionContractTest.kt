@@ -8,6 +8,9 @@ class SettingsRootInteractionContractTest {
     private val source = File(
         "src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsScreen.kt"
     ).readText()
+    private val sourceScreen = File(
+        "src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsSourceScreen.kt"
+    ).readText()
 
     @Test
     fun rootUsesStableTaskOrderAndKeepsEveryExistingAction() {
@@ -15,11 +18,9 @@ class SettingsRootInteractionContractTest {
             .substringBefore("private fun ImportReportCard(")
         val titles = listOf(
             "皮肤",
-            "权限与采集",
-            "账本与分类",
-            "导出与备份",
-            "存储与诊断",
-            "危险操作"
+            "记录",
+            "数据",
+            "高级"
         )
         val positions = titles.map { root.indexOf("title = \"$it\"") }
         assertTrue("设置分组必须全部存在", positions.all { it >= 0 })
@@ -34,17 +35,18 @@ class SettingsRootInteractionContractTest {
             "onOpenBackupRestore",
             "onClearData"
         ).forEach { assertTrue("根页面丢失动作 $it", root.contains(it)) }
-        assertTrue(root.contains("SettingsLedgerAndCategorySection("))
-        assertTrue(root.contains("SettingsTransferSection("))
-        assertTrue(
-            root.indexOf("DataMaintenanceCard(") > root.indexOf("title = \"危险操作\"")
-        )
+        assertTrue(root.contains("SettingsRecordSection("))
+        assertTrue(root.contains("SettingsDataSection("))
+        assertTrue(root.contains("SettingsAdvancedSection("))
+        assertTrue("顶部皮肤选择器必须保持原入口", root.contains("SkinPickerSettingRow("))
+        assertTrue("设置根页不得继续使用统计宫格", !root.contains("GroupedActionCard("))
+        assertTrue("设置根页不得继续展示独立大卡", !root.contains("SourceEntryCard("))
     }
 
     @Test
     fun sourceEntryUsesTheUnifiedAuthorizationAndImportName() {
         assertTrue(source.contains("title = \"授权与导入\""))
-        assertTrue(source.contains("text = \"‹ 授权与导入\""))
+        assertTrue(sourceScreen.contains("text = \"‹ 授权与导入\""))
     }
 
     @Test
@@ -56,9 +58,18 @@ class SettingsRootInteractionContractTest {
     }
 
     @Test
+    fun rootRemovesRedundantMetricsAndHardCodedScrollOffsets() {
+        assertTrue(!source.contains("SourceMetricChip("))
+        assertTrue(!source.contains("RecordEntryCardMinHeight"))
+        assertTrue(!source.contains("animateScrollToItem"))
+        assertTrue(!source.contains("截图主路径"))
+        assertTrue(!source.contains("可追溯"))
+    }
+
+    @Test
     fun rootKeepsComfortableClearanceAboveFloatingNavigation() {
         val root = source.substringAfter("private fun SettingsRootScreen(")
             .substringBefore("private fun ImportReportCard(")
-        assertTrue(root.contains("contentPadding = PaddingValues(bottom = 112.dp)"))
+        assertTrue(root.contains("contentPadding = PaddingValues(bottom = SettingsBottomContentInset)"))
     }
 }

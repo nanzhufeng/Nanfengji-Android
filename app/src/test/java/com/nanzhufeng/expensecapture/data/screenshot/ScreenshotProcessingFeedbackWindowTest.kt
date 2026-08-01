@@ -8,17 +8,28 @@ import org.junit.Test
 
 class ScreenshotProcessingFeedbackWindowTest {
     @Test
-    fun `transaction preflight before deadline reserves the remaining delay`() {
+    fun `transaction preflight presents immediately once it becomes eligible`() {
         val window = ScreenshotProcessingFeedbackWindow(capturedAtMillis = 1_000L)
 
-        assertEquals(4_400L, window.reserveProcessingDelayIfEligible(nowMillis = 1_600L, isLikelyTransaction = true))
+        assertEquals(
+            1_600L,
+            window.reserveProcessingPresentationAtIfEligible(
+                nowMillis = 1_600L,
+                isLikelyTransaction = true
+            )
+        )
     }
 
     @Test
     fun `ordinary screenshot never reserves a processing prompt`() {
         val window = ScreenshotProcessingFeedbackWindow(capturedAtMillis = 1_000L)
 
-        assertNull(window.reserveProcessingDelayIfEligible(nowMillis = 1_300L, isLikelyTransaction = false))
+        assertNull(
+            window.reserveProcessingPresentationAtIfEligible(
+                nowMillis = 1_300L,
+                isLikelyTransaction = false
+            )
+        )
     }
 
     @Test
@@ -35,11 +46,11 @@ class ScreenshotProcessingFeedbackWindowTest {
     }
 
     @Test
-    fun `warm observer reserves the stable eight hundred millisecond target`() {
+    fun `warm observer never adds an artificial eight hundred millisecond wait`() {
         val window = ScreenshotProcessingFeedbackWindow(capturedAtMillis = 1_000L)
 
         assertEquals(
-            1_800L,
+            1_300L,
             window.reserveProcessingPresentationAtIfEligible(
                 nowMillis = 1_300L,
                 isLikelyTransaction = true

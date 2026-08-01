@@ -1,5 +1,6 @@
 package com.nanzhufeng.expensecapture.data.screenshot
 
+import com.nanzhufeng.expensecapture.data.importexport.OcrTextCandidate
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewCase
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewIssueCode
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewSourceKind
@@ -18,11 +19,75 @@ internal object ScreenshotPendingReviewReadPolicy {
     fun apply(case: CaptureReviewCase): CaptureReviewCase {
         if (
             case.sourceKind != CaptureReviewSourceKind.SCREENSHOT ||
-            case.state != CaptureReviewState.PENDING ||
-            case.issues.none { it.code == CaptureReviewIssueCode.MERCHANT_CONFLICT }
+            case.state != CaptureReviewState.PENDING
         ) {
             return case
         }
+
+        val replayed = replayMissingFields(case)
+        return resolveStaleMerchantConflict(replayed)
+    }
+
+    /**
+     * Rules may improve after an evidence row was persisted. Replaying only that row's own raw
+     * OCR prevents a stale "missing merchant" draft from becoming permanent without scanning the
+     * photo library again. This policy is read-only: it never imports, deletes, or mutates storage.
+     */
+    private fun replayMissingFields(case: CaptureReviewCase): CaptureReviewCase {
+        val replayableCodes = setOf(
+            CaptureReviewIssueCode.MISSING_MERCHANT,
+            CaptureReviewIssueCode.MISSING_AMOUNT,
+            CaptureReviewIssueCode.EXTRACTION_DEFECT
+        )
+        if (case.issues.none { it.code in replayableCodes } || case.draft.rawText.isBlank()) return case
+
+        val replay = ScreenshotOrderDecisionCore.decide(
+            ScreenshotOrderDecisionInput(
+                capturedAt = case.draft.timestamp ?: case.createdAt,
+                candidates = listOf(
+                    OcrTextCandidate(
+                        text = case.draft.rawText,
+                        spatialText = case.draft.rawText,
+                        lines = emptyList()
+                    )
+                ),
+                historicalOrders = emptyList()
+            )
+        )
+        val event = replay.eventDecisions.singleOrNull()?.event ?: return case
+        val repairedDraft = case.draft.copy(
+            amount = case.draft.amount ?: event.amount,
+            merchant = case.draft.merchant?.takeIf(String::isNotBlank) ?: event.merchant,
+            timestamp = case.draft.timestamp ?: event.timestamp,
+            l1Category = case.draft.l1Category ?: event.l1Category,
+            l2Category = case.draft.l2Category ?: event.l2Category,
+            sourceType = if (case.draft.sourceType == com.nanzhufeng.expensecapture.domain.model.SourceType.UNKNOWN) {
+                event.sourceType
+            } else {
+                case.draft.sourceType
+            },
+            region = event.region,
+            eventType = event.eventType
+        )
+        val repairedCodes = buildSet {
+            if (!repairedDraft.merchant.isNullOrBlank()) add(CaptureReviewIssueCode.MISSING_MERCHANT)
+            if (repairedDraft.amount != null) add(CaptureReviewIssueCode.MISSING_AMOUNT)
+            if (repairedDraft.merchant != null && repairedDraft.amount != null) {
+                add(CaptureReviewIssueCode.EXTRACTION_DEFECT)
+            }
+        }
+        val remainingIssues = case.issues.filterNot { it.code in repairedCodes }
+        val firstRemainingIssue = remainingIssues.firstOrNull()
+        return case.copy(
+            reasonCode = firstRemainingIssue?.code ?: CaptureReviewIssueCode.STATUS_UNCERTAIN,
+            reasonMessage = firstRemainingIssue?.message ?: "已按当前规则恢复订单字段，请确认后录入",
+            draft = repairedDraft,
+            issues = remainingIssues
+        )
+    }
+
+    private fun resolveStaleMerchantConflict(case: CaptureReviewCase): CaptureReviewCase {
+        if (case.issues.none { it.code == CaptureReviewIssueCode.MERCHANT_CONFLICT }) return case
 
         val merchantCandidates = ScreenshotMerchantTextRoleClassifier.distinctEligibleCandidates(
             buildList {

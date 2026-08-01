@@ -122,7 +122,7 @@ class ScreenshotMerchantEvidenceResolverTest {
     }
 
     @Test
-    fun lowerPriorityCropVariantCannotTurnPrimarySourceMerchantIntoConflict() {
+    fun materiallyDifferentNamesAtTheSameCoordinatesRemainAConflict() {
         val source = candidate(
             text = "订单信息\n商品费用\n小满屋>\n合计 ¥18.00",
             preprocessKind = OcrPreprocessKind.SOURCE,
@@ -142,9 +142,39 @@ class ScreenshotMerchantEvidenceResolverTest {
 
         val result = ScreenshotMerchantEvidenceResolver.resolve(listOf(source, crop))
 
-        assertEquals("小满屋", result.evidence?.value)
+        assertNull(result.evidence)
+        assertTrue(result.conflict)
+        assertTrue(result.candidateValues.any { it.contains("小满屋") })
+        assertTrue(result.candidateValues.any { it.contains("木蒲星") })
+    }
+
+    @Test
+    fun singleExplicitLabelNeverAuthorizesAMerchantWithoutPageContext() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(candidate("商家：山野小馆"))
+        )
+
+        assertNull(result.evidence)
         assertFalse(result.conflict)
-        assertTrue(result.acceptedEvidence.any { it.contains("木蒲星") })
+    }
+
+    @Test
+    fun threeConsistentOcrRoutesOutvoteOneMateriallyDifferentReading() {
+        val actual = "订单信息\n商品费用\n山野小馆(中心店)>\n合计 ¥18.00"
+        val noisy = "订单信息\n商品费用\n木蒲星餐厅>\n合计 ¥18.00"
+
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate(actual, OcrPreprocessKind.SOURCE),
+                candidate(actual, OcrPreprocessKind.SCALED),
+                candidate(actual, OcrPreprocessKind.HIGH_CONTRAST),
+                candidate(noisy, OcrPreprocessKind.SOURCE)
+            )
+        )
+
+        assertEquals("山野小馆(中心店)", result.evidence?.value)
+        assertFalse(result.conflict)
+        assertTrue(result.rejectedEvidence.any { it.contains("木蒲星餐厅") })
     }
 
     @Test
@@ -182,6 +212,64 @@ class ScreenshotMerchantEvidenceResolverTest {
         assertTrue(result.rejectedEvidence.any { it.contains("正在备餐") })
         assertTrue(result.rejectedEvidence.any { it.contains("已开启") })
         assertTrue(result.rejectedEvidence.any { it.contains("查看全部") })
+    }
+
+    @Test
+    fun `merchant header is extracted before a delivery badge merged into the same OCR line is classified`() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate(
+                    text = """
+                        商家正在备餐
+                        闪购 暖野牛肉汤(中心店)> 蜂鸟准时达
+                        价格明细
+                        实付 ¥38.90
+                        订单信息
+                    """.trimIndent(),
+                    lines = listOf(
+                        OcrLineBox("商家正在备餐", 42, 180, 520, 250),
+                        OcrLineBox("闪购 暖野牛肉汤(中心店)> 蜂鸟准时达", 42, 405, 1092, 449),
+                        OcrLineBox("价格明细", 42, 670, 310, 730),
+                        OcrLineBox("实付 ¥38.90", 720, 670, 1092, 730),
+                        OcrLineBox("订单信息", 42, 1320, 310, 1390)
+                    )
+                )
+            )
+        )
+
+        assertEquals("闪购 暖野牛肉汤(中心店)", result.evidence?.value)
+        assertFalse(result.conflict)
+    }
+
+    @Test
+    fun `meituan preparation promotion and actions never become merchants`() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate(
+                    text = """
+                        商家正在备餐
+                        改订单信息 联系商家 催单 取消订单 开发票
+                        店铺集点返红包 本单送达后计入任务进度
+                        闪购 秦香小馆(城南店)>
+                        价格明细
+                        总优惠 ¥41.20 实付 ¥28.38
+                        订单信息
+                    """.trimIndent(),
+                    lines = listOf(
+                        OcrLineBox("商家正在备餐", 42, 120, 520, 190),
+                        OcrLineBox("店铺集点返红包", 42, 520, 520, 590),
+                        OcrLineBox("闪购 秦香小馆(城南店)>", 42, 980, 820, 1055),
+                        OcrLineBox("价格明细", 42, 1320, 310, 1390),
+                        OcrLineBox("订单信息", 42, 2280, 310, 2350)
+                    )
+                )
+            )
+        )
+
+        assertEquals("闪购 秦香小馆(城南店)", result.evidence?.value)
+        assertFalse(result.conflict)
+        assertTrue(result.rejectedEvidence.any { it.contains("正在备餐") })
+        assertTrue(result.rejectedEvidence.any { it.contains("集点返红包") })
     }
 
     @Test
@@ -470,6 +558,34 @@ class ScreenshotMerchantEvidenceResolverTest {
         assertEquals(result.toString(), "闪购喜茶(苏州北高铁站吾悦店)", result.evidence?.value)
         assertFalse(result.conflict)
         assertEquals(listOf("闪购喜茶(苏州北高铁站吾悦店)"), result.candidateValues)
+    }
+
+    @Test
+    fun `only nearest eligible header before settlement receives order location support`() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate(
+                    text = """
+                        商家正在备餐
+                        入口>
+                        示例餐馆(中心店)>
+                        实付 ¥28.38
+                        订单号 8099400358737027471
+                    """.trimIndent(),
+                    lines = listOf(
+                        OcrLineBox("商家正在备餐", 42, 120, 520, 190),
+                        OcrLineBox("入口>", 42, 370, 190, 430),
+                        OcrLineBox("示例餐馆(中心店)>", 42, 1_015, 720, 1_085),
+                        OcrLineBox("实付 ¥28.38", 650, 1_205, 1_080, 1_280),
+                        OcrLineBox("订单号 8099400358737027471", 42, 2_000, 1_080, 2_075)
+                    )
+                )
+            )
+        )
+
+        assertEquals(result.toString(), "示例餐馆(中心店)", result.evidence?.value)
+        assertFalse(result.conflict)
+        assertEquals(listOf("示例餐馆(中心店)"), result.candidateValues)
     }
 
     private fun candidate(
