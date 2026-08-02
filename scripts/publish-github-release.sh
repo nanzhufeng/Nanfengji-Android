@@ -20,6 +20,21 @@ gh auth status >/dev/null 2>&1 || {
   exit 1
 }
 
+run_with_retry() {
+  local attempt=1
+  local max_attempts=4
+  local delay_seconds=2
+  while ! "$@"; do
+    if (( attempt >= max_attempts )); then
+      return 1
+    fi
+    echo "GitHub 请求暂时失败，准备第 $((attempt + 1)) 次尝试。" >&2
+    sleep "$delay_seconds"
+    attempt=$((attempt + 1))
+    delay_seconds=$((delay_seconds * 2))
+  done
+}
+
 screenshots=(
   docs/screenshots/home.png
   docs/screenshots/ledger.png
@@ -61,9 +76,9 @@ checksum_name="SHA256SUMS.txt"
 checksum_path="$transfer_dir/$checksum_name"
 printf '%s  %s\n' "$local_sha" "$asset_name" > "$checksum_path"
 
-remote_head="$(gh api "repos/$repo/commits/main" --jq '.sha')"
+remote_head="$(run_with_retry gh api "repos/$repo/commits/main" --jq '.sha')"
 for screenshot in "${screenshots[@]}"; do
-  gh api "repos/$repo/contents/$screenshot?ref=main" >/dev/null
+  run_with_retry gh api "repos/$repo/contents/$screenshot?ref=main" >/dev/null
 done
 
 gh release upload "$tag" "$upload_path" "$checksum_path" --repo "$repo" --clobber
@@ -96,8 +111,8 @@ while IFS= read -r old_asset; do
   gh release delete-asset "$tag" "$old_asset" --repo "$repo" --yes
 done < <(gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name | select(endswith(".apk"))')
 
-gh api --method PATCH "repos/$repo/git/refs/tags/$tag" -f sha="$remote_head" -F force=true >/dev/null
-remote_tag_head="$(gh api "repos/$repo/git/ref/tags/$tag" --jq '.object.sha')"
+run_with_retry gh api --method PATCH "repos/$repo/git/refs/tags/$tag" -f sha="$remote_head" -F force=true >/dev/null
+remote_tag_head="$(run_with_retry gh api "repos/$repo/git/ref/tags/$tag" --jq '.object.sha')"
 test "$remote_head" = "$remote_tag_head" || {
   echo "Release 标签未与 main 对齐。" >&2
   exit 1
