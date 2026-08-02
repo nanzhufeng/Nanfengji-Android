@@ -14,7 +14,9 @@ class ScreenshotMerchantTextRoleClassifierTest {
             "送至 星河商务中心2号楼3单元502 13800001234" to MerchantTextRole.ADDRESS_OR_CONTACT,
             "¥10 下1单,返10元外卖红包" to MerchantTextRole.PROMOTION_OR_BENEFIT,
             "支付方式｜支付宝免密支付" to MerchantTextRole.PAYMENT_FIELD,
-            "改订单信息 联系商家" to MerchantTextRole.PAGE_ACTION
+            "改订单信息 联系商家" to MerchantTextRole.PAGE_ACTION,
+            "进店>" to MerchantTextRole.PAGE_ACTION,
+            "共5件 >" to MerchantTextRole.ORDER_METADATA
         ).forEach { (text, role) ->
             assertEquals(text, role, ScreenshotMerchantTextRoleClassifier.classify(text))
         }

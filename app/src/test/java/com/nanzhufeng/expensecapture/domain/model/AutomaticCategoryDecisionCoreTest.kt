@@ -26,6 +26,20 @@ class AutomaticCategoryDecisionCoreTest {
     }
 
     @Test
+    fun tissueProductVocabularyUsesOneCrossPlatformHouseholdCategory() {
+        listOf("湿厕纸家庭装", "卷纸整箱", "家清纸品组合").forEach { product ->
+            val result = AutomaticCategoryDecisionCore.decide(
+                AutomaticCategoryDecisionInput(
+                    merchant = "示例自营店",
+                    productTexts = listOf(product),
+                    sourceType = SourceType.JD_BAITIAO
+                )
+            )
+            assertEquals(product, CategoryChoice(L1Category.SHOPPING, "日用百货"), result.requireChoice())
+        }
+    }
+
+    @Test
     fun snackProductsAgreeOnSnackFruit() {
         val result = AutomaticCategoryDecisionCore.decide(
             AutomaticCategoryDecisionInput(

@@ -49,7 +49,7 @@ internal object ScreenshotOrderDetailScope {
 
     private fun normalize(value: String): String = value.replace('費', '费').replace('計', '计').trim()
 
-    private val settlementLabels = listOf("实付款", "实付", "支付金额", "付款金额", "交易金额", "合计")
+    private val settlementLabels = ScreenshotTransactionRoleClassifier.settlementLabels
     private const val STRONG_ANCHOR_WEIGHT = 4
     private const val RIGHT_DETAIL_PANE_THRESHOLD = 0.35f
     private const val PANE_START_TOLERANCE = 16

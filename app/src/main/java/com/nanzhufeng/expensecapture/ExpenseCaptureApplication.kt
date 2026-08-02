@@ -2,6 +2,8 @@ package com.nanzhufeng.expensecapture
 
 import android.app.Application
 import android.content.pm.PackageManager
+import android.os.Build
+import com.google.mlkit.common.MlKit
 import java.io.OutputStream
 import androidx.room.Room
 import androidx.room.withTransaction
@@ -162,13 +164,21 @@ class ExpenseCaptureApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        val screenshotCaptureProcess = isScreenshotCaptureProcess()
+        if (screenshotCaptureProcess) {
+            // ML Kit 的 AndroidX Startup provider 只在主进程自动初始化；独立截图进程必须
+            // 在创建任何 TextRecognizer 前显式初始化，否则会收到截图却无法进入 OCR。
+            MlKit.initialize(applicationContext)
+        }
         appSkinPreferenceStore = AppSkinPreferenceStore(applicationContext)
         ledgerMutationGate = LedgerMutationGate()
         database = Room.databaseBuilder(
             applicationContext,
             AppDatabase::class.java,
             "expense_capture.db"
-        ).addMigrations(*AppDatabase.MIGRATIONS).build()
+        ).addMigrations(*AppDatabase.MIGRATIONS)
+            .enableMultiInstanceInvalidation()
+            .build()
         val evidenceLinkIntegrityService = EvidenceLinkIntegrityService(
             screenshotEvidenceDao = database.screenshotEvidenceDao(),
             notificationEvidenceDao = database.notificationEvidenceDao()
@@ -297,6 +307,9 @@ class ExpenseCaptureApplication : Application() {
             imageEvidenceIngestion,
             captureReviewPromptPresenter
         )
+        // 截图前台服务与内容 Job 位于独立进程。到这里，截图识别、裁决、提示及写入所需
+        // 依赖已经完整；不得继续启动订阅、备份恢复和通用维护任务，避免双进程重复调度。
+        if (screenshotCaptureProcess) return
         notificationSourceSetupRepository = NotificationSourceSetupRepository(
             installedPackages = ::installedNotificationSourcePackages,
             guidedStore = notificationSetupStore,
@@ -378,6 +391,10 @@ class ExpenseCaptureApplication : Application() {
         ScreenshotCaptureForegroundService.startIfEnabled(applicationContext)
     }
 
+    private fun isScreenshotCaptureProcess(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            Application.getProcessName().endsWith(SCREENSHOT_CAPTURE_PROCESS_SUFFIX)
+
     suspend fun captureFullBackupSnapshot(): FullBackupCaptureResult = fullBackupRepository.captureSnapshot()
 
     suspend fun previewFullBackupExport(): FullBackupExportPreview = fullBackupRepository.previewExport()
@@ -451,6 +468,10 @@ class ExpenseCaptureApplication : Application() {
         true
     } catch (_: PackageManager.NameNotFoundException) {
         false
+    }
+
+    private companion object {
+        const val SCREENSHOT_CAPTURE_PROCESS_SUFFIX = ":screenshot_capture"
     }
 }
 

@@ -1,5 +1,6 @@
 package com.nanzhufeng.expensecapture.data.screenshot
 
+import android.app.job.JobInfo
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,7 +14,10 @@ class ScreenshotCaptureTriggerSpecTest {
         assertFalse(
             ScreenshotCaptureTriggerScheduler.contentTriggerSpecMatches(
                 actual = setOf(aggregate),
-                desired = setOf(aggregate, primary)
+                desired = setOf(aggregate, primary),
+                importantWhileForeground = true,
+                priority = JobInfo.PRIORITY_HIGH,
+                requiresHighPriority = true
             )
         )
     }
@@ -23,7 +27,23 @@ class ScreenshotCaptureTriggerSpecTest {
         assertTrue(
             ScreenshotCaptureTriggerScheduler.contentTriggerSpecMatches(
                 actual = setOf(primary, aggregate),
-                desired = setOf(aggregate, primary)
+                desired = setOf(aggregate, primary),
+                importantWhileForeground = true,
+                priority = JobInfo.PRIORITY_HIGH,
+                requiresHighPriority = true
+            )
+        )
+    }
+
+    @Test
+    fun `legacy default priority job must be replaced even when uris match`() {
+        assertFalse(
+            ScreenshotCaptureTriggerScheduler.contentTriggerSpecMatches(
+                actual = setOf(primary, aggregate),
+                desired = setOf(aggregate, primary),
+                importantWhileForeground = false,
+                priority = JobInfo.PRIORITY_DEFAULT,
+                requiresHighPriority = true
             )
         )
     }

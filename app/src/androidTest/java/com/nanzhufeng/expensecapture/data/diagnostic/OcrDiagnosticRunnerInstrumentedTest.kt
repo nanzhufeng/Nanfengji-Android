@@ -85,7 +85,8 @@ class OcrDiagnosticRunnerInstrumentedTest {
                 appendLine("candidateCount=${trace.candidates.size}")
                 appendLine(
                     "settlement=${settlement.evidence?.value}|conflict=${settlement.conflict}|" +
-                        "candidates=${settlement.candidateValues}|snippets=${settlement.evidence?.snippets}"
+                        "candidates=${settlement.candidateValues}|candidateEvidence=${settlement.candidateEvidence}|" +
+                        "snippets=${settlement.evidence?.snippets}"
                 )
                 appendLine(
                     "merchant=${merchant.evidence?.value}|conflict=${merchant.conflict}|" +
@@ -100,7 +101,8 @@ class OcrDiagnosticRunnerInstrumentedTest {
                     val event = decision.event
                     appendLine(
                         "writeEvent[$index]=${event.merchant}|${event.amount}|${event.eventType}|" +
-                            "${event.sourceType}|${event.timestamp}|${decision.ledgerAction}"
+                            "${event.sourceType}|${event.l1Category}|${event.l2Category}|" +
+                            "${event.timestamp}|${decision.ledgerAction}"
                     )
                 }
                 appendLine("text=${trace.parse.recognizedTextPreview.replace('\n', ' ')}")

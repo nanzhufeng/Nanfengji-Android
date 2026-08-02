@@ -1,19 +1,23 @@
 package com.nanzhufeng.expensecapture.data.screenshot
 
-/** 京东与商城订单页的严格字段提取，供统一截图分析与备注生成共同调用。 */
+/** 商城适配器只补平台与商品语境；商家和结算额由共享字段裁决器独立确认。 */
 internal object ScreenshotCommerceOrderEvidenceExtractor {
     fun extract(rawText: String, capturedAt: Long): ScreenshotEvidenceContribution? =
-        extractJdOrder(rawText, capturedAt)
+        extractJdContext(rawText)
             ?: extractMarketplaceOrder(rawText, capturedAt)
             ?: extractCompletedRechargeOrder(rawText, capturedAt)
 
     fun isJdOrderPage(rawText: String): Boolean {
+        val roles = ScreenshotTransactionRoleClassifier.classify(rawText)
         val normalized = rawText.normalizeLabels()
         return normalized.contains("京东") &&
-            normalized.contains("实付款") &&
-            normalized.contains("订单编号") &&
-            Regex("支付[方万]式").containsMatchIn(normalized) &&
-            Regex("(?:合计|台计)\\s*[¥￥]\\s*\\d+(?:[.．]\\d{1,2})?").containsMatchIn(normalized)
+            roles.has(ScreenshotTransactionRole.ORDER_IDENTITY) &&
+            listOf(
+                ScreenshotTransactionRole.MERCHANT,
+                ScreenshotTransactionRole.SETTLEMENT,
+                ScreenshotTransactionRole.PAYMENT_METHOD,
+                ScreenshotTransactionRole.PRODUCT
+            ).count(roles::has) >= MIN_JD_CONTEXT_ROLES
     }
 
     fun isMarketplaceOrderPage(rawText: String): Boolean {
@@ -26,7 +30,10 @@ internal object ScreenshotCommerceOrderEvidenceExtractor {
     fun jdProduct(rawText: String): String? {
         val lines = rawText.lines().map(String::trim).filter(String::isNotBlank)
         val merchantIndex = lines.indexOfFirst { line ->
-            line.contains("京东") && (line.contains('>') || line.contains('＞'))
+            (line.contains('>') || line.contains('＞') || line.contains('〉')) &&
+                ScreenshotMerchantTextRoleClassifier.canBecomeMerchant(
+                    line.substringBefore('>').substringBefore('＞').substringBefore('〉').trim()
+                )
         }
         if (merchantIndex < 0) return null
         return lines.drop(merchantIndex + 1)
@@ -55,36 +62,12 @@ internal object ScreenshotCommerceOrderEvidenceExtractor {
                 }
         }
 
-    private fun extractJdOrder(rawText: String, capturedAt: Long): ScreenshotEvidenceContribution? {
+    private fun extractJdContext(rawText: String): ScreenshotEvidenceContribution? {
         if (!isJdOrderPage(rawText)) return null
-        val totalTokens = Regex("(?:合计|台计)\\s*[¥￥]\\s*(\\d+(?:[.．]\\d{1,2})?)")
-            .findAll(rawText.normalizeLabels())
-            .mapNotNull { it.groupValues.getOrNull(1)?.replace('．', '.') }
-            .distinct()
-            .toList()
-        if (totalTokens.size != 1) return null
-        val amount = totalTokens.single().toDoubleOrNull() ?: return null
-        val merchant = Regex("(?m)^([^\\n>＞]{2,48}京东[^\\n>＞]*)[>＞]")
-            .find(rawText)?.groupValues?.getOrNull(1)
-            ?.replace(Regex("^(?:回|返回|←|<|‹|\\|)+\\s*"), "")
-            ?.trim()
-            ?.takeIf(::isMeaningfulMerchant)
-            ?: return null
         val source = ScreenshotContributionSource.COMMERCE_ORDER
         return ScreenshotEvidenceContribution(
             fields = buildList {
-                add(ScreenshotFieldContribution.Merchant(merchant, source, 20, listOf(merchant)))
-                add(ScreenshotFieldContribution.SettlementAmount(amount, source, 20, totalTokens))
-                add(
-                    ScreenshotFieldContribution.Timestamp(
-                        capturedAt,
-                        ScreenshotTransactionTimeSource.CAPTURED_AT,
-                        source,
-                        20,
-                        emptyList()
-                    )
-                )
-                add(ScreenshotFieldContribution.Platform(ScreenshotPlatform.JD, source, 20, listOf("京东")))
+                add(ScreenshotFieldContribution.Platform(ScreenshotPlatform.JD, source, 20, listOf("京东", "订单详情")))
                 jdProduct(rawText)?.let { product ->
                     add(ScreenshotFieldContribution.ProductHint(product, source, 20, listOf(product)))
                 }
@@ -196,4 +179,6 @@ internal object ScreenshotCommerceOrderEvidenceExtractor {
             "美团月付", "支付宝", "微信", "微信支付", "白条", "京东白条", "银行卡"
         )
     }
+
+    private const val MIN_JD_CONTEXT_ROLES = 2
 }

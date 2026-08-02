@@ -74,13 +74,17 @@ internal object ScreenshotMerchantEvidenceResolver {
         val discarded = ranked.drop(1)
         rejected += discarded.flatMap(QualifiedMerchant::snippets)
         val merchant = winner
+        val correctedMerchant = ScreenshotMerchantOcrCorrection.correct(
+            merchant = merchant.value,
+            corroboratingText = scopedCandidates.joinToString("\n") { it.textVariants().joinToString("\n") }
+        )
         return ScreenshotMerchantResolution(
             evidence = ScreenshotFieldEvidence(
-                value = merchant.value,
+                value = correctedMerchant,
                 snippets = merchant.snippets,
                 confidence = merchant.confidence
             ),
-            candidateValues = listOf(merchant.value),
+            candidateValues = listOf(correctedMerchant),
             acceptedEvidence = merchant.snippets,
             rejectedEvidence = rejected.distinct()
         )
@@ -98,7 +102,7 @@ internal object ScreenshotMerchantEvidenceResolver {
             .filter(String::isNotBlank)
             .distinct()
         val hasOrderSettlementContext = lines.any { it.contains("订单") } &&
-            lines.any { it.contains("实付") || it.contains("合计") }
+            lines.any { line -> ScreenshotTransactionRoleClassifier.settlementLabels.any(line::contains) }
         val hasRefundSettlementContext = ScreenshotRefundEvidenceExtractor.isRefund(lines.joinToString("\n")) &&
             lines.any { it.contains("实付") || it.contains("合计") || it.contains("退款金额") }
         val hasPaymentSettlementContext =
@@ -178,6 +182,42 @@ internal object ScreenshotMerchantEvidenceResolver {
                         )
                     )
                 }
+            }
+
+            // 商城订单常把“自营/官方”徽章与店名合并成一行，右侧“进店”按钮却是
+            // 独立 OCR 行。店名本身可能没有箭头或“商家：”标签；只要它位于订单结算
+            // 语境中、具备实体后缀且不含金额，就按未标注商家候选处理。按钮和数量由
+            // 统一文本角色分类器排除，不能反过来竞争商家。
+            if (hasOrderSettlementContext && lines.any { line -> line.isStoreEntryAction() }) {
+                lines.mapNotNull { line -> line.toUnlabelledStoreEntity() }
+                    .forEach { (entity, line) ->
+                        val merchant = entity.removeLeadingBadgeArtifactWhenProductCorroborates(lines)
+                            .toMerchantValue()
+                            ?: return@forEach
+                        val region = candidate.regionForLine(line)
+                        val dimensions = mutableSetOf(
+                            MerchantSupportDimension.ORDER_CONTEXT,
+                            MerchantSupportDimension.ORDER_SETTLEMENT_CONTEXT,
+                            MerchantSupportDimension.ENTITY_SEMANTICS
+                        )
+                        if (region != null && firstSettlementTop != null && region.top < firstSettlementTop) {
+                            dimensions += MerchantSupportDimension.ORDER_LOCATION
+                            if (candidate.lines.hasOrderDetailAnchorNear(region)) {
+                                dimensions += MerchantSupportDimension.ORDER_DETAIL_REGION
+                            }
+                        }
+                        add(
+                            MerchantObservation(
+                                value = merchant,
+                                snippet = line,
+                                candidateIndex = candidateIndex,
+                                dimensions = dimensions,
+                                role = MerchantRole.ORDER_STORE,
+                                sourcePriority = sourcePriority,
+                                region = region
+                            )
+                        )
+                    }
             }
 
             lines.zipWithNext()
@@ -496,6 +536,33 @@ internal object ScreenshotMerchantEvidenceResolver {
     private fun String.isMerchantCandidate(): Boolean =
         ScreenshotMerchantTextRoleClassifier.canBecomeMerchant(this) && toMerchantValue() != null
 
+    private fun String.isStoreEntryAction(): Boolean =
+        (contains("进店") || contains("进入店铺") || contains("进入商家")) &&
+            ScreenshotMerchantTextRoleClassifier.classify(this) == MerchantTextRole.PAGE_ACTION
+
+    private fun String.toUnlabelledStoreEntity(): Pair<String, String>? {
+        if (length !in 3..64 || merchantAmountPattern.containsMatchIn(this)) return null
+        val entity = unlabelledStoreEntityPattern.find(this)?.groupValues?.getOrNull(1)?.trim() ?: return null
+        if (!ScreenshotMerchantTextRoleClassifier.canBecomeMerchant(entity)) return null
+        return entity to this
+    }
+
+    /**
+     * 徽章若被 OCR 合并成一个前导字，只在商品行重复支持店名后续品牌前缀时删除。
+     * 这不是字符黑名单：没有商品语义交叉印证时，原店名保持不动。
+     */
+    private fun String.removeLeadingBadgeArtifactWhenProductCorroborates(allLines: List<String>): String {
+        if (length < 5 || merchantBusinessMarkers.none(::contains)) return this
+        val remainder = drop(1)
+        val brandPrefix = remainder.take(2)
+        val corroboratedByProduct = brandPrefix.length == 2 && allLines.any { other ->
+            other != this &&
+                other.startsWith(brandPrefix) &&
+                merchantBusinessMarkers.none(other::contains)
+        }
+        return if (corroboratedByProduct) remainder else this
+    }
+
     private fun String.toMerchantValue(): String? {
         var value = trim().trim('|', '｜', '>', '＞', '〉').trim()
         while (value.endsWith(')') && value.count { it == ')' } > value.count { it == '(' }) value = value.dropLast(1).trimEnd()
@@ -675,9 +742,11 @@ internal object ScreenshotMerchantEvidenceResolver {
     private val merchantBusinessMarkers = listOf(
         "店", "超市", "便利", "餐厅", "餐馆", "市场", "门店", "商户", "商行", "公司", "酒店", "影院", "药房", "诊所", "咖啡", "茶饮", "奶茶", "水果", "生鲜"
     )
-    private val settlementAnchorLabels = listOf(
-        "价格明细", "实付款", "实付", "合计", "支付金额", "付款金额", "交易金额"
+    private val merchantAmountPattern = Regex("[¥￥Yy]\\s*\\d|\\d+(?:[.．,，]\\d{1,2})")
+    private val unlabelledStoreEntityPattern = Regex(
+        "^(.{2,48}?(?:官方旗舰店|自营旗舰店|旗舰店|专营店|专卖店|营业厅))(?:\\s+.*)?$"
     )
+    private val settlementAnchorLabels = listOf("价格明细") + ScreenshotTransactionRoleClassifier.settlementLabels
     private val paymentBillDetailHeaders = setOf("账单详情", "支付详情", "付款详情")
     private val paymentSuccessLabels = listOf("交易成功", "支付成功", "付款成功")
     private val primarySignedPaymentAmountPattern = Regex("""^[-−]\s*[¥￥]?\d+(?:[.,]\d{1,2})$""")

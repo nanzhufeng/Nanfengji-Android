@@ -10,7 +10,8 @@ import kotlin.math.roundToLong
 internal data class ScreenshotSettlementResolution(
     val evidence: ScreenshotFieldEvidence<Double>? = null,
     val conflict: Boolean = false,
-    val candidateValues: List<String> = emptyList()
+    val candidateValues: List<String> = emptyList(),
+    val candidateEvidence: Map<String, List<String>> = emptyMap()
 )
 
 /** 截图结算额证据的唯一所有者；任何不确定单项都不能独立裁决。 */
@@ -183,7 +184,8 @@ internal object ScreenshotSettlementEvidenceResolver {
             .filter { (_, text) -> isOrderTotalLabel(text) }
             .flatMap { (labelLine, labelText) ->
                 allSpatialLines.mapNotNull { amountLine ->
-                    amountFrom(amountLine.text)
+                    val amountText = normalizeLine(amountLine.text)
+                    spatialAmountFrom(amountText)
                         ?.takeIf { labelAndAmountShareVisualRow(labelLine, amountLine) }
                         ?.let { amount ->
                             ranked(
@@ -202,7 +204,11 @@ internal object ScreenshotSettlementEvidenceResolver {
             if (!isOrderTotalLabel(line)) {
                 emptyList()
             } else {
-                decimalAmountPattern.findAll(line).mapNotNull { match ->
+                (orderTotalAmountPattern.findAll(line) +
+                    discountComposedIntegerTotalPattern.findAll(line) +
+                    paymentMethodPaidAmountPattern.findAll(line))
+                    .distinctBy { match -> match.range }
+                    .mapNotNull { match ->
                     match.groupValues.getOrNull(1)
                         ?.standardDecimal()
                         ?.toDoubleOrNull()
@@ -364,7 +370,9 @@ internal object ScreenshotSettlementEvidenceResolver {
             settlementLabels.any(text::contains) && !itemPaidPattern.containsMatchIn(text)
         }
         val amounts = spatialLines.mapNotNull { (line, _) ->
-            amountFrom(line.text)?.let { amount -> SpatialSettlementAmount(line, amount) }
+            val text = normalizeLine(line.text)
+            spatialAmountFrom(text)
+                ?.let { amount -> SpatialSettlementAmount(line, amount) }
         }
         val spatial = labels.flatMap { (labelLine, labelText) ->
             amounts.filter { amount -> labelAndAmountShareVisualRow(labelLine, amount.line) }
@@ -411,7 +419,10 @@ internal object ScreenshotSettlementEvidenceResolver {
             else -> dominantFullPrecisionGroup(grouped)
                 ?: return ScreenshotSettlementResolution(
                     conflict = true,
-                    candidateValues = grouped.values.map { it.first().amount.toString() }.distinct()
+                    candidateValues = grouped.values.map { it.first().amount.toString() }.distinct(),
+                    candidateEvidence = grouped.values.associate { matches ->
+                        matches.first().amount.toString() to matches.flatMap(RankedSettlementEvidence::snippets).distinct()
+                    }
                 )
         }
         return ScreenshotSettlementResolution(
@@ -420,7 +431,10 @@ internal object ScreenshotSettlementEvidenceResolver {
                 snippets = winner.flatMap(RankedSettlementEvidence::snippets).distinct(),
                 confidence = 9
             ),
-            candidateValues = listOf(winner.first().amount.toString())
+            candidateValues = listOf(winner.first().amount.toString()),
+            candidateEvidence = mapOf(
+                winner.first().amount.toString() to winner.flatMap(RankedSettlementEvidence::snippets).distinct()
+            )
         )
     }
 
@@ -445,6 +459,34 @@ internal object ScreenshotSettlementEvidenceResolver {
     ) = RankedSettlementEvidence(amount, tier, dimensions, listOf(snippet))
 
     private fun amountFrom(value: String): Double? = (currencyDecimalPattern.find(value) ?: decimalAmountPattern.find(value))
+        ?.groupValues
+        ?.getOrNull(1)
+        ?.standardDecimal()
+        ?.toDoubleOrNull()
+        ?.takeIf { it > 0.0 }
+
+    /**
+     * 空间 OCR 行若同时含多个金额，必须由该行自己的结算语义指出最终值；禁止借用
+     * 另一识别器的标签后默认取第一个数字。只有单一金额行才允许按几何关系配对。
+     */
+    private fun spatialAmountFrom(value: String): Double? {
+        amountAfterOrderTotalLabel(value)?.let { return it }
+        val amounts = decimalAmountPattern.findAll(value)
+            .mapNotNull { match ->
+                match.groupValues.getOrNull(1)
+                    ?.standardDecimal()
+                    ?.toDoubleOrNull()
+                    ?.takeIf { it > 0.0 }
+            }
+            .distinct()
+            .toList()
+        return amounts.singleOrNull()
+    }
+
+    private fun amountAfterOrderTotalLabel(value: String): Double? =
+        (orderTotalAmountPattern.find(value)
+            ?: discountComposedIntegerTotalPattern.find(value)
+            ?: paymentMethodPaidAmountPattern.find(value))
         ?.groupValues
         ?.getOrNull(1)
         ?.standardDecimal()
@@ -550,26 +592,41 @@ internal object ScreenshotSettlementEvidenceResolver {
     private val discountedSettlementPattern =
         Regex("已优惠\\s*\\d+(?:[.．]\\d{1,2})?\\s*元\\s*[|｜]?\\s*[¥￥]\\s*(\\d+(?:[.．]\\d{1,2})?)")
     private val explicitPaidPattern = Regex(
-        "(?:实付款|实付总计|支付金额|付款金额|交易金额|实付)\\s*[|｜:：]?\\s*[¥￥y]?\\s*(\\d+(?:[.．，,]\\d{1,2})?)"
+        "(?:实际支付|实际付款|实付款|实付总计|实付金额|支付金额|付款金额|交易金额|实付)\\s*[|｜:：]?\\s*[¥￥y]?\\s*(\\d+(?:[.．，,]\\d{1,2})?)"
+    )
+    private val orderTotalAmountPattern = Regex(
+        "(?:实际支付|实际付款|实付款|实付总计|实付金额|订单总额|订单合计|总计|合计|台计|合計|台計|" +
+            "支付金额|付款金额|交易金额)\\s*[|｜:：]?\\s*[¥￥y]?\\s*(\\d+[.．，,]\\d{1,2})"
+    )
+    private val discountComposedIntegerTotalPattern = Regex(
+        "(?:共减|优惠).{0,24}?(?:订单合计|总计|合计|台计|合計|台計)\\s*[|｜:：]?\\s*[¥￥y]?\\s*(\\d+)"
+    )
+    private val paymentMethodPaidAmountPattern = Regex(
+        "(?:支付方式|付款方式).{0,32}?实付\\s*[|｜:：]?\\s*[¥￥y]?\\s*(\\d+[.．，,]\\d{1,2})"
     )
     private val settlementPattern = Regex(
-        "(?:实付款|合计|台计|合計|台計|支付金额|付款金额|交易金额)\\s*[|｜:：]?\\s*[¥￥y]?\\s*(\\d+(?:[.．，,]\\d{1,2}))"
+        "(?:实际支付|实际付款|实付款|合计|台计|合計|台計|支付金额|付款金额|交易金额)\\s*[|｜:：]?\\s*[¥￥y]?\\s*(\\d+(?:[.．，,]\\d{1,2}))"
     )
     private val itemPaidPattern =
         Regex("(?:商品|规格|数量).{0,48}实付\\s*[¥￥y]?\\s*\\d+(?:[.．]\\d{1,2})")
-    private val settlementLabels = listOf("实付款", "合计", "支付金额", "付款金额", "交易金额", "实付")
+    private val settlementLabels = ScreenshotTransactionRoleClassifier.settlementLabels
     private val orderTotalLabels = listOf(
-        "实付款", "实付总计", "订单总额", "订单合计", "总计", "合计", "支付金额", "付款金额", "交易金额"
+        "实际支付", "实际付款", "实付款", "实付总计", "实付金额", "订单总额", "订单合计", "总计", "合计",
+        "支付金额", "付款金额", "交易金额"
     )
-    private val orderLevelPaidLabels = listOf("实付款", "实付总计", "实付金额", "支付金额", "付款金额", "交易金额")
+    private val orderLevelPaidLabels = listOf(
+        "实际支付", "实际付款", "实付款", "实付总计", "实付金额", "支付金额", "付款金额", "交易金额"
+    )
     private val itemTotalCompositionLabels = listOf("优惠", "合计", "总计", "订单", "应付", "支付方式", "付款方式")
     private val paymentMethodPaidPattern = Regex("(?:支付方式|付款方式).{0,32}实付")
-    private val paymentMethodLabels = listOf("支付方式", "付款方式")
+    private val paymentMethodLabels = ScreenshotTransactionRoleClassifier.paymentMethodLabels
     private val paymentBillDetailHeaders = setOf("账单详情", "支付详情", "付款详情")
     private val paymentSuccessLabels = listOf("交易成功", "支付成功", "付款成功")
     private val primarySignedPaymentAmountPattern = Regex(
         """^[-−–—][¥￥]?((?:\d{1,3}(?:[,，]\d{3})+|\d+)(?:[.．]\d{1,2}))$"""
     )
     private val supplementaryOrderLabels = listOf("随单购买", "神券包", "附加购", "加购")
-    private val standalonePaidLabels = setOf("实付", "实付款", "实付金额", "支付金额", "付款金额", "交易金额")
+    private val standalonePaidLabels = setOf(
+        "实际支付", "实际付款", "实付", "实付款", "实付金额", "支付金额", "付款金额", "交易金额"
+    )
 }

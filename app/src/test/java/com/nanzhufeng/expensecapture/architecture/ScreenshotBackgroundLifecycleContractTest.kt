@@ -71,6 +71,17 @@ class ScreenshotBackgroundLifecycleContractTest {
     }
 
     @Test
+    fun `content uri wake job is high priority while screenshot foreground service is active`() {
+        val scheduler = sourceRoot.resolve(
+            "data/screenshot/ScreenshotCaptureTriggerScheduler.kt"
+        ).readText()
+
+        assertTrue(scheduler.contains("setImportantWhileForeground(true)"))
+        assertTrue(scheduler.contains("JobInfo.PRIORITY_HIGH"))
+        assertTrue(scheduler.contains("Build.VERSION_CODES.TIRAMISU"))
+    }
+
+    @Test
     fun `persisted health job rearms lost content listeners and catches up from watermark`() {
         val scheduler = sourceRoot.resolve(
             "data/screenshot/ScreenshotCaptureTriggerScheduler.kt"
@@ -115,6 +126,7 @@ class ScreenshotBackgroundLifecycleContractTest {
         assertTrue(application.contains("ScreenshotCaptureForegroundService.startIfEnabled"))
         assertTrue(activity.contains("ScreenshotCaptureForegroundService.startIfEnabled"))
         assertTrue(manifest.contains("ScreenshotCaptureForegroundService"))
+        assertTrue(manifest.contains("android:process=\":screenshot_capture\""))
         assertTrue(manifest.contains("android:foregroundServiceType=\"specialUse\""))
         assertTrue(manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE"))
         assertTrue(service.contains("START_STICKY"))
@@ -123,6 +135,13 @@ class ScreenshotBackgroundLifecycleContractTest {
         assertFalse(service.contains("runtimeLease.start()"))
         assertFalse(service.contains("runtimeLease.close()"))
         assertFalse(manifest.contains("android.permission.WAKE_LOCK"))
+        assertFalse(
+            sourceRoot.resolve("data/screenshot/ScreenshotActiveScreenRuntimeGuard.kt").exists()
+        )
+        assertTrue(application.contains("enableMultiInstanceInvalidation()"))
+        assertTrue(application.contains("if (screenshotCaptureProcess) return"))
+        assertTrue(application.contains("Application.getProcessName()"))
+        assertTrue(application.contains("MlKit.initialize(applicationContext)"))
         assertFalse(service.contains("ScreenshotCaptureTriggerScheduler.ensureScheduled"))
         assertTrue(application.contains("ScreenshotCaptureForegroundService.startIfEnabled"))
         assertFalse(

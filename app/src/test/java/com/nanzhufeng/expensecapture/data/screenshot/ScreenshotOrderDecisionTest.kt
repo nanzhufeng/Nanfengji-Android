@@ -745,7 +745,7 @@ class ScreenshotOrderDecisionTest {
     }
 
     @Test
-    fun `commerce orders contribute fields without delivery or completion status`() {
+    fun `commerce adapters contribute context while shared resolvers own merchant and amount`() {
         val jd = ScreenshotCommerceOrderEvidenceExtractor.extract(
             rawText = """
                 三星京东自营官方旗舰店 >
@@ -767,8 +767,10 @@ class ScreenshotOrderDecisionTest {
             capturedAt = CAPTURE_213
         )
 
-        assertTrue(jd?.fields.orEmpty().any { it is ScreenshotFieldContribution.Merchant })
-        assertTrue(jd?.fields.orEmpty().any { it is ScreenshotFieldContribution.SettlementAmount })
+        assertTrue(jd?.fields.orEmpty().any { it is ScreenshotFieldContribution.Platform })
+        assertTrue(jd?.fields.orEmpty().any { it is ScreenshotFieldContribution.ProductHint })
+        assertTrue(jd?.fields.orEmpty().none { it is ScreenshotFieldContribution.Merchant })
+        assertTrue(jd?.fields.orEmpty().none { it is ScreenshotFieldContribution.SettlementAmount })
         assertTrue(marketplace?.fields.orEmpty().any { it is ScreenshotFieldContribution.Merchant })
         assertTrue(marketplace?.fields.orEmpty().any { it is ScreenshotFieldContribution.SettlementAmount })
     }

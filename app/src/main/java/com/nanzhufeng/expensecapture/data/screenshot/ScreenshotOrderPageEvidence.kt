@@ -169,7 +169,7 @@ internal object ScreenshotOrderPageEvidenceExtractor {
     private val merchantHeaderPattern = Regex("^\\s*(?:[<←]\\s*)?([^>＞〉|｜]{2,48})[>＞〉]")
     private val merchantLabelPattern = Regex("^\\s*(?:商家|收款方|商户)\\s*[:：]\\s*([^\\n|｜]{2,48})")
     private val settlementPattern = Regex(
-        "(?:实付款|合计|台计|合計|台計|支付金额|付款金额|交易金额)\\s*[|｜:：]?\\s*[¥￥Yy]?\\s*(\\d+(?:[.．,，]\\d{1,2}))"
+        "(?:实际支付|实际付款|实付款|合计|台计|合計|台計|支付金额|付款金额|交易金额)\\s*[|｜:：]?\\s*[¥￥Yy]?\\s*(\\d+(?:[.．,，]\\d{1,2}))"
     )
     private val statusOrNonMerchantLabels = listOf("订单", "实付款", "合计", "支付", "期望时间", "订单信息", "展开商品")
     private val returnPolicyLabels = listOf("退货", "免运费", "保障")
@@ -177,7 +177,7 @@ internal object ScreenshotOrderPageEvidenceExtractor {
     private val excludedPlatformText = listOf("猜你喜欢", "推荐", "广告", "相似好物", "好物推荐", "为你推荐", "评价", "评论")
     private val paymentLabels = listOf("支付方式", "付款方式", "付款渠道", "退款方式")
     private val directPaymentPlatformLabels = listOf("花呗", "白条", "信用卡", "银行卡", "零钱", "财付通")
-    private val settlementLabels = listOf("实付款", "合计", "支付金额", "付款金额", "交易金额", "实付")
+    private val settlementLabels = ScreenshotTransactionRoleClassifier.settlementLabels
     private val headerLabels = listOf(
         "账单详情", "全部账单", "订单信息", "订单已完成", "订单完成", "交易成功", "支付成功",
         "支付详情", "商品费用", "配送地址", "收款方", "支付方式", "实付款"

@@ -30,14 +30,22 @@ object ScreenshotCaptureTriggerScheduler {
         val desiredUris = mediaStoreTriggerUris().toSet()
         val desired = desiredUris.map(Uri::toString).toSet()
         val matchingIds = contentJobIds.filter { id ->
-            contentTriggerSpecMatches(
-                actual = scheduler.getPendingJob(id)
-                    ?.triggerContentUris
-                    .orEmpty()
-                    .map { trigger -> trigger.uri.toString() }
-                    .toSet(),
-                desired = desired
-            )
+            scheduler.getPendingJob(id)?.let { pendingJob ->
+                contentTriggerSpecMatches(
+                    actual = pendingJob.triggerContentUris
+                        .orEmpty()
+                        .map { trigger -> trigger.uri.toString() }
+                        .toSet(),
+                    desired = desired,
+                    importantWhileForeground = pendingJob.isImportantWhileForeground,
+                    priority = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        pendingJob.priority
+                    } else {
+                        JobInfo.PRIORITY_HIGH
+                    },
+                    requiresHighPriority = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                )
+            } == true
         }
         if (matchingIds.isNotEmpty()) {
             // 旧版可能遗留两枚同时监听的 Job；只保留一枚，避免同一截图双重唤醒。
@@ -66,14 +74,22 @@ object ScreenshotCaptureTriggerScheduler {
         ensureHealthScheduled(context, scheduler)
         val desired = mediaStoreTriggerUris().map(Uri::toString).toSet()
         if (contentJobIds.any { id ->
-                id != currentJobId && contentTriggerSpecMatches(
-                    actual = scheduler.getPendingJob(id)
-                        ?.triggerContentUris
-                        .orEmpty()
-                        .map { trigger -> trigger.uri.toString() }
-                        .toSet(),
-                    desired = desired
-                )
+                id != currentJobId && scheduler.getPendingJob(id)?.let { pendingJob ->
+                    contentTriggerSpecMatches(
+                        actual = pendingJob.triggerContentUris
+                            .orEmpty()
+                            .map { trigger -> trigger.uri.toString() }
+                            .toSet(),
+                        desired = desired,
+                        importantWhileForeground = pendingJob.isImportantWhileForeground,
+                        priority = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            pendingJob.priority
+                        } else {
+                            JobInfo.PRIORITY_HIGH
+                        },
+                        requiresHighPriority = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    )
+                } == true
             }
         ) return
         val nextJobId = nextJobId(currentJobId)
@@ -90,6 +106,7 @@ object ScreenshotCaptureTriggerScheduler {
     internal fun nextJobId(currentJobId: Int): Int =
         contentJobIds.firstOrNull { it != currentJobId } ?: contentJobIds.first()
 
+    @Suppress("DEPRECATION")
     private fun scheduleContent(context: Context, jobId: Int) {
         val scheduler = context.getSystemService(JobScheduler::class.java)
         val builder = JobInfo.Builder(
@@ -103,6 +120,14 @@ object ScreenshotCaptureTriggerScheduler {
                     JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS
                 )
             )
+        }
+        // 截图发生时用户正在使用设备，且本功能已经由可见的 specialUse 前台服务
+        // 明确启用。默认优先级在 ColorOS 上仍会进入约 30 秒的后台 Job 批处理，
+        // 即使 trigger max delay 只有 1 秒也可能迟到。这里显式声明前台重要性，
+        // Android 13+ 再提高 Job 优先级，让 Content URI 唤醒真正服务于当下截图。
+        builder.setImportantWhileForeground(true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            builder.setPriority(JobInfo.PRIORITY_HIGH)
         }
         val job = builder
             .setTriggerContentUpdateDelay(CONTENT_UPDATE_DELAY_MS)
@@ -124,8 +149,17 @@ object ScreenshotCaptureTriggerScheduler {
         }
     }.distinct()
 
-    internal fun contentTriggerSpecMatches(actual: Set<String>, desired: Set<String>): Boolean =
-        actual.isNotEmpty() && actual == desired
+    internal fun contentTriggerSpecMatches(
+        actual: Set<String>,
+        desired: Set<String>,
+        importantWhileForeground: Boolean,
+        priority: Int,
+        requiresHighPriority: Boolean
+    ): Boolean =
+        actual.isNotEmpty() &&
+            actual == desired &&
+            importantWhileForeground &&
+            (!requiresHighPriority || priority == JobInfo.PRIORITY_HIGH)
 
     private fun ensureHealthScheduled(context: Context, scheduler: JobScheduler) {
         if (scheduler.getPendingJob(HEALTH_JOB_ID) != null) return

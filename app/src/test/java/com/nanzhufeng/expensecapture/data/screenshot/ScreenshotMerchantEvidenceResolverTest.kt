@@ -588,6 +588,68 @@ class ScreenshotMerchantEvidenceResolverTest {
         assertEquals(listOf("示例餐馆(中心店)"), result.candidateValues)
     }
 
+    @Test
+    fun `store badge and action rows resolve to the unlabelled business entity`() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate(
+                    text = """
+                        京东
+                        订单编号 8642097315486207
+                        国星河家清纸品京东自营旗舰店
+                        进店>
+                        星河湿厕纸家庭装
+                        共5件 >
+                        实付款
+                        共减¥27.35 合计¥86.40
+                    """.trimIndent(),
+                    lines = listOf(
+                        OcrLineBox("订单编号 8642097315486207", 64, 700, 1_070, 750),
+                        OcrLineBox("国星河家清纸品京东自营旗舰店", 73, 858, 747, 901),
+                        OcrLineBox("进店>", 950, 898, 1_060, 935),
+                        OcrLineBox("共5件 >", 916, 1_490, 1_078, 1_529),
+                        OcrLineBox("实付款", 64, 1_599, 188, 1_638),
+                        OcrLineBox("共减¥27.35 合计¥86.40", 510, 1_595, 1_073, 1_639),
+                        OcrLineBox("星河湿厕纸家庭装", 185, 2_166, 529, 2_200)
+                    )
+                )
+            )
+        )
+
+        assertEquals(result.toString(), "星河家清纸品京东自营旗舰店", result.evidence?.value)
+        assertFalse(result.conflict)
+        assertFalse(result.candidateValues.any { it in setOf("进店", "共5件") })
+    }
+
+    @Test
+    fun `industry phrase ocr error is corrected only when product semantics corroborate it`() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate(
+                    text = """
+                        订单编号 8642097315486207
+                        国星河家请纸品京东自营旗舰店
+                        进店>
+                        星河湿厕纸家庭装
+                        实付款
+                        合计¥86.40
+                    """.trimIndent(),
+                    lines = listOf(
+                        OcrLineBox("订单编号 8642097315486207", 64, 700, 1_070, 750),
+                        OcrLineBox("国星河家请纸品京东自营旗舰店", 73, 858, 747, 901),
+                        OcrLineBox("进店>", 950, 898, 1_060, 935),
+                        OcrLineBox("实付款", 64, 1_599, 188, 1_638),
+                        OcrLineBox("合计¥86.40", 700, 1_595, 1_073, 1_639),
+                        OcrLineBox("星河湿厕纸家庭装", 185, 2_166, 529, 2_200)
+                    )
+                )
+            )
+        )
+
+        assertEquals("星河家清纸品京东自营旗舰店", result.evidence?.value)
+        assertFalse(result.conflict)
+    }
+
     private fun candidate(
         text: String,
         preprocessKind: OcrPreprocessKind = OcrPreprocessKind.SOURCE,

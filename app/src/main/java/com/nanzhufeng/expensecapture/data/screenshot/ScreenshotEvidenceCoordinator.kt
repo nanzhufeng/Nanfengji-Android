@@ -55,10 +55,12 @@ class ScreenshotEvidenceCoordinator(
     ): ScreenshotAnalysisResult = ScreenshotAnalysisEngine.analyze(candidates, capturedAt, historicalOrders)
 
     fun isLikelyTransaction(recognizedCandidates: List<OcrTextCandidate>): Boolean {
-        val analysis = analyze(recognizedCandidates, nowMillis())
-        return analysis.decision != ScreenshotAnalysisDecision.IRRELEVANT ||
-            analysis.rawText.isPotentialTransactionScreenshot() ||
-            ScreenshotPromptEvidencePolicy.hasCorroboratedOrderRoles(analysis.rawText)
+        val rawText = recognizedCandidates
+            .flatMap(OcrTextCandidate::textVariants)
+            .joinToString("\n")
+            .trim()
+        return ScreenshotPromptEvidencePolicy.hasCorroboratedOrderRoles(rawText) ||
+            rawText.isPotentialTransactionScreenshot()
     }
 
     suspend fun revalidateAutomaticLedger() = mutationGate.withWritePermit {

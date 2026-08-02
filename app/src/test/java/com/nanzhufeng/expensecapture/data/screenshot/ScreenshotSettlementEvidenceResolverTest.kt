@@ -189,6 +189,31 @@ class ScreenshotSettlementEvidenceResolverTest {
         assertEquals(listOf("15.3"), result.candidateValues)
     }
 
+    @Test
+    fun `discount composition never competes with the final total on the same visual row`() {
+        val result = ScreenshotSettlementEvidenceResolver.resolve(
+            listOf(
+                OcrTextCandidate(
+                    text = "订单编号 8642097315486207\n实付款\n共减¥27.35 合计¥86.40",
+                    spatialText = "订单编号 8642097315486207\n实付款 | 共减¥27.35 合计¥86.40",
+                    lines = listOf(
+                        OcrLineBox("订单编号 8642097315486207", 64, 700, 1_070, 750),
+                        OcrLineBox("实付款", 64, 1_599, 188, 1_638),
+                        OcrLineBox("共减¥27.35 合计¥86.40", 510, 1_595, 1_073, 1_639)
+                    ),
+                    origin = OcrRecognitionEvidence(
+                        recognizerKind = OcrRecognizerKind.CHINESE,
+                        preprocessKind = OcrPreprocessKind.SOURCE
+                    )
+                )
+            )
+        )
+
+        assertEquals(86.40, result.evidence?.value ?: 0.0, 0.001)
+        assertFalse(result.conflict)
+        assertFalse(result.candidateValues.contains("27.35"))
+    }
+
     private fun sourceCandidate(text: String) = OcrTextCandidate(
         text = text,
         spatialText = "",

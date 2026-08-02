@@ -336,6 +336,21 @@ class ScreenshotEvidenceCoordinatorTest {
     }
 
     @Test
+    fun commerceOrderRolesStartFeedbackWithoutWaitingForACompletedLifecycleLabel() {
+        val coordinator = ScreenshotEvidenceCoordinator(FakeScreenshotCapturePersistence())
+        val partialJdPreflight = """
+            京东
+            订单详情
+            星河数码专营店 >
+            便携充电器套装
+            实际支付 ¥299.00
+            付款方式 微信支付
+        """.trimIndent()
+
+        assertTrue(coordinator.isLikelyTransaction(listOf(candidateText(partialJdPreflight))))
+    }
+
+    @Test
     fun activeDeliveryOrderStartsFeedbackWithoutSettlementAmount() {
         val coordinator = ScreenshotEvidenceCoordinator(FakeScreenshotCapturePersistence())
         val activeDeliveryPage = """
@@ -562,6 +577,107 @@ class ScreenshotEvidenceCoordinatorTest {
 
         assertEquals(ScreenshotCaptureDecision.DUPLICATE, duplicate)
         assertEquals(1, store.savedEvents.size)
+    }
+
+    @Test
+    fun jdOrderVariantResolvesFieldsIndependentlyWithoutRigidPageTemplate() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val jdOrderVariant = """
+            京东
+            订单详情
+            订单已完成
+            星河数码专营店 >
+            便携充电器套装
+            商品总额 ¥329.00
+            优惠 ¥30.00
+            实际支付 ¥299.00
+            付款方式 微信支付
+        """.trimIndent()
+
+        val decision = coordinator.capture(
+            candidate = candidate(196L),
+            recognizedCandidates = listOf(candidateText(jdOrderVariant))
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        val event = store.savedEvents.single()
+        assertEquals("星河数码专营店", event.merchant)
+        assertEquals(299.0, event.amount, 0.001)
+        assertEquals(SourceType.JD_BAITIAO, event.sourceType)
+        assertEquals(L1Category.SHOPPING, event.l1Category)
+        assertEquals("数码硬件", event.l2Category)
+    }
+
+    @Test
+    fun inProgressMarketplaceOrderUsesSharedRolesAndProductSemanticsWithoutAPlatformTemplate() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+        val order = """
+            正在出库
+            订单编号 8642097315486207
+            国星河家请纸品自营旗舰店
+            进店>
+            星河湿厕纸家庭装
+            共5件
+            实付款
+            共减¥27.35 合计¥86.40
+            支付方式 白条
+            京东快递 您的订单已经进入仓库准备
+        """.trimIndent()
+
+        val decision = coordinator.capture(
+            candidate = candidate(197L),
+            recognizedCandidates = listOf(
+                candidateText(
+                    order,
+                    lines = listOf(
+                        OcrLineBox("订单编号 8642097315486207", 64, 700, 1_070, 750),
+                        OcrLineBox("国星河家请纸品自营旗舰店", 73, 858, 747, 901),
+                        OcrLineBox("进店>", 950, 898, 1_060, 935),
+                        OcrLineBox("实付款", 64, 1_599, 188, 1_638),
+                        OcrLineBox("共减¥27.35 合计¥86.40", 510, 1_595, 1_073, 1_639),
+                        OcrLineBox("星河湿厕纸家庭装", 185, 2_166, 529, 2_200)
+                    )
+                )
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        val event = store.savedEvents.single()
+        assertEquals("星河家清纸品自营旗舰店", event.merchant)
+        assertEquals(86.40, event.amount, 0.001)
+        assertEquals(SourceType.JD_BAITIAO, event.sourceType)
+        assertEquals(L1Category.SHOPPING, event.l1Category)
+        assertEquals("日用百货", event.l2Category)
+    }
+
+    @Test
+    fun missingMerchantDoesNotEraseIndependentJdAmountAndPlatformEvidence() {
+        val coordinator = ScreenshotEvidenceCoordinator(FakeScreenshotCapturePersistence())
+        val candidates = listOf(
+            candidateText(
+                """
+                京东
+                订单详情
+                订单已完成
+                便携充电器套装
+                商品总额 ¥329.00
+                优惠 ¥30.00
+                实际支付 ¥299.00
+                付款方式 微信支付
+                """.trimIndent()
+            )
+        )
+
+        val analysis = coordinator.analyze(candidates, candidate(197L).createdAtMillis)
+
+        assertEquals(ScreenshotAnalysisDecision.REQUIRES_REVIEW, analysis.decision)
+        assertEquals(299.0, analysis.orderDecision.reviewSuggestion?.draft?.amount ?: 0.0, 0.001)
+        assertEquals(SourceType.JD_BAITIAO, analysis.orderDecision.reviewSuggestion?.draft?.sourceType)
+        assertTrue(analysis.orderDecision.reviewSuggestion?.issues.orEmpty().any {
+            it.code == com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewIssueCode.MISSING_MERCHANT
+        })
     }
 
     @Test

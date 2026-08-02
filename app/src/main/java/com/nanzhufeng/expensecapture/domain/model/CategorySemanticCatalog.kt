@@ -22,7 +22,10 @@ internal object CategorySemanticCatalog {
         SemanticRule(CategoryChoice(L1Category.FOOD, "零食水果"), setOf("QQ糖", "辣条", "雪糕", "零食", "水果")),
         SemanticRule(CategoryChoice(L1Category.HEALTH, "药品"), setOf("处方药", "感冒药", "退烧药", "胃药", "药品")),
         SemanticRule(CategoryChoice(L1Category.SHOPPING, "个护清洁"), setOf("洗发水", "护发素", "沐浴露", "牙膏")),
-        SemanticRule(CategoryChoice(L1Category.SHOPPING, "日用百货"), setOf("抽纸", "纸巾", "垃圾袋", "保鲜袋"))
+        SemanticRule(
+            CategoryChoice(L1Category.SHOPPING, "日用百货"),
+            setOf("抽纸", "纸巾", "卷纸", "厕纸", "湿厕纸", "纸品", "垃圾袋", "保鲜袋")
+        )
     )
 
     private val merchantRules = listOf(

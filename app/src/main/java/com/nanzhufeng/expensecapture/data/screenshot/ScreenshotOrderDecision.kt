@@ -221,6 +221,7 @@ internal object ScreenshotOrderDecisionCore {
         }
         val merchantResolution = contributions.resolveMerchant()
         val amountResolution = contributions.resolveAmount()
+        val platform = contributions.resolvePlatform()
         val merchantEvidence = merchantResolution.value
         val amountEvidence = amountResolution.value
         val merchant = merchantEvidence?.value
@@ -264,7 +265,8 @@ internal object ScreenshotOrderDecisionCore {
                         ).distinct(),
                     merchantConflict = true,
                     amountConflict = false,
-                    extractionDefect = false
+                    extractionDefect = false,
+                    resolvedPlatform = platform
                 )
             )
         }
@@ -308,7 +310,8 @@ internal object ScreenshotOrderDecisionCore {
                             ).distinct(),
                         merchantConflict = merchantConflict,
                         amountConflict = amountConflict,
-                        extractionDefect = false
+                        extractionDefect = false,
+                        resolvedPlatform = platform
                     )
                 )
             }
@@ -352,16 +355,14 @@ internal object ScreenshotOrderDecisionCore {
                         ).distinct(),
                     merchantConflict = false,
                     amountConflict = false,
-                    extractionDefect = directFieldWasLost
+                    extractionDefect = directFieldWasLost,
+                    resolvedPlatform = platform
                 )
             )
         }
 
         val identity = ScreenshotOrderEvidence.from(rawText, amount)
         val normalizedMerchant = MerchantNormalizer.normalize(merchant)
-        val platform = contributions.filterIsInstance<ScreenshotFieldContribution.Platform>()
-            .minByOrNull(ScreenshotFieldContribution.Platform::priority)
-            ?.value
         val timestamp = contributions.filterIsInstance<ScreenshotFieldContribution.Timestamp>()
             .minByOrNull(ScreenshotFieldContribution.Timestamp::priority)
             ?: ScreenshotFieldContribution.Timestamp(
@@ -658,9 +659,10 @@ internal object ScreenshotOrderDecisionCore {
     private fun List<ScreenshotFieldContribution>.resolveMerchant(): FieldResolution<ScreenshotFieldContribution.Merchant> {
         val values = filterIsInstance<ScreenshotFieldContribution.Merchant>()
             .filter { ScreenshotMerchantTextRoleClassifier.canBecomeMerchant(it.value) }
-        val priority = values.minOfOrNull(ScreenshotFieldContribution.Merchant::priority)
-            ?: return FieldResolution(null, conflict = false)
-        val winners = values.filter { it.priority == priority }
+        if (values.isEmpty()) return FieldResolution(null, conflict = false)
+        val canonical = values.filter { it.source == ScreenshotContributionSource.ORDER_PAGE }
+        val considered = canonical.ifEmpty { values }
+        val winners = considered
             .groupBy { MerchantNormalizer.normalize(it.value) }
             .filterKeys(String::isNotBlank)
         return FieldResolution(
@@ -672,15 +674,24 @@ internal object ScreenshotOrderDecisionCore {
 
     private fun List<ScreenshotFieldContribution>.resolveAmount(): FieldResolution<ScreenshotFieldContribution.SettlementAmount> {
         val values = filterIsInstance<ScreenshotFieldContribution.SettlementAmount>()
-        val priority = values.minOfOrNull(ScreenshotFieldContribution.SettlementAmount::priority)
-            ?: return FieldResolution(null, conflict = false)
-        val winners = values.filter { it.priority == priority }
+        if (values.isEmpty()) return FieldResolution(null, conflict = false)
+        val canonical = values.filter { it.source == ScreenshotContributionSource.ORDER_PAGE }
+        val considered = canonical.ifEmpty { values }
+        val winners = considered
             .groupBy { kotlin.math.round(it.value * 100).toLong() }
         return FieldResolution(
             value = winners.values.singleOrNull()?.first(),
             conflict = winners.size > 1,
             candidates = winners.values.map { it.first() }
         )
+    }
+
+    private fun List<ScreenshotFieldContribution>.resolvePlatform(): ScreenshotPlatform? {
+        val values = filterIsInstance<ScreenshotFieldContribution.Platform>()
+        if (values.isEmpty()) return null
+        val canonical = values.filter { it.source == ScreenshotContributionSource.ORDER_PAGE }
+        val considered = canonical.ifEmpty { values }
+        return considered.map(ScreenshotFieldContribution.Platform::value).distinct().singleOrNull()
     }
 
     private fun splitMeituanCouponPackageEvents(
@@ -866,7 +877,8 @@ internal object ScreenshotOrderDecisionCore {
         amountCandidates: List<String>,
         merchantConflict: Boolean,
         amountConflict: Boolean,
-        extractionDefect: Boolean
+        extractionDefect: Boolean,
+        resolvedPlatform: ScreenshotPlatform?
     ): CaptureReviewSuggestion {
         val issues = buildList {
             if (merchantConflict) add(
@@ -900,7 +912,7 @@ internal object ScreenshotOrderDecisionCore {
                 amount = amountEvidence?.value,
                 merchant = merchantEvidence?.value,
                 timestamp = pageEvidence.timestamp.epochMillis.takeIf { it > 0L } ?: capturedAt,
-                sourceType = pageEvidence.platform?.value?.sourceType ?: SourceType.IMAGE,
+                sourceType = resolvedPlatform?.sourceType ?: pageEvidence.platform?.value?.sourceType ?: SourceType.IMAGE,
                 rawText = rawText
             ),
             issues = issues
@@ -983,11 +995,22 @@ internal object ScreenshotOrderDecisionCore {
         this != null && l1 == L1Category.FOOD && l2 in setOf("早餐", "正餐", "外卖聚餐")
 
     /** 只看订单、账单、支付或行程的直接字段，不把配送/完成等状态当作交易门槛。 */
-    private fun String.hasTransactionStructure(): Boolean =
-        ScreenshotRideOrderEvidenceExtractor.isGaodeRidePage(this) || Regex(
+    private fun String.hasTransactionStructure(): Boolean {
+        if (ScreenshotRideOrderEvidenceExtractor.isGaodeRidePage(this)) return true
+        val roles = ScreenshotTransactionRoleClassifier.classify(this)
+        val corroboratedOrder = roles.has(ScreenshotTransactionRole.ORDER_IDENTITY) &&
+            listOf(
+                ScreenshotTransactionRole.MERCHANT,
+                ScreenshotTransactionRole.SETTLEMENT,
+                ScreenshotTransactionRole.PAYMENT_METHOD,
+                ScreenshotTransactionRole.PRODUCT,
+                ScreenshotTransactionRole.FULFILLMENT
+            ).count(roles::has) >= 2
+        return corroboratedOrder || Regex(
             "(?:订单信息|商品费用|账单详情|商[户戶]全称|收款方\\s*[:：]?|支付金额|付款金额|交易金额|" +
                 "订单(?:号|号码)|交易单号|支付时间|付款时间|行程详情|费用明细|收货地址|配送地址)"
         ).containsMatchIn(normalizeOrderLabels())
+    }
 
     private fun String.normalizeOrderLabels(): String = replace('費', '费').replace("费费用", "费用")
 

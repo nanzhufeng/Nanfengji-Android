@@ -88,7 +88,8 @@ internal object ScreenshotMerchantTextRoleClassifier {
 
     private fun String.isOrderMetadata(): Boolean =
         orderMetadataLabels.any { label -> startsWith(label) } ||
-            orderMetadataContainsLabels.any(::contains)
+            orderMetadataContainsLabels.any(::contains) ||
+            orderCountPattern.matches(this)
 
     private fun String.isCourtesyOrRecommendation(): Boolean =
         courtesyLabels.any(::contains) ||
@@ -109,7 +110,7 @@ internal object ScreenshotMerchantTextRoleClassifier {
         "点击展开", "点击收起", "展开更多", "展开详情", "展开商品", "收起更多", "收起详情", "收起商品",
         "查看权益", "查看详情", "查看订单", "查看物流", "查看全部", "申请退款", "联系商家", "再来一单",
         "去评价", "修改", "设置", "复制", "催单", "取消订单", "开发票", "改订单信息", "立即领取",
-        "展开", "收起"
+        "进入店铺", "进入商家", "进店", "展开", "收起"
     )
     private val workflowStatusPattern = Regex(
         "(?:正在(?:备餐|备货|拣货|打包|制作|出餐|配送|送货|派送)|[已己](?:开启|关闭|接单|完成|送达|取消|退款)|服务中)"
@@ -131,6 +132,7 @@ internal object ScreenshotMerchantTextRoleClassifier {
         "发票", "配送骑士", "配送信息", "下单时间", "送达时间", "支付时间", "商品说明"
     )
     private val orderMetadataContainsLabels = listOf("蜂鸟准时达", "预计送达", "期待时间")
+    private val orderCountPattern = Regex("^(?:共|合计)\\s*\\d+\\s*(?:件|个|份|项|单)$")
     private val courtesyLabels = listOf(
         "感谢您", "感謝您", "感谢你", "感謝你", "对美团的信任", "再次光临", "再次光臨", "期待再次"
     )

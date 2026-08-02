@@ -55,16 +55,19 @@
         <service
             android:name=".data.screenshot.ScreenshotCaptureJobService"
             android:exported="false"
+            android:process=":screenshot_capture"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service
             android:name=".data.screenshot.ScreenshotCaptureHealthJobService"
             android:exported="false"
+            android:process=":screenshot_capture"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service
             android:name=".data.screenshot.ScreenshotCaptureForegroundService"
             android:exported="false"
+            android:process=":screenshot_capture"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
