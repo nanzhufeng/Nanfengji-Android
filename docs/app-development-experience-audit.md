@@ -30,19 +30,21 @@
 
 2026-08-02 本轮只增量重构商城订单的通用角色与字段边界：提示只消费轻量页面角色组合，商城适配器不再以整页固定模板同时控制商家、金额和平台；三个字段分别由唯一裁决器收敛，商品分类只使用跨平台商品语义。真实京东处理中页面已用生产 OCR 零写入回放通过；此前已完成的媒体发现、提示会话、去重、支付宝、淘宝、美团和高德专属语义不重复改写。
 
+2026-08-02 本轮继续只增量修复 ColorOS 后台调度根因：截图文件已经落盘但 UI 进程可被冻结 131–171 秒，OCR 与浮层本身不足 1 秒；截图监听、内容 Job、健康 Job 与提示链因此迁入独立 `:screenshot_capture` 进程，显式初始化 ML Kit 并启用 Room 多进程失效同步。WakeLock 与通知监听均被真机证据否定并删除，不再把提高轮询频率或缩短 OCR 当作进程未获调度的修复。
+
 本轮不创建第二个竞争 Skill。跨项目规则更新到现有 `develop-apps-with-nanfeng-product-standards` 与 `design-apps-with-nanfengji-ui`，项目事实保留在本文件、[context.md](context.md)、[architecture-governance.md](architecture-governance.md)、[CURRENT_HANDOFF.md](CURRENT_HANDOFF.md) 和 [decision-log.md](decision-log.md)。
 
 ## 2. 锁定的最终基准
 
 | 证据层 | 锁定结果 |
 |---|---|
-| 源码 | 当前本地分支包含上次 checkpoint 后的商城订单通用角色、独立字段裁决、商品分类与真实图片诊断增量；尚未建立本轮 checkpoint |
-| 正式构建 | 当前正式包 `20260802_南枫记-Android_v1.0.0_正式版.apk` 大小 `92,816,156` 字节，SHA-256 `c5f68292a9c335faab8456225a0944d4e68353a99da627ab61952966e078f7ea`；已与 OPPO 安装包逐字节核验一致 |
-| 自动门禁 | JVM 1068 项强制重跑、0 失败、0 错误、1 条件跳过；93 个 Gradle 任务全部执行，Android 测试源码、Release lint/build、皮肤相关合同与差异格式通过 |
+| 源码 | 当前本地分支已建立“通用订单角色与独立字段裁决 + ColorOS 截图独立进程”checkpoint；GitHub `main` 使用同一脱敏源码快照 |
+| 正式构建 | 当前正式包 `20260802_南枫记-Android_v1.0.0_正式版.apk` 大小 `92,816,188` 字节，SHA-256 `efbd6f9eea0b1eca8ed74edf7dcadeb7b9a7ff27ee7af1ba451c3a258cec41fc`；已与 OPPO 安装包及 GitHub Release 反向下载文件逐字节核验一致 |
+| 自动门禁 | JVM 1070 项强制重跑、0 失败、0 错误、1 条件跳过；93 个 Gradle 任务全部执行，Android 测试源码、Release lint/build、皮肤相关合同与差异格式通过 |
 | 真实图片回放 | 16 张长账单；761 条自动可信、2 个完整预填确认组；没有用月总额虚构流水 |
 | 视觉基准 | 未变页面沿用六皮肤 42/42 [视觉矩阵](../verification/six-skin-matrix-20260719/)；本轮筛选承托板根因修复使用 [filter-plate-root-cause-20260723](../verification/filter-plate-root-cause-20260723/) 的流水/图表独立 AVD 证据；消费日历使用同一 AVD 的真实测试账本实看，不冒充重新完成整套矩阵 |
 | 性能证据 | 冷启动历史回补与首帧竞争已分离；证据在 [性能目录](../verification/performance-20260719/) |
-| 真机 | OPPO 已同签名保留数据覆盖当前正式包；数据 inode `1663076` 未变、`stopped=false`、设备哈希一致，截图前台服务、双媒体卷 Job 与健康 Job 正常。本轮没有在 OPPO 制造新订单截图，不能把安装或隔离 AVD 回放冒充提示时序的真机端到端验收 |
+| 真机 | OPPO 已同签名保留数据覆盖当前正式包；数据 inode `1663076` 未变、`stopped=false`、设备哈希一致，主进程与独立 `:screenshot_capture` 进程正常。京东前台保持 145 秒后截图，MediaStore 写入后 7ms 到达、315ms 浮层实际挂载；普通桌面截图 306ms 内静默 |
 
 可信度顺序为：当前可运行代码与最新真实设备证据 > 用户最后确认的设计与规格 > 当前交接顶部事实 > 历史说明。
 

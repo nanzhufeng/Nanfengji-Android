@@ -24,12 +24,12 @@
 - 本次重建冻结包为 `app/build/outputs/apk/nanfeng/20260801_南枫记-Android_v1.0.0_正式版.apk`，大小 `92,799,772` 字节，SHA-256 `ddf28e9446a40b2365e4f01b00c3c08e6f81c91209d211c1ce1e86baea5db259`。Android 打包元数据导致同源码重建字节变化；本轮未重新安装 OPPO、未重新上传 GitHub，不能把此前已验收和发布的 `9a15aedb…21bb` 包冒充为当前冻结文件。
 - 此 checkpoint 不改变真实账本、OPPO 数据、GitHub 远端或 Obsidian 以外的用户文件。项目文档只更新当前基准与新增所有权事实，历史阶段哈希继续作为当时构建证据保留。
 
-## 2026-08-01 GitHub 源码、当前截图与正式 APK 同步（当前事实）
+## 2026-08-02 GitHub 源码、当前截图与正式 APK 同步（当前事实）
 
 - 私有仓库 `nanzhufeng/Nanfengji-Android` 的 `main` 已替换为当前脱敏项目快照；源码、测试、README 与正式文档同步更新，`verification/`、`artifacts/`、数据库、真实账单截图、签名、本机配置和构建目录均未进入远端源码树。
 - README 的首页、流水、图表、设置四张截图均来自同一份当前正式 Release、同一独立 Find N5 外屏规格模拟器、同一确定性合成演示账本和同一皮肤。数据密度接近长期使用，但商家、金额、备注及时间组合全部为虚构；不得用空账本、旧 APK 或 OPPO 真实数据代替。
-- `v1.0.0` Release 只保留 `20260801_Nanfengji-Android_v1.0.0_Release.apk`，大小 `92,799,772` 字节。该资产已从 GitHub 反向下载，SHA-256 为 `9a15aedb8059956bbb1fa6192971dee9af7e629c0ed9bf2a12dc8e70de4021bb`，与本地冻结正式包逐字节一致；旧 `20260730` APK 已删除。
-- GitHub App 发布继续执行不可拆分的三件套门禁：当前脱敏源码、当前合成演示截图、当前正式 APK。三者必须来自同一源码状态，并分别完成远端回读校验；任何一项缺失都不得报告发布完成。
+- `v1.0.0` Release 只保留 `20260802_Nanfengji-Android_v1.0.0_Release.apk` 与 `SHA256SUMS.txt`。APK 大小 `92,816,188` 字节，已从 GitHub 反向下载；SHA-256 为 `efbd6f9eea0b1eca8ed74edf7dcadeb7b9a7ff27ee7af1ba451c3a258cec41fc`，与本地冻结正式包逐字节一致，旧 `20260801` APK 已删除。
+- GitHub App 发布继续执行不可拆分的三件套门禁：当前脱敏源码、当前合成演示截图、当前正式 APK。发布脚本增加有限网络重试、独立 SHA256 资产和 `v1.0.0` 标签对齐检查；任何一项缺失都不得报告发布完成。
 
 ## 2026-08-01 默认分类改名与删除状态跨设备恢复保真（当前事实）
 
