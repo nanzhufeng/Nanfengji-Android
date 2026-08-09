@@ -11,11 +11,11 @@
 | 当前分支 | `codex/nanfengji-import-ui-anr-six-skin-checkpoint-20260719` |
 | 当前本地源码基准 | 本轮本地 checkpoint（当前分支 tip；精确提交号由最终报告提供） |
 | GitHub 正式源码 | `nanzhufeng/Nanfengji-Android` 的 `main` 当前脱敏快照；精确提交以远端 `main` ref 为准 |
-| 正式产物 | `app/build/outputs/apk/nanfeng/20260809_南枫记-Android_v1.0.0_正式版.apk` |
-| 当前本地正式 APK SHA-256 | `2cd4d44189266064153e9b68806d172c36a55280bf6a51aad78d69df509339ea`（2026-08-09 本轮冻结） |
-| GitHub Release | `v1.0.0`：`20260809_Nanfengji-Android_v1.0.0_Release.apk` 与 `SHA256SUMS.txt` |
-| GitHub Release APK SHA-256 | `6a31f3e7beaf5cf836e4006a1877bfed0718f7e7ac23372507ce28caac44a8ec`（2026-08-09 已从 GitHub 反向下载核验） |
-| OPPO 当前安装 APK SHA-256 | `6a31f3e7beaf5cf836e4006a1877bfed0718f7e7ac23372507ce28caac44a8ec`（此前同签名保留数据覆盖；本轮冻结包未重复安装） |
+| 正式产物 | `app/build/outputs/apk/nanfeng/20260810_南枫记-Android_v1.0.0_正式版.apk`（`95,117,622` 字节） |
+| 当前本地正式 APK SHA-256 | `0279185e6cfcccce57b532556f19b87817cd6a7df8266b82ef88efd0ecf18f93`（2026-08-10 本轮冻结） |
+| GitHub Release | `v1.0.0`：`20260810_Nanfengji-Android_v1.0.0_Release.apk` 与 `SHA256SUMS.txt` |
+| GitHub Release APK SHA-256 | `0279185e6cfcccce57b532556f19b87817cd6a7df8266b82ef88efd0ecf18f93`（2026-08-10 已从 GitHub 反向下载核验） |
+| OPPO 当前安装 APK SHA-256 | `0279185e6cfcccce57b532556f19b87817cd6a7df8266b82ef88efd0ecf18f93`（同签名保留数据覆盖，`ceDataInode=1663076` 未变） |
 
 本文件描述当前正式基准，不承担历史流水账。跨项目复用从 [开发参考母版](development-reference/README.md) 开始；历史决策看 [decision-log.md](decision-log.md)，当前交接看 [CURRENT_HANDOFF.md](CURRENT_HANDOFF.md)，完整经验与证据分类看 [app-development-experience-audit.md](app-development-experience-audit.md)，通俗的问题时间线看 [项目问题复盘](project-problem-retrospective/README.md)。
 
