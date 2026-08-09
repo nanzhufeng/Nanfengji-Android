@@ -2,6 +2,12 @@
 
 南枫记的 Android 独立源码仓库。核心能力包括手工记账、截图 OCR 自动收录、多图账单导入、流水搜索与统计、六套视觉皮肤、导出及完整备份。
 
+## 参考南枫记开发文档
+
+以后开发其他项目时，说“参考南枫记开发文档”即可从[南枫记开发参考母版](docs/development-reference/README.md)开始。母版会按任务继续路由到产品与架构、UI 设计、数据与自动化、质量与交付四个专题。
+
+参考时默认继承经过验证的产品原则、架构所有权、设计方法和验收标准；南枫记专属的信息架构、六皮肤名称、精确色值和业务规则只能作为样本，不能不加判断地复制到其他产品。
+
 ## 当前界面
 
 以下截图来自同一份当前源码构建和同一份确定性合成演示账本，使用独立的 Find N5 外屏规格模拟器生成。商家、金额、备注、时间组合均为虚构，不包含或映射任何真实消费记录。
@@ -54,6 +60,7 @@ app/build/outputs/apk/nanfeng/日期_南枫记-Android_v1.0.0_正式版.apk
 
 ## 项目文档
 
+- [`docs/development-reference/README.md`](docs/development-reference/README.md)：跨项目复用南枫记开发经验的唯一入口。
 - [`docs/CURRENT_HANDOFF.md`](docs/CURRENT_HANDOFF.md)：当前实现、实际验证、风险与下一步。
 - [`docs/project-problem-retrospective/README.md`](docs/project-problem-retrospective/README.md)：项目问题复盘总览及五个专题。
 - [`docs/architecture-governance.md`](docs/architecture-governance.md)：业务概念、公开入口与架构所有权。

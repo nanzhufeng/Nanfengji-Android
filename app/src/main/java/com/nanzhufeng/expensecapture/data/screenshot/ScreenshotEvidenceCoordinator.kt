@@ -13,9 +13,11 @@ import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewReposito
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewSourceKind
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewState
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewSuggestion
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate
 import com.nanzhufeng.expensecapture.domain.engine.MerchantNormalizer
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
+import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
 import kotlin.math.abs
 
 interface ScreenshotCapturePersistence {
@@ -39,20 +41,49 @@ interface ScreenshotCapturePersistence {
 data class ScreenshotCaptureFeedback(
     val decision: ScreenshotCaptureDecision,
     val userFacingReason: String,
-    val reviewTaskKey: String? = null
+    val reviewTaskKey: String? = null,
+    val autoCommitPreview: ScreenshotAutoCommitPreview? = null
+)
+
+data class ScreenshotAutoCommitPreview(
+    val detail: String,
+    val delayMillis: Long = DEFAULT_AUTO_COMMIT_DELAY_MILLIS
+)
+
+/** 不含订单内容的运行诊断；仅由 Android 入口决定是否写入日志。 */
+data class ScreenshotDecisionDiagnostic(
+    val captureKey: String,
+    val hasAiStructuredFields: Boolean,
+    val hasTypedAiCandidate: Boolean,
+    val typedAiMerchant: Boolean,
+    val typedAiNonZeroAmount: Boolean,
+    val resolvedCategory: String?,
+    val action: String,
+    val reason: String,
+    val eventCount: Int
 )
 
 class ScreenshotEvidenceCoordinator(
     private val persistence: ScreenshotCapturePersistence,
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val mutationGate: LedgerMutationGate = LedgerMutationGate(),
-    private val reviewRepository: CaptureReviewRepository? = null
+    private val reviewRepository: CaptureReviewRepository? = null,
+    private val categoryCatalogProvider: suspend () -> CategoryRuntimeCatalog = { CategoryRuntimeCatalog.defaults() },
+    private val onDecisionDiagnostic: (ScreenshotDecisionDiagnostic) -> Unit = {}
 ) {
     internal fun analyze(
         candidates: List<OcrTextCandidate>,
         capturedAt: Long,
-        historicalOrders: List<HistoricalOrderFacts> = emptyList()
-    ): ScreenshotAnalysisResult = ScreenshotAnalysisEngine.analyze(candidates, capturedAt, historicalOrders)
+        historicalOrders: List<HistoricalOrderFacts> = emptyList(),
+        aiCandidate: ScreenshotAiFieldCandidate? = null,
+        categoryCatalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults()
+    ): ScreenshotAnalysisResult = ScreenshotAnalysisEngine.analyze(
+        candidates,
+        capturedAt,
+        historicalOrders,
+        aiCandidate,
+        categoryCatalog
+    )
 
     fun isLikelyTransaction(recognizedCandidates: List<OcrTextCandidate>): Boolean {
         val rawText = recognizedCandidates
@@ -64,10 +95,15 @@ class ScreenshotEvidenceCoordinator(
     }
 
     suspend fun revalidateAutomaticLedger() = mutationGate.withWritePermit {
+        val categoryCatalog = categoryCatalogProvider()
         persistence.listAutomaticLedgerCandidates().forEach { evidence ->
             val storedSummary = ScreenshotAnalysisSummaryCodec.decode(evidence.analysisSummary)
             if (!storedSummary?.reasonCode.isNullOrBlank()) return@forEach
-            val analysis = ScreenshotAnalysisEngine.analyzeRawText(evidence.rawText, evidence.capturedAt)
+            val analysis = ScreenshotAnalysisEngine.analyzeRawText(
+                evidence.rawText,
+                evidence.capturedAt,
+                categoryCatalog
+            )
             if (analysis.orderDecision.reasonCode != ScreenshotDecisionReason.READY ||
                 analysis.orderDecision.eventDecisions.size != 1
             ) return@forEach
@@ -116,8 +152,10 @@ class ScreenshotEvidenceCoordinator(
         candidate: ScreenshotMediaCandidate,
         recognizedCandidates: List<OcrTextCandidate>,
         assetId: String? = null,
-        sourceKind: EvidenceAssetSource = EvidenceAssetSource.AUTO_SCREENSHOT
+        sourceKind: EvidenceAssetSource = EvidenceAssetSource.AUTO_SCREENSHOT,
+        aiCandidate: ScreenshotAiFieldCandidate? = null
     ): ScreenshotCaptureFeedback = mutationGate.withWritePermit {
+        val categoryCatalog = categoryCatalogProvider()
         val historicalRows = persistence.listDedupHistory()
         val historicalOrders = historicalRows.map { evidence ->
             val summaryEvent = ScreenshotAnalysisSummaryCodec.decode(evidence.analysisSummary)?.events?.firstOrNull()
@@ -133,7 +171,32 @@ class ScreenshotEvidenceCoordinator(
                     evidence.sourceKind == EvidenceAssetSource.AUTO_SCREENSHOT
             )
         }
-        val analysis = analyze(recognizedCandidates, candidate.createdAtMillis, historicalOrders)
+        val analysis = analyze(
+            recognizedCandidates,
+            candidate.createdAtMillis,
+            historicalOrders,
+            aiCandidate,
+            categoryCatalog
+        )
+        val hasAiStructuredFields = recognizedCandidates.any { recognized ->
+            recognized.origin.recognizerKind == com.nanzhufeng.expensecapture.data.importexport.OcrRecognizerKind.AI &&
+                recognized.origin.preprocessKind == com.nanzhufeng.expensecapture.data.importexport.OcrPreprocessKind.AI_STRUCTURED
+        }
+        onDecisionDiagnostic(
+            ScreenshotDecisionDiagnostic(
+                captureKey = candidate.feedbackCaptureKey(),
+                hasAiStructuredFields = hasAiStructuredFields,
+                hasTypedAiCandidate = aiCandidate != null,
+                typedAiMerchant = !aiCandidate?.merchant.isNullOrBlank(),
+                typedAiNonZeroAmount = (aiCandidate?.amount ?: 0.0) != 0.0,
+                resolvedCategory = analysis.orderDecision.eventDecisions.firstOrNull()?.event?.let { event ->
+                    "${event.l1Category.name}/${event.l2Category}"
+                },
+                action = analysis.orderDecision.overallAction.name,
+                reason = analysis.orderDecision.reasonCode.name,
+                eventCount = analysis.orderDecision.eventDecisions.size
+            )
+        )
         val rawText = analysis.rawText
         if (analysis.decision == ScreenshotAnalysisDecision.IRRELEVANT && !rawText.isPotentialTransactionScreenshot()) {
             return@withWritePermit ScreenshotCaptureFeedback(ScreenshotCaptureDecision.IGNORED, "")
@@ -190,6 +253,54 @@ class ScreenshotEvidenceCoordinator(
                 ScreenshotCaptureDecision.REQUIRES_REVIEW,
                 reviewReason,
                 reviewTaskKey
+            )
+        }
+
+        // AI does not receive a separate write path. A complete AI-assisted draft first becomes
+        // a normal editable review task, then the existing coordinator confirms it after a short
+        // user-visible grace period. This preserves duplicate prevention and ledger audit trails.
+        val usesAiEvidence = hasAiStructuredFields
+        if (usesAiEvidence && eventDecisions.size == 1) {
+            val event = eventDecisions.single().event
+            val draft = CaptureReviewDraft(
+                amount = event.amount,
+                merchant = event.merchant,
+                timestamp = event.timestamp,
+                l1Category = event.l1Category,
+                l2Category = event.l2Category,
+                sourceType = event.sourceType,
+                region = event.region,
+                eventType = event.eventType,
+                ledgerNote = event.ledgerNote,
+                rawText = analysis.rawText
+            )
+            val detail = "${event.merchant} · ¥${"%.2f".format(event.amount)} · ${event.l2Category}"
+            val suggestion = CaptureReviewSuggestion(
+                draft = draft,
+                issues = listOf(
+                    CaptureReviewIssue(
+                        CaptureReviewIssueCode.AUTO_COMMIT_PREVIEW,
+                        "AI 已生成入账详情；可修改，未操作将自动入账"
+                    )
+                )
+            )
+            persistence.updateEvidence(
+                initial.copy(
+                    id = evidenceId,
+                    parsedAmount = event.amount,
+                    parsedMerchant = event.merchant,
+                    decision = ScreenshotCaptureDecision.REQUIRES_REVIEW,
+                    decisionReason = "AI 已识别：$detail"
+                )
+            )
+            val reviewTaskKey = createScreenshotReviewTask(evidenceId, suggestion)
+            return@withWritePermit ScreenshotCaptureFeedback(
+                decision = ScreenshotCaptureDecision.REQUIRES_REVIEW,
+                userFacingReason = "AI 已识别：$detail",
+                reviewTaskKey = reviewTaskKey,
+                autoCommitPreview = reviewTaskKey?.let {
+                    ScreenshotAutoCommitPreview("$detail；4 秒内可点击修改", DEFAULT_AUTO_COMMIT_DELAY_MILLIS)
+                }
             )
         }
 
@@ -250,6 +361,7 @@ class ScreenshotEvidenceCoordinator(
                         sourceType = event.sourceType,
                         region = event.region,
                         eventType = event.eventType,
+                        ledgerNote = event.ledgerNote,
                         rawText = analysis.rawText
                     ),
                     issues = listOf(
@@ -330,7 +442,11 @@ class ScreenshotEvidenceCoordinator(
         recognizedCandidates: List<OcrTextCandidate>,
         failureReason: String = ""
     ): ScreenshotEvidenceEntity {
-        val analysis = analyze(recognizedCandidates, evidence.capturedAt)
+        val analysis = analyze(
+            recognizedCandidates,
+            evidence.capturedAt,
+            categoryCatalog = categoryCatalogProvider()
+        )
         val rawText = analysis.rawText
         val decidedEvents = analysis.orderDecision.eventDecisions.map(ScreenshotEventDecision::event)
         val single = decidedEvents.singleOrNull()
@@ -467,3 +583,5 @@ class ScreenshotEvidenceCoordinator(
     private fun String.normalizeCaptureLabels(): String =
         replace('費', '费').replace('計', '计')
 }
+
+private const val DEFAULT_AUTO_COMMIT_DELAY_MILLIS = 4_000L

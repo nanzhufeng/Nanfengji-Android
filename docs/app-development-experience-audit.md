@@ -32,6 +32,10 @@
 
 2026-08-02 本轮继续只增量修复 ColorOS 后台调度根因：截图文件已经落盘但 UI 进程可被冻结 131–171 秒，OCR 与浮层本身不足 1 秒；截图监听、内容 Job、健康 Job 与提示链因此迁入独立 `:screenshot_capture` 进程，显式初始化 ML Kit 并启用 Room 多进程失效同步。WakeLock 与通知监听均被真机证据否定并删除，不再把提高轮询频率或缩短 OCR 当作进程未获调度的修复。
 
+2026-08-08 本轮只增量加入智能模型补证据与自动化确认：模型不建立旁路写账，完整 AI 草稿仍通过可编辑待核对任务和既有去重写入用例；用户有短暂修改窗口，未操作才自动入账。供应商、模型、任务、token、金额和余额快照进入本地账本，密钥不出 Android Keystore；支付成功、聚合收款、账单详情按共享页面角色回归，不再按单商家补丁。此前已完成的本地 OCR、ColorOS 进程、商家角色和发布规则不重复改写。
+
+2026-08-08 本轮复盘只增量固化智能链路的结构漏洞：分类目录必须是带版本指纹的运行时事实，模型缓存必须绑定配置与目录身份，失败或空结果不能永久锁死截图，待核对必须保留模型已经取得的备注和独立字段，普通消费不能以“其他消费”掩盖分类失败。真实图片回放与 OPPO 千问调用证明模型结果已进入最终裁决；没有真实商户的聚合收款仍复核，说明自动化提高不能以虚构字段为代价。
+
 本轮不创建第二个竞争 Skill。跨项目规则更新到现有 `develop-apps-with-nanfeng-product-standards` 与 `design-apps-with-nanfengji-ui`，项目事实保留在本文件、[context.md](context.md)、[architecture-governance.md](architecture-governance.md)、[CURRENT_HANDOFF.md](CURRENT_HANDOFF.md) 和 [decision-log.md](decision-log.md)。
 
 ## 2. 锁定的最终基准

@@ -25,7 +25,7 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.ExpenseCaptureSystem">
@@ -51,6 +51,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/evidence_file_paths" />
         </provider>
+
+        <provider
+            android:name=".data.ai.ScreenshotAiSettingsProvider"
+            android:authorities="${applicationId}.screenshot-ai-settings"
+            android:exported="false" />
 
         <service
             android:name=".data.screenshot.ScreenshotCaptureJobService"

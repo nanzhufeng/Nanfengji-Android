@@ -5,6 +5,7 @@ internal enum class CategoryEvidenceKind {
     FOOD_DELIVERY_FULFILLMENT,
     PRODUCT,
     MERCHANT_TYPE,
+    MODEL_SUGGESTION,
     PERSONAL_PREFERENCE,
     PLATFORM_FALLBACK,
     LEGACY_SEMANTIC
@@ -21,12 +22,17 @@ internal data class AutomaticCategoryDecisionInput(
     val productTexts: List<String>,
     val sourceType: SourceType,
     val explicitChoice: CategoryChoice? = null,
+    /** 模型只可补足本地未形成的商品语义，不能覆盖明确商品、履约或用户选择。 */
+    val modelSuggestion: CategoryChoice? = null,
+    /** 模型备注单独形成的语义候选；与模型分类冲突时必须核对，不能伪装成本地商品证据。 */
+    val modelSemanticSuggestion: CategoryChoice? = null,
     val personalPreference: CategoryChoice? = null,
     /** 已由订单结构确认是餐饮配送；平台名称本身不能把普通购物标成外卖。 */
     val isFoodDeliveryOrder: Boolean = false,
     val primaryCategory: String = "",
     val secondaryCategory: String = "",
-    val amount: Double? = null
+    val amount: Double? = null,
+    val categoryCatalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults()
 )
 
 internal sealed interface AutomaticCategoryDecision {
@@ -44,7 +50,7 @@ internal sealed interface AutomaticCategoryDecision {
 /** 自动分类的唯一最终裁决入口。 */
 internal object AutomaticCategoryDecisionCore {
     fun decide(input: AutomaticCategoryDecisionInput): AutomaticCategoryDecision {
-        input.explicitChoice?.let { choice ->
+        input.categoryCatalog.canonicalAutomaticChoice(input.explicitChoice)?.let { choice ->
             return AutomaticCategoryDecision.Resolved(
                 choice,
                 listOf(CategoryEvidence(choice, CategoryEvidenceKind.EXPLICIT, "明确指定分类"))
@@ -55,7 +61,9 @@ internal object AutomaticCategoryDecisionCore {
             input.isFoodDeliveryOrder &&
             input.sourceType in setOf(SourceType.MEITUAN_MONTHLY_PAY, SourceType.TAOBAO)
         ) {
-            val choice = CategoryChoice(L1Category.FOOD, "外卖聚餐")
+            val choice = input.categoryCatalog.canonicalAutomaticChoice(
+                CategoryChoice(L1Category.FOOD, "外卖聚餐")
+            ) ?: return AutomaticCategoryDecision.ReviewRequired(emptyList(), emptyList())
             return AutomaticCategoryDecision.Resolved(
                 choice,
                 listOf(
@@ -69,12 +77,35 @@ internal object AutomaticCategoryDecisionCore {
         }
 
         val semanticEvidence = CategorySemanticCatalog.evidenceFor(input.merchant, input.productTexts)
+            .mapNotNull { evidence ->
+                input.categoryCatalog.canonicalAutomaticChoice(evidence.choice)
+                    ?.let { currentChoice -> evidence.copy(choice = currentChoice) }
+            }
         val semanticChoices = semanticEvidence.map(CategoryEvidence::choice).distinct()
         if (semanticChoices.size == 1) {
             return AutomaticCategoryDecision.Resolved(semanticChoices.single(), semanticEvidence)
         }
         if (semanticChoices.size > 1) {
             return AutomaticCategoryDecision.ReviewRequired(semanticChoices, semanticEvidence)
+        }
+
+        val modelChoices = listOfNotNull(
+            input.categoryCatalog.canonicalAutomaticChoice(input.modelSuggestion),
+            input.categoryCatalog.canonicalAutomaticChoice(input.modelSemanticSuggestion)
+        ).distinct()
+        if (modelChoices.size > 1) {
+            return AutomaticCategoryDecision.ReviewRequired(
+                candidates = modelChoices,
+                evidence = modelChoices.map { choice ->
+                    CategoryEvidence(choice, CategoryEvidenceKind.MODEL_SUGGESTION, "模型字段内部不一致")
+                }
+            )
+        }
+        modelChoices.singleOrNull()?.let { choice ->
+            return AutomaticCategoryDecision.Resolved(
+                choice,
+                listOf(CategoryEvidence(choice, CategoryEvidenceKind.MODEL_SUGGESTION, "模型补充分类"))
+            )
         }
 
         val legacyChoice = CategoryClassifier.legacyClassifyExpense(
@@ -85,14 +116,14 @@ internal object AutomaticCategoryDecisionCore {
             amount = input.amount,
             sourceType = input.sourceType
         )
-        if (legacyChoice.l1 != L1Category.OTHER_ABNORMAL) {
+        input.categoryCatalog.canonicalAutomaticChoice(legacyChoice)?.let { currentChoice ->
             return AutomaticCategoryDecision.Resolved(
-                legacyChoice,
-                listOf(CategoryEvidence(legacyChoice, CategoryEvidenceKind.LEGACY_SEMANTIC, input.merchant))
+                currentChoice,
+                listOf(CategoryEvidence(currentChoice, CategoryEvidenceKind.LEGACY_SEMANTIC, input.merchant))
             )
         }
 
-        input.personalPreference?.let { choice ->
+        input.categoryCatalog.canonicalAutomaticChoice(input.personalPreference)?.let { choice ->
             return AutomaticCategoryDecision.Resolved(
                 choice,
                 listOf(CategoryEvidence(choice, CategoryEvidenceKind.PERSONAL_PREFERENCE, input.merchant))
@@ -100,7 +131,9 @@ internal object AutomaticCategoryDecisionCore {
         }
 
         if (input.sourceType == SourceType.MEITUAN_MONTHLY_PAY) {
-            val choice = CategoryChoice(L1Category.FOOD, "零食水果")
+            val choice = input.categoryCatalog.canonicalAutomaticChoice(
+                CategoryChoice(L1Category.FOOD, "零食水果")
+            ) ?: return AutomaticCategoryDecision.ReviewRequired(emptyList(), emptyList())
             return AutomaticCategoryDecision.Resolved(
                 choice,
                 listOf(CategoryEvidence(choice, CategoryEvidenceKind.PLATFORM_FALLBACK, "美团订单来源"))

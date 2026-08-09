@@ -84,7 +84,7 @@ private fun CaptureReviewDraft.toParsedExpenseEvent(): ParsedExpenseEvent = Pars
     normalizedMerchant = MerchantNormalizer.normalize(requireNotNull(merchant)), rawText = rawText,
     l1Category = requireNotNull(l1Category), l2Category = requireNotNull(l2Category), region = region,
     timestamp = requireNotNull(timestamp), sourceType = sourceType, eventType = eventType,
-    confidence = 1.0, ledgerNote = ""
+    confidence = 1.0, ledgerNote = ledgerNote
 )
 
 private fun CaptureReviewCase.automaticPolicy(): AutomaticEventPolicy = when (sourceKind) {

@@ -141,6 +141,39 @@ class ScreenshotFeedbackCoordinatorTest {
     }
 
     @Test
+    fun `ordinary preflight admits neither full OCR nor model enrichment`() {
+        assertFalse(
+            ScreenshotCaptureAdmissionPolicy.mayRunFullPipeline(
+                ScreenshotFeedbackOutcome.SILENT_IRRELEVANT
+            )
+        )
+        assertTrue(
+            ScreenshotCaptureAdmissionPolicy.shouldMarkSeenWithoutProcessing(
+                ScreenshotFeedbackOutcome.SILENT_IRRELEVANT
+            )
+        )
+        assertFalse(
+            ScreenshotCaptureAdmissionPolicy.mayRunFullPipeline(
+                ScreenshotFeedbackOutcome.SILENT_TIMEOUT
+            )
+        )
+    }
+
+    @Test
+    fun `verified transaction continues when the overlay cannot attach`() {
+        assertTrue(
+            ScreenshotCaptureAdmissionPolicy.mayRunFullPipeline(
+                ScreenshotFeedbackOutcome.PROMPTED
+            )
+        )
+        assertTrue(
+            ScreenshotCaptureAdmissionPolicy.mayRunFullPipeline(
+                ScreenshotFeedbackOutcome.PRESENTATION_FAILED
+            )
+        )
+    }
+
+    @Test
     fun `empty first read is retried once before the screenshot is declared irrelevant`() = runTest {
         var probeCount = 0
         val coordinator = coordinator(
@@ -171,7 +204,7 @@ class ScreenshotFeedbackCoordinatorTest {
         val outcome = coordinator.submit(
             signal("broken.jpg", ScreenshotFeedbackSource.MEDIA_INSERTED, 1_000L, 1_050L)
         )
-        coordinator.awaitBeforeFullOcr("broken.jpg")
+        assertEquals(ScreenshotFeedbackOutcome.SILENT_TIMEOUT, coordinator.awaitBeforeFullOcr("broken.jpg"))
 
         assertEquals(ScreenshotFeedbackOutcome.SILENT_TIMEOUT, outcome)
         assertEquals(listOf("broken.jpg:IllegalStateException:media_not_ready"), failures)

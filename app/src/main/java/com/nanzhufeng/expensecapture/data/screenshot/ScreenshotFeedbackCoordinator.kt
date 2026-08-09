@@ -24,6 +24,22 @@ internal enum class ScreenshotFeedbackOutcome {
     FINAL
 }
 
+/**
+ * 快速预判是昂贵截图链路的唯一准入闸门。
+ *
+ * 非交易截图不应为了“再确认一次”继续私有复制、完整 OCR 或模型调用；
+ * 浮层权限失败并不否定已识别出的交易结构，仍允许该交易继续完成入账。
+ */
+internal object ScreenshotCaptureAdmissionPolicy {
+    fun mayRunFullPipeline(outcome: ScreenshotFeedbackOutcome): Boolean = outcome in setOf(
+        ScreenshotFeedbackOutcome.PROMPTED,
+        ScreenshotFeedbackOutcome.PRESENTATION_FAILED
+    )
+
+    fun shouldMarkSeenWithoutProcessing(outcome: ScreenshotFeedbackOutcome): Boolean =
+        outcome == ScreenshotFeedbackOutcome.SILENT_IRRELEVANT
+}
+
 internal data class ScreenshotFeedbackSignal(
     val captureKey: String,
     val source: ScreenshotFeedbackSource,
@@ -179,9 +195,9 @@ internal class ScreenshotFeedbackCoordinator(
         }
     }
 
-    suspend fun awaitBeforeFullOcr(captureKey: String) {
+    suspend fun awaitBeforeFullOcr(captureKey: String): ScreenshotFeedbackOutcome? {
         val completion = synchronized(stateLock) { entries[captureKey]?.completion }
-        completion?.await()
+        return completion?.await()
     }
 
     fun finish(captureKey: String) {

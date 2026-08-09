@@ -58,8 +58,11 @@ internal object ScreenshotOrderPageEvidenceExtractor {
         val settlement = ScreenshotSettlementEvidenceResolver.resolve(candidates)
         return ScreenshotOrderPageEvidence(
             completion = null,
-            merchant = merchant.evidence,
-            settlementAmount = settlement.evidence,
+            // A payment-success result page has a different layout from labelled bill details:
+            // its merchant/original-amount row and top charged amount are still direct page
+            // evidence, not a platform special case or an AI guess.
+            merchant = merchant.evidence ?: paymentSuccessPage?.merchant,
+            settlementAmount = settlement.evidence ?: paymentSuccessPage?.chargedAmount,
             timestamp = rawText.extractScreenshotTransactionTimestamp(capturedAt),
             platform = paymentSuccessPage?.platform ?: platformEvidence(candidates, lines),
             productHints = productHints(lines),
@@ -75,16 +78,19 @@ internal object ScreenshotOrderPageEvidenceExtractor {
         lines: List<String>
     ): ScreenshotFieldEvidence<ScreenshotPlatform>? {
         val locatedLines = candidates.flatMap { candidate ->
-            val adTop = candidate.lines
-                .filter { line -> excludedPlatformText.any(normalizeLine(line.text)::contains) }
-                .minOfOrNull(OcrLineBox::top)
+            val activeOrderRegion = ScreenshotActiveOrderRegionResolver.resolve(candidate.lines)
+            val excludedTailTop = candidate.lines
+                .takeIf { activeOrderRegion == null }
+                ?.filter { line -> excludedPlatformText.any(normalizeLine(line.text)::contains) }
+                ?.minOfOrNull(OcrLineBox::top)
             candidate.lines.map { line ->
                 PlatformEvidenceLine(
                     text = normalizeLine(line.text),
-                    area = if (adTop != null && line.top >= adTop) {
-                        PlatformEvidenceArea.EXCLUDED
-                    } else {
-                        platformEvidenceArea(line.text)
+                    area = when {
+                        excludedTailTop != null && line.top >= excludedTailTop -> PlatformEvidenceArea.EXCLUDED
+                        activeOrderRegion?.isAboveSubject(line) == true -> PlatformEvidenceArea.EXCLUDED
+                        activeOrderRegion?.isSubject(line) == true -> PlatformEvidenceArea.MERCHANT
+                        else -> platformEvidenceArea(line.text)
                     }
                 )
             }
@@ -96,24 +102,27 @@ internal object ScreenshotOrderPageEvidenceExtractor {
             .filter(String::isNotBlank)
             .toSet()
         val unlocatedLines = candidates
-            .flatMap(OcrTextCandidate::textVariants)
-            .flatMap { text ->
-                var candidateTailExcluded = false
-                text.lineSequence().map { line ->
-                    val normalized = normalizeLine(line)
-                    if (excludedPlatformText.any(normalized::contains)) candidateTailExcluded = true
-                    val matchesLocatedAdvertisement = excludedLocatedTexts.any { excluded ->
-                        normalized.contains(excluded) || excluded.contains(normalized)
-                    }
-                    PlatformEvidenceLine(
-                        text = normalized,
-                        area = if (candidateTailExcluded || matchesLocatedAdvertisement) {
-                            PlatformEvidenceArea.EXCLUDED
-                        } else {
-                            platformEvidenceArea(normalized)
+            .flatMap { candidate ->
+                val hasActiveOrderRegion = ScreenshotActiveOrderRegionResolver.resolve(candidate.lines) != null
+                candidate.textVariants().flatMap { text ->
+                    var tailExcluded = false
+                    text.lineSequence().map { line ->
+                        val normalized = normalizeLine(line)
+                        val explicitlyExcluded = excludedPlatformText.any(normalized::contains)
+                        if (!hasActiveOrderRegion && explicitlyExcluded) tailExcluded = true
+                        val matchesLocatedAdvertisement = excludedLocatedTexts.any { excluded ->
+                            normalized.contains(excluded) || excluded.contains(normalized)
                         }
-                    )
-                }.toList()
+                        PlatformEvidenceLine(
+                            text = normalized,
+                            area = if (tailExcluded || explicitlyExcluded || matchesLocatedAdvertisement) {
+                                PlatformEvidenceArea.EXCLUDED
+                            } else {
+                                platformEvidenceArea(normalized)
+                            }
+                        )
+                    }.toList()
+                }
             }
             .filterNot { line -> normalizeLine(line.text) in locatedTexts }
         val decision = ScreenshotPlatformEvidenceClassifier.classify(
@@ -139,7 +148,9 @@ internal object ScreenshotOrderPageEvidenceExtractor {
             excludedPlatformText.any(normalized::contains) -> PlatformEvidenceArea.EXCLUDED
             merchantHeaderPattern.containsMatchIn(normalized) || merchantLabelPattern.containsMatchIn(normalized) ->
                 PlatformEvidenceArea.MERCHANT
-            paymentLabels.any(normalized::contains) || directPaymentPlatformLabels.any(normalized::contains) ->
+            paymentLabels.any(normalized::contains) ||
+                directPaymentPlatformLabels.any(normalized::contains) ||
+                normalized.isPaymentInstrumentDescription() ->
                 PlatformEvidenceArea.PAYMENT
             settlementPattern.containsMatchIn(normalized) || settlementLabels.any(normalized::contains) ->
                 PlatformEvidenceArea.SETTLEMENT
@@ -166,6 +177,9 @@ internal object ScreenshotOrderPageEvidenceExtractor {
     private fun String.containsAmount(): Boolean =
         Regex("[¥￥Yy]\\s*\\d|\\d+(?:[.．]\\d{1,2})?\\s*元").containsMatchIn(this)
 
+    private fun String.isPaymentInstrumentDescription(): Boolean =
+        paymentInstrumentLabels.any(::contains) && paymentActionLabels.any(::contains)
+
     private val merchantHeaderPattern = Regex("^\\s*(?:[<←]\\s*)?([^>＞〉|｜]{2,48})[>＞〉]")
     private val merchantLabelPattern = Regex("^\\s*(?:商家|收款方|商户)\\s*[:：]\\s*([^\\n|｜]{2,48})")
     private val settlementPattern = Regex(
@@ -177,6 +191,10 @@ internal object ScreenshotOrderPageEvidenceExtractor {
     private val excludedPlatformText = listOf("猜你喜欢", "推荐", "广告", "相似好物", "好物推荐", "为你推荐", "评价", "评论")
     private val paymentLabels = listOf("支付方式", "付款方式", "付款渠道", "退款方式")
     private val directPaymentPlatformLabels = listOf("花呗", "白条", "信用卡", "银行卡", "零钱", "财付通")
+    private val paymentInstrumentLabels = listOf(
+        "支付宝", "微信支付", "花呗", "白条", "信用卡", "银行卡", "零钱", "财付通"
+    )
+    private val paymentActionLabels = listOf("支付", "付款", "免密")
     private val settlementLabels = ScreenshotTransactionRoleClassifier.settlementLabels
     private val headerLabels = listOf(
         "账单详情", "全部账单", "订单信息", "订单已完成", "订单完成", "交易成功", "支付成功",

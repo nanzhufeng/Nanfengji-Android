@@ -8,6 +8,7 @@ import com.nanzhufeng.expensecapture.data.importexport.OcrRecognitionEvidence
 import com.nanzhufeng.expensecapture.data.importexport.OcrRecognizerKind
 import com.nanzhufeng.expensecapture.domain.model.SourceType
 import com.nanzhufeng.expensecapture.domain.model.L1Category
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -18,6 +19,271 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScreenshotOrderDecisionTest {
+    @Test
+    fun `configured model fields resolve an otherwise ambiguous payment page as one automatic draft`() {
+        val localOcr = """
+            账单详情
+            OpenRouter, Inc
+            -357.81
+            交易成功
+            订单金额 357.82元(52.75美元)
+            百次立减 -0.01
+            支付时间 2026-08-07 22:15:28
+            付款方式 北京银行信用购
+            商品说明 OPENROUTER, INC
+            收款方全称 OpenRouter, Inc
+        """.trimIndent()
+        val model = OcrTextCandidate(
+            text = """
+                商户：OpenRouter, Inc
+                实付金额：357.81
+                交易时间：2026-08-07 22:15:28
+                平台：支付宝
+                分类建议：数字服务/网络服务
+                备注：OpenRouter 模型服务
+            """.trimIndent(),
+            spatialText = "",
+            lines = emptyList(),
+            origin = OcrRecognitionEvidence(
+                recognizerKind = OcrRecognizerKind.AI,
+                preprocessKind = OcrPreprocessKind.AI_STRUCTURED
+            )
+        )
+
+        val result = decide(
+            candidates = listOf(OcrTextCandidate(localOcr, localOcr, emptyList()), model),
+            capturedAt = CAPTURE_213
+        )
+
+        assertEquals(ScreenshotLedgerAction.NEW_ORDER, result.overallAction)
+        assertEquals(1, result.eventDecisions.size)
+        val event = result.eventDecisions.single().event
+        assertEquals("OpenRouter, Inc", event.merchant)
+        assertEquals(357.81, event.amount, 0.001)
+        assertEquals(SourceType.ALIPAY, event.sourceType)
+        assertEquals(L1Category.DIGITAL_SERVICE, event.l1Category)
+        assertEquals("网络服务", event.l2Category)
+        assertEquals("OpenRouter 模型服务", event.ledgerNote)
+    }
+
+    @Test
+    fun `complete model draft is not vetoed by conflicting local OCR merchant or amount lines`() {
+        val localOcr = """
+            支付成功
+            广告商户 99.00
+            优惠券 -5.00
+            收款方全称 本地候选商户
+            交易时间 2026-08-08 16:21:41
+        """.trimIndent()
+        val model = OcrTextCandidate(
+            text = """
+                商户：合成云服务
+                实付金额：20.00
+                交易时间：2026-08-08 16:21:41
+                平台：支付宝
+                分类建议：数字服务/网络服务
+                备注：云服务订阅
+            """.trimIndent(),
+            spatialText = "",
+            lines = emptyList(),
+            origin = OcrRecognitionEvidence(
+                recognizerKind = OcrRecognizerKind.AI,
+                preprocessKind = OcrPreprocessKind.AI_STRUCTURED
+            )
+        )
+
+        val result = decide(
+            candidates = listOf(OcrTextCandidate(localOcr, localOcr, emptyList()), model),
+            capturedAt = CAPTURE_213
+        )
+
+        assertEquals(ScreenshotLedgerAction.NEW_ORDER, result.overallAction)
+        assertEquals(1, result.eventDecisions.size)
+        assertEquals("合成云服务", result.eventDecisions.single().event.merchant)
+        assertEquals(20.00, result.eventDecisions.single().event.amount, 0.001)
+    }
+
+    @Test
+    fun `complete model draft remains available when a specialized extractor also matches`() {
+        val localOcr = """
+            高德打车 行程结束
+            实付 35.00
+            上车时间 2026-08-08 16:00
+            下车时间 2026-08-08 16:20
+        """.trimIndent()
+        val model = OcrTextCandidate(
+            text = """
+                商户：合成出行服务
+                实付金额：20.00
+                平台：高德
+                分类建议：交通出行/打车
+                备注：自动草稿
+            """.trimIndent(),
+            spatialText = "",
+            lines = emptyList(),
+            origin = OcrRecognitionEvidence(
+                recognizerKind = OcrRecognizerKind.AI,
+                preprocessKind = OcrPreprocessKind.AI_STRUCTURED
+            )
+        )
+
+        val result = decide(
+            candidates = listOf(OcrTextCandidate(localOcr, localOcr, emptyList()), model),
+            capturedAt = CAPTURE_213
+        )
+
+        assertEquals(ScreenshotLedgerAction.NEW_ORDER, result.overallAction)
+        assertEquals("合成出行服务", result.eventDecisions.single().event.merchant)
+        assertEquals(20.00, result.eventDecisions.single().event.amount, 0.001)
+    }
+
+    @Test
+    fun `structured model action text is rejected as merchant`() {
+        val localOcr = """
+            支付成功
+            实付 20.00
+            交易时间 2026-08-08 16:21:41
+        """.trimIndent()
+        val result = ScreenshotOrderDecisionCore.decide(
+            ScreenshotOrderDecisionInput(
+                capturedAt = CAPTURE_213,
+                candidates = listOf(OcrTextCandidate(localOcr, localOcr, emptyList())),
+                historicalOrders = emptyList(),
+                aiCandidate = ScreenshotAiFieldCandidate(
+                    merchant = "收起",
+                    amount = 20.00,
+                    platform = "支付宝",
+                    categoryHint = "其他/组织会费",
+                    remark = "组织会费"
+                )
+            )
+        )
+
+        assertEquals(ScreenshotLedgerAction.REVIEW_REQUIRED, result.overallAction)
+        assertNull(result.facts)
+        assertEquals("组织会费", result.reviewSuggestion?.draft?.ledgerNote)
+    }
+
+    @Test
+    fun `typed model candidate reaches the order decision without text re-parsing`() {
+        val result = ScreenshotOrderDecisionCore.decide(
+            ScreenshotOrderDecisionInput(
+                capturedAt = CAPTURE_213,
+                candidates = listOf(OcrTextCandidate("支付成功", "支付成功", emptyList())),
+                historicalOrders = emptyList(),
+                aiCandidate = ScreenshotAiFieldCandidate(
+                    merchant = "合成模型商户",
+                    amount = -19.99,
+                    platform = "支付宝",
+                    categoryHint = "数字服务/网络服务",
+                    remark = "合成服务"
+                )
+            )
+        )
+
+        assertEquals(ScreenshotLedgerAction.NEW_ORDER, result.overallAction)
+        assertEquals("合成模型商户", result.eventDecisions.single().event.merchant)
+        assertEquals(19.99, result.eventDecisions.single().event.amount, 0.001)
+    }
+
+    @Test
+    fun `model remark semantics override a generic other category`() {
+        val result = ScreenshotOrderDecisionCore.decide(
+            ScreenshotOrderDecisionInput(
+                capturedAt = CAPTURE_213,
+                candidates = listOf(OcrTextCandidate("支付成功", "支付成功", emptyList())),
+                historicalOrders = emptyList(),
+                aiCandidate = ScreenshotAiFieldCandidate(
+                    merchant = "合成技术服务",
+                    amount = -20.00,
+                    platform = "支付宝",
+                    categoryHint = "其他/其他消费",
+                    remark = "云服务购买"
+                )
+            )
+        )
+
+        assertEquals(ScreenshotLedgerAction.NEW_ORDER, result.overallAction)
+        val event = result.eventDecisions.single().event
+        assertEquals(L1Category.DIGITAL_SERVICE, event.l1Category)
+        assertEquals("网络服务", event.l2Category)
+    }
+
+    @Test
+    fun `model category and model remark conflict requires review`() {
+        val result = ScreenshotOrderDecisionCore.decide(
+            ScreenshotOrderDecisionInput(
+                capturedAt = CAPTURE_213,
+                candidates = listOf(OcrTextCandidate("支付成功", "支付成功", emptyList())),
+                historicalOrders = emptyList(),
+                aiCandidate = ScreenshotAiFieldCandidate(
+                    merchant = "合成服务商户",
+                    amount = 20.00,
+                    platform = "支付宝",
+                    categoryHint = "社交消费/组织会费",
+                    remark = "云服务购买"
+                )
+            )
+        )
+
+        assertEquals(ScreenshotLedgerAction.REVIEW_REQUIRED, result.overallAction)
+        assertEquals(ScreenshotDecisionReason.FIELD_CONFLICT, result.reasonCode)
+    }
+
+    @Test
+    fun `generic other category without usable semantics requires category review`() {
+        val result = ScreenshotOrderDecisionCore.decide(
+            ScreenshotOrderDecisionInput(
+                capturedAt = CAPTURE_213,
+                candidates = listOf(OcrTextCandidate("支付成功", "支付成功", emptyList())),
+                historicalOrders = emptyList(),
+                aiCandidate = ScreenshotAiFieldCandidate(
+                    merchant = "合成服务商户",
+                    amount = -20.00,
+                    platform = "支付宝",
+                    categoryHint = "其他/其他消费",
+                    remark = "服务购买"
+                )
+            )
+        )
+
+        assertEquals(ScreenshotLedgerAction.REVIEW_REQUIRED, result.overallAction)
+        assertEquals(ScreenshotDecisionReason.INSUFFICIENT_IMAGE_EVIDENCE, result.reasonCode)
+    }
+
+    @Test
+    fun `model semantic supplement fills category and remark after local transaction fields already resolve`() {
+        val rawText = """
+            账单详情
+            星河托管服务
+            -20.00
+            交易成功
+            支付时间 2026-08-06 05:38:56
+            收款方全称 星河托管服务有限公司
+        """.trimIndent()
+        val result = decide(
+            candidates = listOf(
+                OcrTextCandidate(rawText, rawText, emptyList()),
+                OcrTextCandidate(
+                    text = "分类建议：网络服务\n备注：云资源托管",
+                    spatialText = "分类建议：网络服务\n备注：云资源托管",
+                    lines = emptyList(),
+                    origin = OcrRecognitionEvidence(
+                        recognizerKind = OcrRecognizerKind.AI,
+                        preprocessKind = OcrPreprocessKind.AI_STRUCTURED
+                    )
+                )
+            ),
+            capturedAt = CAPTURE_213
+        )
+
+        val event = result.eventDecisions.single().event
+        assertEquals(ScreenshotLedgerAction.NEW_ORDER, result.overallAction)
+        assertEquals(L1Category.DIGITAL_SERVICE, event.l1Category)
+        assertEquals("网络服务", event.l2Category)
+        assertEquals("云资源托管", event.ledgerNote)
+    }
+
     @Test
     fun `Alipay payment success page ignores Taobao advertisement and resolves merchant charged amount`() {
         val result = decide(
@@ -164,7 +430,7 @@ class ScreenshotOrderDecisionTest {
     }
 
     @Test
-    fun `same merchant and amount without order or structural anchors remains distinct`() {
+    fun `same merchant and amount without category semantics requires review instead of other consumption`() {
         val rawText = "收款方：测试服务公司\n支付金额：¥23.40"
         val previous = HistoricalOrderFacts(
             evidenceId = 10L,
@@ -182,7 +448,9 @@ class ScreenshotOrderDecisionTest {
             history = listOf(previous)
         )
 
-        assertEquals(ScreenshotLedgerAction.NEW_ORDER, result.eventDecisions.single().ledgerAction)
+        assertEquals(ScreenshotLedgerAction.REVIEW_REQUIRED, result.overallAction)
+        assertTrue(result.eventDecisions.isEmpty())
+        assertEquals(ScreenshotDecisionReason.INSUFFICIENT_IMAGE_EVIDENCE, result.reasonCode)
     }
 
     @Test
@@ -551,8 +819,8 @@ class ScreenshotOrderDecisionTest {
 
         val result = decide(listOf(candidate), CAPTURE_213)
 
-        assertEquals(ScreenshotLedgerAction.NEW_ORDER, result.overallAction)
-        assertEquals(27.25, result.eventDecisions.single().event.amount, 0.001)
+        assertEquals(ScreenshotLedgerAction.REVIEW_REQUIRED, result.overallAction)
+        assertEquals(27.25, result.facts?.settlementAmount ?: 0.0, 0.001)
     }
 
     @Test
@@ -589,32 +857,22 @@ class ScreenshotOrderDecisionTest {
 
         assertEquals(ScreenshotLedgerAction.NEW_ORDER, result.overallAction)
         assertEquals(27.25, result.eventDecisions.single().event.amount, 0.001)
+        assertTrue(result.eventDecisions.single().event.l1Category != L1Category.OTHER_ABNORMAL)
     }
 
     @Test
-    fun `replayed multi event ledger screenshot deduplicates every event`() {
+    fun `multi event ledger screenshot with an unresolved category never writes other consumption`() {
         val rawText = """
             07/13 13:15 | 测试奶茶店 | - 18.00
             07/13 14:20 | 测试生活超市 | - 25.00
         """.trimIndent()
         val candidates = listOf(OcrTextCandidate(rawText, rawText, emptyList()))
         val firstAnalysis = ScreenshotAnalysisEngine.analyze(candidates, CAPTURE_213)
-        assertEquals(2, firstAnalysis.orderDecision.eventDecisions.size)
-        val historical = HistoricalOrderFacts(
-            evidenceId = 300L,
-            linkedExpenseId = null,
-            capturedAt = CAPTURE_213,
-            rawText = firstAnalysis.rawText,
-            parsedAmount = null,
-            parsedMerchant = null,
-            analysisSummary = ScreenshotAnalysisSummaryCodec.encode(firstAnalysis, CAPTURE_213)
-        )
-
-        val replay = decide(candidates, CAPTURE_213 + 5 * 60_000L, listOf(historical))
-
-        assertEquals(2, replay.eventDecisions.size)
-        assertTrue(replay.eventDecisions.all { it.ledgerAction == ScreenshotLedgerAction.DUPLICATE_ORDER })
-        assertTrue(replay.eventDecisions.all { it.matchedEvidenceId == 300L })
+        assertEquals(ScreenshotLedgerAction.REVIEW_REQUIRED, firstAnalysis.orderDecision.overallAction)
+        assertTrue(firstAnalysis.orderDecision.eventDecisions.isEmpty())
+        assertTrue(firstAnalysis.orderDecision.reviewSuggestion?.issues.orEmpty().any {
+            it.code == com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewIssueCode.CATEGORY_CONFLICT
+        })
     }
 
     @Test

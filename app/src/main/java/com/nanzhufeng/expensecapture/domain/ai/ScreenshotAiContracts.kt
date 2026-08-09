@@ -1,0 +1,86 @@
+package com.nanzhufeng.expensecapture.domain.ai
+
+import kotlinx.serialization.Serializable
+
+/** 云端模型仅提供可追溯候选；最终入账仍由截图裁决用例统一执行。 */
+enum class ScreenshotAiProviderId(
+    val displayName: String,
+    val supportsImage: Boolean
+) {
+    QWEN("千问", true),
+    DEEPSEEK("DeepSeek", false),
+    OPEN_ROUTER("OpenRouter", true),
+    /** 历史调用账本兼容标识；不是可配置模型服务，也不可进入调用调度。 */
+    NANFENG_AI("南枫 AI", true)
+}
+
+enum class ScreenshotAiInputMode {
+    OCR_TEXT_ONLY,
+    OCR_TEXT_AND_IMAGE
+}
+
+data class ScreenshotAiProviderConfig(
+    val providerId: ScreenshotAiProviderId,
+    val enabled: Boolean = false,
+    val baseUrl: String,
+    val model: String,
+    val inputMode: ScreenshotAiInputMode = ScreenshotAiInputMode.OCR_TEXT_ONLY,
+    val balanceEndpoint: String? = null
+)
+
+data class ScreenshotAiRequest(
+    val captureKey: String,
+    val applicationId: String,
+    val taskType: String,
+    val ocrText: String,
+    val categorySchema: String,
+    val imageDataUrl: String? = null
+)
+
+@Serializable
+data class ScreenshotAiFieldCandidate(
+    val merchant: String? = null,
+    val amount: Double? = null,
+    val transactionTimeText: String? = null,
+    val platform: String? = null,
+    val categoryHint: String? = null,
+    /** 面向用户展示的简短商品／服务用途，不含订单号、支付工具或推理过程。 */
+    val remark: String? = null,
+    val paymentMethod: String? = null,
+    val rationale: String? = null
+)
+
+data class ScreenshotAiUsage(
+    val inputTokens: Long? = null,
+    val outputTokens: Long? = null,
+    val costAmount: Double? = null,
+    val currency: String? = null,
+    val balance: Double? = null
+)
+
+sealed interface ScreenshotAiProviderResult {
+    data class Success(
+        val candidate: ScreenshotAiFieldCandidate,
+        val rawResponse: String,
+        val usage: ScreenshotAiUsage = ScreenshotAiUsage()
+    ) : ScreenshotAiProviderResult
+
+    data class NotConfigured(val message: String) : ScreenshotAiProviderResult
+    data class UnsupportedInput(val message: String) : ScreenshotAiProviderResult
+    data class Failure(val message: String, val retryable: Boolean) : ScreenshotAiProviderResult
+}
+
+interface ScreenshotAiProvider {
+    val providerId: ScreenshotAiProviderId
+
+    suspend fun analyze(
+        config: ScreenshotAiProviderConfig,
+        apiKey: String?,
+        request: ScreenshotAiRequest
+    ): ScreenshotAiProviderResult
+
+    suspend fun queryBalance(
+        config: ScreenshotAiProviderConfig,
+        apiKey: String?
+    ): ScreenshotAiProviderResult
+}

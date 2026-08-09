@@ -18,9 +18,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MerchantCategoryWeightEntity::class,
         ManagedCategoryEntity::class,
         CaptureReviewEntity::class,
-        DailyExchangeRateEntity::class
+        DailyExchangeRateEntity::class,
+        AiUsageEntity::class,
+        AiAnalysisEntity::class
     ],
-    version = 21,
+    version = 23,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -34,6 +36,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun captureReviewDao(): CaptureReviewDao
     abstract fun dailyExchangeRateDao(): DailyExchangeRateDao
+    abstract fun aiUsageDao(): AiUsageDao
+    abstract fun aiAnalysisDao(): AiAnalysisDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -546,6 +550,66 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_21_22 = object : Migration(21, 22) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS ai_usage_records (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        captureKey TEXT NOT NULL,
+                        applicationId TEXT NOT NULL,
+                        taskType TEXT NOT NULL,
+                        providerId TEXT NOT NULL,
+                        model TEXT NOT NULL,
+                        inputTokens INTEGER,
+                        outputTokens INTEGER,
+                        costAmount REAL,
+                        providerCurrency TEXT,
+                        balance REAL,
+                        status TEXT NOT NULL,
+                        errorMessage TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        completedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_ai_usage_records_createdAt ON ai_usage_records (createdAt)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_ai_usage_records_providerId_model ON ai_usage_records (providerId, model)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_ai_usage_records_applicationId_taskType ON ai_usage_records (applicationId, taskType)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_ai_usage_records_captureKey ON ai_usage_records (captureKey)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS ai_analysis_records (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        captureKey TEXT NOT NULL,
+                        assetId TEXT,
+                        providerId TEXT NOT NULL,
+                        model TEXT NOT NULL,
+                        promptVersion TEXT NOT NULL,
+                        responseJson TEXT NOT NULL,
+                        candidateJson TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_ai_analysis_records_captureKey ON ai_analysis_records (captureKey)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_ai_analysis_records_assetId ON ai_analysis_records (assetId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_ai_analysis_records_createdAt ON ai_analysis_records (createdAt)")
+            }
+        }
+
+        val MIGRATION_22_23 = object : Migration(22, 23) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE ai_usage_records ADD COLUMN analysisIdentity TEXT NOT NULL DEFAULT ''"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_ai_usage_records_captureKey_analysisIdentity " +
+                        "ON ai_usage_records (captureKey, analysisIdentity)"
+                )
+            }
+        }
+
         val MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -566,7 +630,9 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_17_18,
             MIGRATION_18_19,
             MIGRATION_19_20,
-            MIGRATION_20_21
+            MIGRATION_20_21,
+            MIGRATION_21_22,
+            MIGRATION_22_23
         )
     }
 }

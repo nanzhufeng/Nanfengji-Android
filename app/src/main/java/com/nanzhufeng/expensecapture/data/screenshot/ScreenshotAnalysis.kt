@@ -1,7 +1,9 @@
 package com.nanzhufeng.expensecapture.data.screenshot
 
 import com.nanzhufeng.expensecapture.data.importexport.OcrTextCandidate
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
+import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
 
 /** 兼容现有调用方的纯分析状态；最终事实和动作来自 [orderDecision]. */
 internal enum class ScreenshotAnalysisDecision {
@@ -24,7 +26,11 @@ internal data class ScreenshotAnalysisResult(
 
 /** 所有截图入口只通过唯一裁决核心；本对象仅保留旧调用签名。 */
 internal object ScreenshotAnalysisEngine {
-    fun analyzeRawText(rawText: String, capturedAt: Long): ScreenshotAnalysisResult = analyze(
+    fun analyzeRawText(
+        rawText: String,
+        capturedAt: Long,
+        categoryCatalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults()
+    ): ScreenshotAnalysisResult = analyze(
         candidates = listOf(
             OcrTextCandidate(
                 text = rawText,
@@ -32,19 +38,24 @@ internal object ScreenshotAnalysisEngine {
                 lines = emptyList()
             )
         ),
-        capturedAt = capturedAt
+        capturedAt = capturedAt,
+        categoryCatalog = categoryCatalog
     )
 
     fun analyze(
         candidates: List<OcrTextCandidate>,
         capturedAt: Long,
-        historicalOrders: List<HistoricalOrderFacts> = emptyList()
+        historicalOrders: List<HistoricalOrderFacts> = emptyList(),
+        aiCandidate: ScreenshotAiFieldCandidate? = null,
+        categoryCatalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults()
     ): ScreenshotAnalysisResult {
         val orderDecision = ScreenshotOrderDecisionCore.decide(
             ScreenshotOrderDecisionInput(
                 capturedAt = capturedAt,
                 candidates = candidates,
-                historicalOrders = historicalOrders
+                historicalOrders = historicalOrders,
+                aiCandidate = aiCandidate,
+                categoryCatalog = categoryCatalog
             )
         )
         val orderEvidence = ScreenshotOrderPageEvidenceExtractor.extract(candidates, capturedAt)

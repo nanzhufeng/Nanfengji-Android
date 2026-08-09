@@ -36,6 +36,8 @@ class ExpenseDatabaseMigrationInstrumentedTest {
         assertTrue(AppDatabase.MIGRATIONS.contains(AppDatabase.MIGRATION_18_19))
         assertTrue(AppDatabase.MIGRATIONS.contains(AppDatabase.MIGRATION_19_20))
         assertTrue(AppDatabase.MIGRATIONS.contains(AppDatabase.MIGRATION_20_21))
+        assertTrue(AppDatabase.MIGRATIONS.contains(AppDatabase.MIGRATION_21_22))
+        assertTrue(AppDatabase.MIGRATIONS.contains(AppDatabase.MIGRATION_22_23))
         val migrated = openVersion7DatabaseWithOneExpense(region = Region.HK)
 
         try {

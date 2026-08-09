@@ -136,6 +136,47 @@ class AutomaticCategoryDecisionCoreTest {
         }
     }
 
+    @Test
+    fun cloudServiceProductUsesNetworkServiceWithoutMerchantSpecificRule() {
+        val result = AutomaticCategoryDecisionCore.decide(
+            AutomaticCategoryDecisionInput(
+                merchant = "示例技术服务公司",
+                productTexts = listOf("充值：云服务购买"),
+                sourceType = SourceType.ALIPAY
+            )
+        )
+
+        assertEquals(CategoryChoice(L1Category.DIGITAL_SERVICE, "网络服务"), result.requireChoice())
+    }
+
+    @Test
+    fun modelSuggestionOnlyFillsMissingSemanticAndNeverOverridesDirectProductMeaning() {
+        val result = AutomaticCategoryDecisionCore.decide(
+            AutomaticCategoryDecisionInput(
+                merchant = "示例技术服务公司",
+                productTexts = listOf("云服务购买"),
+                sourceType = SourceType.ALIPAY,
+                modelSuggestion = CategoryChoice(L1Category.SHOPPING, "日用百货")
+            )
+        )
+
+        assertEquals(CategoryChoice(L1Category.DIGITAL_SERVICE, "网络服务"), result.requireChoice())
+    }
+
+    @Test
+    fun genericOtherModelSuggestionIsNotAResolvedCategory() {
+        val result = AutomaticCategoryDecisionCore.decide(
+            AutomaticCategoryDecisionInput(
+                merchant = "合成服务商户",
+                productTexts = emptyList(),
+                sourceType = SourceType.ALIPAY,
+                modelSuggestion = CategoryChoice(L1Category.OTHER_ABNORMAL, "其他消费")
+            )
+        )
+
+        assertTrue(result is AutomaticCategoryDecision.ReviewRequired)
+    }
+
     private fun assertMeituanChoice(product: String, l1: L1Category, l2: String) {
         val result = AutomaticCategoryDecisionCore.decide(
             AutomaticCategoryDecisionInput(

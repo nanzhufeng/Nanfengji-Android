@@ -56,7 +56,8 @@ internal object ScreenshotTransactionRoleClassifier {
             merchantLabelPattern.containsMatchIn(line) || merchantHeaderPattern.containsMatchIn(line)
         }
         collect(ScreenshotTransactionRole.SETTLEMENT) { line ->
-            settlementLabels.any(line::contains) || signedAmountPattern.containsMatchIn(line)
+            settlementLabels.any(line::contains) || signedAmountPattern.containsMatchIn(line) ||
+                directCurrencyAmountPattern.containsMatchIn(line)
         }
         collect(ScreenshotTransactionRole.PAYMENT_METHOD) { line -> paymentMethodLabels.any(line::contains) }
         collect(ScreenshotTransactionRole.PRODUCT) { line -> productSignals.any(line::contains) }
@@ -97,6 +98,7 @@ internal object ScreenshotTransactionRoleClassifier {
     private val merchantLabelPattern = Regex("(?:商家|商户|收款方|付款给)(?:全称)?\\s*[:：]?")
     private val merchantHeaderPattern = Regex("^[^>＞〉|｜]{2,48}[>＞〉]")
     private val signedAmountPattern = Regex("[-−–—]\\s*[¥￥]?\\d+(?:[.．]\\d{1,2})")
+    private val directCurrencyAmountPattern = Regex("[¥￥]\\s*\\d+(?:[.．]\\d{1,2})")
     private val productSignals = listOf("商品费用", "商品总额", "商品信息", "商品明细", "商品名称", "价格明细", "展开商品")
     private val fulfillmentSignals = listOf(
         "预计送达", "预计到达", "送至", "配送服务", "距商家", "取餐码", "收货地址", "配送地址", "全程", "实时单"

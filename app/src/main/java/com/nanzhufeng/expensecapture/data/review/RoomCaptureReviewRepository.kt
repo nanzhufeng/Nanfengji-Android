@@ -12,7 +12,11 @@ import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewIssue
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewRepository
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewState
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewSourceKind
+import com.nanzhufeng.expensecapture.domain.capture.review.isAutoCommitPreview
+import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -23,15 +27,22 @@ internal class RoomCaptureReviewRepository(
     private val screenshotEvidenceDao: ScreenshotEvidenceDao? = null,
     private val notificationEvidenceDao: NotificationEvidenceDao? = null,
     private val runInTransaction: suspend (suspend () -> Unit) -> Unit = { block -> block() },
-    private val pendingReadPolicy: (CaptureReviewCase) -> CaptureReviewCase = { it }
+    private val categoryCatalogs: Flow<CategoryRuntimeCatalog> = flowOf(CategoryRuntimeCatalog.defaults()),
+    private val categoryCatalogSnapshot: suspend () -> CategoryRuntimeCatalog = { CategoryRuntimeCatalog.defaults() },
+    private val pendingReadPolicy: (CaptureReviewCase, CategoryRuntimeCatalog) -> CaptureReviewCase = { case, _ -> case }
 ) : CaptureReviewRepository {
     override fun observePending(): Flow<List<CaptureReviewCase>> =
-        dao.observePending().map { rows -> rows.map(::toCase).map(pendingReadPolicy) }
+        combine(dao.observePending(), categoryCatalogs) { rows, categoryCatalog ->
+            rows.map(::toCase).map { case -> pendingReadPolicy(case, categoryCatalog) }
+        }
 
-    override fun observePendingCount(): Flow<Int> = dao.observePendingCount()
+    override fun observePendingCount(): Flow<Int> =
+        dao.observePending().map { rows -> rows.map(::toCase).count { !it.isAutoCommitPreview } }
 
     override suspend fun get(taskKey: String): CaptureReviewCase? =
-        dao.get(taskKey)?.let(::toCase)?.let(pendingReadPolicy)
+        dao.get(taskKey)?.let(::toCase)?.let { case ->
+            pendingReadPolicy(case, categoryCatalogSnapshot())
+        }
 
     override suspend fun createPending(case: CaptureReviewCase): Boolean =
         dao.insertIgnore(toEntity(case)) != -1L

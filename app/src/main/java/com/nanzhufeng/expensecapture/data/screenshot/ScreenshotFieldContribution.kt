@@ -10,6 +10,8 @@ internal enum class ScreenshotContributionSource {
     COMPACT_ORDER,
     COMMERCE_ORDER,
     PAYMENT_DETAIL,
+    /** 用户配置的模型对整张交易页的结构化理解；只与 OCR 并列参与融合，不能直写账本。 */
+    MODEL,
     COMPATIBILITY
 }
 

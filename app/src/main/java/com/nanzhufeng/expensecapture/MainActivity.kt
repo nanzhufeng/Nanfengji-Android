@@ -74,6 +74,7 @@ import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureTriggerSch
 import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureForegroundService
 import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotBackgroundStartupSupport
 import com.nanzhufeng.expensecapture.data.notification.NotificationSourcePlatform
+import com.nanzhufeng.expensecapture.data.repository.toRuntimeCategoryCatalog
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerDateRanges
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerRangePreset
@@ -396,6 +397,7 @@ class MainActivity : ComponentActivity() {
                                     navigationStateHolder.removeState(topOverlay.saveableKey)
                                     navigationViewModel.back()
                                 },
+                                categoryCatalog = categoryState.enabledGroups.toRuntimeCategoryCatalog(),
                                 modifier = modalContentModifier
                             )
                         }
@@ -816,6 +818,8 @@ class MainActivity : ComponentActivity() {
                                             "$packageName.debug.OcrDiagnosticActivity"
                                         ).also(::startActivity)
                                     },
+                                    screenshotAiSettings = app.screenshotAiSettings,
+                                    screenshotAiUsageController = app.screenshotAiUsageController,
                                     readTemporaryStorage = app.temporaryFileStore::summary,
                                     clearTemporaryStorage = app.temporaryFileStore::cleanupIdleNow,
                                     modifier = contentModifier

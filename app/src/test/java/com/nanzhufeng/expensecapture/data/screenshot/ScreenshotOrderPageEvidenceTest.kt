@@ -72,6 +72,47 @@ class ScreenshotOrderPageEvidenceTest {
     }
 
     @Test
+    fun `recommendation above the active order cannot hide Taobao structure or promote its payment instrument`() {
+        val candidate = OcrTextCandidate(
+            text = """
+                用户专享推荐
+                推荐品牌馆
+                骑士正赶往商家
+                闪购 星河汉堡(中心店)...
+                价格明细
+                总优惠 ¥8.00 实付 ¥26.90
+                店铺集点返红包
+                支付方式
+                支付宝免密支付
+                订单信息
+            """.trimIndent(),
+            spatialText = "",
+            lines = listOf(
+                OcrLineBox("用户专享推荐", 40, 320, 410, 380),
+                OcrLineBox("推荐品牌馆", 40, 520, 410, 580),
+                OcrLineBox("骑士正赶往商家", 40, 690, 520, 750),
+                OcrLineBox("闪购 星河汉堡(中心店)...", 40, 930, 820, 995),
+                OcrLineBox("价格明细", 40, 1_210, 290, 1_270),
+                OcrLineBox("总优惠 ¥8.00 实付 ¥26.90", 520, 1_205, 1_090, 1_275),
+                OcrLineBox("店铺集点返红包", 40, 1_420, 520, 1_480),
+                OcrLineBox("支付方式", 40, 2_350, 250, 2_410),
+                OcrLineBox("支付宝免密支付", 760, 2_350, 1_090, 2_410),
+                OcrLineBox("订单信息", 40, 2_500, 290, 2_560)
+            )
+        )
+
+        val result = ScreenshotOrderPageEvidenceExtractor.extract(
+            candidates = listOf(candidate),
+            capturedAt = CAPTURED_AT
+        )
+
+        assertEquals("闪购 星河汉堡(中心店)", result.merchant?.value)
+        assertEquals(26.90, result.settlementAmount?.value ?: 0.0, 0.001)
+        assertEquals(ScreenshotPlatform.TAOBAO, result.platform?.value)
+        assertFalse(result.merchantConflict)
+    }
+
+    @Test
     fun paymentSuccessFieldsRemainIndependentWhenChargedAmountIsMissing() {
         val result = ScreenshotPaymentSuccessPageEvidenceExtractor.extract(
             listOf(
@@ -126,6 +167,31 @@ class ScreenshotOrderPageEvidenceTest {
         assertEquals("南枫城市建设集团", result?.merchant?.value)
         assertEquals(4.0, result?.chargedAmount?.value ?: 0.0, 0.001)
         assertNull(result?.platform)
+    }
+
+    @Test
+    fun realPaymentSuccessLayoutAcceptsOcrPrefixAndReconcilesChargedAmount() {
+        val result = ScreenshotPaymentSuccessPageEvidenceExtractor.extract(
+            listOf(
+                OcrTextCandidate(
+                    text = "o支付成功\n¥19.99\n杭州深度求索\nY 20.00\n百次立减\n-Y0.01\n交易方式",
+                    spatialText = "o支付成功\n¥19.99\n杭州深度求索 | Y 20.00\n百次立减 | -Y0.01\n交易方式",
+                    lines = listOf(
+                        OcrLineBox("o支付成功", 214, 90, 339, 118),
+                        OcrLineBox("¥19.99", 191, 156, 365, 202),
+                        OcrLineBox("杭州深度求索", 33, 254, 144, 272),
+                        OcrLineBox("Y 20.00", 462, 256, 525, 271),
+                        OcrLineBox("百次立减", 34, 291, 107, 308),
+                        OcrLineBox("-Y0.01", 468, 292, 524, 307),
+                        OcrLineBox("交易方式", 33, 325, 104, 344)
+                    )
+                )
+            )
+        )
+
+        assertEquals("杭州深度求索", result?.merchant?.value)
+        assertEquals(19.99, result?.chargedAmount?.value ?: 0.0, 0.001)
+        assertEquals(ScreenshotPlatform.ALIPAY, result?.platform?.value)
     }
 
     @Test

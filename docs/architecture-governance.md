@@ -22,8 +22,8 @@
 | 分类目录、默认值和显示顺序 | `CategoryCatalog`、`CategoryRepository` | 记一笔、编辑、分类管理、导入、自动分类 | 页面保存私有分类顺序；只改新安装默认值而忽略旧数据库展示 | 已统一 |
 | 来源协议值与公开展示名 | `SourceType` 保留协议身份；`SourceType.displayLabel/displayMark` 唯一输出公开名称与字标 | 流水、筛选、编辑、图表、录入来源状态、设置来源、展示型导出 | 页面、ViewModel 或输入适配器直接展示枚举名、历史产品名或自行维护来源标签；为改展示名重写旧账和备份协议 | 已统一：`JD_BAITIAO` 及“京东白条/白条支付”继续作为协议与输入兼容值，所有 App 展示统一为“京东 / 京” |
 | 截图提示资格、低延迟通道、会话、实际挂载与媒体发现进度 | `ScreenshotTransactionRoleClassifier`、`ScreenshotPromptEvidencePolicy`、`ScreenshotFeedbackCoordinator`、`ScreenshotCaptureLatencyPolicy`、`ScreenshotCaptureLatencyTrace`、`:screenshot_capture` 独立进程、`ScreenshotCaptureOverlay`、`ScreenshotCapturePreferences`、`ScreenshotCaptureCommitPolicy` | FileObserver、MediaStore、前台补扫、复核浮层、最终结果 | 让补扫绕过快速提示；在发现截图前执行历史维护；用同一把长锁包住扫描、完整 OCR、写账和终态；把不变的启用时间长期当查询游标而每轮遍历全部历史；让已处理集合兼任发现水位线；用 WakeLock、通知权限或更频繁轮询掩盖 OEM 冻结；要求金额先出现才提示配送中的真实订单；让预判调用完整订单分析；用平台词、按钮或金额标签单独触发；无关截图关闭当前提示；迟到进度/旧终态覆盖新会话；把调用 `show` 当成用户已看到；在终态挂载前标记已处理或删除外部截图 | 已统一：截图前台服务、内容 Job 和健康 Job 位于独立 `:screenshot_capture` 进程，主 UI 退后台不再冻结截图信号；截图进程只初始化必要依赖并显式初始化 ML Kit，Room 使用多进程失效同步。具体 MediaStore URI 只处理当下图片；集合事件和 1.5 秒补扫走持久化增量游标；有序已处理历史只承担幂等。短扫描锁只负责媒体 ID 发现与原子认领；预提示仅消费九类页面角色的交叉印证，完整处理另行串行。阶段轨迹直接报告系统信号、文件就绪、OCR 排队/执行和浮层挂载瓶颈，处理中与终态以 `WindowManager` 实际挂载为提交边界 |
-| 截图字段、平台身份、订单身份、去重和最终动作 | `ScreenshotTransactionRoleClassifier`、`ScreenshotOrderPageEvidence`、`ScreenshotMerchantEvidenceResolver`、`ScreenshotSettlementEvidenceResolver`、`ScreenshotPlatformEvidenceClassifier`、`ScreenshotOrderDecisionCore`、`ScreenshotEvidenceDao.listDedupHistory` | 截图分析、商城/支付/行程适配器、证据执行、删除后重新录入 | 平台适配器用整页固定模板同时输出商家和金额；任一标签缺失时清空全部字段；按来源优先级强选冲突字段；从另一 OCR 候选借标签后默认取多金额行第一个数；品牌词、订单号、联系商家、合计、售后或付款工具等单条/通用词组合直接决定平台；页面状态参与去重；让已删除流水的孤立证据永久阻止重新录入 | 已统一：平台适配器只贡献平台、商品或专属角色语境；商家、结算额、平台分别由唯一字段裁决器独立收敛，已成立字段不因其他字段缺失而消失，真实冲突继续复核。平台不存在单证据 `STRONG` 等级，显式品牌也须与独立订单结构交叉确认，花呗/白条/零钱/银行卡等付款工具不决定消费平台；去重历史必须联表确认关联流水仍存在，删除后证据继续保留审计但立即退出去重；订单身份、字段冲突、去重和最终动作由同一核心裁决 |
-| 支付成功页字段与广告边界 | `ScreenshotPaymentSuccessPageEvidenceExtractor` 分别输出商家、实扣和可空平台；`ScreenshotOrderPageEvidence` 统一排除广告区 | 支付宝等结果页、多路 OCR、底部广告与最终订单裁决 | 要求所有辅助线索同时出现；用优惠或奖励单独决定平台；因平台不确定而丢弃商家/金额；用全局广告尾部污染其他 OCR 候选；让广告品牌改写订单平台 | 已统一：三个字段独立成立，优惠/奖励/交易方式采用可替换组合；无优惠允许实扣等于原金额；平台不足时保留字段并使用图片来源；广告边界按空间和单候选作用域排除 |
+| 截图字段、平台身份、订单身份、去重和最终动作 | `ScreenshotTransactionRoleClassifier`、`ScreenshotOrderPageEvidence`、`ScreenshotActiveOrderRegionResolver`、`ScreenshotMerchantEvidenceResolver`、`ScreenshotSettlementEvidenceResolver`、`ScreenshotPlatformEvidenceClassifier`、`ScreenshotOrderDecisionCore`、`ScreenshotEvidenceDao.listDedupHistory` | 截图分析、商城/支付/行程适配器、证据执行、删除后重新录入 | 平台适配器用整页固定模板同时输出商家和金额；任一标签缺失时清空全部字段；按来源优先级强选冲突字段；从另一 OCR 候选借标签后默认取多金额行第一个数；品牌词、订单号、联系商家、合计、售后或付款工具等单条/通用词组合直接决定平台；把顶部推荐当成整页尾部边界；页面状态参与去重；让已删除流水的孤立证据永久阻止重新录入 | 已统一：平台适配器只贡献平台、商品或专属角色语境；商家、结算额、平台分别由唯一字段裁决器独立收敛，已成立字段不因其他字段缺失而消失，真实冲突继续复核。当前订单主体区由结算与订单结构共同定位，推荐、履约、商品和支付方式不能跨角色竞争。平台不存在单证据 `STRONG` 等级，显式品牌也须与独立订单结构交叉确认，支付宝/微信支付/花呗/白条/银行卡等付款工具不决定消费平台；去重历史必须联表确认关联流水仍存在，删除后证据继续保留审计但立即退出去重；订单身份、字段冲突、去重和最终动作由同一核心裁决 |
+| 支付成功页字段与广告边界 | `ScreenshotPaymentSuccessPageEvidenceExtractor` 分别输出商家、实扣和可空平台；`ScreenshotOrderPageEvidence` 统一排除广告区 | 支付宝等结果页、多路 OCR、底部广告与最终订单裁决 | 要求所有辅助线索同时出现；用优惠或奖励单独决定平台；因平台不确定而丢弃商家/金额；用全局广告尾部污染其他 OCR 候选；看到顶部推荐后把后续真实订单全部当广告；让广告品牌改写订单平台 | 已统一：三个字段独立成立，优惠/奖励/交易方式采用可替换组合；无优惠允许实扣等于原金额；平台不足时保留字段并使用图片来源；存在当前订单主体时排除主体上方推荐，没有主体时保留单候选底部广告尾部规则；广告边界不能覆盖订单主体或跨 OCR 候选传播 |
 | 截图商户文本角色与复合证据 | `ScreenshotMerchantTextRoleClassifier` 先判页面角色；`ScreenshotMerchantEvidenceResolver` 再裁决商户 | 订单页 OCR 适配、标题/商品费用/结算候选入口、`ScreenshotOrderDecisionCore`、待核对候选 | 在任一候选入口绕过角色分类；先对含配送后缀的复合 OCR 整行判角色；仅凭权益、页面操作、履约状态、服务承诺、优惠、地址、付款字段、平台标签或订单元数据认定商户；把订单店铺、支付收款主体、商家小程序和 OCR 变体一律并列冲突；给某条所谓强证据最终决定权；按来源优先级或单一路 OCR 强行选中 | 已统一：OCR 空格、竖线和箭头变化先归一化；店铺标题与配送标签合并时先切出商家语义片段，角色与空间邻近均只判断该片段。页面操作、履约、服务承诺、营销、地址/联系、支付、平台和订单元数据在评分前退出竞争；只有潜在商家进入订单区域、结算上下文、实体语义与跨 OCR 一致性的共识裁决。通用解析只有在原始商家字段、唯一实付、金额和平台均一致时可作合议补充，不能虚构商家或覆盖真实冲突 |
 | 聚合行程订单证据 | `ScreenshotRideOrderEvidenceExtractor` | 高德/聚合打车页面适配、平台分类、字段贡献、`ScreenshotOrderDecisionCore` | 用品牌词、完成状态、实时单、司机、路线或孤立金额中的任何一项直接判定平台和订单；按承运商或车型建立白名单；让优惠或附加价替代结算总额 | 已统一：品牌或聚合页结构、完成状态、路线/司机/车辆/行程动作、结算金额必须由不同角色相互印证；无品牌紧凑页、动态调价、预约单与不同承运商共用同一模型，角色不足或冲突时不自动写账 |
 | 自动分类裁决 | `AutomaticCategoryDecisionCore`、`CategorySemanticCatalog` | 截图、通知、图片和导入适配器 | 平台或金额决定分类；页面或导入器复制分类优先级；为某个订单或店铺建立分类白名单；历史个人偏好覆盖当前明确商品/组织语义 | 已统一：当前商品、商户类型和组织缴费语义先于个人偏好；组织身份及党费、团费、工会/协会/商会会费统一为“组织会费”；湿厕纸、厕纸、卷纸与纸品等商品跨平台统一为“日用百货”；美团仅在无更强商品语义时作食品兜底 |
@@ -38,6 +38,7 @@
 | 同类动作面板与交互分组 | 首页统计使用 `GroupedActionCard`；设置动作使用 `SettingsActionGroup`，`SettingsSourceScreen` 统一授权与导入子页，`SettingsBottomContentInset` 统一设置页底部安全距；筛选与弹层分别使用 `FilterBar`、`SelectionSheetOption`、`SectionHeader` | 首页、流水、图表、设置及授权/导入/报告子页 | 设置页复用统计宫格；子页继续使用大型卡片网格或私有底距；页面重复实现设置行、筛选项或弹层选项；为填满卡片制造说明和指标；共享组件持有业务导航、筛选状态、写入或裁决；让筛选承托板透明或模糊以掩盖圆球缺陷 | 已按任务语义分离共享表现层：设置动作始终单列、同高，说明和状态均可空；技术诊断与危险操作只在用户点击后出现；设置根页及子页统一避让主导航。`FilterBar` 保持边界完整且不透明，圆球交界只由 `MainBottomBar` 负责 |
 | 消费日历日期与业务周期 | `SpendingCalendarUiState.anchorDate/selectDate` 拥有选择状态；`SpendingCalendarCyclePolicy` 唯一计算可见范围、格子序列、标题和翻页锚点；金额字号策略按视图角色集中定义 | 标题、左右翻页、日期选择器、查询范围、日/周/月/年格子、Saver | 日期选择器建立第二份业务日期；UI、聚合器分别私算月份顺序或十年边界；空间充足的周/月/年格子按金额位数持续缩字 | 已统一：十年段固定为尾数 7 开始、尾数 6 结束；月份周期固定为 2 月至次年 1 月；周/月/年按布局角色固定字号，密集日格才按长度分档 |
 | App 当前日期与相对日期范围 | `AppCurrentDateClock.currentDate/refresh/monitor`；`HomeUiState.currentDate` 承担首页读取模型日期 | 首页今天/本周/本月/本年汇总与文案、本月每日支出、流水相对日期筛选、图表相对日期范围 | 用一次跨整夜的协程长延时等待午夜；页面或 ViewModel 私自调用 `LocalDate.now()`形成第二时钟；只在筛选变化时计算 TODAY/WEEK/MONTH/YEAR；金额相同时省略日期状态更新 | 已统一：前台恢复立即按墙上时间校准，驻留时最多 60 秒检查一次并在午夜边界切换；首页、流水、图表消费同一日期流，日期本身进入 UI 状态并驱动查询重建 |
+| 智能模型补证据、余额与自动入账 | `ScreenshotAiModelPresets`、`SecureScreenshotAiSettings`、`ScreenshotAiSettingsProvider`、`ScreenshotAiEnrichmentCoordinator`、`ScreenshotAiUsageController`、`CaptureReviewCoordinator` | 截图私有证据、设置南枫 AI、调用账本、待核对提示与写账 | 模型直接写 DB；把 API Key、原图或原始回答写入备份/日志；让本地 OCR 的“字段够了”结论阻止已配置模型；把模型结果拼回伪 OCR 文本再交给旧页面解析器；给任一 OCR 或模型来源一票否决权；把不存在的南枫 AI 模型伪装成可配置服务；让独立截图进程读取自己的过期设置缓存或在桥失败时静默跳过；把每个服务的模型与地址手填作为默认流程；把整套配置常驻堆在设置页；没有修改入口即自动入账；伪造余额或只记录总调用次数 | 已统一：交易页会调用已启用且有密钥的模型，OCR 只负责交易页识别与证据输入；模型商户、实付、时间、平台、分类和备注以结构化字段与本地页面证据共同融合，真实并列冲突才复核。默认进程是配置与 Keystore 密钥唯一读取所有者，独立截图进程每次经非导出 Provider 读取临时快照，桥失败与未启用均有非敏感诊断；设置主页只展示千问、DeepSeek 与 OpenRouter 三项实际可配置服务和调用记录，配置弹窗由该服务唯一拥有，模型与输入方式使用按需选择框，手填和余额接口继续按需展开；完整草稿只显示“即将自动入账”，4 秒无操作才走既有确认/去重写入且不计入待核对数量；密钥仅 Keystore，调用账本按 App/任务/供应商/模型/token/金额/余额落库，余额仅来自用户配置的真实接口 |
 | App 导航与页面连续性 | `AppNavigationViewModel`、`AppNavigationState`、页面 `SaveableStateHolder` key | 首页、流水、图表、设置、编辑、分类、订阅、备份 | `MainActivity` 新增页面布尔开关；页面直接改根标签；系统返回清空下层状态 | P2 已统一；系统返回保留、底栏选择重置目标页 |
 | Android 底部系统手势所有权 | `SystemGestureNavigationPolicy` | 根窗口、悬浮主导航、首页/流水/图表/设置底部内容与固定筛选 | 隐藏导航栏后用首次上滑临时召回；App 自造“上滑退出”；为修手势擅自抬高主导航或筛选；恢复不透明系统托板 | 已统一：系统导航栏透明可用且使用默认行为，Android 独占精确底边 Home 手势；App 保持原 `74dp` 导航与各页既有底部几何，内容背景继续延伸到底部 |
 | 金额展示与精度 | `MoneyText`（App 用户可见金额）；协议格式留在各自 P5 契约 | 日历、流水、图表、订阅、图片复核、设置、编辑 | 页面私有货币格式；为省空间缩写或改变真实金额；用展示文本参与计算或持久化 | P3 已统一 App 展示；导入导出与备份由 P5 治理 |
@@ -58,6 +59,14 @@
 - 具体图片 URI 的直达处理必须在快速预判前取得该媒体 ID 的唯一处理权；直达成功不允许顺手触发集合扫描。集合 URI、未发布行、直达失败和健康任务才进入增量补扫，重复启动监听不能重复申请初始 reconcile。
 - 提示的提交点是系统窗口实际挂载，不是调用 `show`。挂载请求必须有 deadline 与取消身份，超时后迟到 runnable 永远无效；完整 OCR 不能抢在首提示实际可见前推进。
 - 商家冲突与历史判重属于不同问题。商家冲突不能被兼容标量、平台优先级或 OCR 来源优先级治愈；只有仍绑定现存流水的精确订单号可以把整个结果收敛为零写入重复。已删除流水的孤立历史退出该例外，继续允许重新录入。
+
+### 2026-08-08 动态分类、模型分析身份与复核保真边界
+
+- `CategoryRuntimeCatalog` 是自动截图链的分类唯一运行时快照。管理分类改名、停用、自建和别名必须同时进入 AI 提示、`AutomaticCategoryDecisionCore`、待核对预填与编辑选项；截图链不得回退到静态 `CategoryCatalog` 生成正式分类。
+- 普通消费没有当前可用具体分类时必须进入复核；“其他消费”只保留给非消费转账的数据库兼容占位，不能作为识别失败的自动写账出口。模型分类、模型备注语义、页面商品语义和历史偏好在同一个分类核心合议，任何来源都没有一票决定权。
+- AI 缓存身份必须包含提示版本、运行时分类目录指纹、供应商、模型、兼容地址和输入方式。只复用相同身份且至少含一个有效字段的结果；失败、空结果和操作文案商户不进入成功缓存，同一身份使用有界重试，禁止以 `captureKey` 的一次调用永久封锁后续有效配置。
+- 模型返回的备注、分类和其他有效字段必须随待核对草稿完整保存，即使流程因商家、金额或分类冲突提前返回。复核页只能补充和修改证据，不得让较早的局部冲突抹掉已经取得的独立字段。
+- 支付成功页的几何同行只按当前 OCR 行高和坐标相交判断；禁止放大容差把顶部实扣与下方商户/原价错误配对。页面角色和字段解析可以提供候选，最终写账仍由唯一订单裁决和 `LedgerMutationService` 完成。
 
 ## 输入入口矩阵
 
@@ -91,6 +100,7 @@
 
 ## 文档路由
 
+- 跨项目开发参考入口：`docs/development-reference/README.md`
 - 执行步骤：`docs/architecture-governance-sop.md`
 - 动态事实：`docs/CURRENT_HANDOFF.md`
 - 稳定业务决策：`docs/decision-log.md`

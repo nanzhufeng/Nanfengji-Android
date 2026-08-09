@@ -16,6 +16,8 @@ data class CaptureReviewDraft(
     val sourceType: SourceType = SourceType.UNKNOWN,
     val region: Region = Region.CN,
     val eventType: EventType = EventType.EXPENSE,
+    /** 面向用户的商品／服务备注；不得在待核对或自动确认过程中丢失。 */
+    val ledgerNote: String = "",
     val rawText: String = ""
 ) {
     val canConfirmDirectly: Boolean
@@ -26,7 +28,7 @@ data class CaptureReviewDraft(
 @Serializable
 enum class CaptureReviewIssueCode {
     MERCHANT_CONFLICT, AMOUNT_CONFLICT, MISSING_MERCHANT, MISSING_AMOUNT,
-    CATEGORY_CONFLICT, STATUS_UNCERTAIN, EXTRACTION_DEFECT
+    CATEGORY_CONFLICT, STATUS_UNCERTAIN, EXTRACTION_DEFECT, AUTO_COMMIT_PREVIEW
 }
 
 @Serializable
@@ -61,3 +63,7 @@ data class CaptureReviewCase(
     val createdAt: Long,
     val updatedAt: Long
 )
+
+/** 完整 AI 草稿只是在短暂倒计时内允许修改，不是需要用户处理的待核对任务。 */
+val CaptureReviewCase.isAutoCommitPreview: Boolean
+    get() = issues.any { it.code == CaptureReviewIssueCode.AUTO_COMMIT_PREVIEW }

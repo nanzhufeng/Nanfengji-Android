@@ -19,9 +19,17 @@ internal object CategorySemanticCatalog {
             setOf("党费", "团费", "组织会费", "工会会费", "协会会费", "商会会费")
         ),
         SemanticRule(CategoryChoice(L1Category.MEMBERSHIP, "Apple"), setOf("Apple Gift Card", "Apple GiftCard")),
+        SemanticRule(
+            CategoryChoice(L1Category.DIGITAL_SERVICE, "网络服务"),
+            setOf("云服务", "云计算", "云服务器", "云存储", "对象存储", "云数据库", "云主机", "云资源", "云产品")
+        ),
         SemanticRule(CategoryChoice(L1Category.FOOD, "零食水果"), setOf("QQ糖", "辣条", "雪糕", "零食", "水果")),
         SemanticRule(CategoryChoice(L1Category.HEALTH, "药品"), setOf("处方药", "感冒药", "退烧药", "胃药", "药品")),
         SemanticRule(CategoryChoice(L1Category.SHOPPING, "个护清洁"), setOf("洗发水", "护发素", "沐浴露", "牙膏")),
+        SemanticRule(
+            CategoryChoice(L1Category.SHOPPING, "数码硬件"),
+            setOf("显卡", "RTX", "GeForce", "GPU")
+        ),
         SemanticRule(
             CategoryChoice(L1Category.SHOPPING, "日用百货"),
             setOf("抽纸", "纸巾", "卷纸", "厕纸", "湿厕纸", "纸品", "垃圾袋", "保鲜袋")
@@ -32,6 +40,14 @@ internal object CategorySemanticCatalog {
         SemanticRule(
             CategoryChoice(L1Category.SOCIAL, "组织会费"),
             setOf("中国共产党", "共产主义青年团", "共青团委员会", "工会委员会", "委员会组织部")
+        ),
+        SemanticRule(
+            CategoryChoice(L1Category.LIVING, "水电燃气"),
+            setOf("供电公司", "电力公司", "燃气公司", "自来水公司")
+        ),
+        SemanticRule(
+            CategoryChoice(L1Category.MEMBERSHIP, "AI"),
+            setOf("深度求索", "DeepSeek")
         ),
         SemanticRule(CategoryChoice(L1Category.HEALTH, "药品"), setOf("药店", "药房"))
     )

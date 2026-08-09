@@ -16,11 +16,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,8 +35,8 @@ import androidx.compose.ui.unit.dp
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewCase
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewDraft
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewPrefillPolicy
-import com.nanzhufeng.expensecapture.domain.model.CategoryCatalog
-import com.nanzhufeng.expensecapture.domain.model.L1Category
+import com.nanzhufeng.expensecapture.domain.capture.review.isAutoCommitPreview
+import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
 import com.nanzhufeng.expensecapture.ui.presentation.MoneyText
 import com.nanzhufeng.expensecapture.ui.common.whiteCardShadow
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
@@ -47,9 +47,11 @@ fun CaptureReviewScreen(
     onConfirm: (String, CaptureReviewDraft?) -> Unit,
     onReject: (String) -> Unit,
     onBack: () -> Unit,
+    categoryCatalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults(),
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppSkinTokens.current
+    val onlyAutoCommitPreviews = cases.isNotEmpty() && cases.all { it.isAutoCommitPreview }
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -59,21 +61,29 @@ fun CaptureReviewScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("待核对", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("关闭后会保留在这里；只有明确选择不录入才会结束。", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    if (onlyAutoCommitPreviews) "自动入账草稿" else "待核对",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    if (onlyAutoCommitPreviews) "未操作将自动入账；可在此修改。" else "关闭后会保留在这里；只有明确选择不录入才会结束。",
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
         }
         items(cases, key = CaptureReviewCase::taskKey) { item ->
-            val seed = remember(item.taskKey, item.updatedAt) { CaptureReviewPrefillPolicy.seed(item) }
+            val seed = remember(item.taskKey, item.updatedAt, categoryCatalog.fingerprint) {
+                CaptureReviewPrefillPolicy.seed(item, categoryCatalog)
+            }
             val hasMultipleCandidates = seed.merchantCandidates.size > 1 ||
                 seed.amountCandidates.size > 1 || seed.categoryCandidates.size > 1
-            var editing by remember(item.taskKey, item.updatedAt) {
-                mutableStateOf(!seed.draft.canConfirmDirectly || hasMultipleCandidates)
-            }
+            val editing = !seed.draft.canConfirmDirectly || hasMultipleCandidates
             var merchant by remember(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.merchant.orEmpty()) }
             var amount by remember(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.amount?.toString().orEmpty()) }
             var l1 by remember(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.l1Category) }
             var l2 by remember(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.l2Category.orEmpty()) }
+            var ledgerNote by remember(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.ledgerNote) }
             val cardShape = RoundedCornerShape(18.dp)
             Card(
                 modifier = Modifier
@@ -125,7 +135,7 @@ fun CaptureReviewScreen(
                             }
                         )
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            L1Category.entries.forEach { category ->
+                            categoryCatalog.enabledL1Categories().forEach { category ->
                                 FilterChip(
                                     selected = l1 == category,
                                     onClick = {
@@ -134,8 +144,10 @@ fun CaptureReviewScreen(
                                             l1 = category,
                                             merchant = merchant,
                                             rawText = seed.draft.rawText,
+                                            ledgerNote = ledgerNote,
                                             amount = amount.toDoubleOrNull(),
-                                            sourceType = seed.draft.sourceType
+                                            sourceType = seed.draft.sourceType,
+                                            categoryCatalog = categoryCatalog
                                         )
                                     },
                                     label = { Text(category.label) }
@@ -144,9 +156,15 @@ fun CaptureReviewScreen(
                         }
                         CandidateChoiceRow(
                             title = "二级分类",
-                            values = l1?.let { CategoryCatalog.l2OptionsFor(it) }.orEmpty(),
+                            values = l1?.let(categoryCatalog::l2OptionsFor).orEmpty(),
                             selected = l2,
                             onSelect = { l2 = it }
+                        )
+                        OutlinedTextField(
+                            value = ledgerNote,
+                            onValueChange = { ledgerNote = it },
+                            label = { Text("备注") },
+                            modifier = Modifier.fillMaxWidth()
                         )
                     } else {
                         Text("商户：${item.draft.merchant ?: "待补充"}  金额：${item.draft.amount?.let(MoneyText::cny) ?: "待补充"}")
@@ -154,38 +172,74 @@ fun CaptureReviewScreen(
                             "分类：${item.draft.l1Category?.label ?: "待补充"} · ${item.draft.l2Category ?: "待补充"}",
                             style = MaterialTheme.typography.bodySmall
                         )
+                        seed.draft.ledgerNote.takeIf(String::isNotBlank)?.let { note ->
+                            Text("备注：$note", style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                     val editedDraft = seed.draft.copy(
                         merchant = merchant.trim().takeIf(String::isNotBlank),
                         amount = amount.toDoubleOrNull(),
                         l1Category = l1,
-                        l2Category = l2.trim().takeIf(String::isNotBlank)
+                        l2Category = l2.trim().takeIf(String::isNotBlank),
+                        ledgerNote = ledgerNote.trim()
                     )
-                    Button(
+                    ReviewActionButton(
+                        label = "确认录入",
+                        tone = ReviewActionTone.CONFIRM,
                         enabled = !editing || editedDraft.canConfirmDirectly,
                         onClick = {
-                        if (!editing && !item.draft.canConfirmDirectly) {
-                            editing = true
-                            return@Button
+                            val edited = if (!editing) null else editedDraft
+                            onConfirm(item.taskKey, edited)
                         }
-                        val edited = if (!editing) null else editedDraft
-                        onConfirm(item.taskKey, edited)
-                    }, modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            when {
-                                editing && editedDraft.canConfirmDirectly -> "确认录入"
-                                editing -> "补充后录入"
-                                item.draft.canConfirmDirectly -> "确认录入"
-                                else -> "补充后录入"
-                            }
-                        )
-                    }
-                    OutlinedButton(onClick = { editing = !editing }, modifier = Modifier.fillMaxWidth()) { Text(if (editing) "取消修改" else "修改后录入") }
-                    OutlinedButton(onClick = { onReject(item.taskKey) }, modifier = Modifier.fillMaxWidth()) { Text("不录入") }
+                    )
+                    ReviewActionButton(
+                        label = "稍后处理",
+                        tone = ReviewActionTone.LATER,
+                        onClick = onBack
+                    )
+                    ReviewActionButton(
+                        label = "不录入",
+                        tone = ReviewActionTone.REJECT,
+                        onClick = { onReject(item.taskKey) }
+                    )
                 }
             }
         }
-        item { OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("稍后处理") } }
+    }
+}
+
+private enum class ReviewActionTone {
+    CONFIRM,
+    LATER,
+    REJECT
+}
+
+@Composable
+private fun ReviewActionButton(
+    label: String,
+    tone: ReviewActionTone,
+    onClick: () -> Unit,
+    enabled: Boolean = true
+) {
+    val colors = LocalAppSkinTokens.current
+    val containerColor = when (tone) {
+        ReviewActionTone.CONFIRM -> colors.success
+        ReviewActionTone.LATER -> colors.warning
+        ReviewActionTone.REJECT -> colors.error
+    }
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = colors.textOnHeavy,
+            disabledContainerColor = containerColor.copy(alpha = 0.38f),
+            disabledContentColor = colors.textOnHeavy.copy(alpha = 0.72f)
+        )
+    ) {
+        Text(label)
     }
 }
 

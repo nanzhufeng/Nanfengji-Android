@@ -46,11 +46,12 @@ class ScreenshotBackgroundLifecycleContractTest {
             .substringBefore("private fun queryCandidate")
         assertFalse(discovery.contains("revalidateAutomaticLedger"))
         assertFalse(discovery.contains("ingestion.runAutomatic"))
-        assertTrue(processing.contains("feedbackCoordinator.submit(processingSignal)"))
-        assertTrue(
-            processing.indexOf("feedbackCoordinator.submit(processingSignal)") <
-                processing.indexOf("ingestion.runAutomatic")
-        )
+        assertTrue(processing.contains("val resolvedPreflight = preflight ?: startPromptPreflight(processingSignal, captureClock)"))
+        assertTrue(processing.contains("val preflightOutcome = resolvedPreflight.await()"))
+        assertTrue(processing.contains("ScreenshotCaptureAdmissionPolicy.mayRunFullPipeline(preflightOutcome)"))
+        assertTrue(processing.indexOf("resolvedPreflight.await()") < processing.indexOf("ingestion.runAutomatic"))
+        assertTrue(processing.contains("ingestion.runAutomatic"))
+        assertFalse(processing.contains("onProcessingStarted ="))
         assertTrue(manager.contains("inFlightCandidateIds"))
         assertTrue(manager.contains("scheduleAutomaticLedgerRevalidation"))
         assertTrue(manager.contains("processingMutex.withLock"))
@@ -62,8 +63,9 @@ class ScreenshotBackgroundLifecycleContractTest {
         assertFalse(itemSignal.contains("listAfter("))
         assertTrue(itemSignal.contains("awaitPublishedCandidate(itemUri)"))
         assertTrue(itemSignal.contains("inFlightCandidateIds.add(candidate.id)"))
-        assertTrue(itemSignal.contains("enqueueClaimedDirectCandidate(candidate)"))
-        assertTrue(manager.contains("preflightAlreadySubmitted = true"))
+        assertTrue(itemSignal.contains("startPromptPreflight(preflightSignal, captureClock)"))
+        assertTrue(itemSignal.contains("enqueueClaimedDirectCandidate(candidate, preflight)"))
+        assertFalse(manager.contains("preflightAlreadySubmitted"))
         assertTrue(manager.contains("ScreenshotMediaSignalRoutingPolicy.requiresReconcile"))
         val observerStart = manager.substringAfter("fun startObserving")
             .substringBefore("private fun requestReconcile")
@@ -222,6 +224,25 @@ class ScreenshotBackgroundLifecycleContractTest {
         ).readText()
 
         assertTrue(presenter.contains("catch (_: SecurityException)"))
+    }
+
+    @Test
+    fun `independent screenshot process reads the latest AI configuration from the main process`() {
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        val settings = sourceRoot.resolve("data/ai/SecureScreenshotAiSettings.kt").readText()
+        val provider = sourceRoot.resolve("data/ai/ScreenshotAiSettingsProvider.kt").readText()
+        val coordinator = sourceRoot.resolve("data/ai/ScreenshotAiEnrichmentCoordinator.kt").readText()
+
+        assertTrue(manifest.contains(".data.ai.ScreenshotAiSettingsProvider"))
+        assertTrue(manifest.contains("${'$'}{applicationId}.screenshot-ai-settings"))
+        assertTrue(manifest.contains("android:exported=\"false\""))
+        assertTrue(settings.contains("Application.getProcessName()"))
+        assertTrue(settings.contains("ScreenshotAiSettingsProvider.requestSnapshot"))
+        assertTrue(provider.contains("默认进程是 AI 配置与 Keystore 密钥的唯一读取所有者"))
+        assertTrue(provider.contains("METHOD_SNAPSHOT"))
+        assertTrue(coordinator.contains("settings.captureSnapshot(providerId)"))
+        assertTrue(coordinator.contains("CONFIG_BRIDGE_UNAVAILABLE"))
+        assertFalse(coordinator.contains(".map(settings::config)"))
     }
 
     @Test

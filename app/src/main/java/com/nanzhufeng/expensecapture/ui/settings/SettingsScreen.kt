@@ -74,6 +74,8 @@ import java.time.ZoneId
 import kotlinx.coroutines.launch
 import com.nanzhufeng.expensecapture.data.maintenance.TemporaryCleanupResult
 import com.nanzhufeng.expensecapture.data.maintenance.TemporaryStorageSummary
+import com.nanzhufeng.expensecapture.data.ai.ScreenshotAiUsageController
+import com.nanzhufeng.expensecapture.data.ai.SecureScreenshotAiSettings
 
 internal val SettingsBottomContentInset = MainBottomNavigationContentInset + 38.dp
 
@@ -114,6 +116,8 @@ fun SettingsScreen(
     onOpenCategories: () -> Unit,
     onOpenSubscriptions: () -> Unit,
     onOpenOcrDiagnostics: () -> Unit,
+    screenshotAiSettings: SecureScreenshotAiSettings,
+    screenshotAiUsageController: ScreenshotAiUsageController,
     readTemporaryStorage: () -> TemporaryStorageSummary,
     clearTemporaryStorage: () -> TemporaryCleanupResult,
     modifier: Modifier = Modifier
@@ -159,6 +163,7 @@ fun SettingsScreen(
             nearestSubscriptionDue = nearestSubscriptionDue,
             onOpenSubscriptions = onOpenSubscriptions,
             onOpenOcrDiagnostics = onOpenOcrDiagnostics,
+            onOpenAiSettings = { page = SettingsPage.NANFENG_AI },
             readTemporaryStorage = readTemporaryStorage,
             clearTemporaryStorage = clearTemporaryStorage,
             onOpenSources = { page = SettingsPage.SOURCES },
@@ -238,6 +243,12 @@ fun SettingsScreen(
             onBack = { page = SettingsPage.SOURCES },
             modifier = modifier
         )
+        SettingsPage.NANFENG_AI -> NanfengAiSettingsScreen(
+            settings = screenshotAiSettings,
+            usageController = screenshotAiUsageController,
+            onBack = { page = SettingsPage.ROOT },
+            modifier = modifier
+        )
     }
 }
 
@@ -245,7 +256,8 @@ private enum class SettingsPage {
     ROOT,
     SOURCES,
     IMPORT_REPORT,
-    IMAGE_IMPORT_REVIEW
+    IMAGE_IMPORT_REVIEW,
+    NANFENG_AI
 }
 
 internal enum class RecordSourceSection {
@@ -289,6 +301,7 @@ private fun SettingsRootScreen(
     nearestSubscriptionDue: LocalDate?,
     onOpenSubscriptions: () -> Unit,
     onOpenOcrDiagnostics: () -> Unit,
+    onOpenAiSettings: () -> Unit,
     readTemporaryStorage: () -> TemporaryStorageSummary,
     clearTemporaryStorage: () -> TemporaryCleanupResult,
     onOpenSources: () -> Unit,
@@ -381,6 +394,7 @@ private fun SettingsRootScreen(
                 item {
                     SettingsAdvancedSection(
                         onOpenOcrDiagnostics = onOpenOcrDiagnostics,
+                        onOpenAiSettings = onOpenAiSettings,
                         onClearData = onClearData
                     )
                 }
@@ -854,10 +868,27 @@ private fun ExportActionsPanel(
 @Composable
 private fun SettingsAdvancedSection(
     onOpenOcrDiagnostics: () -> Unit,
+    onOpenAiSettings: () -> Unit,
     onClearData: (DataClearSelection) -> Unit
 ) {
     var clearDialogVisible by rememberSaveable { mutableStateOf(false) }
     val items = buildList {
+        add(
+            SettingsActionItem(
+                key = "nanfeng-ai",
+                title = "南枫 AI",
+                supportingText = "模型、余额与调用账本",
+                accent = SuishoujiColors.MistBlue,
+                icon = {
+                    FlatIcon(
+                        FlatIconKind.TABLE_FILE,
+                        SuishoujiColors.MistBlue,
+                        Modifier.size(20.dp)
+                    )
+                },
+                onClick = onOpenAiSettings
+            )
+        )
         if (BuildConfig.DEBUG) {
             add(
                 SettingsActionItem(

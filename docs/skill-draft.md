@@ -1,5 +1,8 @@
 # Codex Skill 草案：南枫记开发标准
 
+> [!WARNING]
+> 本文件是早期历史草案，名称、路径和模块已经过时，不再作为开发入口或执行依据。当前跨项目参考统一从 [南枫记开发参考母版](development-reference/README.md) 开始；项目当前事实以 [AGENTS.md](../AGENTS.md) 与 [CURRENT_HANDOFF.md](CURRENT_HANDOFF.md) 为准。保留本文仅用于追溯早期思路。
+
 ## Skill 名称
 
 `nanzhufeng-suishouji-app`

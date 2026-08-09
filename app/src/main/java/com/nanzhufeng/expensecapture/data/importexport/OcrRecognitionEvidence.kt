@@ -3,7 +3,8 @@ package com.nanzhufeng.expensecapture.data.importexport
 enum class OcrRecognizerKind(val label: String) {
     UNKNOWN("未知"),
     CHINESE("中文"),
-    LATIN("拉丁")
+    LATIN("拉丁"),
+    AI("智能模型")
 }
 
 enum class OcrPreprocessKind(val label: String) {
@@ -17,7 +18,8 @@ enum class OcrPreprocessKind(val label: String) {
     LONG_DETAIL("长图细节"),
     LONG_ORDER_HEADER("长图订单商家区"),
     LONG_ORDER_INFO("长图订单信息区"),
-    PAYMENT_TOTAL_CROP("订单总额裁剪")
+    PAYMENT_TOTAL_CROP("订单总额裁剪"),
+    AI_STRUCTURED("模型结构化候选")
 }
 
 data class OcrRecognitionEvidence(

@@ -113,7 +113,7 @@ internal object ScreenshotMerchantTextRoleClassifier {
         "进入店铺", "进入商家", "进店", "展开", "收起"
     )
     private val workflowStatusPattern = Regex(
-        "(?:正在(?:备餐|备货|拣货|打包|制作|出餐|配送|送货|派送)|[已己](?:开启|关闭|接单|完成|送达|取消|退款)|服务中)"
+        "(?:正在(?:备餐|备货|拣货|打包|制作|出餐|配送|送货|派送)|[已己](?:开启|关闭|接单|完成|送达|取消|退款)|服务中|(?:骑士|骑手).{0,8}(?:赶往|取货|送货|配送|派送|送达))"
     )
     private val serviceOutcomeLabels = listOf("免单", "送达赔", "配送赔", "赔付", "可叠加红包")
     private val promotionLabels = listOf("外卖红包", "免单卡", "神券包", "集点返红包", "用户专享")

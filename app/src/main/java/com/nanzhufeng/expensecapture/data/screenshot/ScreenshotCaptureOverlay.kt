@@ -53,10 +53,11 @@ class ScreenshotCaptureOverlay(private val context: Context) {
     internal suspend fun showAndAwait(
         decision: ScreenshotCaptureDecision,
         detail: String? = null,
-        captureKey: String? = null
+        captureKey: String? = null,
+        autoCommitPending: Boolean = false
     ): Boolean {
         val attached = CompletableDeferred<Boolean>()
-        enqueueTerminal(decision, detail, captureKey) { success ->
+        enqueueTerminal(decision, detail, captureKey, autoCommitPending) { success ->
             attached.complete(success)
         }
         return attached.await()
@@ -66,6 +67,7 @@ class ScreenshotCaptureOverlay(private val context: Context) {
         decision: ScreenshotCaptureDecision,
         detail: String?,
         captureKey: String?,
+        autoCommitPending: Boolean = false,
         onResult: ((Boolean) -> Unit)? = null
     ) {
         if (!Settings.canDrawOverlays(context)) {
@@ -91,7 +93,9 @@ class ScreenshotCaptureOverlay(private val context: Context) {
                 }
                 ScreenshotCaptureDecision.IMPORTED -> "南枫记已入账"
                 ScreenshotCaptureDecision.DUPLICATE -> "南枫记已识别，重复记录未入账"
-                ScreenshotCaptureDecision.REQUIRES_REVIEW -> detail
+                ScreenshotCaptureDecision.REQUIRES_REVIEW -> if (autoCommitPending) {
+                    "南枫记已生成入账草稿，即将自动入账"
+                } else detail
                     ?.takeIf(String::isNotBlank)
                     ?.let { "南枫记未自动入账：$it" }
                     ?: "南枫记已保存截图证据，未自动入账"
@@ -401,8 +405,8 @@ class ScreenshotCaptureOverlay(private val context: Context) {
         cancelPendingTerminal()
         showText(
             label = "南枫记正在录入消费记录…",
-            // 完整 OCR 在长订单页上可能超过 8 秒。处理中提示必须由同一截图的
-            // 终态接管，不能先自行消失；这里只保留异常卡死时的安全回收上限。
+            // 处理中提示必须由同一截图的终态接管；若 OCR、模型或系统任务卡住，
+            // 也不能长时间霸占屏幕。
             durationMillis = ScreenshotOverlaySessionPolicy.processingSafetyTimeoutMillis(),
             captureKey = trace?.captureKey,
             processing = true,
@@ -479,7 +483,7 @@ class ScreenshotCaptureOverlay(private val context: Context) {
 
 internal object ScreenshotOverlaySessionPolicy {
     private const val MIN_PROCESSING_VISIBLE_MILLIS = 1_200L
-    private const val PROCESSING_SAFETY_TIMEOUT_MILLIS = 45_000L
+    private const val PROCESSING_SAFETY_TIMEOUT_MILLIS = 8_000L
 
     fun processingSafetyTimeoutMillis(): Long = PROCESSING_SAFETY_TIMEOUT_MILLIS
 

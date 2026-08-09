@@ -43,6 +43,21 @@ class CaptureReviewCoordinatorTest {
     }
 
     @Test
+    fun confirmationPreservesModelRemarkInsteadOfClearingIt() = runTest {
+        val mutations = RecordingLedgerMutationService().apply {
+            nextAutomaticResult = LedgerMutationResult.Created(99L)
+        }
+        val repository = FakeRepository(
+            reviewCase(draft = completeDraft().copy(ledgerNote = "云资源托管"))
+        )
+
+        val result = CaptureReviewCoordinator(repository, mutations).confirm("screenshot:251")
+
+        assertEquals(CaptureReviewActionResult.Imported(99L), result)
+        assertEquals("云资源托管", mutations.recordedEvent?.ledgerNote)
+    }
+
+    @Test
     fun rejectionResolvesTaskWithoutLedgerMutationAndDismissKeepsPending() = runTest {
         val mutations = RecordingLedgerMutationService()
         val repository = FakeRepository(reviewCase())

@@ -65,16 +65,21 @@ internal object ScreenshotPlatformEvidenceClassifier {
         corroboratedGaodeDecision(orderLines)?.let { return it }
         corroboratedCombinationDecision(orderLines)?.let { return it }
         corroboratedBrandDecision(pageLines, orderLines)?.let { return it }
-        corroboratedBrandDecision(paymentLines, orderLines)?.let { return it }
+        corroboratedBrandDecision(
+            candidateLines = paymentLines,
+            allLines = orderLines,
+            rules = paymentContextBrandRules
+        )?.let { return it }
         importantCombinationDecision(orderLines)?.let { return it }
         return other()
     }
 
     private fun corroboratedBrandDecision(
         candidateLines: List<PlatformEvidenceLine>,
-        allLines: List<PlatformEvidenceLine>
+        allLines: List<PlatformEvidenceLine>,
+        rules: List<PlatformRule> = brandRules
     ): ScreenshotPlatformDecision? {
-        val matches = brandRules.flatMap { rule ->
+        val matches = rules.flatMap { rule ->
             candidateLines.mapNotNull { candidate ->
                 if (!candidate.normalized().containsAny(rule.labels)) return@mapNotNull null
                 val context = allLines.firstOrNull { context ->
@@ -188,6 +193,16 @@ internal object ScreenshotPlatformEvidenceClassifier {
         PlatformRule(ScreenshotPlatform.MEITUAN, setOf("美团")),
         PlatformRule(ScreenshotPlatform.BANK_CARD, setOf("银行账单"))
     )
+    // 支付宝、微信支付、京东白条和银行卡属于跨平台支付工具，出现在“支付方式”中
+    // 不能反向决定消费发生的平台；其余品牌仍可沿用现有生态账源兼容规则。
+    private val paymentContextBrandRules = brandRules.filterNot { rule ->
+        rule.platform in setOf(
+            ScreenshotPlatform.ALIPAY,
+            ScreenshotPlatform.WECHAT_PAY,
+            ScreenshotPlatform.JD,
+            ScreenshotPlatform.BANK_CARD
+        )
+    }
 
     private val corroboratedCombinationRules = listOf(
         PlatformRule(ScreenshotPlatform.ALIPAY, setOf("账单详情", "全部账单")),

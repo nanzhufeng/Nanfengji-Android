@@ -3,6 +3,7 @@ package com.nanzhufeng.expensecapture.data.db
 import androidx.room.TypeConverter
 import com.nanzhufeng.expensecapture.data.notification.NotificationCaptureDecision
 import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureDecision
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderId
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewIssueCode
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewSourceKind
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewState
@@ -64,4 +65,8 @@ class Converters {
 
     @TypeConverter fun rateCacheStatusToString(value: RateCacheStatus): String = value.name
     @TypeConverter fun stringToRateCacheStatus(value: String): RateCacheStatus = RateCacheStatus.valueOf(value)
+
+    @TypeConverter fun screenshotAiProviderIdToString(value: ScreenshotAiProviderId): String = value.name
+    @TypeConverter fun stringToScreenshotAiProviderId(value: String): ScreenshotAiProviderId =
+        ScreenshotAiProviderId.valueOf(value)
 }

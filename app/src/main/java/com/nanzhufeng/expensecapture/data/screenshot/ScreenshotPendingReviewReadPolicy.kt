@@ -5,8 +5,10 @@ import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewCase
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewIssueCode
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewSourceKind
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewState
-import com.nanzhufeng.expensecapture.domain.model.CategoryCatalog
-import com.nanzhufeng.expensecapture.domain.model.CategoryClassifier
+import com.nanzhufeng.expensecapture.domain.model.AutomaticCategoryDecision
+import com.nanzhufeng.expensecapture.domain.model.AutomaticCategoryDecisionCore
+import com.nanzhufeng.expensecapture.domain.model.AutomaticCategoryDecisionInput
+import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
 
 /**
  * 待核对截图的当前规则读取模型。
@@ -16,7 +18,10 @@ import com.nanzhufeng.expensecapture.domain.model.CategoryClassifier
  * 留在界面中；两个真实商家仍保持冲突，且这里绝不自动写账或删除任务。
  */
 internal object ScreenshotPendingReviewReadPolicy {
-    fun apply(case: CaptureReviewCase): CaptureReviewCase {
+    fun apply(
+        case: CaptureReviewCase,
+        categoryCatalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults()
+    ): CaptureReviewCase {
         if (
             case.sourceKind != CaptureReviewSourceKind.SCREENSHOT ||
             case.state != CaptureReviewState.PENDING
@@ -24,8 +29,8 @@ internal object ScreenshotPendingReviewReadPolicy {
             return case
         }
 
-        val replayed = replayMissingFields(case)
-        return resolveStaleMerchantConflict(replayed)
+        val replayed = replayMissingFields(case, categoryCatalog)
+        return resolveStaleMerchantConflict(replayed, categoryCatalog)
     }
 
     /**
@@ -33,7 +38,10 @@ internal object ScreenshotPendingReviewReadPolicy {
      * OCR prevents a stale "missing merchant" draft from becoming permanent without scanning the
      * photo library again. This policy is read-only: it never imports, deletes, or mutates storage.
      */
-    private fun replayMissingFields(case: CaptureReviewCase): CaptureReviewCase {
+    private fun replayMissingFields(
+        case: CaptureReviewCase,
+        categoryCatalog: CategoryRuntimeCatalog
+    ): CaptureReviewCase {
         val replayableCodes = setOf(
             CaptureReviewIssueCode.MISSING_MERCHANT,
             CaptureReviewIssueCode.MISSING_AMOUNT,
@@ -51,7 +59,8 @@ internal object ScreenshotPendingReviewReadPolicy {
                         lines = emptyList()
                     )
                 ),
-                historicalOrders = emptyList()
+                historicalOrders = emptyList(),
+                categoryCatalog = categoryCatalog
             )
         )
         val event = replay.eventDecisions.singleOrNull()?.event ?: return case
@@ -67,7 +76,8 @@ internal object ScreenshotPendingReviewReadPolicy {
                 case.draft.sourceType
             },
             region = event.region,
-            eventType = event.eventType
+            eventType = event.eventType,
+            ledgerNote = case.draft.ledgerNote.ifBlank { event.ledgerNote }
         )
         val repairedCodes = buildSet {
             if (!repairedDraft.merchant.isNullOrBlank()) add(CaptureReviewIssueCode.MISSING_MERCHANT)
@@ -86,7 +96,10 @@ internal object ScreenshotPendingReviewReadPolicy {
         )
     }
 
-    private fun resolveStaleMerchantConflict(case: CaptureReviewCase): CaptureReviewCase {
+    private fun resolveStaleMerchantConflict(
+        case: CaptureReviewCase,
+        categoryCatalog: CategoryRuntimeCatalog
+    ): CaptureReviewCase {
         if (case.issues.none { it.code == CaptureReviewIssueCode.MERCHANT_CONFLICT }) return case
 
         val merchantCandidates = ScreenshotMerchantTextRoleClassifier.distinctEligibleCandidates(
@@ -101,19 +114,33 @@ internal object ScreenshotPendingReviewReadPolicy {
 
         val remainingIssues = case.issues.filterNot {
             it.code == CaptureReviewIssueCode.MERCHANT_CONFLICT
+        }.toMutableList()
+        val merchant = merchantCandidates.single()
+        val inferredCategory = when (val decision = AutomaticCategoryDecisionCore.decide(
+            AutomaticCategoryDecisionInput(
+                merchant = merchant,
+                productTexts = listOf(case.draft.rawText, case.draft.ledgerNote),
+                amount = case.draft.amount,
+                sourceType = case.draft.sourceType,
+                categoryCatalog = categoryCatalog
+            )
+        )) {
+            is AutomaticCategoryDecision.Resolved -> decision.choice
+            is AutomaticCategoryDecision.ReviewRequired -> null
+        }
+        val l1 = case.draft.l1Category
+            ?.takeIf { categoryCatalog.l2OptionsFor(it).isNotEmpty() }
+            ?: inferredCategory?.l1
+        val l2 = case.draft.l2Category
+            ?.takeIf { value -> l1 != null && value in categoryCatalog.l2OptionsFor(l1) }
+            ?: inferredCategory?.l2?.takeIf { inferredCategory.l1 == l1 }
+        if (l1 == null || l2.isNullOrBlank()) {
+            remainingIssues += com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewIssue(
+                CaptureReviewIssueCode.CATEGORY_CONFLICT,
+                "商家已收敛，但消费分类仍需确认"
+            )
         }
         val firstRemainingIssue = remainingIssues.firstOrNull()
-        val merchant = merchantCandidates.single()
-        val inferredCategory = CategoryClassifier.classifyExpense(
-            merchant = merchant,
-            note = case.draft.rawText,
-            amount = case.draft.amount,
-            sourceType = case.draft.sourceType
-        )
-        val l1 = case.draft.l1Category ?: inferredCategory.l1
-        val l2 = case.draft.l2Category
-            ?: inferredCategory.l2.takeIf { inferredCategory.l1 == l1 }
-            ?: CategoryCatalog.defaultL2(l1)
         return case.copy(
             reasonCode = firstRemainingIssue?.code ?: CaptureReviewIssueCode.STATUS_UNCERTAIN,
             reasonMessage = firstRemainingIssue?.message

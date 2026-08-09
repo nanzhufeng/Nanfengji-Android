@@ -150,7 +150,21 @@ internal object ScreenshotPaymentSuccessPageEvidenceExtractor {
     private fun textualPaymentEvidence(lines: List<String>): PaymentEvidence? {
         val merchantAndOriginal = lines.mapIndexedNotNull { index, line ->
             textualMerchantOriginalRow(line)?.copy(lineIndex = index)
-        }.firstOrNull() ?: return null
+        }.firstOrNull()
+            ?: lines.windowed(size = 2, step = 1, partialWindows = false)
+                .mapIndexedNotNull { index, pair ->
+                    val merchant = pair[0].toPaymentMerchant() ?: return@mapIndexedNotNull null
+                    val original = pair[1].currencyAmounts().singleOrNull()?.takeIf { it > 0.0 }
+                        ?: return@mapIndexedNotNull null
+                    TextMerchantOriginalRow(
+                        merchant = merchant,
+                        originalAmount = original,
+                        snippet = pair.joinToString(" | "),
+                        lineIndex = index
+                    )
+                }
+                .firstOrNull()
+            ?: return null
         val discountAmount = lines.asSequence()
             .filter { line -> discountLabels.any(line::contains) }
             .mapNotNull { line ->
@@ -189,13 +203,19 @@ internal object ScreenshotPaymentSuccessPageEvidenceExtractor {
     }
 
     private fun String.toPaymentMerchant(): String? {
-        val value = normalize(this).trim('>', '＞', '〉', '<', '＜', 'く', '‹').trim()
+        val value = normalize(this)
+            .replace(Regex("^(?:商户全称|商家|收款方|商户)\\s*[:：]?\\s*"), "")
+            .trim('>', '＞', '〉', '<', '＜', 'く', '‹')
+            .trim()
         if (value.length !in 2..48 || value.currencyAmounts().isNotEmpty()) return null
+        if (successLabels.any(value::contains)) return null
         return value.takeIf(ScreenshotMerchantTextRoleClassifier::canBecomeMerchant)
     }
 
     private fun OcrLineBox.sameRow(other: OcrLineBox): Boolean =
-        abs(centerY - other.centerY) <= maxOf(height, other.height) * 2
+        // 一倍行高足以容忍 OCR 基线漂移；两倍会把顶部大号实扣与下方“商家 + 原金额”
+        // 错认成同一行，导致实扣被当作原金额而无法完成优惠核算。
+        abs(centerY - other.centerY) <= maxOf(height, other.height)
 
     private fun String.signedCurrencyAmount(): Double? = currencyAmountPattern.find(this)
         ?.let { match ->

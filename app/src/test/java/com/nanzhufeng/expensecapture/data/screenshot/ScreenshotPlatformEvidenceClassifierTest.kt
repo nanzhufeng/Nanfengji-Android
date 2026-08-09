@@ -234,9 +234,13 @@ class ScreenshotPlatformEvidenceClassifierTest {
 
     @Test
     fun `payment instruments never decide the consumption platform by themselves`() {
-        listOf("花呗", "京东白条", "零钱", "信用卡支付", "银行卡支付").forEach { text ->
+        listOf("花呗", "京东白条", "零钱", "信用卡支付", "银行卡支付", "支付宝免密支付").forEach { text ->
             val decision = ScreenshotPlatformEvidenceClassifier.classify(
-                listOf(line(text, PlatformEvidenceArea.PAYMENT))
+                listOf(
+                    line(text, PlatformEvidenceArea.PAYMENT),
+                    line("订单信息", PlatformEvidenceArea.ORDER_HEADER),
+                    line("实付 ¥26.90", PlatformEvidenceArea.SETTLEMENT)
+                )
             )
 
             assertEquals(text, ScreenshotPlatform.OTHER, decision.platform)

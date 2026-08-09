@@ -22,6 +22,17 @@ object LedgerRemarkComposer {
         return faceValue?.let { "$item（$it）" } ?: item
     }
 
+    /**
+     * 订单页的“商品说明／缴费说明”是面向用户的结构化服务事实，优先于整页 OCR 猜测。
+     * 清除字段前缀、充值动作与交易号，避免把内部流水号写进账本备注。
+     */
+    fun fromStructuredProductHints(productHints: List<String>): String = productHints
+        .asSequence()
+        .map(::normalizeStructuredProductHint)
+        .map { compose(it) }
+        .firstOrNull(String::isNotBlank)
+        .orEmpty()
+
     fun fromOcrEvidence(rawText: String): String {
         val productOrService = when {
             rawText.contains("Apple Gift Card", ignoreCase = true) -> "Apple Gift Card"
@@ -39,4 +50,12 @@ object LedgerRemarkComposer {
             ?.let { "${it}美元" }
         return compose(productOrService, faceValue)
     }
+
+    private fun normalizeStructuredProductHint(value: String): String = value
+        .replace('：', ':')
+        .replace(Regex("^(?:商品说明|商品|缴费说明)\\s*:?\\s*"), "")
+        .replace(Regex("^充值\\s*:\\s*"), "")
+        .replace(Regex("[，,;；]\\s*(?:(?:业务)?交易号|订单号)\\s*:.*$"), "")
+        .replace(Regex("\\s+"), " ")
+        .trim()
 }

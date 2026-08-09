@@ -445,6 +445,42 @@ class ScreenshotMerchantEvidenceResolverTest {
     }
 
     @Test
+    fun `active order subject without a navigation delimiter still wins over recommendation and fulfillment`() {
+        val result = ScreenshotMerchantEvidenceResolver.resolve(
+            listOf(
+                candidate(
+                    text = """
+                        用户专享推荐
+                        推荐品牌馆>
+                        骑士正赶往商家
+                        闪购 星河汉堡(中心店)...
+                        价格明细
+                        总优惠 ¥8.00 实付 ¥26.90
+                        配送骑士
+                        服务详情>
+                        订单信息
+                    """.trimIndent(),
+                    lines = listOf(
+                        OcrLineBox("用户专享推荐", 40, 320, 410, 380),
+                        OcrLineBox("推荐品牌馆>", 40, 520, 410, 580),
+                        OcrLineBox("骑士正赶往商家", 40, 690, 520, 750),
+                        OcrLineBox("闪购 星河汉堡(中心店)...", 40, 930, 820, 995),
+                        OcrLineBox("价格明细", 40, 1_210, 290, 1_270),
+                        OcrLineBox("总优惠 ¥8.00 实付 ¥26.90", 520, 1_205, 1_090, 1_275),
+                        OcrLineBox("配送骑士", 40, 1_650, 250, 1_710),
+                        OcrLineBox("服务详情>", 40, 1_900, 350, 1_960),
+                        OcrLineBox("订单信息", 40, 2_100, 290, 2_160)
+                    )
+                )
+            )
+        )
+
+        assertEquals("闪购 星河汉堡(中心店)", result.evidence?.value)
+        assertFalse(result.conflict)
+        assertEquals(listOf("闪购 星河汉堡(中心店)"), result.candidateValues)
+    }
+
+    @Test
     fun `structured invoice and courier values below settlement never become merchants`() {
         val result = ScreenshotMerchantEvidenceResolver.resolve(
             listOf(

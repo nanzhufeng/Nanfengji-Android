@@ -66,4 +66,76 @@ class ScreenshotMediaCandidateTest {
         assertFalse(ScreenshotMediaReadinessPolicy.isReady(published, contentReadable = false))
         assertTrue(ScreenshotMediaReadinessPolicy.isReady(published, contentReadable = true))
     }
+
+    @Test
+    fun `newly published screenshot is eligible when ColorOS reports an older taken time`() {
+        val candidate = ScreenshotMediaCandidate(
+            id = 11L,
+            contentUri = "content://media/11",
+            relativePath = "Pictures/Screenshots/",
+            createdAtMillis = 1_000L,
+            publishedAtMillis = 2_100L
+        )
+
+        assertTrue(
+            ScreenshotCandidatePolicy.eligibleAfter(
+                candidate = candidate,
+                watermarkMillis = 2_000L,
+                seenIds = emptySet()
+            )
+        )
+    }
+
+    @Test
+    fun `old published screenshot remains ineligible after activation`() {
+        val candidate = ScreenshotMediaCandidate(
+            id = 12L,
+            contentUri = "content://media/12",
+            relativePath = "Pictures/Screenshots/",
+            createdAtMillis = 1_000L,
+            publishedAtMillis = 1_100L
+        )
+
+        assertFalse(
+            ScreenshotCandidatePolicy.eligibleAfter(
+                candidate = candidate,
+                watermarkMillis = 2_000L,
+                seenIds = emptySet()
+            )
+        )
+    }
+
+    @Test
+    fun `pending ColorOS row may use an already published stable file without replaying history`() {
+        val pendingCurrent = ScreenshotMediaCandidate(
+            id = 13L,
+            contentUri = "content://media/13",
+            relativePath = "Pictures/Screenshots/",
+            createdAtMillis = 1_000L,
+            publishedAtMillis = 2_100L,
+            isPending = true
+        )
+
+        assertTrue(
+            ScreenshotPendingMediaFallbackPolicy.mayUseStableFile(
+                candidate = pendingCurrent,
+                watermarkMillis = 2_000L,
+                seenIds = emptySet()
+            )
+        )
+        assertFalse(
+            ScreenshotPendingMediaFallbackPolicy.mayUseStableFile(
+                candidate = pendingCurrent,
+                watermarkMillis = 2_000L,
+                seenIds = setOf(13L)
+            )
+        )
+        assertFalse(
+            ScreenshotPendingMediaFallbackPolicy.mayUseStableFile(
+                candidate = pendingCurrent.copy(publishedAtMillis = 1_500L),
+                watermarkMillis = 2_000L,
+                seenIds = emptySet()
+            )
+        )
+    }
 }

@@ -3,6 +3,7 @@ package com.nanzhufeng.expensecapture
 import android.app.Application
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import com.google.mlkit.common.MlKit
 import java.io.OutputStream
 import androidx.room.Room
@@ -56,6 +57,11 @@ import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotPendingReviewRead
 import com.nanzhufeng.expensecapture.data.screenshot.AutomaticLedgerRemarkCleanup
 import com.nanzhufeng.expensecapture.data.screenshot.RoomAutomaticLedgerRemarkCleanupStore
 import com.nanzhufeng.expensecapture.data.screenshot.SharedPreferencesScreenshotCapturePreferences
+import com.nanzhufeng.expensecapture.data.ai.RoomScreenshotAiAuditStore
+import com.nanzhufeng.expensecapture.data.ai.ScreenshotAiEnrichmentCoordinator
+import com.nanzhufeng.expensecapture.data.ai.ScreenshotAiUsageController
+import com.nanzhufeng.expensecapture.data.ai.ScreenshotAiProviderRegistry
+import com.nanzhufeng.expensecapture.data.ai.SecureScreenshotAiSettings
 import com.nanzhufeng.expensecapture.data.review.RoomCaptureReviewRepository
 import com.nanzhufeng.expensecapture.data.subscription.SubscriptionCoordinator
 import com.nanzhufeng.expensecapture.data.subscription.SharedPreferencesSubscriptionEditorDraftStore
@@ -65,6 +71,8 @@ import com.nanzhufeng.expensecapture.data.subscription.SubscriptionPlanRepositor
 import com.nanzhufeng.expensecapture.data.subscription.SubscriptionScheduler
 import com.nanzhufeng.expensecapture.data.repository.CategoryRepository
 import com.nanzhufeng.expensecapture.data.repository.CategoryRepositoryImpl
+import com.nanzhufeng.expensecapture.data.repository.currentRuntimeCatalog
+import com.nanzhufeng.expensecapture.data.repository.toRuntimeCategoryCatalog
 import com.nanzhufeng.expensecapture.data.repository.ExpenseRepository
 import com.nanzhufeng.expensecapture.data.repository.ExpenseRepositoryImpl
 import com.nanzhufeng.expensecapture.data.repository.LedgerTransactionRunner
@@ -86,6 +94,7 @@ import com.nanzhufeng.expensecapture.ui.theme.AppSkinPreferenceStore
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.map
 
 class ExpenseCaptureApplication : Application() {
     lateinit var appSkinPreferenceStore: AppSkinPreferenceStore
@@ -153,6 +162,9 @@ class ExpenseCaptureApplication : Application() {
         private set
     lateinit var imageEvidenceIngestion: ImageEvidenceIngestion
         private set
+    lateinit var screenshotAiSettings: SecureScreenshotAiSettings
+    lateinit var screenshotAiUsageController: ScreenshotAiUsageController
+        private set
     lateinit var fullBackupRepository: FullBackupRepository
         private set
     lateinit var fullBackupRestoreCoordinator: FullBackupRestoreCoordinator
@@ -186,6 +198,7 @@ class ExpenseCaptureApplication : Application() {
         repository = ExpenseRepositoryImpl(
             expenseDao = database.expenseDao()
         )
+        categoryRepository = CategoryRepositoryImpl(database.categoryDao())
         ledgerQueries = RoomLedgerQueryRepository(database.expenseDao())
         exchangeRateSnapshots = ExchangeRateSnapshotService(
             store = RoomExchangeRateStore(
@@ -238,6 +251,9 @@ class ExpenseCaptureApplication : Application() {
             screenshotEvidenceDao = database.screenshotEvidenceDao(),
             notificationEvidenceDao = database.notificationEvidenceDao(),
             runInTransaction = { block -> database.withTransaction { block() } },
+            categoryCatalogs = categoryRepository.observeEnabledGroups()
+                .map { groups -> groups.toRuntimeCategoryCatalog() },
+            categoryCatalogSnapshot = categoryRepository::currentRuntimeCatalog,
             pendingReadPolicy = ScreenshotPendingReviewReadPolicy::apply
         )
         notificationCaptureCoordinator = NotificationCaptureCoordinator(
@@ -272,7 +288,9 @@ class ExpenseCaptureApplication : Application() {
             mutations = ledgerMutations,
             writeGate = CaptureReviewWriteGate { block -> ledgerMutationGate.withWritePermit { block() } }
         )
-        captureReviewPromptPresenter = CaptureReviewPromptPresenter(applicationContext)
+        captureReviewPromptPresenter = CaptureReviewPromptPresenter(applicationContext) { taskKey ->
+            captureReviewCoordinator.confirm(taskKey)
+        }
         screenshotEvidenceCoordinator = ScreenshotEvidenceCoordinator(
             RoomScreenshotCapturePersistence(
                 evidenceDao = database.screenshotEvidenceDao(),
@@ -281,7 +299,18 @@ class ExpenseCaptureApplication : Application() {
                 mutationGate = ledgerMutationGate
             ),
             mutationGate = ledgerMutationGate,
-            reviewRepository = captureReviewRepository
+            reviewRepository = captureReviewRepository,
+            categoryCatalogProvider = categoryRepository::currentRuntimeCatalog,
+            onDecisionDiagnostic = { diagnostic ->
+                Log.i(
+                    "NanfengScreenshotDecision",
+                    "capture=${diagnostic.captureKey} aiStructured=${diagnostic.hasAiStructuredFields} " +
+                        "typedAi=${diagnostic.hasTypedAiCandidate} merchant=${diagnostic.typedAiMerchant} " +
+                        "nonZeroAmount=${diagnostic.typedAiNonZeroAmount} " +
+                        "category=${diagnostic.resolvedCategory ?: "unresolved"} " +
+                        "action=${diagnostic.action} reason=${diagnostic.reason} events=${diagnostic.eventCount}"
+                )
+            }
         )
         automaticLedgerRemarkCleanup = AutomaticLedgerRemarkCleanup(
             store = RoomAutomaticLedgerRemarkCleanupStore(database),
@@ -300,12 +329,28 @@ class ExpenseCaptureApplication : Application() {
                 )
             }
         )
+        screenshotAiSettings = SecureScreenshotAiSettings(applicationContext)
+        screenshotAiUsageController = ScreenshotAiUsageController(
+            settings = screenshotAiSettings,
+            registry = ScreenshotAiProviderRegistry(),
+            usageDao = database.aiUsageDao()
+        )
         screenshotAutoCaptureManager = ScreenshotAutoCaptureManager(
             applicationContext,
             screenshotPreferences,
             screenshotEvidenceCoordinator,
             imageEvidenceIngestion,
-            captureReviewPromptPresenter
+            captureReviewPromptPresenter,
+            aiEnrichment = ScreenshotAiEnrichmentCoordinator(
+                settings = screenshotAiSettings,
+                registry = ScreenshotAiProviderRegistry(),
+                audit = RoomScreenshotAiAuditStore(
+                    usageDao = database.aiUsageDao(),
+                    analysisDao = database.aiAnalysisDao()
+                ),
+                categoryCatalogProvider = categoryRepository::currentRuntimeCatalog
+            ),
+            openPrivateEvidence = privateEvidenceStore::open
         )
         // 截图前台服务与内容 Job 位于独立进程。到这里，截图识别、裁决、提示及写入所需
         // 依赖已经完整；不得继续启动订阅、备份恢复和通用维护任务，避免双进程重复调度。
@@ -315,7 +360,6 @@ class ExpenseCaptureApplication : Application() {
             guidedStore = notificationSetupStore,
             evidence = database.notificationEvidenceDao().observeAll()
         )
-        categoryRepository = CategoryRepositoryImpl(database.categoryDao())
         temporaryFileStore = AppTemporaryFileStore(cacheDir)
         backupTemporaryOperations = AppBackupTemporaryOperations(temporaryFileStore)
         backupFormatTemporaryOperations = AppBackupFormatTemporaryOperations(temporaryFileStore)

@@ -64,6 +64,12 @@ object CategoryCatalog {
     fun l2OptionsFor(l1: L1Category): List<String> =
         expenseL2Options[l1].orEmpty()
 
+    /** AI 只能从当前正式分类目录中选择；“其他消费”是未识别状态，不作为推荐选项。 */
+    fun expenseCategoryPromptSchema(): String = expenseL2Options
+        .filterKeys { it != L1Category.OTHER_ABNORMAL }
+        .entries
+        .joinToString("；") { (l1, options) -> "${l1.label}：${options.joinToString("、")}" }
+
     /**
      * Maps a category label already recognized from a bill into the canonical category tree.
      * Exact L2 labels are authoritative; short ledger headings use a conservative default L2.
@@ -231,6 +237,8 @@ object CategoryClassifier {
         val candidate = when {
             hasAny(compactLower, "chatgpt", "openai") ->
                 CategoryChoice(L1Category.MEMBERSHIP, "ChatGPT")
+            hasAny(compactLower, "deepseek", "深度求索") ->
+                CategoryChoice(L1Category.MEMBERSHIP, "AI")
             hasAny(compactLower, "claude") ->
                 CategoryChoice(L1Category.MEMBERSHIP, "Claude")
             hasAny(compactLower, "midjourney", "runway") || hasAny(text, "人工智能", "AI工具") ->
@@ -319,7 +327,7 @@ object CategoryClassifier {
                 hasAny(merchantAndNote, "洗剪吹", "理发", "发型", "奢品沙龙", "去死皮", "去角质", "沐浴露", "沐浴产品", "洗面奶", "牙刷", "牙膏", "洗发水", "护发素") ->
                 CategoryChoice(L1Category.SHOPPING, "个护清洁")
             hasAny(text, "数码硬件", "数码产品", "电子数码") ||
-                hasAny(merchantAndNote, "手机壳", "pro壳", "电源适配器", "充电器", "充电头", "数据线", "硬盘", "键盘", "耳机", "电脑", "手机", "数码") ->
+                hasAny(merchantAndNote, "手机壳", "pro壳", "电源适配器", "充电器", "充电头", "数据线", "硬盘", "键盘", "耳机", "电脑", "手机", "数码", "显卡", "RTX", "GeForce", "GPU") ->
                 CategoryChoice(L1Category.SHOPPING, "数码硬件")
             hasAny(text, "日用百货") || hasAny(
                 merchantAndNote,
@@ -410,8 +418,9 @@ object CategoryClassifier {
         // 不能把它们升级为出行交通；“商品费用/购物”等页面通用词也不能虚构为电商。
         // 具体的日用品、个护、数码等已在上方按商品语义归类，不受这条兜底边界影响。
         return if (isMeituanOrder && (
-                candidate.l1 == L1Category.TRANSPORT ||
-                    (candidate.l1 == L1Category.SHOPPING && candidate.l2 == "电商购物")
+            candidate.l1 == L1Category.TRANSPORT ||
+                    (candidate.l1 == L1Category.SHOPPING && candidate.l2 == "电商购物" &&
+                        !hasAny(merchantAndNote, "神券包"))
             )
         ) {
             CategoryChoice(L1Category.OTHER_ABNORMAL, "其他消费")

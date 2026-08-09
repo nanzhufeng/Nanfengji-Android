@@ -10,6 +10,7 @@ import com.nanzhufeng.expensecapture.data.importexport.OcrRecognitionEvidence
 import com.nanzhufeng.expensecapture.data.notification.NotificationLedgerWriteResult
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewCase
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewRepository
+import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewState
 import com.nanzhufeng.expensecapture.domain.finance.Money
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.L1Category
@@ -30,6 +31,103 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 class ScreenshotEvidenceCoordinatorTest {
+    @Test
+    fun `complete AI draft stays editable briefly before the existing review writer commits it`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val reviews = FakeCaptureReviewRepository()
+        val coordinator = ScreenshotEvidenceCoordinator(store, reviewRepository = reviews)
+        val aiCandidate = candidateText("支付成功\n商户：杭州深度求索\n实付：¥19.99\n分类建议：数字服务/网络服务")
+            .copy(
+                origin = OcrRecognitionEvidence(
+                    recognizerKind = OcrRecognizerKind.AI,
+                    preprocessKind = OcrPreprocessKind.AI_STRUCTURED
+                )
+            )
+
+        val feedback = coordinator.captureWithFeedback(candidate(9_999L), listOf(aiCandidate))
+
+        assertEquals(ScreenshotCaptureDecision.REQUIRES_REVIEW, feedback.decision)
+        assertNotNull(feedback.autoCommitPreview)
+        assertEquals(4_000L, feedback.autoCommitPreview?.delayMillis)
+        assertTrue(feedback.autoCommitPreview?.detail.orEmpty().contains("杭州深度求索"))
+        assertTrue(store.savedEvents.isEmpty())
+        assertEquals(1, reviews.pending.size)
+        assertEquals("杭州深度求索", reviews.pending.single().draft.merchant)
+        assertEquals(19.99, reviews.pending.single().draft.amount ?: 0.0, 0.001)
+    }
+
+    @Test
+    fun `payment success page chooses actual payment over original amount and discount without ad content`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val paymentCandidate = candidateText("""
+                支付成功
+                ¥19.99
+                杭州深度求索
+                ¥20.00
+                百次立减 -¥0.01
+                交易方式 北京银行信用购
+                支付有礼 获得官方补贴
+                淘宝闪购 外卖餐补
+            """.trimIndent())
+        val feedback = coordinator.captureWithFeedback(
+            candidate(10_001L),
+            listOf(paymentCandidate)
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, feedback.decision)
+        assertEquals(19.99, store.savedEvents.single().amount, 0.001)
+        assertEquals("杭州深度求索", store.savedEvents.single().merchant)
+    }
+
+    @Test
+    fun `collection success without merchant still gets transaction prompt instead of silent ignore`() = runTest {
+        val coordinator = ScreenshotEvidenceCoordinator(FakeScreenshotCapturePersistence())
+        val candidates = listOf(candidateText("""
+            聚合收款
+            付款成功
+            ¥20.00
+            交易时间：2026-08-04 23:08:43
+            支付方式：支付宝
+            交易单号：100426080423084396858442
+        """.trimIndent()))
+
+        assertTrue(coordinator.isLikelyTransaction(candidates))
+        assertEquals(
+            ScreenshotCaptureDecision.REQUIRES_REVIEW,
+            coordinator.capture(candidate(10_002L), candidates)
+        )
+    }
+
+    @Test
+    fun `bill detail prefers visible bill subject over product reward and payee labels`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store)
+
+        val decision = coordinator.capture(
+            candidate(10_003L),
+            listOf(candidateText("""
+                账单详情
+                阿里云
+                -20.00
+                交易成功
+                支付时间 2026-08-06 05:38:56
+                商品说明 充值：阿里云服务购买
+                支付奖励 立即领取9积分
+                收款方全称 阿里云计算有限公司
+            """.trimIndent()))
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
+        val event = store.savedEvents.single()
+        assertEquals(20.0, event.amount, 0.001)
+        assertEquals("阿里云", event.merchant)
+        assertEquals(L1Category.DIGITAL_SERVICE, event.l1Category)
+        assertEquals("网络服务", event.l2Category)
+        assertEquals("阿里云服务购买", event.ledgerNote)
+    }
+
     @Test
     fun `manual image evidence persists the same screenshot analysis summary as automatic capture`() = runTest {
         val store = FakeScreenshotCapturePersistence()
@@ -1142,18 +1240,13 @@ class ScreenshotEvidenceCoordinatorTest {
 
         assertTrue(coordinator.isLikelyTransaction(candidates))
         val analysis = coordinator.analyze(candidates, candidate(23L).createdAtMillis)
-        assertEquals(analysis.reason, ScreenshotAnalysisDecision.READY_TO_WRITE, analysis.decision)
-        assertEquals(
-            ScreenshotCaptureDecision.IMPORTED,
-            coordinator.capture(candidate = candidate(23L), recognizedCandidates = candidates)
-        )
-        val event = store.savedEvents.single()
-        assertEquals(49.99, event.amount, 0.001)
-        assertEquals("串门迎友阁", event.merchant)
+        assertEquals(analysis.reason, ScreenshotAnalysisDecision.REQUIRES_REVIEW, analysis.decision)
+        assertEquals(49.99, analysis.orderDecision.reviewSuggestion?.draft?.amount ?: 0.0, 0.001)
+        assertEquals("串门迎友阁", analysis.orderDecision.reviewSuggestion?.draft?.merchant)
         assertEquals(
             java.time.LocalDateTime.of(2026, 7, 21, 19, 23, 3)
                 .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
-            event.timestamp
+            analysis.orderDecision.reviewSuggestion?.draft?.timestamp
         )
     }
 
@@ -1383,7 +1476,8 @@ class ScreenshotEvidenceCoordinatorTest {
         assertEquals(SourceType.MEITUAN_MONTHLY_PAY, store.savedEvents.first().sourceType)
         assertEquals(listOf(24.8, 12.0), store.savedEvents.map(ParsedExpenseEvent::amount))
         assertEquals("神券包", store.savedEvents.last().merchant)
-        assertEquals(L1Category.OTHER_ABNORMAL, store.savedEvents.last().l1Category)
+        assertEquals(L1Category.SHOPPING, store.savedEvents.last().l1Category)
+        assertEquals("电商购物", store.savedEvents.last().l2Category)
         assertEquals(null, store.evidenceRows.single().linkedExpenseId)
     }
 
@@ -2043,5 +2137,27 @@ class ScreenshotEvidenceCoordinatorTest {
         override suspend fun updateEvidence(evidence: ScreenshotEvidenceEntity) {
             updateCalls++
         }
+    }
+
+    private class FakeCaptureReviewRepository : CaptureReviewRepository {
+        val pending = mutableListOf<CaptureReviewCase>()
+
+        override fun observePending(): Flow<List<CaptureReviewCase>> = flowOf(pending)
+        override fun observePendingCount(): Flow<Int> = flowOf(pending.size)
+        override suspend fun get(taskKey: String): CaptureReviewCase? = pending.firstOrNull { it.taskKey == taskKey }
+        override suspend fun createPending(case: CaptureReviewCase): Boolean {
+            if (pending.any { it.taskKey == case.taskKey }) return false
+            pending += case
+            return true
+        }
+        override suspend fun completeImported(
+            taskKey: String,
+            edited: Boolean,
+            expenseId: Long,
+            duplicate: Boolean,
+            reason: String,
+            now: Long
+        ) = Unit
+        override suspend fun markUserRejected(taskKey: String, now: Long) = Unit
     }
 }

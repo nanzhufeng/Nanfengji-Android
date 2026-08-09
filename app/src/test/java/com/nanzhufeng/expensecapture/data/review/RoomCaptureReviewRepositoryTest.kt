@@ -54,6 +54,27 @@ class RoomCaptureReviewRepositoryTest {
     }
 
     @Test
+    fun autoCommitPreviewDoesNotInflatePendingReviewCount() = runTest {
+        val repository = RoomCaptureReviewRepository(FakeCaptureReviewDao())
+        repository.createPending(
+            reviewCase().copy(
+                taskKey = "screenshot:auto",
+                sourceEvidenceId = 252L,
+                reasonCode = CaptureReviewIssueCode.AUTO_COMMIT_PREVIEW,
+                issues = listOf(
+                    CaptureReviewIssue(
+                        CaptureReviewIssueCode.AUTO_COMMIT_PREVIEW,
+                        "AI 已生成入账详情；未操作将自动入账"
+                    )
+                )
+            )
+        )
+
+        assertEquals(0, repository.observePendingCount().first())
+        assertEquals(1, repository.observePending().first().size)
+    }
+
+    @Test
     fun currentScreenshotReadPolicyIsAppliedToObservedAndDirectPendingReads() = runTest {
         val dao = FakeCaptureReviewDao()
         val repository = RoomCaptureReviewRepository(
@@ -67,7 +88,7 @@ class RoomCaptureReviewRepositoryTest {
         val stored = dao.listAll().single()
 
         assertEquals("满佳喜超市", observed.draft.merchant)
-        assertEquals(CaptureReviewIssueCode.STATUS_UNCERTAIN, observed.reasonCode)
+        assertEquals(CaptureReviewIssueCode.CATEGORY_CONFLICT, observed.reasonCode)
         assertEquals(observed, direct)
         assertTrue(stored.issuesJson.contains("查看权益"))
     }

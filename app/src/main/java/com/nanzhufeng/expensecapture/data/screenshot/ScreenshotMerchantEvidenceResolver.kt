@@ -95,6 +95,7 @@ internal object ScreenshotMerchantEvidenceResolver {
         candidateIndex: Int,
         rejected: MutableList<String>
     ): List<MerchantObservation> {
+        val activeOrderRegion = ScreenshotActiveOrderRegionResolver.resolve(candidate.lines)
         val lines = candidate.textVariants()
             .flatMap(String::lines)
             .flatMap { line -> line.split('|', '｜') }
@@ -114,6 +115,34 @@ internal object ScreenshotMerchantEvidenceResolver {
             .minOfOrNull(OcrLineBox::top)
         val sourcePriority = candidate.origin.merchantSourcePriority()
         val observations = buildList {
+            activeOrderRegion?.subject
+                ?.takeIf { subjectLine -> !subjectLine.text.hasMerchantHeaderDelimiter() }
+                ?.takeIf { candidate.lines.none { line -> line.text.isStoreEntryAction() } }
+                ?.let { subjectLine ->
+                subjectLine.text
+                    .trim()
+                    .trimEnd('.', '…')
+                    .toMerchantValue()
+                    ?.let { merchant ->
+                        add(
+                            MerchantObservation(
+                                value = merchant,
+                                snippet = subjectLine.text,
+                                candidateIndex = candidateIndex,
+                                dimensions = supportFor(
+                                    merchant,
+                                    MerchantSupportDimension.ORDER_LOCATION
+                                ) + setOf(
+                                    MerchantSupportDimension.ORDER_SETTLEMENT_CONTEXT,
+                                    MerchantSupportDimension.ORDER_DETAIL_REGION
+                                ),
+                                role = MerchantRole.ORDER_DETAIL_HEADER,
+                                sourcePriority = sourcePriority,
+                                region = subjectLine.toMerchantRegion()
+                            )
+                        )
+                    }
+            }
             lines.forEach { line ->
                 merchantLabelPattern.find(line)
                     ?.let { match ->
@@ -274,6 +303,13 @@ internal object ScreenshotMerchantEvidenceResolver {
             }
                 .forEach { (merchant, line) ->
                     val region = candidate.regionForLine(line)
+                    if (
+                        activeOrderRegion != null &&
+                        (region == null || !activeOrderRegion.isSubject(region.toLineBox()))
+                    ) {
+                        rejected += line
+                        return@forEach
+                    }
                     val settlementTopForMerchant = region?.let { candidate.lines.firstSettlementTopInSamePane(it) }
                         ?: firstSettlementTop
                     if (region != null && settlementTopForMerchant != null && region.top >= settlementTopForMerchant) {
@@ -489,6 +525,14 @@ internal object ScreenshotMerchantEvidenceResolver {
 
     private fun OcrLineBox.toMerchantRegion(): MerchantRegion = MerchantRegion(left, top, right, bottom)
 
+    private fun MerchantRegion.toLineBox(): OcrLineBox = OcrLineBox(
+        text = "",
+        left = left,
+        top = top,
+        right = right,
+        bottom = bottom
+    )
+
     /**
      * 折叠屏/平板常把订单列表与当前订单详情并排显示。商户只能由包含详情结构锚点的
      * 同一视觉栏裁决，不能让另一栏的历史订单或推荐卡片参与当前订单冲突。
@@ -539,6 +583,9 @@ internal object ScreenshotMerchantEvidenceResolver {
     private fun String.isStoreEntryAction(): Boolean =
         (contains("进店") || contains("进入店铺") || contains("进入商家")) &&
             ScreenshotMerchantTextRoleClassifier.classify(this) == MerchantTextRole.PAGE_ACTION
+
+    private fun String.hasMerchantHeaderDelimiter(): Boolean =
+        any { character -> character in merchantHeaderDelimiters }
 
     private fun String.toUnlabelledStoreEntity(): Pair<String, String>? {
         if (length !in 3..64 || merchantAmountPattern.containsMatchIn(this)) return null
@@ -634,6 +681,9 @@ internal object ScreenshotMerchantEvidenceResolver {
             OcrPreprocessKind.LONG_ORDER_HEADER,
             OcrPreprocessKind.LONG_ORDER_INFO -> 2
             OcrPreprocessKind.PAYMENT_TOTAL_CROP -> 3
+            // Model output supplements OCR and still goes through this resolver;
+            // it cannot outrank a directly observed OCR region on origin alone.
+            OcrPreprocessKind.AI_STRUCTURED -> -1
         }
         return preprocessPriority + if (recognizerKind == OcrRecognizerKind.LATIN) 2 else 0
     }
@@ -736,6 +786,7 @@ internal object ScreenshotMerchantEvidenceResolver {
         MerchantConsensusDimension.SETTLEMENT_CONTEXT
     )
     private val merchantHeaderPattern = Regex("^\\s*(?:[<←\\s]*)?([^>＞。｜]{2,48})[>＞。]")
+    private val merchantHeaderDelimiters = setOf('>', '＞', '〉', '。')
     private val merchantLabelPattern = Regex(
         "^\\s*(商户全称|商家|收款方|商户)(?:\\s*[:：]\\s*|\\s+)([^\\n|｜]{2,48})"
     )

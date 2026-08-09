@@ -102,7 +102,7 @@ class ScreenshotCaptureReliabilityTest {
 
     @Test
     fun terminalStateCannotFlashOverAJustAttachedProcessingPrompt() {
-        assertEquals(45_000L, ScreenshotOverlaySessionPolicy.processingSafetyTimeoutMillis())
+        assertEquals(8_000L, ScreenshotOverlaySessionPolicy.processingSafetyTimeoutMillis())
         assertEquals(
             900L,
             ScreenshotOverlaySessionPolicy.terminalDelayMillis(

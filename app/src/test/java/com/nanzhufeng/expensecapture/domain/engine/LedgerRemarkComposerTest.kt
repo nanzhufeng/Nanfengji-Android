@@ -34,4 +34,14 @@ class LedgerRemarkComposerTest {
         assertEquals("水电缴费", LedgerRemarkComposer.fromOcrEvidence("苏州供电公司\n支付成功\n水费"))
         assertEquals("", LedgerRemarkComposer.fromOcrEvidence("美团\n商品费用\n订单信息\n合计¥41.10"))
     }
+
+    @Test
+    fun structuredProductHintKeepsReadableServiceButRemovesRechargePrefixAndTransactionId() {
+        assertEquals(
+            "阿里云服务购买",
+            LedgerRemarkComposer.fromStructuredProductHints(
+                listOf("充值：阿里云服务购买，业务交易号:CFP202608060538447305")
+            )
+        )
+    }
 }
