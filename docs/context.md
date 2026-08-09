@@ -14,7 +14,7 @@
 | 正式产物 | `app/build/outputs/apk/nanfeng/20260809_南枫记-Android_v1.0.0_正式版.apk` |
 | 当前本地正式 APK SHA-256 | `6a31f3e7beaf5cf836e4006a1877bfed0718f7e7ac23372507ce28caac44a8ec` |
 | GitHub Release | `v1.0.0`：`20260809_Nanfengji-Android_v1.0.0_Release.apk` 与 `SHA256SUMS.txt` |
-| GitHub Release APK SHA-256 | 发布后以 GitHub 反向下载核验结果回填 |
+| GitHub Release APK SHA-256 | `6a31f3e7beaf5cf836e4006a1877bfed0718f7e7ac23372507ce28caac44a8ec`（2026-08-09 已从 GitHub 反向下载核验） |
 | OPPO 当前安装 APK SHA-256 | `6a31f3e7beaf5cf836e4006a1877bfed0718f7e7ac23372507ce28caac44a8ec`（同签名保留数据覆盖） |
 
 本文件描述当前正式基准，不承担历史流水账。跨项目复用从 [开发参考母版](development-reference/README.md) 开始；历史决策看 [decision-log.md](decision-log.md)，当前交接看 [CURRENT_HANDOFF.md](CURRENT_HANDOFF.md)，完整经验与证据分类看 [app-development-experience-audit.md](app-development-experience-audit.md)，通俗的问题时间线看 [项目问题复盘](project-problem-retrospective/README.md)。

@@ -67,6 +67,8 @@
 
 ## 2026-08-02 GitHub 源码、当前截图与正式 APK 同步（当前事实）
 
+> 2026-08-09 更新：上述 8 月 2 日条目保留为历史发布事实；当前 GitHub `main` 与 `v1.0.0` 已替换为 8 月 9 日脱敏源码、合成演示截图和 `20260809_Nanfengji-Android_v1.0.0_Release.apk`。该 APK 为 `93,462,596` 字节，SHA-256 `6a31f3e7beaf5cf836e4006a1877bfed0718f7e7ac23372507ce28caac44a8ec`，已从 GitHub 反向下载逐字节核验；Release 只保留这一 APK 与 `SHA256SUMS.txt`。
+
 - 私有仓库 `nanzhufeng/Nanfengji-Android` 的 `main` 已替换为当前脱敏项目快照；源码、测试、README 与正式文档同步更新，`verification/`、`artifacts/`、数据库、真实账单截图、签名、本机配置和构建目录均未进入远端源码树。
 - README 的首页、流水、图表、设置四张截图均来自同一份当前正式 Release、同一独立 Find N5 外屏规格模拟器、同一确定性合成演示账本和同一皮肤。数据密度接近长期使用，但商家、金额、备注及时间组合全部为虚构；不得用空账本、旧 APK 或 OPPO 真实数据代替。
 - `v1.0.0` Release 只保留 `20260802_Nanfengji-Android_v1.0.0_Release.apk` 与 `SHA256SUMS.txt`。APK 大小 `92,816,188` 字节，已从 GitHub 反向下载；SHA-256 为 `efbd6f9eea0b1eca8ed74edf7dcadeb7b9a7ff27ee7af1ba451c3a258cec41fc`，与本地冻结正式包逐字节一致，旧 `20260801` APK 已删除。
