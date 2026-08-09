@@ -33,6 +33,16 @@ import com.nanzhufeng.expensecapture.data.backup.LedgerMutationGate
 import com.nanzhufeng.expensecapture.data.backup.LedgerMutationLease
 import com.nanzhufeng.expensecapture.data.backup.SharedPreferencesAppSettingsSnapshotStore
 import com.nanzhufeng.expensecapture.data.db.AppDatabase
+import com.nanzhufeng.expensecapture.data.cloud.AndroidKeystoreCloudCredentialStore
+import com.nanzhufeng.expensecapture.data.cloud.AndroidGoogleSignInClient
+import com.nanzhufeng.expensecapture.data.cloud.FullBackupCloudSnapshotBridge
+import com.nanzhufeng.expensecapture.data.cloud.NanfengGoogleSignInClient
+import com.nanzhufeng.expensecapture.data.cloud.CloudSyncState
+import com.nanzhufeng.expensecapture.data.cloud.NanfengCloudSyncCoordinator
+import com.nanzhufeng.expensecapture.data.cloud.NanfengCloudSyncScheduler
+import com.nanzhufeng.expensecapture.data.cloud.NanfengCloudStructuredDataObserver
+import com.nanzhufeng.expensecapture.data.cloud.SupabaseCloudConfig
+import com.nanzhufeng.expensecapture.data.cloud.SupabaseNanfengCloudGateway
 import com.nanzhufeng.expensecapture.data.importexport.PortableSubscriptionArchive
 import com.nanzhufeng.expensecapture.data.importexport.PortableSubscriptionArchiveData
 import com.nanzhufeng.expensecapture.data.importexport.ImageTextRecognizer
@@ -169,10 +179,15 @@ class ExpenseCaptureApplication : Application() {
         private set
     lateinit var fullBackupRestoreCoordinator: FullBackupRestoreCoordinator
         private set
+    lateinit var nanfengCloudSyncCoordinator: NanfengCloudSyncCoordinator
+        private set
+    lateinit var nanfengGoogleSignInClient: NanfengGoogleSignInClient
+        private set
     lateinit var ledgerMutationGate: LedgerMutationGate
         private set
     lateinit var dataClearCoordinator: DataClearCoordinator
         private set
+    private var nanfengCloudStructuredDataObserver: NanfengCloudStructuredDataObserver? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -244,7 +259,13 @@ class ExpenseCaptureApplication : Application() {
             expenseRepository = repository,
             mutations = ledgerMutations
         )
-        subscriptionEditorDraftStore = SharedPreferencesSubscriptionEditorDraftStore(applicationContext)
+        val enqueueCloudSyncAfterChange = {
+            NanfengCloudSyncScheduler.enqueueAfterLocalChange(applicationContext)
+        }
+        subscriptionEditorDraftStore = SharedPreferencesSubscriptionEditorDraftStore(
+            applicationContext,
+            enqueueCloudSyncAfterChange
+        )
         imageImportReviewDraftStore = SharedPreferencesImageImportReviewDraftStore(applicationContext)
         captureReviewRepository = RoomCaptureReviewRepository(
             dao = database.captureReviewDao(),
@@ -266,8 +287,14 @@ class ExpenseCaptureApplication : Application() {
             mutationGate = ledgerMutationGate,
             reviewRepository = captureReviewRepository
         )
-        val screenshotPreferences = SharedPreferencesScreenshotCapturePreferences(applicationContext)
-        val notificationSetupStore = SharedPreferencesNotificationSourceSetupStore(applicationContext)
+        val screenshotPreferences = SharedPreferencesScreenshotCapturePreferences(
+            applicationContext,
+            enqueueCloudSyncAfterChange
+        )
+        val notificationSetupStore = SharedPreferencesNotificationSourceSetupStore(
+            applicationContext,
+            enqueueCloudSyncAfterChange
+        )
         val evidenceRoot = filesDir.resolve("evidence")
         evidenceGenerationStore = EvidenceGenerationStore(evidenceRoot)
         privateEvidenceStore = PrivateEvidenceStore(
@@ -418,6 +445,34 @@ class ExpenseCaptureApplication : Application() {
                 }
             )
         )
+        nanfengGoogleSignInClient = AndroidGoogleSignInClient(
+            applicationContext,
+            BuildConfig.NANFENG_CLOUD_GOOGLE_SERVER_CLIENT_ID
+        )
+        nanfengCloudSyncCoordinator = NanfengCloudSyncCoordinator(
+            gateway = SupabaseNanfengCloudGateway(
+                SupabaseCloudConfig(
+                    url = BuildConfig.NANFENG_CLOUD_URL,
+                    publishableKey = BuildConfig.NANFENG_CLOUD_PUBLISHABLE_KEY
+                )
+            ),
+            credentialStore = AndroidKeystoreCloudCredentialStore(applicationContext),
+            snapshotBridge = FullBackupCloudSnapshotBridge(
+                backupRepository = fullBackupRepository,
+                restoreCoordinator = fullBackupRestoreCoordinator,
+                cacheDirectory = cacheDir.resolve("nanfeng-cloud")
+            ),
+            onSignedIn = { NanfengCloudSyncScheduler.enable(applicationContext) },
+            onSignedOut = { NanfengCloudSyncScheduler.disable(applicationContext) }
+        )
+        nanfengCloudStructuredDataObserver = NanfengCloudStructuredDataObserver(
+            enqueueCloudSyncAfterChange
+        ).also(database.invalidationTracker::addObserver)
+        if (nanfengCloudSyncCoordinator.state.value is CloudSyncState.Ready) {
+            NanfengCloudSyncScheduler.enable(applicationContext)
+            // 承接主进程未存活期间由截图进程或系统任务写入的结构化数据。
+            NanfengCloudSyncScheduler.enqueueAfterLocalChange(applicationContext)
+        }
         // 必须在截图观察和订阅补记启动前完成上一轮未完成恢复的回滚。
         val runtimeResumeStillPending = runBlocking(Dispatchers.IO) {
             fullBackupRestoreCoordinator.recoverIfNeeded()
@@ -440,6 +495,9 @@ class ExpenseCaptureApplication : Application() {
             Application.getProcessName().endsWith(SCREENSHOT_CAPTURE_PROCESS_SUFFIX)
 
     suspend fun captureFullBackupSnapshot(): FullBackupCaptureResult = fullBackupRepository.captureSnapshot()
+
+    fun nanfengCloudSyncCoordinatorOrNull(): NanfengCloudSyncCoordinator? =
+        if (::nanfengCloudSyncCoordinator.isInitialized) nanfengCloudSyncCoordinator else null
 
     suspend fun previewFullBackupExport(): FullBackupExportPreview = fullBackupRepository.previewExport()
 

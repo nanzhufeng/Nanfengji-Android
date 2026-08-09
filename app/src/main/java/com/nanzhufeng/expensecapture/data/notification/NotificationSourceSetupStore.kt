@@ -13,7 +13,10 @@ interface NotificationSourceSetupStore {
     fun replaceGuidedPlatformIds(platformIds: Set<String>): Boolean = false
 }
 
-class SharedPreferencesNotificationSourceSetupStore(context: Context) : NotificationSourceSetupStore {
+class SharedPreferencesNotificationSourceSetupStore(
+    context: Context,
+    private val onCloudDataChanged: () -> Unit = {}
+) : NotificationSourceSetupStore {
     private val preferences: SharedPreferences = context.getSharedPreferences(
         PREFERENCES_NAME,
         Context.MODE_PRIVATE
@@ -24,8 +27,10 @@ class SharedPreferencesNotificationSourceSetupStore(context: Context) : Notifica
 
     override fun markSettingsGuided(platformId: String) {
         val updatedIds = mutableGuidedPlatformIds.value + platformId
+        if (updatedIds == mutableGuidedPlatformIds.value) return
         preferences.edit().putStringSet(GUIDED_PLATFORM_IDS_KEY, updatedIds).apply()
         mutableGuidedPlatformIds.value = updatedIds
+        onCloudDataChanged()
     }
 
     override fun readGuidedPlatformIds(): Set<String> = preferences
@@ -36,7 +41,10 @@ class SharedPreferencesNotificationSourceSetupStore(context: Context) : Notifica
     override fun replaceGuidedPlatformIds(platformIds: Set<String>): Boolean {
         val copy = platformIds.toSet()
         val committed = preferences.edit().putStringSet(GUIDED_PLATFORM_IDS_KEY, copy).commit()
-        if (committed) mutableGuidedPlatformIds.value = copy
+        if (committed) {
+            mutableGuidedPlatformIds.value = copy
+            onCloudDataChanged()
+        }
         return committed
     }
 

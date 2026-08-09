@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -76,6 +77,9 @@ import com.nanzhufeng.expensecapture.data.maintenance.TemporaryCleanupResult
 import com.nanzhufeng.expensecapture.data.maintenance.TemporaryStorageSummary
 import com.nanzhufeng.expensecapture.data.ai.ScreenshotAiUsageController
 import com.nanzhufeng.expensecapture.data.ai.SecureScreenshotAiSettings
+import com.nanzhufeng.expensecapture.data.cloud.CloudSyncState
+import com.nanzhufeng.expensecapture.data.cloud.NanfengCloudSyncCoordinator
+import com.nanzhufeng.expensecapture.data.cloud.NanfengGoogleSignInClient
 
 internal val SettingsBottomContentInset = MainBottomNavigationContentInset + 38.dp
 
@@ -118,10 +122,13 @@ fun SettingsScreen(
     onOpenOcrDiagnostics: () -> Unit,
     screenshotAiSettings: SecureScreenshotAiSettings,
     screenshotAiUsageController: ScreenshotAiUsageController,
+    nanfengCloudSyncCoordinator: NanfengCloudSyncCoordinator,
+    nanfengGoogleSignInClient: NanfengGoogleSignInClient,
     readTemporaryStorage: () -> TemporaryStorageSummary,
     clearTemporaryStorage: () -> TemporaryCleanupResult,
     modifier: Modifier = Modifier
 ) {
+    val cloudSyncState by nanfengCloudSyncCoordinator.state.collectAsState()
     var page by rememberSaveable { mutableStateOf(SettingsPage.ROOT) }
     val scope = rememberCoroutineScope()
     var automaticRemarkCandidates by remember { mutableStateOf<List<AutomaticLedgerRemarkCandidate>?>(null) }
@@ -157,6 +164,8 @@ fun SettingsScreen(
             onExportXlsx = onExportXlsx,
             onExportImage = onExportImage,
             onOpenBackupRestore = onOpenBackupRestore,
+            cloudSyncState = cloudSyncState,
+            onOpenCloudSync = { page = SettingsPage.NANFENG_CLOUD },
             onClearData = onClearData,
             onOpenCategories = onOpenCategories,
             subscriptionPlanCount = subscriptionPlanCount,
@@ -249,6 +258,12 @@ fun SettingsScreen(
             onBack = { page = SettingsPage.ROOT },
             modifier = modifier
         )
+        SettingsPage.NANFENG_CLOUD -> NanfengCloudSettingsScreen(
+            coordinator = nanfengCloudSyncCoordinator,
+            googleSignInClient = nanfengGoogleSignInClient,
+            onBack = { page = SettingsPage.ROOT },
+            modifier = modifier
+        )
     }
 }
 
@@ -257,7 +272,8 @@ private enum class SettingsPage {
     SOURCES,
     IMPORT_REPORT,
     IMAGE_IMPORT_REVIEW,
-    NANFENG_AI
+    NANFENG_AI,
+    NANFENG_CLOUD
 }
 
 internal enum class RecordSourceSection {
@@ -295,6 +311,8 @@ private fun SettingsRootScreen(
     onExportXlsx: (ExportDateRange) -> Unit,
     onExportImage: (ExportDateRange) -> Unit,
     onOpenBackupRestore: () -> Unit,
+    cloudSyncState: CloudSyncState,
+    onOpenCloudSync: () -> Unit,
     onClearData: (DataClearSelection) -> Unit,
     onOpenCategories: () -> Unit,
     subscriptionPlanCount: Int,
@@ -380,6 +398,8 @@ private fun SettingsRootScreen(
                         onExportImage = onExportImage,
                         operationProgressMessage = operationProgressMessage,
                         onOpenBackupRestore = onOpenBackupRestore,
+                        cloudSyncState = cloudSyncState,
+                        onOpenCloudSync = onOpenCloudSync,
                         readTemporaryStorage = readTemporaryStorage,
                         clearTemporaryStorage = clearTemporaryStorage
                     )
@@ -683,6 +703,8 @@ private fun SettingsDataSection(
     onExportImage: (ExportDateRange) -> Unit,
     operationProgressMessage: String?,
     onOpenBackupRestore: () -> Unit,
+    cloudSyncState: CloudSyncState,
+    onOpenCloudSync: () -> Unit,
     readTemporaryStorage: () -> TemporaryStorageSummary,
     clearTemporaryStorage: () -> TemporaryCleanupResult
 ) {
@@ -695,6 +717,20 @@ private fun SettingsDataSection(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SettingsActionGroup(
             items = listOf(
+                SettingsActionItem(
+                    key = "nanfeng-cloud",
+                    title = "南枫账号与同步",
+                    valueText = cloudSyncStateLabel(cloudSyncState),
+                    accent = SuishoujiColors.MistBlue,
+                    icon = {
+                        FlatIcon(
+                            FlatIconKind.SHIELD,
+                            SuishoujiColors.MistBlue,
+                            Modifier.size(20.dp)
+                        )
+                    },
+                    onClick = onOpenCloudSync
+                ),
                 SettingsActionItem(
                     key = "export",
                     title = "导出记录",

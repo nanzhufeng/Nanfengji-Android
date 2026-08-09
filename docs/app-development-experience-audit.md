@@ -36,6 +36,8 @@
 
 2026-08-08 本轮复盘只增量固化智能链路的结构漏洞：分类目录必须是带版本指纹的运行时事实，模型缓存必须绑定配置与目录身份，失败或空结果不能永久锁死截图，待核对必须保留模型已经取得的备注和独立字段，普通消费不能以“其他消费”掩盖分类失败。真实图片回放与 OPPO 千问调用证明模型结果已进入最终裁决；没有真实商户的聚合收款仍复核，说明自动化提高不能以虚构字段为代价。
 
+2026-08-09 本轮只增量冻结截图准入和图标交付：普通截图在快速预判后立即结束，绝不进入完整 OCR、私有复制、模型调用或额度账本；已识别交易不因浮层权限失败被丢弃。图标采用“连续材质背景 + 原比例透明前景”的 ColorOS 自适应双层结构，禁止以裁图放大或额外白底处理系统遮罩。此前已完成的模型裁决、分类目录、设置、备份、皮肤和 GitHub 三件套规则不重复改写。
+
 本轮不创建第二个竞争 Skill。跨项目规则更新到现有 `develop-apps-with-nanfeng-product-standards` 与 `design-apps-with-nanfengji-ui`，项目事实保留在本文件、[context.md](context.md)、[architecture-governance.md](architecture-governance.md)、[CURRENT_HANDOFF.md](CURRENT_HANDOFF.md) 和 [decision-log.md](decision-log.md)。
 
 ## 2. 锁定的最终基准
@@ -43,8 +45,8 @@
 | 证据层 | 锁定结果 |
 |---|---|
 | 源码 | 当前本地分支已建立“通用订单角色与独立字段裁决 + ColorOS 截图独立进程”checkpoint；GitHub `main` 使用同一脱敏源码快照 |
-| 正式构建 | 当前正式包 `20260802_南枫记-Android_v1.0.0_正式版.apk` 大小 `92,816,188` 字节，SHA-256 `efbd6f9eea0b1eca8ed74edf7dcadeb7b9a7ff27ee7af1ba451c3a258cec41fc`；已与 OPPO 安装包及 GitHub Release 反向下载文件逐字节核验一致 |
-| 自动门禁 | JVM 1070 项强制重跑、0 失败、0 错误、1 条件跳过；93 个 Gradle 任务全部执行，Android 测试源码、Release lint/build、皮肤相关合同与差异格式通过 |
+| 正式构建 | 本轮冻结包 `20260809_南枫记-Android_v1.0.0_正式版.apk` 大小 `93,462,596` 字节，SHA-256 `2cd4d44189266064153e9b68806d172c36a55280bf6a51aad78d69df509339ea`；与本轮 `app-release.apk` 一致。GitHub/OPPO 上的已核验包仍是此前 `6a31f3e7…`，不得混写为本轮精确包 |
+| 自动门禁 | JVM 1116 项强制重跑、0 失败、0 错误、1 条件跳过；93 个 Gradle 任务全部执行，Android 测试源码、Release lint/build、49 项皮肤相关合同与差异格式通过 |
 | 真实图片回放 | 16 张长账单；761 条自动可信、2 个完整预填确认组；没有用月总额虚构流水 |
 | 视觉基准 | 未变页面沿用六皮肤 42/42 [视觉矩阵](../verification/six-skin-matrix-20260719/)；本轮筛选承托板根因修复使用 [filter-plate-root-cause-20260723](../verification/filter-plate-root-cause-20260723/) 的流水/图表独立 AVD 证据；消费日历使用同一 AVD 的真实测试账本实看，不冒充重新完成整套矩阵 |
 | 性能证据 | 冷启动历史回补与首帧竞争已分离；证据在 [性能目录](../verification/performance-20260719/) |

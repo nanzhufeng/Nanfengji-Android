@@ -39,6 +39,23 @@ class BackupPreferencesRegressionTest {
     }
 
     @Test
+    fun `cloud callback only follows a committed portable setting change`() {
+        var successfulSignals = 0
+        val successful = SharedPreferencesScreenshotCapturePreferences(MemoryPreferences()) {
+            successfulSignals++
+        }
+        assertTrue(successful.replaceDesiredEnabled(true))
+        assertEquals(1, successfulSignals)
+
+        var failedSignals = 0
+        val failed = SharedPreferencesScreenshotCapturePreferences(
+            MemoryPreferences(commitSucceeds = false)
+        ) { failedSignals++ }
+        assertFalse(failed.replaceDesiredEnabled(true))
+        assertEquals(0, failedSignals)
+    }
+
+    @Test
     fun `draft replace is one complete set and enumerates only present groups`() {
         val preferences = MemoryPreferences()
         val store = SharedPreferencesSubscriptionEditorDraftStore(preferences)
@@ -49,6 +66,19 @@ class BackupPreferencesRegressionTest {
         assertEquals(setOf("new", "plan-7"), store.listAll().keys)
         assertEquals("new", store.listAll().getValue("new").merchant)
         assertEquals("seven", store.listAll().getValue("plan-7").merchant)
+    }
+
+    @Test
+    fun `portable draft changes emit one coalescible cloud signal per store action`() {
+        var signals = 0
+        val store = SharedPreferencesSubscriptionEditorDraftStore(MemoryPreferences()) { signals++ }
+
+        store.save(7, draft("seven"))
+        assertEquals(1, signals)
+        assertTrue(store.replaceAll(mapOf("new" to draft("new"))))
+        assertEquals(2, signals)
+        store.clear(0)
+        assertEquals(3, signals)
     }
 
     private fun draft(merchant: String) = SubscriptionEditorDraft(

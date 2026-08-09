@@ -1,0 +1,74 @@
+package com.nanzhufeng.expensecapture.ui.settings
+
+import java.io.File
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NanfengCloudSettingsContractTest {
+    private val settings = File(
+        "src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsScreen.kt"
+    ).readText()
+    private val cloud = File(
+        "src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengCloudSettingsScreen.kt"
+    ).readText()
+
+    @Test
+    fun dataSettingsExposeOneSharedAccountAndSyncEntry() {
+        assertTrue(settings.contains("SettingsPage.NANFENG_CLOUD"))
+        assertTrue(settings.contains("title = \"南枫账号与同步\""))
+        assertTrue(settings.contains("cloudSyncStateLabel(cloudSyncState)"))
+    }
+
+    @Test
+    fun cloudScreenKeepsHonestAccountRecoveryAndConflictActions() {
+        listOf(
+            "登录",
+            "注册",
+            "立即同步",
+            "退出账号",
+            "恢复码",
+            "合并到本机",
+            "以本机数据覆盖云端"
+        ).forEach { text -> assertTrue("云设置页缺少动作或状态：$text", cloud.contains(text)) }
+        assertTrue(cloud.contains("CloudSyncState.Unconfigured"))
+        assertTrue(cloud.contains("CloudSyncState.AwaitingEmailVerification"))
+        assertTrue(cloud.contains("CloudSyncState.RecoveryCodeRequired"))
+        assertTrue(cloud.contains("CloudSyncState.Conflict"))
+        assertTrue(cloud.contains("CloudSyncState.Failure"))
+    }
+
+    @Test
+    fun googleIsThePrimaryLoginAndEmailStaysAnExplicitFallback() {
+        val signInCard = cloud.substringAfter("private fun SignInCard(")
+            .substringBefore("private fun AwaitingEmailCard(")
+        val googlePosition = signInCard.indexOf("使用 Google 账号登录")
+        val emailPosition = signInCard.indexOf("使用邮箱登录或注册")
+
+        assertTrue("Google 登录必须是首要入口", googlePosition >= 0)
+        assertTrue("邮箱入口必须保留为备用", emailPosition > googlePosition)
+        assertTrue(signInCard.contains("if (emailFallbackVisible)"))
+        assertTrue(signInCard.contains("Google 只验证账号身份"))
+        assertTrue("不得让用户误以为使用 ChatGPT 账号", !signInCard.contains("ChatGPT"))
+    }
+
+    @Test
+    fun copyingRecoveryCodeShowsAnExplicitConfirmation() {
+        val recoveryCard = cloud.substringAfter("private fun RecoveryCodeCard(")
+            .substringBefore("private fun RecoveryRequiredCard(")
+
+        assertTrue(recoveryCard.contains("clipboard.setText(AnnotatedString(recoveryCode))"))
+        assertTrue(recoveryCard.contains("copied = true"))
+        assertTrue(recoveryCard.contains("已复制恢复码"))
+        assertTrue(recoveryCard.contains("请粘贴到安全位置确认后再继续"))
+    }
+
+    @Test
+    fun readyStateExplainsAutomaticSyncAndKeepsManualOverride() {
+        val readyCard = cloud.substringAfter("private fun ReadyCard(")
+            .substringBefore("private fun RemoteUpdateCard(")
+
+        assertTrue(readyCard.contains("账本变化后约 30 秒自动同步"))
+        assertTrue(readyCard.contains("每 12 小时再检查一次"))
+        assertTrue(readyCard.contains("立即同步"))
+    }
+}

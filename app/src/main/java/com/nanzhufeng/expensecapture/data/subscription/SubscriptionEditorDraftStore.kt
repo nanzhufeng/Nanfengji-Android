@@ -19,9 +19,13 @@ interface SubscriptionEditorDraftStore {
 
 /** 仅存设备内的编辑草稿，不会写入账本、导出或统计。 */
 class SharedPreferencesSubscriptionEditorDraftStore internal constructor(
-    private val preferences: SharedPreferences
+    private val preferences: SharedPreferences,
+    private val onCloudDataChanged: () -> Unit = {}
 ) : SubscriptionEditorDraftStore {
-    constructor(context: Context) : this(context.getSharedPreferences(PREFERENCE_NAME, Context.MODE_PRIVATE))
+    constructor(context: Context, onCloudDataChanged: () -> Unit = {}) : this(
+        context.getSharedPreferences(PREFERENCE_NAME, Context.MODE_PRIVATE),
+        onCloudDataChanged
+    )
 
     override fun load(planId: Long): SubscriptionEditorDraft? {
         val key = SubscriptionEditorDraftStore.keyFor(planId)
@@ -59,6 +63,7 @@ class SharedPreferencesSubscriptionEditorDraftStore internal constructor(
             .putString("$key.billingDayText", draft.billingDayText)
             .putLong("$key.startDateEpochDay", draft.startDateEpochDay)
             .apply()
+        onCloudDataChanged()
     }
 
     override fun clear(planId: Long) {
@@ -76,6 +81,7 @@ class SharedPreferencesSubscriptionEditorDraftStore internal constructor(
             .remove("$key.billingDayText")
             .remove("$key.startDateEpochDay")
             .apply()
+        onCloudDataChanged()
     }
 
     override fun listAll(): Map<String, SubscriptionEditorDraft> = preferences.all.keys
@@ -101,7 +107,9 @@ class SharedPreferencesSubscriptionEditorDraftStore internal constructor(
                 .putString("$key.billingDayText", draft.billingDayText)
                 .putLong("$key.startDateEpochDay", draft.startDateEpochDay)
         }
-        return editor.commit()
+        return editor.commit().also { committed ->
+            if (committed) onCloudDataChanged()
+        }
     }
 
     override fun mergeAll(drafts: Map<String, SubscriptionEditorDraft>): Boolean {
@@ -121,7 +129,9 @@ class SharedPreferencesSubscriptionEditorDraftStore internal constructor(
                 .putString("$key.billingDayText", draft.billingDayText)
                 .putLong("$key.startDateEpochDay", draft.startDateEpochDay)
         }
-        return editor.commit()
+        return editor.commit().also { committed ->
+            if (committed) onCloudDataChanged()
+        }
     }
 
     private companion object {

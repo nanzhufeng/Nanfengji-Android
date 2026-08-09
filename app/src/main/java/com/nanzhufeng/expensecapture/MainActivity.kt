@@ -820,6 +820,8 @@ class MainActivity : ComponentActivity() {
                                     },
                                     screenshotAiSettings = app.screenshotAiSettings,
                                     screenshotAiUsageController = app.screenshotAiUsageController,
+                                    nanfengCloudSyncCoordinator = app.nanfengCloudSyncCoordinator,
+                                    nanfengGoogleSignInClient = app.nanfengGoogleSignInClient,
                                     readTemporaryStorage = app.temporaryFileStore::summary,
                                     clearTemporaryStorage = app.temporaryFileStore::cleanupIdleNow,
                                     modifier = contentModifier

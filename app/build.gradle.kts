@@ -10,6 +10,17 @@ val signingProperties = Properties().apply {
     signingPropertiesFile.inputStream().use(::load)
 }
 
+val localPropertiesFile = rootProject.file("local.properties")
+val localProperties = Properties().apply {
+    if (localPropertiesFile.isFile) localPropertiesFile.inputStream().use(::load)
+}
+
+fun optionalLocalProperty(name: String): String = localProperties.getProperty(name)?.trim().orEmpty()
+
+fun quotedBuildConfig(value: String): String = "\"" +
+    value.replace("\\", "\\\\").replace("\"", "\\\"") +
+    "\""
+
 fun requiredSigningProperty(name: String): String =
     signingProperties.getProperty(name)?.trim()?.takeIf(String::isNotEmpty)
         ?: error("signing.properties is missing required property: $name")
@@ -36,6 +47,22 @@ android {
         targetSdk = 35
         versionCode = 2
         versionName = "1.0.0"
+
+        buildConfigField(
+            "String",
+            "NANFENG_CLOUD_URL",
+            quotedBuildConfig(optionalLocalProperty("nanfeng.cloud.url"))
+        )
+        buildConfigField(
+            "String",
+            "NANFENG_CLOUD_PUBLISHABLE_KEY",
+            quotedBuildConfig(optionalLocalProperty("nanfeng.cloud.publishableKey"))
+        )
+        buildConfigField(
+            "String",
+            "NANFENG_CLOUD_GOOGLE_SERVER_CLIENT_ID",
+            quotedBuildConfig(optionalLocalProperty("nanfeng.cloud.googleServerClientId"))
+        )
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -106,6 +133,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("net.lingala.zip4j:zip4j:2.11.5")
     implementation("androidx.work:work-runtime-ktx:$workVersion")
+    // 1.6.0 requires AGP 8.6+; this project deliberately remains on its accepted AGP 8.5.2 baseline.
+    implementation("androidx.credentials:credentials:1.5.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
 

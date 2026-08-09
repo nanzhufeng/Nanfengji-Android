@@ -11,9 +11,13 @@ data class ScreenshotCaptureSettings(
 )
 
 class SharedPreferencesScreenshotCapturePreferences internal constructor(
-    private val preferences: SharedPreferences
+    private val preferences: SharedPreferences,
+    private val onCloudDataChanged: () -> Unit = {}
 ) {
-    constructor(context: Context) : this(context.getSharedPreferences(NAME, Context.MODE_PRIVATE))
+    constructor(context: Context, onCloudDataChanged: () -> Unit = {}) : this(
+        context.getSharedPreferences(NAME, Context.MODE_PRIVATE),
+        onCloudDataChanged
+    )
     private val mutableSettings = MutableStateFlow(readSettings())
     private val seenLock = Any()
     private var seenOrder = ScreenshotSeenHistory.decode(
@@ -30,6 +34,7 @@ class SharedPreferencesScreenshotCapturePreferences internal constructor(
             .putStringSet(SEEN_IDS, emptySet())
             .putString(SEEN_ID_ORDER, "").apply()
         mutableSettings.value = settings
+        onCloudDataChanged()
     }
 
     fun disable() {
@@ -38,6 +43,7 @@ class SharedPreferencesScreenshotCapturePreferences internal constructor(
             .putLong(DISCOVERY_CURSOR, 0L)
             .putStringSet(SEEN_IDS, emptySet()).putString(SEEN_ID_ORDER, "").apply()
         mutableSettings.value = mutableSettings.value.copy(enabled = false)
+        onCloudDataChanged()
     }
 
     fun seenIds(): Set<Long> = synchronized(seenLock) { seenOrder.toSet() }
@@ -113,6 +119,7 @@ class SharedPreferencesScreenshotCapturePreferences internal constructor(
         if (committed) {
             synchronized(seenLock) { seenOrder = emptyList() }
             mutableSettings.value = ScreenshotCaptureSettings(enabled = false, watermarkMillis = 0L)
+            onCloudDataChanged()
         }
         return committed
     }

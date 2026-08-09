@@ -1,5 +1,26 @@
 # 当前交接：南枫记
 
+## 2026-08-10 南枫云 Google 默认登录与免费云部署（当前事实）
+
+- 南枫账号唯一身份所有者为 Supabase Auth：Android 默认使用 Credential Manager 的“使用 Google 账号登录”，邮箱密码折叠为备用入口，不使用 ChatGPT 账号。Google ID Token 带随机 nonce，仅提交给 Supabase 验证，不进入本地持久化、日志或仓库。
+- 结构化账本继续以本机 Room 为真值；云端只保存 AES-GCM 端到端加密快照、账号密钥封装和原子递增版本。Google 首次登录生成一次性恢复码；新设备即使通过 Google 身份验证仍需恢复码解锁，Supabase 和 Google 均不能读取账本明文。原始截图、附件、AI Key 和系统权限不上传。
+- `supabase/migrations/202608090001_nanfeng_cloud_foundation.sql` 已部署到 Supabase 免费项目 `NanFengCloud`（新加坡区）。云端只读核验确认 `nanfeng_account_keys`、`nanfeng_sync_documents` 和 `nanfeng_commit_sync_document` 均存在，两张表的 RLS 均为启用；匿名零权限、按 `auth.uid()` 隔离和带 advisory lock 的乐观版本提交 RPC 已生效。应用侧已实现注册/登录、恢复码、Keystore 凭据、手动及周期同步、上传回读哈希、远端预览、合并/替换和双端冲突停写。
+- Google 原生接入使用 `androidx.credentials` 1.5.0 与 `googleid` 1.1.1，以兼容当前已接受的 AGP 8.5.2；Google Web Client ID、Supabase URL 和 Publishable Key 均只从本机 `local.properties` 注入公开客户端配置。不得把 Google Client Secret 或 Supabase service_role 写入客户端。
+- Google Cloud 免费项目 `NanFengCloud`（项目 ID `nanfeng-cloud`）已建立，未启用付费试用。OAuth 品牌为“南枫云”、外部受众保持 Testing；Web OAuth 客户端登记 Supabase 回调，Android OAuth 客户端登记包名 `com.nanzhufeng.expensecapture` 与稳定发布签名 SHA-1。首次在 OPPO 选择 Google 账号后静默返回的根因是缺少 Android OAuth 客户端；补齐并等待配置传播后，Google ID Token 交换、Supabase 会话建立和一次性恢复码展示均在 OPPO 真机成功。Google Client Secret 只提交给 Supabase，未写入客户端、仓库或日志；Supabase Google Provider 的 nonce 检查保持启用，不允许无邮箱账号。
+- 南烛枫已在 OPPO 保存一次性恢复码并点击确认；恢复码不写入项目文档、日志或云端明文。恢复码卡片的“复制恢复码”现在提供明确完成态：按钮改为“已复制恢复码”，并显示已复制到系统剪贴板、需要粘贴确认的提示；新增 UI 合同防止再次退化为无反馈复制。
+- OPPO 已使用当前真实 Room 账本执行一次“立即同步”。页面依次显示端到端加密上传、回读校验完成和“云端版本 1”；Supabase 只读元数据核验为 1 个 Auth 用户、1 条账号密钥、1 条 `nanfengji.android / structured-state` 同步文档，修订号与 schema 版本均为 1，加密载荷 `1,162,019` 字节，编码长度 `1,549,359`，密文 SHA-256 字段形态有效。未读取或输出密文、账本明文、账号地址或恢复码。
+- 自动同步现在由 `NanfengCloudSyncCoordinator` 保持唯一裁决：进入加密结构化快照的 9 张 Room 表，以及可迁移的截图授权意愿、通知来源设置和订阅编辑草稿发生变化后，共用一个有网约束的 30 秒合并任务；连续变化不会取消正在执行的同步，原有 12 小时周期任务继续兜底。主进程每次恢复已登录会话时还会补一次同步，以承接仅由独立截图进程写入、主进程当时未存活的变化。首次账号在用户确认已保存恢复码后立即建立云版本；旧账号在新空设备验证恢复码后自动下载、解密、校验并恢复。目标非空或双端变化仍停在预览、合并或替换确认，禁止静默覆盖。
+- Android 10 兼容门禁发现并修复两处 API 33 才可用的 `InputStream.readNBytes`：现统一使用有上限、清理中间缓冲区的读取器，并增加 4 项边界测试。自动同步另增加调度、存储信号、空设备自动恢复和非空停写合同；最终 JVM 1154 项，0 失败、0 错误、1 条件跳过，Release Lint、`assembleRelease` 与 UI 基线 19/19 通过。最终正式 APK 为 `95,117,622` 字节，SHA-256 `0279185e6cfcccce57b532556f19b87817cd6a7df8266b82ef88efd0ecf18f93`。
+- 最终 Release 已经签名一致门禁后覆盖安装到 OPPO；安装前后 `ceDataInode=1663076`，没有清数据、卸载、退出账号或改写真实账目。设备回读 APK SHA-256 与本地最终 Release 完全一致；启动后 30 秒自动任务实际将页面状态更新为“本机与云端数据一致”，Google 会话、云端版本 1 和原同步时间保持，未产生重复云版本。这里证明自动任务和真实账号/服务链可运行，但没有为制造事件而修改真实账目；第二台设备恢复、真实账目变更触发、双端并发冲突、12 小时周期到达和 Google OAuth 正式发布仍须分别验收。OAuth 仍处于 Testing，仅允许已登记测试用户。
+
+## 2026-08-09 截图准入、图标与本地 checkpoint 冻结（当前事实）
+
+- 当前截图快速预判是完整 OCR、私有证据复制和模型调用的唯一准入闸门：`SILENT_IRRELEVANT` 只标记已见后结束，不显示提示、不进入完整识别、不调用模型也不产生额度记录；`SILENT_TIMEOUT` 不冒充普通图片，保留后续媒体信号的重试机会。已识别交易即使系统浮层无法挂载，也以 `PRESENTATION_FAILED` 继续完整裁决，避免把显示权限故障误变成漏单。
+- 处理中浮层仍由同一截图的终态原位接管，但异常安全回收从 45 秒收紧为 8 秒；它不能长期占屏。自动合同锁定“预判先完成、准入先判断、完整 OCR 后执行”的顺序，以及普通截图不得消耗模型额度。
+- 新图标使用南枫八字已验证的双层自适应方案：连续暖灰材质背景与原比例透明前景分离，ColorOS 不再额外形成白色托盘；原始图案未裁剪、拉伸或放大。原图、前景/背景层、Manifest 双入口和 legacy/API 26+ 资源均有 `LauncherIconContractTest` 约束。
+- 本轮最终门禁强制执行 93 个 Gradle 任务：JVM 1116 项，0 失败、0 错误、1 项条件跳过；Android 测试源码、Release lint/build 与差异格式通过。皮肤相关合同 49 项、0 失败；历史“19/19”六皮肤核心基线包含在全量 JVM 中。本地冻结 APK 为 `app/build/outputs/apk/nanfeng/20260809_南枫记-Android_v1.0.0_正式版.apk`，`93,462,596` 字节，SHA-256 `2cd4d44189266064153e9b68806d172c36a55280bf6a51aad78d69df509339ea`，与 `app-release.apk` 一致。
+- OPPO 保留此前已安装的 `6a31f3e7…` 同源码链包和数据基线；本轮未重复覆盖、未制造测试截图、未写入或删除真实账本。GitHub 的源码/截图/APK 已在本轮前完成远端交付与反向下载核验；本 checkpoint 不再推送，避免把本地冻结产物误报为新的远端或真机验收。
+
 ## 2026-08-08 智能截图入账与模型账本（当前事实）
 
 - 本轮漏洞复盘确认并统一修复六个结构分叉：分类提示词、自动裁决和待核对页不再各自使用静态目录；模型结果不再以“截图调用过一次”作为永久缓存身份；模型备注不会在较早进入商家/金额待核对时丢失；普通消费没有具体分类时禁止自动落入“其他消费”；支付成功页的金额同行关系按真实 OCR 行高计算；已停用、改名或自建分类会同步影响模型提示、自动裁决和复核编辑。
@@ -24,6 +45,7 @@
 - 旧包装错误把完整 JPEG 的约 `180px` 外部空白画布直接送入自适应背景，ColorOS 遮罩后形成额外白边，违反“主体保真但不得让无效画布或系统包装成为新外框”的图标规则。此前把画布裁小再放大同样错误：它改变了原始比例，已撤销且不作为任何验收依据。
 - 当前图标直接复用南枫八字已验收的双层自适应结构：`ic_launcher_material_background.png` 是完整 `1254×1254` 的连续暖灰材质底，`ic_launcher_art_foreground.png` 是透明底的原比例图案前景。前景仍在原坐标：圆环、人民币标志、节点、枫叶及必要软阴影均未裁剪、重绘、拉伸或放大；外层不再添加白色卡片边界。
 - `android:icon` 与 `android:roundIcon` 分别指向 `@mipmap/ic_launcher` / `@mipmap/ic_launcher_round`；两份 API 26+ 自适应 XML 均只组合上述背景与前景，五档 legacy 资源扁平化同一合成。`LauncherIconContractTest` 锁定原件、双层哈希与尺寸、透明前景、两个 Manifest 入口和两套自适应 XML。2026-08-09 Release/Lint 与图标契约已通过；OPPO 启动器实机确认连续暖灰材质、无额外白托盘，且前景未放大。此前带白边、裁后放大、黑角或旧式缩小白托盘的 OPPO 结果均已作废，不得引用。
+- 2026-08-09 后续视觉校正只把连续材质底从偏米黄提亮为接近白色的暖白，不改变前景图案、坐标、比例或系统资源结构。`LauncherIconContractTest`、图标静态审计、Release Lint/构建均通过；同签名覆盖 OPPO 后，启动器实看仍无额外白托盘，`ceDataInode=1663076` 未变，设备与本地正式包 SHA-256 一致：`ffb92d72a28fc0009371e86462680e6bf8d088efd3766738a55e792605781d10`。
 
 ## 2026-08-03 待核对卡片动作组收敛（当前事实）
 

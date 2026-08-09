@@ -33,7 +33,7 @@ class LauncherIconContractTest {
         )
         assertEquals(1254 to 1254, pngDimensions(material))
         assertEquals(
-            "a6be17163717968a1f37daf5ef4c58f3ba67704faf1ec8e674de26bea6de5911",
+            "a90e709ad9411b9e73606dbae41df00f6fc5281f902ccc4fd204186ceea88060",
             sha256(material)
         )
         assertEquals(1254 to 1254, pngDimensions(foreground))
