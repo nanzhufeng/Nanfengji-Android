@@ -12,13 +12,20 @@ enum class CloudAuthMethod {
     EMAIL_PASSWORD
 }
 
+enum class CloudAccountEntryMode {
+    UPDATE_REMOTE_FROM_LOCAL,
+    REPLACE_LOCAL_WITH_REMOTE
+}
+
 data class CloudSession(
     val userId: String,
     val email: String,
     val accessToken: String,
     val refreshToken: String,
     val expiresAtEpochSeconds: Long,
-    val authMethod: CloudAuthMethod = CloudAuthMethod.EMAIL_PASSWORD
+    val authMethod: CloudAuthMethod = CloudAuthMethod.EMAIL_PASSWORD,
+    val displayName: String? = null,
+    val avatarUrl: String? = null
 )
 
 sealed interface CloudSignUpResult {
@@ -104,6 +111,7 @@ interface NanfengCloudGateway {
     suspend fun signInWithGoogle(idToken: String, nonce: String): CloudSession
     suspend fun refresh(session: CloudSession): CloudSession
     suspend fun signOut(session: CloudSession)
+    suspend fun fetchGoogleAvatar(session: CloudSession, avatarUrl: String): ByteArray? = null
     suspend fun readAccountKey(session: CloudSession): CloudAccountKeyEnvelope?
     suspend fun createAccountKey(session: CloudSession, envelope: CloudAccountKeyEnvelope)
     suspend fun updateAccountKey(session: CloudSession, envelope: CloudAccountKeyEnvelope)

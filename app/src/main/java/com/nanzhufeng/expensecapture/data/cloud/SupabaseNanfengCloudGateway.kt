@@ -34,6 +34,21 @@ data class SupabaseCloudConfig(val url: String, val publishableKey: String) {
         get() = url.trim().removeSuffix("/")
 }
 
+internal data class CloudIdentityProfile(
+    val displayName: String?,
+    val avatarUrl: String?
+)
+
+internal fun JsonObject.cloudIdentityProfile(): CloudIdentityProfile {
+    val metadata = this["user_metadata"]?.jsonObject
+    fun metadataValue(key: String): String? =
+        metadata?.get(key)?.jsonPrimitive?.contentOrNull?.trim()?.takeIf(String::isNotBlank)
+    return CloudIdentityProfile(
+        displayName = metadataValue("full_name") ?: metadataValue("name"),
+        avatarUrl = metadataValue("avatar_url") ?: metadataValue("picture")
+    )
+}
+
 class SupabaseNanfengCloudGateway(
     private val config: SupabaseCloudConfig,
     private val nowEpochSeconds: () -> Long = { System.currentTimeMillis() / 1000L },
@@ -88,11 +103,55 @@ class SupabaseNanfengCloudGateway(
         method = "POST",
         path = "/auth/v1/token?grant_type=refresh_token",
         body = buildJsonObject { put("refresh_token", session.refreshToken) }
-    ).requireSession(session.email, session.authMethod)
+    ).requireSession(session.email, session.authMethod).let { refreshed ->
+        refreshed.copy(
+            displayName = refreshed.displayName ?: session.displayName,
+            avatarUrl = refreshed.avatarUrl ?: session.avatarUrl
+        )
+    }
 
     override suspend fun signOut(session: CloudSession) {
         request("POST", "/auth/v1/logout", JsonObject(emptyMap()), session, allowEmpty = true)
     }
+
+    override suspend fun fetchGoogleAvatar(session: CloudSession, avatarUrl: String): ByteArray? =
+        withContext(Dispatchers.IO) {
+            if (!configured || !isAllowedGoogleAvatarUrl(avatarUrl)) return@withContext null
+            val connection = (
+                URI(config.normalizedUrl + "/functions/v1/google-avatar")
+                    .toURL()
+                    .openConnection() as HttpURLConnection
+                )
+            try {
+                val body = json.encodeToString(
+                    JsonObject.serializer(),
+                    buildJsonObject { put("url", avatarUrl.trim()) }
+                ).encodeToByteArray()
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 15_000
+                connection.readTimeout = 30_000
+                connection.doOutput = true
+                connection.setRequestProperty("apikey", config.publishableKey)
+                connection.setRequestProperty("Authorization", "Bearer ${session.accessToken}")
+                connection.setRequestProperty("Accept", "image/*")
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.setFixedLengthStreamingMode(body.size)
+                connection.outputStream.use { it.write(body) }
+                body.fill(0)
+                if (connection.responseCode !in 200..299 ||
+                    connection.contentType?.startsWith("image/") != true ||
+                    connection.contentLengthLong > MaxResponseBytes
+                ) return@withContext null
+                connection.inputStream.use { input ->
+                    input.readAtMost(MaxResponseBytes + 1)
+                        .takeIf { it.size <= MaxResponseBytes }
+                }
+            } catch (_: IOException) {
+                null
+            } finally {
+                connection.disconnect()
+            }
+        }
 
     override suspend fun readAccountKey(session: CloudSession): CloudAccountKeyEnvelope? {
         val response = request(
@@ -262,7 +321,17 @@ class SupabaseNanfengCloudGateway(
         val provider = user["app_metadata"]?.jsonObject
             ?.get("provider")?.jsonPrimitive?.contentOrNull
         val authMethod = if (provider == "google") CloudAuthMethod.GOOGLE else fallbackAuthMethod
-        return CloudSession(userId, email, accessToken, refreshToken, expiresAt, authMethod)
+        val profile = user.cloudIdentityProfile()
+        return CloudSession(
+            userId = userId,
+            email = email,
+            accessToken = accessToken,
+            refreshToken = refreshToken,
+            expiresAtEpochSeconds = expiresAt,
+            authMethod = authMethod,
+            displayName = profile.displayName,
+            avatarUrl = profile.avatarUrl
+        )
     }
 
     private fun JsonElement.requireSession(
@@ -297,6 +366,13 @@ class SupabaseNanfengCloudGateway(
 
     private fun protocol(detail: String) = CloudGatewayException(CloudGatewayFailure.Protocol(detail))
     private fun encode(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8.name())
+
+    private fun isAllowedGoogleAvatarUrl(value: String): Boolean = runCatching {
+        val uri = URI(value.trim())
+        uri.scheme == "https" && uri.host?.lowercase()?.let { host ->
+            host == "googleusercontent.com" || host.endsWith(".googleusercontent.com")
+        } == true
+    }.getOrDefault(false)
 
     private companion object {
         const val MaxResponseBytes = 2 * 1024 * 1024

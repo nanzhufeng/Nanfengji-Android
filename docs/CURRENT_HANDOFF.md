@@ -1,5 +1,13 @@
 # 当前交接：南枫记
 
+## 2026-08-10 Google 账号真实头像、账号切换与安全退出（当前事实）
+
+- 设置入口已改为“Google 账号”。登录态页面读取 Google 已验证资料中的显示名和头像地址，显示账号头像、姓名与邮箱；“切换 Google 账号”通过 Credential Manager 清除候选记忆后重新选择。新账号不会直接接管本机账本，必须先选择“保留本机并更新新账号”或“用新账号云端数据覆盖本机”；后者仅在目标云端有数据时启用，并仍须恢复码解锁和校验。
+- Google 头像直连在 OPPO 当前网络下 30 秒仍会超时，已部署 Supabase Edge Function `google-avatar` 作为受限代理。函数必须带当前登录 JWT、再次以 Supabase Auth 验证用户，只允许 `googleusercontent.com` 的 HTTPS 子域、限制三次同域跳转和 2 MB 图像上限，不写入 Storage 或数据库；匿名探测实际返回 401。OPPO 重新进入页面后已显示真实 Google 头像，未再显示字母占位。
+- 退出 Google 账号不再默认清本机数据。首层确认框将“仅退出，保留本机数据”与红色警示的“退出并清空本地数据”固定并排；清空路径仍有第二次确认，且只会在云端会话确实退出后清除本机账本、学习、自定义分类、导入报告和订阅。OPPO 实看后点击“取消”返回，账号、头像、云端版本与本机数据保持。
+- 完整门禁：JVM `1159` 项，0 failures、0 errors、1 条件跳过；`lintRelease`、`assembleRelease` 均通过。当前正式 APK 为 `app/build/outputs/apk/nanfeng/20260810_南枫记-Android_v1.0.0_正式版.apk`，`117,933,906` 字节，SHA-256 `93102b0454ad91b1fffef01ec4cd0f3dbd4509433a933fba5aa017c88e60063e`，签名 SHA-256 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`。同签名覆盖 OPPO 前后 `ceDataInode=1663076`；未卸载、未清数据、未退出真实账号。
+- 本轮仍未创建 Git checkpoint、提交或推送 GitHub；工作树变更需要与本地 Supabase Edge Function 源码一并检查后，再由明确请求发布。
+
 ## 2026-08-10 南枫云 Google 默认登录与免费云部署（当前事实）
 
 - 南枫账号唯一身份所有者为 Supabase Auth：Android 默认使用 Credential Manager 的“使用 Google 账号登录”，邮箱密码折叠为备用入口，不使用 ChatGPT 账号。Google ID Token 带随机 nonce，仅提交给 Supabase 验证，不进入本地持久化、日志或仓库。

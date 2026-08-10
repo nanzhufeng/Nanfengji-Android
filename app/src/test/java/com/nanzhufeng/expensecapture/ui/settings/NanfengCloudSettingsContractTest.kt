@@ -15,7 +15,7 @@ class NanfengCloudSettingsContractTest {
     @Test
     fun dataSettingsExposeOneSharedAccountAndSyncEntry() {
         assertTrue(settings.contains("SettingsPage.NANFENG_CLOUD"))
-        assertTrue(settings.contains("title = \"南枫账号与同步\""))
+        assertTrue(settings.contains("title = \"Google 账号\""))
         assertTrue(settings.contains("cloudSyncStateLabel(cloudSyncState)"))
     }
 
@@ -26,6 +26,10 @@ class NanfengCloudSettingsContractTest {
             "注册",
             "立即同步",
             "退出账号",
+            "切换 Google 账号",
+            "管理您的 Google 账号",
+            "保留本机并更新新账号",
+            "用新账号云端数据覆盖本机",
             "恢复码",
             "合并到本机",
             "以本机数据覆盖云端"
@@ -33,6 +37,7 @@ class NanfengCloudSettingsContractTest {
         assertTrue(cloud.contains("CloudSyncState.Unconfigured"))
         assertTrue(cloud.contains("CloudSyncState.AwaitingEmailVerification"))
         assertTrue(cloud.contains("CloudSyncState.RecoveryCodeRequired"))
+        assertTrue(cloud.contains("CloudSyncState.AccountEntryChoice"))
         assertTrue(cloud.contains("CloudSyncState.Conflict"))
         assertTrue(cloud.contains("CloudSyncState.Failure"))
     }
@@ -42,7 +47,7 @@ class NanfengCloudSettingsContractTest {
         val signInCard = cloud.substringAfter("private fun SignInCard(")
             .substringBefore("private fun AwaitingEmailCard(")
         val googlePosition = signInCard.indexOf("使用 Google 账号登录")
-        val emailPosition = signInCard.indexOf("使用邮箱登录或注册")
+        val emailPosition = signInCard.indexOf("其他登录方式（邮箱）")
 
         assertTrue("Google 登录必须是首要入口", googlePosition >= 0)
         assertTrue("邮箱入口必须保留为备用", emailPosition > googlePosition)
@@ -70,5 +75,33 @@ class NanfengCloudSettingsContractTest {
         assertTrue(readyCard.contains("账本变化后约 30 秒自动同步"))
         assertTrue(readyCard.contains("每 12 小时再检查一次"))
         assertTrue(readyCard.contains("立即同步"))
+        assertTrue(readyCard.contains("GoogleAccountHero"))
+        assertTrue(readyCard.contains("切换 Google 账号"))
+        assertTrue(readyCard.contains("南枫云同步"))
+    }
+
+    @Test
+    fun googleProfileUsesVerifiedIdentityAndOfficialBrandAsset() {
+        assertTrue(cloud.contains("state.displayName"))
+        assertTrue(cloud.contains("state.avatarUrl"))
+        assertTrue(cloud.contains("GoogleAccountAvatar"))
+        assertTrue(cloud.contains("R.drawable.google_g_logo"))
+        assertTrue(
+            File("src/main/res/drawable-nodpi/google_g_logo.png").isFile
+        )
+        assertTrue(cloud.contains("https://myaccount.google.com/"))
+        assertTrue(cloud.contains("clearCredentialState()"))
+    }
+
+    @Test
+    fun signOutKeepsLocalDataByDefaultAndClearingNeedsSeparateConfirmation() {
+        assertTrue(cloud.contains("仅退出，保留本机数据"))
+        assertTrue(cloud.contains("退出并清空本地数据"))
+        assertTrue(cloud.contains("horizontalArrangement = Arrangement.spacedBy(8.dp)"))
+        assertTrue(cloud.contains("containerColor = MaterialTheme.colorScheme.error"))
+        assertTrue(cloud.contains("确认清空本地数据？"))
+        assertTrue(cloud.contains("if (clearLocalData && coordinator.state.value == CloudSyncState.SignedOut)"))
+        assertTrue(settings.contains("ledger = true"))
+        assertTrue(settings.contains("subscriptions = true"))
     }
 }

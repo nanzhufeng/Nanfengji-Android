@@ -162,6 +162,9 @@ class NanfengCloudSyncCoordinatorTest {
 
         coordinator.signInWithGoogle("google-id-token", "nonce-with-at-least-thirty-two-characters")
 
+        val firstChoice = coordinator.state.value as CloudSyncState.AccountEntryChoice
+        assertEquals(null, firstChoice.remoteRevision)
+        coordinator.continueGoogleAccountEntry(CloudAccountEntryMode.UPDATE_REMOTE_FROM_LOCAL)
         val recoveryState = coordinator.state.value as CloudSyncState.RecoveryCodeReady
         val envelope = requireNotNull(gateway.accountKey)
         assertEquals(null, envelope.passwordWrappedKey)
@@ -173,6 +176,9 @@ class NanfengCloudSyncCoordinatorTest {
         assertEquals(1, gateway.commitCalls)
         coordinator.signOut()
         coordinator.signInWithGoogle("next-google-id-token", "another-nonce-with-at-least-thirty-two")
+        val returningChoice = coordinator.state.value as CloudSyncState.AccountEntryChoice
+        assertEquals(1L, returningChoice.remoteRevision)
+        coordinator.continueGoogleAccountEntry(CloudAccountEntryMode.REPLACE_LOCAL_WITH_REMOTE)
         val required = coordinator.state.value as CloudSyncState.RecoveryCodeRequired
         assertEquals(CloudAuthMethod.GOOGLE, required.authMethod)
 
@@ -184,6 +190,32 @@ class NanfengCloudSyncCoordinatorTest {
         assertEquals(1, bridge.restoreCalls)
         assertEquals(CloudAuthMethod.GOOGLE, requireNotNull(store.read()).session.authMethod)
         recoverySecret.fill('\u0000')
+    }
+
+    @Test
+    fun `cancelling a different Google account keeps the current account and local credentials`() = runTest {
+        val store = MemoryCredentialStore(credentials(CloudSyncMetadata(1, "a".repeat(64), 10)))
+        val gateway = FakeGateway().apply {
+            googleSession = session.copy(
+                userId = "user-2",
+                email = "other@example.com",
+                authMethod = CloudAuthMethod.GOOGLE
+            )
+        }
+        val coordinator = NanfengCloudSyncCoordinator(
+            gateway,
+            store,
+            FakeBridge(CloudSnapshotFacts("local".encodeToByteArray(), "a".repeat(64), 1))
+        )
+
+        coordinator.signInWithGoogle("google-id-token", "nonce-with-at-least-thirty-two-characters")
+        val choice = coordinator.state.value as CloudSyncState.AccountEntryChoice
+        assertEquals("other@example.com", choice.email)
+
+        coordinator.cancelGoogleAccountEntry()
+
+        assertEquals(session.userId, requireNotNull(store.read()).session.userId)
+        assertEquals(session.email, (coordinator.state.value as CloudSyncState.Ready).email)
     }
 
     private fun credentials(metadata: CloudSyncMetadata) = StoredCloudCredentials(
@@ -252,13 +284,14 @@ class NanfengCloudSyncCoordinatorTest {
         var remote: CloudSyncDocument? = null
         var commitCalls = 0
         var signUpResult: CloudSignUpResult = CloudSignUpResult.AwaitingEmailVerification(session.email)
+        var googleSession: CloudSession = session.copy(authMethod = CloudAuthMethod.GOOGLE)
         var accountKey: CloudAccountKeyEnvelope? = null
         var updatedAccountKey: CloudAccountKeyEnvelope? = null
 
         override suspend fun signUp(email: String, password: CharArray) = signUpResult
         override suspend fun signIn(email: String, password: CharArray) = session
         override suspend fun signInWithGoogle(idToken: String, nonce: String) =
-            session.copy(authMethod = CloudAuthMethod.GOOGLE)
+            googleSession
         override suspend fun refresh(session: CloudSession) = session
         override suspend fun signOut(session: CloudSession) = Unit
         override suspend fun readAccountKey(session: CloudSession): CloudAccountKeyEnvelope? = accountKey

@@ -16,7 +16,9 @@ import java.security.SecureRandom
 
 data class GoogleIdentityToken(
     val idToken: String,
-    val rawNonce: String
+    val rawNonce: String,
+    val displayName: String? = null,
+    val avatarUrl: String? = null
 )
 
 sealed interface GoogleSignInLaunchResult {
@@ -67,7 +69,16 @@ class AndroidGoogleSignInClient(
                 )
             } else {
                 val google = GoogleIdTokenCredential.createFrom(credential.data)
-                GoogleSignInLaunchResult.Success(GoogleIdentityToken(google.idToken, rawNonce))
+                GoogleSignInLaunchResult.Success(
+                    GoogleIdentityToken(
+                        idToken = google.idToken,
+                        rawNonce = rawNonce,
+                        displayName = google.displayName?.trim()?.takeIf(String::isNotBlank),
+                        avatarUrl = google.profilePictureUri
+                            ?.takeIf { it.scheme == "https" && !it.host.isNullOrBlank() }
+                            ?.toString()
+                    )
+                )
             }
         } catch (_: GetCredentialCancellationException) {
             GoogleSignInLaunchResult.Cancelled
