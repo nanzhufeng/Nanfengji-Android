@@ -711,8 +711,7 @@ class ScreenshotAutoCaptureManager(
                                     captureOverlay.showAndAwait(
                                         result.decision,
                                         captureFeedback?.userFacingReason,
-                                        captureKey,
-                                        autoCommitPending = captureFeedback?.autoCommitPreview != null
+                                        captureKey
                                     )
                                 } ?: false
                             if (terminalAttached) {
@@ -748,19 +747,10 @@ class ScreenshotAutoCaptureManager(
                                 captureFeedback?.reviewTaskKey != null
                             ) {
                                 val taskKey = requireNotNull(captureFeedback?.reviewTaskKey)
-                                val autoPreview = captureFeedback?.autoCommitPreview
-                                if (autoPreview != null) {
-                                    reviewPromptPresenter?.presentAutoCommit(
-                                        taskKey = taskKey,
-                                        detail = autoPreview.detail,
-                                        delayMillis = autoPreview.delayMillis
-                                    )
-                                } else {
-                                    reviewPromptPresenter?.present(
-                                        taskKey = taskKey,
-                                        issue = captureFeedback?.userFacingReason
-                                    )
-                                }
+                                reviewPromptPresenter?.present(
+                                    taskKey = taskKey,
+                                    issue = captureFeedback?.userFacingReason
+                                )
                             }
                             Log.i(
                                 TAG,

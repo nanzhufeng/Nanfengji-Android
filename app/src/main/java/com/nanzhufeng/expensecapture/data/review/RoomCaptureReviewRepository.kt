@@ -12,7 +12,6 @@ import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewIssue
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewRepository
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewState
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewSourceKind
-import com.nanzhufeng.expensecapture.domain.capture.review.isAutoCommitPreview
 import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -37,7 +36,7 @@ internal class RoomCaptureReviewRepository(
         }
 
     override fun observePendingCount(): Flow<Int> =
-        dao.observePending().map { rows -> rows.map(::toCase).count { !it.isAutoCommitPreview } }
+        dao.observePending().map { it.size }
 
     override suspend fun get(taskKey: String): CaptureReviewCase? =
         dao.get(taskKey)?.let(::toCase)?.let { case ->
