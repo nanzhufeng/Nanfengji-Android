@@ -1,5 +1,12 @@
 # 当前交接：南枫记
 
+## 2026-08-11 截图录入直接完成（当前事实）
+
+- 对单笔、字段完整且裁决为可写入的截图，现直接沿用既有去重与账本写入路径完成录入；不再先创建“自动入账草稿”、倒计时或“修改/暂不入账”界面。商户、金额、分类或交易状态不确定时，仍会保留证据并进入真正的“待核对”，不静默写入。
+- 成功终态统一为“南枫记录入成功”，显示 2 秒后自动消失；处理中最短可见时长仍为 1.2 秒，避免状态闪烁。重复流水继续显示为未重复录入，不误报成功。
+- 专项 JVM 回归 `ScreenshotEvidenceCoordinatorTest`（70 项）及 `RoomCaptureReviewRepositoryTest`（4 项）均为 0 failures、0 errors；`lintRelease` 为 0 errors（80 条既有警告），`assembleRelease` 通过。正式 APK 为 `app/build/outputs/apk/nanfeng/20260811_南枫记-Android_v1.0.0_正式版.apk`，117,917,522 字节，SHA-256 `0b39d84e5e1727536108bf131d37a7d9b2027e652463924934041e776172ebde`，签名 SHA-256 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`。已同签名覆盖安装并启动 OPPO，`ceDataInode=1663076`、`stopped=false`，未清数据；没有为验证而录入或改写真实账本。
+- GitHub PR #6 已合并至 `main`。`v1.0.0` 的 `20260810_Nanfengji-Android_v1.0.0_Release.apk` 已替换为上述 117,917,522 字节正式包，并已从 GitHub 重新下载，以 `SHA256SUMS.txt` 校验通过。
+
 ## 2026-08-10 Google 账号真实头像、账号切换与安全退出（当前事实）
 
 - 设置入口已改为“Google 账号”。登录态页面读取 Google 已验证资料中的显示名和头像地址，显示账号头像、姓名与邮箱；“切换 Google 账号”通过 Credential Manager 清除候选记忆后重新选择。新账号不会直接接管本机账本，必须先选择“保留本机并更新新账号”或“用新账号云端数据覆盖本机”；后者仅在目标云端有数据时启用，并仍须恢复码解锁和校验。
