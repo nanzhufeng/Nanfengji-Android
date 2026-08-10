@@ -2,11 +2,14 @@ package com.nanzhufeng.expensecapture.ui.settings
 
 import android.graphics.BitmapFactory
 import android.util.Log
+import android.content.Context
+import java.io.File
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
+import java.security.MessageDigest
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -588,11 +591,25 @@ private fun GoogleAccountAvatar(
     fallbackText: String,
     loadAvatar: suspend (String) -> ByteArray?
 ) {
+    val context = LocalContext.current.applicationContext
     val avatar by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
         initialValue = null,
         key1 = avatarUrl
     ) {
-        value = loadGoogleAvatar(avatarUrl, loadAvatar)
+        val normalized = avatarUrl?.trim()?.takeIf(String::isNotBlank)
+        value = normalized?.let { readCachedGoogleAvatar(context, it) }
+        if (normalized != null) {
+            refreshGoogleAvatar(normalized, loadAvatar)?.let { bytes ->
+                try {
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { bitmap ->
+                        writeCachedGoogleAvatar(context, normalized, bytes)
+                        value = bitmap.asImageBitmap()
+                    }
+                } finally {
+                    bytes.fill(0)
+                }
+            }
+        }
     }
     Surface(
         modifier = Modifier.size(82.dp),
@@ -620,33 +637,22 @@ private fun GoogleAccountAvatar(
     }
 }
 
-private suspend fun loadGoogleAvatar(
-    avatarUrl: String?,
+private suspend fun refreshGoogleAvatar(
+    avatarUrl: String,
     cloudLoader: suspend (String) -> ByteArray?
-): androidx.compose.ui.graphics.ImageBitmap? =
+): ByteArray? =
     withContext(Dispatchers.IO) {
-        val normalized = avatarUrl?.trim()?.takeIf(String::isNotBlank) ?: run {
-            Log.w(GoogleAvatarLogTag, "Google avatar URL is missing")
-            return@withContext null
-        }
-        val uri = runCatching { URI(normalized) }.getOrNull()
+        val uri = runCatching { URI(avatarUrl) }.getOrNull()
         if (uri?.scheme != "https" || uri.host.isNullOrBlank()) {
             Log.w(GoogleAvatarLogTag, "Google avatar URL is not a valid HTTPS URL")
             return@withContext null
         }
-        cloudLoader(normalized)?.let { bytes ->
-            try {
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                    ?.let { return@withContext it }
-            } finally {
-                bytes.fill(0)
-            }
-        }
-        val connection = runCatching { URL(normalized).openConnection() as HttpURLConnection }.getOrNull()
+        cloudLoader(avatarUrl)?.let { bytes -> return@withContext bytes }
+        val connection = runCatching { URL(avatarUrl).openConnection() as HttpURLConnection }.getOrNull()
             ?: return@withContext null
         try {
-            connection.connectTimeout = 30_000
-            connection.readTimeout = 30_000
+            connection.connectTimeout = GoogleAvatarFallbackTimeoutMillis
+            connection.readTimeout = GoogleAvatarFallbackTimeoutMillis
             connection.instanceFollowRedirects = true
             connection.setRequestProperty("Accept", "image/*")
             connection.setRequestProperty("User-Agent", "Nanfengji-Android/1.0")
@@ -660,8 +666,7 @@ private suspend fun loadGoogleAvatar(
                 )
                 return@withContext null
             }
-            val bytes = connection.inputStream.use(::readBoundedGoogleAvatar) ?: return@withContext null
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            connection.inputStream.use(::readBoundedGoogleAvatar)
         } catch (error: Exception) {
             Log.w(GoogleAvatarLogTag, "Google avatar load failed: ${error.javaClass.simpleName}")
             null
@@ -669,6 +674,45 @@ private suspend fun loadGoogleAvatar(
             connection.disconnect()
         }
     }
+
+private fun readCachedGoogleAvatar(context: Context, avatarUrl: String): androidx.compose.ui.graphics.ImageBitmap? {
+    val file = googleAvatarCacheFile(context, avatarUrl)
+    if (!file.isFile) return null
+    return runCatching {
+        if (file.length() !in 1..MaxGoogleAvatarBytes) return@runCatching null
+        file.inputStream().use(::readBoundedGoogleAvatar)
+            ?.let { bytes ->
+                try {
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                } finally {
+                    bytes.fill(0)
+                }
+            }
+    }.getOrElse {
+        file.delete()
+        null
+    }
+}
+
+private fun writeCachedGoogleAvatar(context: Context, avatarUrl: String, bytes: ByteArray) {
+    if (bytes.isEmpty() || bytes.size > MaxGoogleAvatarBytes) return
+    val target = googleAvatarCacheFile(context, avatarUrl)
+    val directory = requireNotNull(target.parentFile)
+    if (!directory.exists() && !directory.mkdirs()) return
+    val temporary = File(directory, "${target.name}.tmp")
+    runCatching {
+        temporary.outputStream().use { it.write(bytes) }
+        if (target.exists() && !target.delete()) return@runCatching
+        if (!temporary.renameTo(target)) temporary.delete()
+    }
+}
+
+private fun googleAvatarCacheFile(context: Context, avatarUrl: String): File {
+    val key = MessageDigest.getInstance("SHA-256")
+        .digest(avatarUrl.encodeToByteArray())
+        .joinToString(separator = "") { "%02x".format(it.toInt() and 0xff) }
+    return context.cacheDir.resolve("google-account-avatars").resolve("$key.image")
+}
 
 private fun readBoundedGoogleAvatar(input: InputStream): ByteArray? {
     val output = ByteArrayOutputStream()
@@ -689,6 +733,7 @@ private fun accountDisplayName(displayName: String?, email: String): String =
         ?: email.substringBefore('@').ifBlank { "Google 用户" }
 
 private const val MaxGoogleAvatarBytes = 2L * 1024L * 1024L
+private const val GoogleAvatarFallbackTimeoutMillis = 8_000
 private const val GoogleAvatarLogTag = "NanfengGoogleAvatar"
 
 @Composable
