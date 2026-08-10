@@ -94,6 +94,14 @@ class NanfengCloudSettingsContractTest {
     }
 
     @Test
+    fun googleAvatarKeepsTheLastVerifiedImageWhenTheNetworkIsTemporarilyUnavailable() {
+        assertTrue(cloud.contains("readCachedGoogleAvatar(context, it)"))
+        assertTrue(cloud.contains("writeCachedGoogleAvatar(context, normalized, bytes)"))
+        assertTrue(cloud.contains("google-account-avatars"))
+        assertTrue(cloud.contains("GoogleAvatarFallbackTimeoutMillis = 8_000"))
+    }
+
+    @Test
     fun signOutKeepsLocalDataByDefaultAndClearingNeedsSeparateConfirmation() {
         assertTrue(cloud.contains("仅退出，保留本机数据"))
         assertTrue(cloud.contains("退出并清空本地数据"))
