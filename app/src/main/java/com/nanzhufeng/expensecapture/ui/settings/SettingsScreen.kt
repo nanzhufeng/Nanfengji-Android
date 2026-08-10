@@ -261,6 +261,17 @@ fun SettingsScreen(
         SettingsPage.NANFENG_CLOUD -> NanfengCloudSettingsScreen(
             coordinator = nanfengCloudSyncCoordinator,
             googleSignInClient = nanfengGoogleSignInClient,
+            onClearLocalData = {
+                onClearData(
+                    DataClearSelection(
+                        ledger = true,
+                        learning = true,
+                        customCategories = true,
+                        importReport = true,
+                        subscriptions = true
+                    )
+                )
+            },
             onBack = { page = SettingsPage.ROOT },
             modifier = modifier
         )
@@ -719,7 +730,7 @@ private fun SettingsDataSection(
             items = listOf(
                 SettingsActionItem(
                     key = "nanfeng-cloud",
-                    title = "南枫账号与同步",
+                    title = "Google 账号",
                     valueText = cloudSyncStateLabel(cloudSyncState),
                     accent = SuishoujiColors.MistBlue,
                     icon = {

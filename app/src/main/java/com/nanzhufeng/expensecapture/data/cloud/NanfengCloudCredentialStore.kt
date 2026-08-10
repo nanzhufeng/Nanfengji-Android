@@ -115,6 +115,8 @@ class AndroidKeystoreCloudCredentialStore(context: Context) : NanfengCloudCreden
         val refreshToken: String,
         val expiresAtEpochSeconds: Long,
         val authMethod: CloudAuthMethod = CloudAuthMethod.EMAIL_PASSWORD,
+        val displayName: String? = null,
+        val avatarUrl: String? = null,
         val vaultKey: String,
         val deviceId: String,
         val remoteRevision: Long,
@@ -122,7 +124,16 @@ class AndroidKeystoreCloudCredentialStore(context: Context) : NanfengCloudCreden
         val lastSyncedAt: Long?
     ) {
         fun toRuntime() = StoredCloudCredentials(
-            session = CloudSession(userId, email, accessToken, refreshToken, expiresAtEpochSeconds, authMethod),
+            session = CloudSession(
+                userId = userId,
+                email = email,
+                accessToken = accessToken,
+                refreshToken = refreshToken,
+                expiresAtEpochSeconds = expiresAtEpochSeconds,
+                authMethod = authMethod,
+                displayName = displayName,
+                avatarUrl = avatarUrl
+            ),
             vaultKey = Base64.decode(vaultKey, Base64.NO_WRAP),
             deviceId = deviceId,
             syncMetadata = CloudSyncMetadata(remoteRevision, localFingerprint, lastSyncedAt)
@@ -136,6 +147,8 @@ class AndroidKeystoreCloudCredentialStore(context: Context) : NanfengCloudCreden
                 refreshToken = value.session.refreshToken,
                 expiresAtEpochSeconds = value.session.expiresAtEpochSeconds,
                 authMethod = value.session.authMethod,
+                displayName = value.session.displayName,
+                avatarUrl = value.session.avatarUrl,
                 vaultKey = Base64.encodeToString(value.vaultKey, Base64.NO_WRAP),
                 deviceId = value.deviceId,
                 remoteRevision = value.syncMetadata.remoteRevision,

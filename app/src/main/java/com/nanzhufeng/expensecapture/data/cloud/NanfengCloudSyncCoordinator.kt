@@ -18,12 +18,20 @@ sealed interface CloudSyncState {
         val email: String,
         val authMethod: CloudAuthMethod
     ) : CloudSyncState
+    data class AccountEntryChoice(
+        val email: String,
+        val displayName: String?,
+        val avatarUrl: String?,
+        val remoteRevision: Long?
+    ) : CloudSyncState
     data class Ready(
         val email: String,
         val remoteRevision: Long,
         val lastSyncedAt: Long?,
         val message: String? = null,
-        val authMethod: CloudAuthMethod = CloudAuthMethod.EMAIL_PASSWORD
+        val authMethod: CloudAuthMethod = CloudAuthMethod.EMAIL_PASSWORD,
+        val displayName: String? = null,
+        val avatarUrl: String? = null
     ) : CloudSyncState
     data class RemoteUpdateAvailable(
         val email: String,
@@ -58,6 +66,10 @@ class NanfengCloudSyncCoordinator(
     private var pendingRemoteRevision: Long = 0
     private var pendingRecoverySession: CloudSession? = null
     private var pendingRecoveryEnvelope: CloudAccountKeyEnvelope? = null
+    private var pendingAccountSession: CloudSession? = null
+    private var pendingAccountEnvelope: CloudAccountKeyEnvelope? = null
+    private var pendingAccountRemote: CloudSyncDocument? = null
+    private var pendingAccountEntryMode: CloudAccountEntryMode? = null
     private val syncMutex = Mutex()
 
     suspend fun signUp(email: String, password: CharArray) {
@@ -91,20 +103,106 @@ class NanfengCloudSyncCoordinator(
         }
     }
 
-    suspend fun signInWithGoogle(idToken: String, nonce: String) {
+    suspend fun signInWithGoogle(
+        idToken: String,
+        nonce: String,
+        displayName: String? = null,
+        avatarUrl: String? = null
+    ) {
         if (!gateway.configured) {
             mutableState.value = CloudSyncState.Unconfigured
             return
         }
         mutableState.value = CloudSyncState.Working("正在验证 Google 账号…")
         try {
-            bootstrapSignedIn(gateway.signInWithGoogle(idToken, nonce), password = null)
+            val verifiedSession = gateway.signInWithGoogle(idToken, nonce)
+            val session = verifiedSession.copy(
+                displayName = verifiedSession.displayName
+                    ?: displayName?.trim()?.takeIf(String::isNotBlank),
+                avatarUrl = verifiedSession.avatarUrl
+                    ?: avatarUrl?.trim()?.takeIf { it.startsWith("https://") }
+            )
+            val current = runCatching { credentialStore.read() }.getOrNull()
+            try {
+                if (current?.session?.userId == session.userId) {
+                    credentialStore.write(current.copy(session = session))
+                    onSignedIn()
+                    syncNow()
+                } else {
+                    val envelope = gateway.readAccountKey(session)
+                    val remote = gateway.readDocument(
+                        session,
+                        NANFENGJI_CLOUD_APP_ID,
+                        NANFENGJI_STRUCTURED_DOCUMENT_ID
+                    )
+                    check(remote == null || envelope != null) { "新账号云端数据缺少加密密钥资料" }
+                    pendingAccountSession = session
+                    pendingAccountEnvelope = envelope
+                    pendingAccountRemote = remote
+                    pendingAccountEntryMode = null
+                    mutableState.value = CloudSyncState.AccountEntryChoice(
+                        email = session.email,
+                        displayName = session.displayName,
+                        avatarUrl = session.avatarUrl,
+                        remoteRevision = remote?.revision
+                    )
+                }
+            } finally {
+                current?.vaultKey?.fill(0)
+            }
         } catch (error: Exception) {
             showFailure(error)
         }
     }
 
+    suspend fun continueGoogleAccountEntry(mode: CloudAccountEntryMode) {
+        val session = pendingAccountSession ?: run {
+            mutableState.value = CloudSyncState.Failure(
+                "账号选择已失效，请重新选择 Google 账号",
+                "pending Google account session missing"
+            )
+            return
+        }
+        if (mode == CloudAccountEntryMode.REPLACE_LOCAL_WITH_REMOTE && pendingAccountRemote == null) {
+            mutableState.value = CloudSyncState.AccountEntryChoice(
+                email = session.email,
+                displayName = session.displayName,
+                avatarUrl = session.avatarUrl,
+                remoteRevision = null
+            )
+            return
+        }
+        pendingAccountEntryMode = mode
+        val envelope = pendingAccountEnvelope
+        if (envelope == null) {
+            bootstrapSignedIn(session, password = null)
+        } else {
+            pendingRecoverySession = session
+            pendingRecoveryEnvelope = envelope
+            mutableState.value = CloudSyncState.RecoveryCodeRequired(session.email, session.authMethod)
+        }
+    }
+
+    suspend fun cancelGoogleAccountEntry() {
+        val session = pendingAccountSession
+        if (session != null) runCatching { gateway.signOut(session) }
+        clearPendingAccountEntry()
+        mutableState.value = initialState()
+    }
+
+    suspend fun loadGoogleAvatar(avatarUrl: String): ByteArray? {
+        val pending = pendingAccountSession?.takeIf { it.avatarUrl == avatarUrl }
+        if (pending != null) return gateway.fetchGoogleAvatar(pending, avatarUrl)
+        val stored = runCatching { credentialStore.read() }.getOrNull() ?: return null
+        return try {
+            gateway.fetchGoogleAvatar(stored.session, avatarUrl)
+        } finally {
+            stored.vaultKey.fill(0)
+        }
+    }
+
     suspend fun syncNow() = syncMutex.withLock {
+        if (pendingAccountSession != null) return@withLock
         clearPendingRemote()
         val stored = runCatching { credentialStore.read() }.getOrElse {
             showFailure(it)
@@ -134,11 +232,13 @@ class NanfengCloudSyncCoordinator(
                     CloudSyncDecision.CREATE_REMOTE -> upload(credentials, local, 0)
                     CloudSyncDecision.UPDATE_REMOTE -> upload(credentials, local, checkNotNull(remote).revision)
                     CloudSyncDecision.UP_TO_DATE -> mutableState.value = CloudSyncState.Ready(
-                        credentials.session.email,
-                        credentials.syncMetadata.remoteRevision,
-                        credentials.syncMetadata.lastSyncedAt,
-                        "本机与云端数据一致",
-                        credentials.session.authMethod
+                        email = credentials.session.email,
+                        remoteRevision = credentials.syncMetadata.remoteRevision,
+                        lastSyncedAt = credentials.syncMetadata.lastSyncedAt,
+                        message = "本机与云端数据一致",
+                        authMethod = credentials.session.authMethod,
+                        displayName = credentials.session.displayName,
+                        avatarUrl = credentials.session.avatarUrl
                     )
                     CloudSyncDecision.DOWNLOAD_REMOTE -> prepareRemote(credentials, checkNotNull(remote))
                     CloudSyncDecision.CONFLICT -> mutableState.value = CloudSyncState.Conflict(
@@ -187,11 +287,13 @@ class NanfengCloudSyncCoordinator(
                         syncNow()
                     } else {
                         mutableState.value = CloudSyncState.Ready(
-                            stored.session.email,
-                            metadata.remoteRevision,
-                            metadata.lastSyncedAt,
-                            "云端数据已恢复到本机",
-                            stored.session.authMethod
+                            email = stored.session.email,
+                            remoteRevision = metadata.remoteRevision,
+                            lastSyncedAt = metadata.lastSyncedAt,
+                            message = "云端数据已恢复到本机",
+                            authMethod = stored.session.authMethod,
+                            displayName = stored.session.displayName,
+                            avatarUrl = stored.session.avatarUrl
                         )
                     }
                 }
@@ -261,6 +363,7 @@ class NanfengCloudSyncCoordinator(
             onSignedOut()
             clearPendingRemote()
             clearPendingRecovery()
+            clearPendingAccountEntry()
             mutableState.value = CloudSyncState.SignedOut
         } catch (error: Exception) {
             showFailure(error, stored?.session?.email)
@@ -319,7 +422,7 @@ class NanfengCloudSyncCoordinator(
                 )
                 clearPendingRecovery()
                 onSignedIn()
-                syncNow()
+                completePendingAccountEntryOrSync()
             } finally {
                 vaultKey.fill(0)
             }
@@ -335,12 +438,13 @@ class NanfengCloudSyncCoordinator(
             return
         }
         stored.vaultKey.fill(0)
-        syncNow()
+        completePendingAccountEntryOrSync()
     }
 
     fun returnToAccountState() {
         clearPendingRemote()
         clearPendingRecovery()
+        clearPendingAccountEntry()
         mutableState.value = initialState()
     }
 
@@ -491,17 +595,23 @@ class NanfengCloudSyncCoordinator(
                     "云端回读版本或密文哈希不一致"
                 }
                 mutableState.value = CloudSyncState.Ready(
-                    credentials.session.email,
-                    result.revision,
-                    metadata.lastSyncedAt,
-                    "加密数据已上传并完成回读校验",
-                    credentials.session.authMethod
+                    email = credentials.session.email,
+                    remoteRevision = result.revision,
+                    lastSyncedAt = metadata.lastSyncedAt,
+                    message = "加密数据已上传并完成回读校验",
+                    authMethod = credentials.session.authMethod,
+                    displayName = credentials.session.displayName,
+                    avatarUrl = credentials.session.avatarUrl
                 )
             }
         }
     }
 
-    private suspend fun prepareRemote(credentials: StoredCloudCredentials, remote: CloudSyncDocument) {
+    private suspend fun prepareRemote(
+        credentials: StoredCloudCredentials,
+        remote: CloudSyncDocument,
+        replaceImmediately: Boolean = false
+    ) {
         mutableState.value = CloudSyncState.Working("正在下载并校验云端数据…")
         val decrypted = NanfengCloudCrypto.decryptPayload(
             EncryptedCloudPayload(remote.ciphertext, remote.nonce, remote.ciphertextSha256, remote.byteSize),
@@ -517,7 +627,7 @@ class NanfengCloudSyncCoordinator(
         }
         pendingRemotePayload = decrypted
         pendingRemoteRevision = remote.revision
-        if (preview.targetIsEmpty) {
+        if (replaceImmediately || preview.targetIsEmpty) {
             applyRemote(merge = false)
             return
         }
@@ -526,6 +636,44 @@ class NanfengCloudSyncCoordinator(
             remote.revision,
             preview
         )
+    }
+
+    private suspend fun completePendingAccountEntryOrSync() {
+        val mode = pendingAccountEntryMode
+        if (mode == null) {
+            syncNow()
+            return
+        }
+        try {
+            when (mode) {
+                CloudAccountEntryMode.UPDATE_REMOTE_FROM_LOCAL -> overwriteRemoteWithLocal()
+                CloudAccountEntryMode.REPLACE_LOCAL_WITH_REMOTE -> replaceLocalWithRemote()
+            }
+        } finally {
+            clearPendingAccountEntry()
+        }
+    }
+
+    private suspend fun replaceLocalWithRemote() {
+        clearPendingRemote()
+        val stored = credentialStore.read() ?: run {
+            mutableState.value = CloudSyncState.SignedOut
+            return
+        }
+        mutableState.value = CloudSyncState.Working("正在读取新账号的云端数据…")
+        try {
+            val credentials = refreshIfNeeded(stored)
+            val remote = gateway.readDocument(
+                credentials.session,
+                NANFENGJI_CLOUD_APP_ID,
+                NANFENGJI_STRUCTURED_DOCUMENT_ID
+            ) ?: error("新账号没有可覆盖到本机的云端数据")
+            prepareRemote(credentials, remote, replaceImmediately = true)
+        } catch (error: Exception) {
+            showFailure(error, stored.session.email)
+        } finally {
+            stored.vaultKey.fill(0)
+        }
     }
 
     private suspend fun refreshIfNeeded(credentials: StoredCloudCredentials): StoredCloudCredentials {
@@ -545,11 +693,13 @@ class NanfengCloudSyncCoordinator(
     }
 
     private fun readyState(credentials: StoredCloudCredentials, message: String? = null) = CloudSyncState.Ready(
-        credentials.session.email,
-        credentials.syncMetadata.remoteRevision,
-        credentials.syncMetadata.lastSyncedAt,
-        message,
-        credentials.session.authMethod
+        email = credentials.session.email,
+        remoteRevision = credentials.syncMetadata.remoteRevision,
+        lastSyncedAt = credentials.syncMetadata.lastSyncedAt,
+        message = message,
+        authMethod = credentials.session.authMethod,
+        displayName = credentials.session.displayName,
+        avatarUrl = credentials.session.avatarUrl
     )
 
     private fun showFailure(error: Throwable, signedInEmail: String? = null) {
@@ -580,6 +730,13 @@ class NanfengCloudSyncCoordinator(
     private fun clearPendingRecovery() {
         pendingRecoverySession = null
         pendingRecoveryEnvelope = null
+    }
+
+    private fun clearPendingAccountEntry() {
+        pendingAccountSession = null
+        pendingAccountEnvelope = null
+        pendingAccountRemote = null
+        pendingAccountEntryMode = null
     }
 
     private companion object {

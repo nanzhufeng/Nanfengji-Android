@@ -1,39 +1,72 @@
 package com.nanzhufeng.expensecapture.ui.settings
 
+import android.graphics.BitmapFactory
+import android.util.Log
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.SwitchAccount
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nanzhufeng.expensecapture.R
+import com.nanzhufeng.expensecapture.data.cloud.CloudAccountEntryMode
 import com.nanzhufeng.expensecapture.data.cloud.CloudRemotePreview
 import com.nanzhufeng.expensecapture.data.cloud.CloudAuthMethod
 import com.nanzhufeng.expensecapture.data.cloud.CloudSyncState
@@ -46,18 +79,22 @@ import com.nanzhufeng.expensecapture.ui.common.SuishoujiColors
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun NanfengCloudSettingsScreen(
     coordinator: NanfengCloudSyncCoordinator,
     googleSignInClient: NanfengGoogleSignInClient,
+    onClearLocalData: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by coordinator.state.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var registerMode by rememberSaveable { mutableStateOf(false) }
@@ -68,6 +105,45 @@ internal fun NanfengCloudSettingsScreen(
     var recoveryPassword by rememberSaveable { mutableStateOf("") }
     var confirmReplace by rememberSaveable { mutableStateOf(false) }
     var confirmOverwriteCloud by rememberSaveable { mutableStateOf(false) }
+    var confirmSwitchGoogleAccount by rememberSaveable { mutableStateOf(false) }
+    var confirmSignOut by rememberSaveable { mutableStateOf(false) }
+    var confirmSignOutAndClear by rememberSaveable { mutableStateOf(false) }
+
+    fun launchGooglePicker(resetCredentialSelection: Boolean) {
+        if (googlePickerBusy) return
+        googleSignInMessage = null
+        googlePickerBusy = true
+        scope.launch {
+            try {
+                if (resetCredentialSelection) googleSignInClient.clearCredentialState()
+                when (val result = googleSignInClient.signIn(context)) {
+                    GoogleSignInLaunchResult.Cancelled -> Unit
+                    is GoogleSignInLaunchResult.Failure -> googleSignInMessage = result.message
+                    is GoogleSignInLaunchResult.Success -> coordinator.signInWithGoogle(
+                        result.token.idToken,
+                        result.token.rawNonce,
+                        result.token.displayName,
+                        result.token.avatarUrl
+                    )
+                }
+            } finally {
+                googlePickerBusy = false
+            }
+        }
+    }
+
+    fun performSignOut(clearLocalData: Boolean) {
+        scope.launch {
+            try {
+                coordinator.signOut()
+            } finally {
+                googleSignInClient.clearCredentialState()
+            }
+            if (clearLocalData && coordinator.state.value == CloudSyncState.SignedOut) {
+                onClearLocalData()
+            }
+        }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -78,9 +154,9 @@ internal fun NanfengCloudSettingsScreen(
             TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
                 Text("‹ 返回设置")
             }
-            Text("南枫账号与同步", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("Google 账号", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
-                "本地账本始终可用；上传前会压缩并端到端加密。原图、AI Key 和系统权限不上传。",
+                "Google 负责账号身份；南枫云只同步端到端加密后的结构化账本。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)
@@ -102,28 +178,7 @@ internal fun NanfengCloudSettingsScreen(
                     onPasswordChange = { password = it },
                     onToggleMode = { registerMode = !registerMode },
                     onToggleEmailFallback = { emailFallbackVisible = !emailFallbackVisible },
-                    onGoogleSignIn = {
-                        googleSignInMessage = null
-                        googlePickerBusy = true
-                        scope.launch {
-                            try {
-                                when (val result = googleSignInClient.signIn(context)) {
-                                    GoogleSignInLaunchResult.Cancelled -> Unit
-                                    is GoogleSignInLaunchResult.Failure -> {
-                                        googleSignInMessage = result.message
-                                    }
-                                    is GoogleSignInLaunchResult.Success -> {
-                                        coordinator.signInWithGoogle(
-                                            result.token.idToken,
-                                            result.token.rawNonce
-                                        )
-                                    }
-                                }
-                            } finally {
-                                googlePickerBusy = false
-                            }
-                        }
-                    },
+                    onGoogleSignIn = { launchGooglePicker(resetCredentialSelection = false) },
                     onSubmit = {
                         val secret = password.toCharArray()
                         password = ""
@@ -180,19 +235,40 @@ internal fun NanfengCloudSettingsScreen(
                     onCancel = coordinator::returnToAccountState
                 )
             }
+            is CloudSyncState.AccountEntryChoice -> item {
+                AccountEntryChoiceCard(
+                    state = current,
+                    loadAvatar = coordinator::loadGoogleAvatar,
+                    onUpdateRemote = {
+                        scope.launch {
+                            coordinator.continueGoogleAccountEntry(
+                                CloudAccountEntryMode.UPDATE_REMOTE_FROM_LOCAL
+                            )
+                        }
+                    },
+                    onReplaceLocal = {
+                        scope.launch {
+                            coordinator.continueGoogleAccountEntry(
+                                CloudAccountEntryMode.REPLACE_LOCAL_WITH_REMOTE
+                            )
+                        }
+                    },
+                    onCancel = { scope.launch { coordinator.cancelGoogleAccountEntry() } }
+                )
+            }
             is CloudSyncState.Ready -> item {
                 ReadyCard(
                     state = current,
+                    loadAvatar = coordinator::loadGoogleAvatar,
+                    googlePickerBusy = googlePickerBusy,
+                    googleSignInMessage = googleSignInMessage,
+                    onManageGoogleAccount = {
+                        runCatching { uriHandler.openUri("https://myaccount.google.com/") }
+                            .onFailure { googleSignInMessage = "无法打开 Google 账号管理页面" }
+                    },
+                    onSwitchGoogleAccount = { confirmSwitchGoogleAccount = true },
                     onSync = { scope.launch { coordinator.syncNow() } },
-                    onSignOut = {
-                        scope.launch {
-                            try {
-                                coordinator.signOut()
-                            } finally {
-                                googleSignInClient.clearCredentialState()
-                            }
-                        }
-                    }
+                    onSignOut = { confirmSignOut = true }
                 )
             }
             is CloudSyncState.RemoteUpdateAvailable -> item {
@@ -256,6 +332,96 @@ internal fun NanfengCloudSettingsScreen(
             dismissButton = { TextButton(onClick = { confirmOverwriteCloud = false }) { Text("取消") } }
         )
     }
+    if (confirmSwitchGoogleAccount) {
+        AppAlertDialog(
+            onDismissRequest = { confirmSwitchGoogleAccount = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("切换 Google 账号？") },
+            text = {
+                Text("本机账本不会删除。选择其他账号后，南枫云将切换到该账号的加密空间；已有云端数据时会要求恢复码或确认合并。")
+            },
+            confirmButton = {
+                Button(onClick = {
+                    confirmSwitchGoogleAccount = false
+                    launchGooglePicker(resetCredentialSelection = true)
+                }) { Text("选择其他账号") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSwitchGoogleAccount = false }) { Text("取消") }
+            }
+        )
+    }
+    if (confirmSignOut) {
+        AppAlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("退出 Google 账号？") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("默认只退出账号并保留全部本机数据。退出后会停止南枫云自动同步。")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                confirmSignOut = false
+                                performSignOut(clearLocalData = false)
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("仅退出，保留本机数据", fontSize = 12.sp, maxLines = 1)
+                        }
+                        Button(
+                            onClick = {
+                                confirmSignOut = false
+                                confirmSignOutAndClear = true
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError
+                            ),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("退出并清空本地数据", fontSize = 12.sp, maxLines = 1)
+                        }
+                    }
+                    TextButton(
+                        onClick = { confirmSignOut = false },
+                        modifier = Modifier.align(Alignment.End)
+                    ) { Text("取消") }
+                }
+            },
+            confirmButton = {}
+        )
+    }
+    if (confirmSignOutAndClear) {
+        AppAlertDialog(
+            onDismissRequest = { confirmSignOutAndClear = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("确认清空本地数据？") },
+            text = {
+                Text("将退出账号，并清空本机账本、学习数据、自定义分类、导入报告和订阅。此操作不会删除云端加密数据。")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmSignOutAndClear = false
+                        performSignOut(clearLocalData = true)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                ) { Text("确认清空并退出") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSignOutAndClear = false }) { Text("取消") }
+            }
+        )
+    }
 }
 
 @Composable
@@ -284,20 +450,21 @@ private fun SignInCard(
     onGoogleSignIn: () -> Unit,
     onSubmit: () -> Unit
 ) = CloudCard {
-    Text("登录南枫账号", style = MaterialTheme.typography.titleMedium)
-    Button(
+    Text("使用 Google 账号继续", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "选择此设备上的 Google 账号，登录后即可启用南枫云同步。",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    GoogleSignInButton(
         onClick = onGoogleSignIn,
         enabled = googleConfigured && !googlePickerBusy,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(
-            when {
-                googlePickerBusy -> "正在打开 Google…"
-                googleConfigured -> "使用 Google 账号登录"
-                else -> "Google 登录待配置"
-            }
-        )
-    }
+        text = when {
+            googlePickerBusy -> "正在打开 Google…"
+            googleConfigured -> "使用 Google 账号登录"
+            else -> "Google 登录待配置"
+        }
+    )
     Text(
         "Google 只验证账号身份；账本仍由独立恢复码端到端加密。",
         style = MaterialTheme.typography.bodySmall,
@@ -305,7 +472,7 @@ private fun SignInCard(
     )
     googleSignInMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     TextButton(onClick = onToggleEmailFallback, modifier = Modifier.fillMaxWidth()) {
-        Text(if (emailFallbackVisible) "收起邮箱登录" else "使用邮箱登录或注册")
+        Text(if (emailFallbackVisible) "收起其他登录方式" else "其他登录方式（邮箱）")
     }
     if (emailFallbackVisible) {
         Text(if (registerMode) "注册邮箱账号" else "邮箱账号登录", style = MaterialTheme.typography.titleSmall)
@@ -336,6 +503,193 @@ private fun SignInCard(
         }
     }
 }
+
+@Composable
+private fun GoogleSignInButton(
+    text: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp),
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, SuishoujiColors.GoogleButtonBorder),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = androidx.compose.ui.graphics.Color.White,
+            contentColor = SuishoujiColors.GoogleButtonText,
+            disabledContainerColor = SuishoujiColors.GoogleButtonDisabledSurface,
+            disabledContentColor = SuishoujiColors.GoogleButtonDisabledText
+        ),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Image(
+            painter = painterResource(R.drawable.google_g_logo),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun GoogleAccountHero(
+    email: String,
+    displayName: String,
+    avatarUrl: String?,
+    loadAvatar: suspend (String) -> ByteArray?,
+    isGoogleAccount: Boolean,
+    onManageGoogleAccount: () -> Unit
+) {
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                email,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            GoogleAccountAvatar(
+                avatarUrl = avatarUrl,
+                fallbackText = displayName.ifBlank { email },
+                loadAvatar = loadAvatar
+            )
+            Text(
+                "$displayName，您好！",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (isGoogleAccount) {
+                OutlinedButton(
+                    onClick = onManageGoogleAccount,
+                    shape = RoundedCornerShape(24.dp)
+                ) { Text("管理您的 Google 账号") }
+            } else {
+                Text(
+                    "当前通过邮箱备用方式登录",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoogleAccountAvatar(
+    avatarUrl: String?,
+    fallbackText: String,
+    loadAvatar: suspend (String) -> ByteArray?
+) {
+    val avatar by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+        initialValue = null,
+        key1 = avatarUrl
+    ) {
+        value = loadGoogleAvatar(avatarUrl, loadAvatar)
+    }
+    Surface(
+        modifier = Modifier.size(82.dp),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        if (avatar != null) {
+            Image(
+                bitmap = checkNotNull(avatar),
+                contentDescription = "Google 账号头像",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().clip(CircleShape)
+            )
+        } else {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    fallbackText.trim().firstOrNull()?.uppercase() ?: "G",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+private suspend fun loadGoogleAvatar(
+    avatarUrl: String?,
+    cloudLoader: suspend (String) -> ByteArray?
+): androidx.compose.ui.graphics.ImageBitmap? =
+    withContext(Dispatchers.IO) {
+        val normalized = avatarUrl?.trim()?.takeIf(String::isNotBlank) ?: run {
+            Log.w(GoogleAvatarLogTag, "Google avatar URL is missing")
+            return@withContext null
+        }
+        val uri = runCatching { URI(normalized) }.getOrNull()
+        if (uri?.scheme != "https" || uri.host.isNullOrBlank()) {
+            Log.w(GoogleAvatarLogTag, "Google avatar URL is not a valid HTTPS URL")
+            return@withContext null
+        }
+        cloudLoader(normalized)?.let { bytes ->
+            try {
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                    ?.let { return@withContext it }
+            } finally {
+                bytes.fill(0)
+            }
+        }
+        val connection = runCatching { URL(normalized).openConnection() as HttpURLConnection }.getOrNull()
+            ?: return@withContext null
+        try {
+            connection.connectTimeout = 30_000
+            connection.readTimeout = 30_000
+            connection.instanceFollowRedirects = true
+            connection.setRequestProperty("Accept", "image/*")
+            connection.setRequestProperty("User-Agent", "Nanfengji-Android/1.0")
+            connection.connect()
+            if (connection.responseCode !in 200..299 ||
+                connection.contentLengthLong > MaxGoogleAvatarBytes
+            ) {
+                Log.w(
+                    GoogleAvatarLogTag,
+                    "Google avatar request failed: host=${uri.host}, status=${connection.responseCode}"
+                )
+                return@withContext null
+            }
+            val bytes = connection.inputStream.use(::readBoundedGoogleAvatar) ?: return@withContext null
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+        } catch (error: Exception) {
+            Log.w(GoogleAvatarLogTag, "Google avatar load failed: ${error.javaClass.simpleName}")
+            null
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+private fun readBoundedGoogleAvatar(input: InputStream): ByteArray? {
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(8 * 1024)
+    var total = 0L
+    while (true) {
+        val read = input.read(buffer)
+        if (read < 0) break
+        total += read.toLong()
+        if (total > MaxGoogleAvatarBytes) return null
+        output.write(buffer, 0, read)
+    }
+    return output.toByteArray()
+}
+
+private fun accountDisplayName(displayName: String?, email: String): String =
+    displayName?.trim()?.takeIf(String::isNotBlank)
+        ?: email.substringBefore('@').ifBlank { "Google 用户" }
+
+private const val MaxGoogleAvatarBytes = 2L * 1024L * 1024L
+private const val GoogleAvatarLogTag = "NanfengGoogleAvatar"
 
 @Composable
 private fun AwaitingEmailCard(email: String, onContinue: () -> Unit) = CloudCard {
@@ -428,28 +782,192 @@ private fun RecoveryRequiredCard(
 }
 
 @Composable
-private fun ReadyCard(state: CloudSyncState.Ready, onSync: () -> Unit, onSignOut: () -> Unit) = CloudCard {
-    Text("已登录", style = MaterialTheme.typography.titleMedium, color = SuishoujiColors.MossGreen)
+private fun AccountEntryChoiceCard(
+    state: CloudSyncState.AccountEntryChoice,
+    loadAvatar: suspend (String) -> ByteArray?,
+    onUpdateRemote: () -> Unit,
+    onReplaceLocal: () -> Unit,
+    onCancel: () -> Unit
+) = CloudCard {
+    Text("选择新账号的数据方向", style = MaterialTheme.typography.titleMedium)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        GoogleAccountAvatar(
+            avatarUrl = state.avatarUrl,
+            fallbackText = accountDisplayName(state.displayName, state.email),
+            loadAvatar = loadAvatar
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                accountDisplayName(state.displayName, state.email),
+                style = MaterialTheme.typography.titleSmall
+            )
+            Text(
+                state.email,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
     Text(
-        "${if (state.authMethod == CloudAuthMethod.GOOGLE) "Google 账号" else "邮箱账号"} · ${state.email}",
-        style = MaterialTheme.typography.bodyLarge
-    )
-    Text(
-        when {
-            state.lastSyncedAt == null -> "尚未建立云端同步版本"
-            else -> "上次同步：${formatSyncTime(state.lastSyncedAt)} · 云端版本 ${state.remoteRevision}"
-        },
+        "Google 身份已验证，但当前同步账号尚未更换。请选择数据方向后再进入。",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
-    state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+    Button(onClick = onUpdateRemote, modifier = Modifier.fillMaxWidth()) {
+        Text("保留本机并更新新账号")
+    }
     Text(
-        "账本变化后约 30 秒自动同步；系统每 12 小时再检查一次。",
+        "保留当前本机账本，并用它更新这个 Google 账号的南枫云数据。",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
-    Button(onClick = onSync, modifier = Modifier.fillMaxWidth()) { Text("立即同步") }
-    TextButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text("退出账号") }
+    OutlinedButton(
+        onClick = onReplaceLocal,
+        enabled = state.remoteRevision != null,
+        modifier = Modifier.fillMaxWidth()
+    ) { Text("用新账号云端数据覆盖本机") }
+    Text(
+        state.remoteRevision?.let {
+            "云端版本 $it 将先完成解密校验，并建立本机回滚快照后再覆盖。"
+        } ?: "这个账号尚无云端数据，不能用它覆盖本机。",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+        Text("取消，保留当前账号")
+    }
+}
+
+@Composable
+private fun ReadyCard(
+    state: CloudSyncState.Ready,
+    loadAvatar: suspend (String) -> ByteArray?,
+    googlePickerBusy: Boolean,
+    googleSignInMessage: String?,
+    onManageGoogleAccount: () -> Unit,
+    onSwitchGoogleAccount: () -> Unit,
+    onSync: () -> Unit,
+    onSignOut: () -> Unit
+) {
+    val isGoogleAccount = state.authMethod == CloudAuthMethod.GOOGLE
+    val displayName = accountDisplayName(state.displayName, state.email)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        GoogleAccountHero(
+            email = state.email,
+            displayName = displayName,
+            avatarUrl = state.avatarUrl,
+            loadAvatar = loadAvatar,
+            isGoogleAccount = isGoogleAccount,
+            onManageGoogleAccount = onManageGoogleAccount
+        )
+        if (isGoogleAccount) {
+            SettingsActionGroup(
+                items = listOf(
+                    SettingsActionItem(
+                        key = "switch-google-account",
+                        title = if (googlePickerBusy) "正在打开账号选择器…" else "切换 Google 账号",
+                        supportingText = "从此设备上的账号中重新选择",
+                        enabled = !googlePickerBusy,
+                        accent = SuishoujiColors.MistBlue,
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Outlined.SwitchAccount,
+                                contentDescription = null,
+                                tint = SuishoujiColors.MistBlue,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        },
+                        onClick = onSwitchGoogleAccount
+                    ),
+                    SettingsActionItem(
+                        key = "sign-out-google-account",
+                        title = "退出 Google 账号",
+                        supportingText = "保留本机账本并停止自动同步",
+                        showsDisclosure = false,
+                        accent = SuishoujiColors.DustyRed,
+                        icon = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.Logout,
+                                contentDescription = null,
+                                tint = SuishoujiColors.DustyRed,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        },
+                        onClick = onSignOut
+                    )
+                )
+            )
+        } else {
+            SettingsActionGroup(
+                items = listOf(
+                    SettingsActionItem(
+                        key = "sign-out-email-account",
+                        title = "退出邮箱备用账号",
+                        supportingText = "保留本机账本并停止自动同步",
+                        showsDisclosure = false,
+                        accent = SuishoujiColors.DustyRed,
+                        icon = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.Logout,
+                                contentDescription = null,
+                                tint = SuishoujiColors.DustyRed,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        },
+                        onClick = onSignOut
+                    )
+                )
+            )
+        }
+        googleSignInMessage?.let {
+            Text(
+                it,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+        }
+        CloudCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("南枫云同步", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (state.lastSyncedAt == null) {
+                            "尚未建立云端同步版本"
+                        } else {
+                            "上次同步：${formatSyncTime(state.lastSyncedAt)}"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    if (state.remoteRevision > 0) "版本 ${state.remoteRevision}" else "待同步",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = SuishoujiColors.MossGreen
+                )
+            }
+            state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+            Text(
+                "账本变化后约 30 秒自动同步；系统每 12 小时再检查一次。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(onClick = onSync, modifier = Modifier.fillMaxWidth()) { Text("立即同步") }
+            Text(
+                "上传前会压缩并端到端加密；原图、AI Key 和系统权限不上传。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }
 
 @Composable
@@ -519,6 +1037,7 @@ internal fun cloudSyncStateLabel(state: CloudSyncState): String = when (state) {
     is CloudSyncState.Working -> "处理中"
     is CloudSyncState.RecoveryCodeReady -> "待保存恢复码"
     is CloudSyncState.RecoveryCodeRequired -> "需恢复码"
+    is CloudSyncState.AccountEntryChoice -> "待选择数据方向"
     is CloudSyncState.Ready -> if (state.lastSyncedAt == null) "已登录" else "已同步"
     is CloudSyncState.RemoteUpdateAvailable -> "待下载"
     is CloudSyncState.Conflict -> "需处理冲突"

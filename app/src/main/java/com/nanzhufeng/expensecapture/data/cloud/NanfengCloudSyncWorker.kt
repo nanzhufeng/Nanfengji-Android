@@ -30,6 +30,7 @@ class NanfengCloudSyncWorker(
             is CloudSyncState.AwaitingEmailVerification,
             is CloudSyncState.RecoveryCodeReady -> Result.success()
             is CloudSyncState.RecoveryCodeRequired -> Result.success()
+            is CloudSyncState.AccountEntryChoice -> Result.success()
             is CloudSyncState.Failure -> Result.retry()
             is CloudSyncState.Working -> Result.retry()
         }

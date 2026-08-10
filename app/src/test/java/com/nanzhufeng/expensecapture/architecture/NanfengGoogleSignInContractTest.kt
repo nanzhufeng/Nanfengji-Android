@@ -21,9 +21,15 @@ class NanfengGoogleSignInContractTest {
         assertTrue(googleClient.contains("GetSignInWithGoogleOption"))
         assertTrue(googleClient.contains("setNonce(hashedNonce)"))
         assertTrue(googleClient.contains("GoogleIdTokenCredential.createFrom"))
+        assertTrue(googleClient.contains("google.profilePictureUri"))
+        assertTrue(googleClient.contains("google.displayName"))
+        assertTrue(googleClient.contains("clearCredentialState(ClearCredentialStateRequest())"))
         assertTrue(gateway.contains("/auth/v1/token?grant_type=id_token"))
         assertTrue(gateway.contains("put(\"provider\", \"google\")"))
         assertTrue(gateway.contains("put(\"nonce\", nonce)"))
+        assertTrue(gateway.contains("user_metadata"))
+        assertTrue(gateway.contains("full_name"))
+        assertTrue(gateway.contains("avatar_url"))
     }
 
     @Test
@@ -32,5 +38,7 @@ class NanfengGoogleSignInContractTest {
         assertFalse(credentialStore.contains("providerToken"))
         assertFalse(credentialStore.contains("googleAccessToken"))
         assertTrue(credentialStore.contains("AndroidKeyStore"))
+        assertTrue(credentialStore.contains("displayName"))
+        assertTrue(credentialStore.contains("avatarUrl"))
     }
 }
