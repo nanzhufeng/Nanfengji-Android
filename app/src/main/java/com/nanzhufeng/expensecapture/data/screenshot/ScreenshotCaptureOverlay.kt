@@ -53,11 +53,10 @@ class ScreenshotCaptureOverlay(private val context: Context) {
     internal suspend fun showAndAwait(
         decision: ScreenshotCaptureDecision,
         detail: String? = null,
-        captureKey: String? = null,
-        autoCommitPending: Boolean = false
+        captureKey: String? = null
     ): Boolean {
         val attached = CompletableDeferred<Boolean>()
-        enqueueTerminal(decision, detail, captureKey, autoCommitPending) { success ->
+        enqueueTerminal(decision, detail, captureKey) { success ->
             attached.complete(success)
         }
         return attached.await()
@@ -67,7 +66,6 @@ class ScreenshotCaptureOverlay(private val context: Context) {
         decision: ScreenshotCaptureDecision,
         detail: String?,
         captureKey: String?,
-        autoCommitPending: Boolean = false,
         onResult: ((Boolean) -> Unit)? = null
     ) {
         if (!Settings.canDrawOverlays(context)) {
@@ -91,11 +89,9 @@ class ScreenshotCaptureOverlay(private val context: Context) {
                     onResult?.invoke(false)
                     return@post
                 }
-                ScreenshotCaptureDecision.IMPORTED -> "南枫记已入账"
+                ScreenshotCaptureDecision.IMPORTED -> "南枫记录入成功"
                 ScreenshotCaptureDecision.DUPLICATE -> "南枫记已识别，重复记录未入账"
-                ScreenshotCaptureDecision.REQUIRES_REVIEW -> if (autoCommitPending) {
-                    "南枫记已生成入账草稿，即将自动入账"
-                } else detail
+                ScreenshotCaptureDecision.REQUIRES_REVIEW -> detail
                     ?.takeIf(String::isNotBlank)
                     ?.let { "南枫记未自动入账：$it" }
                     ?: "南枫记已保存截图证据，未自动入账"
@@ -322,7 +318,7 @@ class ScreenshotCaptureOverlay(private val context: Context) {
     ) {
         showText(
             label = label,
-            durationMillis = 4_500,
+            durationMillis = 2_000,
             captureKey = captureKey,
             processing = false,
             onVisible = { reusedView ->

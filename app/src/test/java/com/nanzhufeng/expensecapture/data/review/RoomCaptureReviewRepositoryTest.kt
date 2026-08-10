@@ -54,23 +54,23 @@ class RoomCaptureReviewRepositoryTest {
     }
 
     @Test
-    fun autoCommitPreviewDoesNotInflatePendingReviewCount() = runTest {
+    fun pendingReviewCountMatchesPendingReviewCases() = runTest {
         val repository = RoomCaptureReviewRepository(FakeCaptureReviewDao())
         repository.createPending(
             reviewCase().copy(
                 taskKey = "screenshot:auto",
                 sourceEvidenceId = 252L,
-                reasonCode = CaptureReviewIssueCode.AUTO_COMMIT_PREVIEW,
+                reasonCode = CaptureReviewIssueCode.STATUS_UNCERTAIN,
                 issues = listOf(
                     CaptureReviewIssue(
-                        CaptureReviewIssueCode.AUTO_COMMIT_PREVIEW,
-                        "AI 已生成入账详情；未操作将自动入账"
+                        CaptureReviewIssueCode.STATUS_UNCERTAIN,
+                        "交易状态仍需确认"
                     )
                 )
             )
         )
 
-        assertEquals(0, repository.observePendingCount().first())
+        assertEquals(1, repository.observePendingCount().first())
         assertEquals(1, repository.observePending().first().size)
     }
 

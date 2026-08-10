@@ -315,9 +315,7 @@ class ExpenseCaptureApplication : Application() {
             mutations = ledgerMutations,
             writeGate = CaptureReviewWriteGate { block -> ledgerMutationGate.withWritePermit { block() } }
         )
-        captureReviewPromptPresenter = CaptureReviewPromptPresenter(applicationContext) { taskKey ->
-            captureReviewCoordinator.confirm(taskKey)
-        }
+        captureReviewPromptPresenter = CaptureReviewPromptPresenter(applicationContext)
         screenshotEvidenceCoordinator = ScreenshotEvidenceCoordinator(
             RoomScreenshotCapturePersistence(
                 evidenceDao = database.screenshotEvidenceDao(),

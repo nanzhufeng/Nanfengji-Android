@@ -32,7 +32,7 @@ import java.time.ZoneId
 
 class ScreenshotEvidenceCoordinatorTest {
     @Test
-    fun `complete AI draft stays editable briefly before the existing review writer commits it`() = runTest {
+    fun `complete AI draft commits immediately without opening a review task`() = runTest {
         val store = FakeScreenshotCapturePersistence()
         val reviews = FakeCaptureReviewRepository()
         val coordinator = ScreenshotEvidenceCoordinator(store, reviewRepository = reviews)
@@ -46,14 +46,10 @@ class ScreenshotEvidenceCoordinatorTest {
 
         val feedback = coordinator.captureWithFeedback(candidate(9_999L), listOf(aiCandidate))
 
-        assertEquals(ScreenshotCaptureDecision.REQUIRES_REVIEW, feedback.decision)
-        assertNotNull(feedback.autoCommitPreview)
-        assertEquals(4_000L, feedback.autoCommitPreview?.delayMillis)
-        assertTrue(feedback.autoCommitPreview?.detail.orEmpty().contains("杭州深度求索"))
-        assertTrue(store.savedEvents.isEmpty())
-        assertEquals(1, reviews.pending.size)
-        assertEquals("杭州深度求索", reviews.pending.single().draft.merchant)
-        assertEquals(19.99, reviews.pending.single().draft.amount ?: 0.0, 0.001)
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, feedback.decision)
+        assertEquals("杭州深度求索", store.savedEvents.single().merchant)
+        assertEquals(19.99, store.savedEvents.single().amount, 0.001)
+        assertTrue(reviews.pending.isEmpty())
     }
 
     @Test

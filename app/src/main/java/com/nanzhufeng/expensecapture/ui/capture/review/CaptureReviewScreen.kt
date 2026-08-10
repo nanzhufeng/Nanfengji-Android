@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewCase
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewDraft
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewPrefillPolicy
-import com.nanzhufeng.expensecapture.domain.capture.review.isAutoCommitPreview
 import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
 import com.nanzhufeng.expensecapture.ui.presentation.MoneyText
 import com.nanzhufeng.expensecapture.ui.common.whiteCardShadow
@@ -51,7 +50,6 @@ fun CaptureReviewScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppSkinTokens.current
-    val onlyAutoCommitPreviews = cases.isNotEmpty() && cases.all { it.isAutoCommitPreview }
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -62,12 +60,12 @@ fun CaptureReviewScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    if (onlyAutoCommitPreviews) "自动入账草稿" else "待核对",
+                    "待核对",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    if (onlyAutoCommitPreviews) "未操作将自动入账；可在此修改。" else "关闭后会保留在这里；只有明确选择不录入才会结束。",
+                    "关闭后会保留在这里；只有明确选择不录入才会结束。",
                     style = MaterialTheme.typography.bodySmall
                 )
             }

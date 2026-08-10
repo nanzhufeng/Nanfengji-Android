@@ -41,13 +41,7 @@ interface ScreenshotCapturePersistence {
 data class ScreenshotCaptureFeedback(
     val decision: ScreenshotCaptureDecision,
     val userFacingReason: String,
-    val reviewTaskKey: String? = null,
-    val autoCommitPreview: ScreenshotAutoCommitPreview? = null
-)
-
-data class ScreenshotAutoCommitPreview(
-    val detail: String,
-    val delayMillis: Long = DEFAULT_AUTO_COMMIT_DELAY_MILLIS
+    val reviewTaskKey: String? = null
 )
 
 /** 不含订单内容的运行诊断；仅由 Android 入口决定是否写入日志。 */
@@ -253,54 +247,6 @@ class ScreenshotEvidenceCoordinator(
                 ScreenshotCaptureDecision.REQUIRES_REVIEW,
                 reviewReason,
                 reviewTaskKey
-            )
-        }
-
-        // AI does not receive a separate write path. A complete AI-assisted draft first becomes
-        // a normal editable review task, then the existing coordinator confirms it after a short
-        // user-visible grace period. This preserves duplicate prevention and ledger audit trails.
-        val usesAiEvidence = hasAiStructuredFields
-        if (usesAiEvidence && eventDecisions.size == 1) {
-            val event = eventDecisions.single().event
-            val draft = CaptureReviewDraft(
-                amount = event.amount,
-                merchant = event.merchant,
-                timestamp = event.timestamp,
-                l1Category = event.l1Category,
-                l2Category = event.l2Category,
-                sourceType = event.sourceType,
-                region = event.region,
-                eventType = event.eventType,
-                ledgerNote = event.ledgerNote,
-                rawText = analysis.rawText
-            )
-            val detail = "${event.merchant} · ¥${"%.2f".format(event.amount)} · ${event.l2Category}"
-            val suggestion = CaptureReviewSuggestion(
-                draft = draft,
-                issues = listOf(
-                    CaptureReviewIssue(
-                        CaptureReviewIssueCode.AUTO_COMMIT_PREVIEW,
-                        "AI 已生成入账详情；未操作将自动入账"
-                    )
-                )
-            )
-            persistence.updateEvidence(
-                initial.copy(
-                    id = evidenceId,
-                    parsedAmount = event.amount,
-                    parsedMerchant = event.merchant,
-                    decision = ScreenshotCaptureDecision.REQUIRES_REVIEW,
-                    decisionReason = "AI 已识别：$detail"
-                )
-            )
-            val reviewTaskKey = createScreenshotReviewTask(evidenceId, suggestion)
-            return@withWritePermit ScreenshotCaptureFeedback(
-                decision = ScreenshotCaptureDecision.REQUIRES_REVIEW,
-                userFacingReason = "AI 已识别：$detail",
-                reviewTaskKey = reviewTaskKey,
-                autoCommitPreview = reviewTaskKey?.let {
-                    ScreenshotAutoCommitPreview("$detail", DEFAULT_AUTO_COMMIT_DELAY_MILLIS)
-                }
             )
         }
 
@@ -583,5 +529,3 @@ class ScreenshotEvidenceCoordinator(
     private fun String.normalizeCaptureLabels(): String =
         replace('費', '费').replace('計', '计')
 }
-
-private const val DEFAULT_AUTO_COMMIT_DELAY_MILLIS = 4_000L
