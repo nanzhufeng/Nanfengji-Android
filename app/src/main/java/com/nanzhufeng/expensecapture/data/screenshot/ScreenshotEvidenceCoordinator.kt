@@ -280,7 +280,7 @@ class ScreenshotEvidenceCoordinator(
                 issues = listOf(
                     CaptureReviewIssue(
                         CaptureReviewIssueCode.AUTO_COMMIT_PREVIEW,
-                        "AI 已生成入账详情；可修改，未操作将自动入账"
+                        "AI 已生成入账详情；未操作将自动入账"
                     )
                 )
             )
@@ -299,7 +299,7 @@ class ScreenshotEvidenceCoordinator(
                 userFacingReason = "AI 已识别：$detail",
                 reviewTaskKey = reviewTaskKey,
                 autoCommitPreview = reviewTaskKey?.let {
-                    ScreenshotAutoCommitPreview("$detail；4 秒内可点击修改", DEFAULT_AUTO_COMMIT_DELAY_MILLIS)
+                    ScreenshotAutoCommitPreview("$detail", DEFAULT_AUTO_COMMIT_DELAY_MILLIS)
                 }
             )
         }

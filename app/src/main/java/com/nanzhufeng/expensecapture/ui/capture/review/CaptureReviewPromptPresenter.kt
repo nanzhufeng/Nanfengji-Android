@@ -208,7 +208,7 @@ class CaptureReviewPromptPresenter(
                     .setSmallIcon(com.nanzhufeng.expensecapture.R.drawable.ic_tile_capture)
                     .setContentTitle("南枫记：即将自动入账")
                     .setContentText(detail)
-                    .setStyle(NotificationCompat.BigTextStyle().bigText("$detail\n点击可修改；未操作将自动入账"))
+                    .setStyle(NotificationCompat.BigTextStyle().bigText("$detail\n未操作将自动入账"))
                     .setContentIntent(pendingIntent)
                     .setAutoCancel(true)
                     .setCategory(NotificationCompat.CATEGORY_REMINDER)
