@@ -6,7 +6,7 @@
 - Google 头像直连在 OPPO 当前网络下 30 秒仍会超时，已部署 Supabase Edge Function `google-avatar` 作为受限代理。函数必须带当前登录 JWT、再次以 Supabase Auth 验证用户，只允许 `googleusercontent.com` 的 HTTPS 子域、限制三次同域跳转和 2 MB 图像上限，不写入 Storage 或数据库；匿名探测实际返回 401。OPPO 重新进入页面后已显示真实 Google 头像，未再显示字母占位。
 - 退出 Google 账号不再默认清本机数据。首层确认框将“仅退出，保留本机数据”与红色警示的“退出并清空本地数据”固定并排；清空路径仍有第二次确认，且只会在云端会话确实退出后清除本机账本、学习、自定义分类、导入报告和订阅。OPPO 实看后点击“取消”返回，账号、头像、云端版本与本机数据保持。
 - 完整门禁：JVM `1159` 项，0 failures、0 errors、1 条件跳过；`lintRelease`、`assembleRelease` 均通过。当前正式 APK 为 `app/build/outputs/apk/nanfeng/20260810_南枫记-Android_v1.0.0_正式版.apk`，`117,933,906` 字节，SHA-256 `93102b0454ad91b1fffef01ec4cd0f3dbd4509433a933fba5aa017c88e60063e`，签名 SHA-256 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`。同签名覆盖 OPPO 前后 `ceDataInode=1663076`；未卸载、未清数据、未退出真实账号。
-- 本轮仍未创建 Git checkpoint、提交或推送 GitHub；工作树变更需要与本地 Supabase Edge Function 源码一并检查后，再由明确请求发布。
+- 本轮已建立本地 checkpoint `d810f56`；由于此本地工作树历史与 GitHub `main` 的目录根和提交基底分叉，不能非快进覆盖 `main`。同一变更已重放为干净提交 `e89e7b4` 并推送 GitHub 分支 `codex/google-account-cloud-avatar-20260810`，远端读取已确认头像函数与设置源码存在。正式 Release 资产仍保持原版本号，未覆盖既有 GitHub Release；若要发布新 APK，需先明确下一个版本号并合并该分支。
 
 ## 2026-08-10 南枫云 Google 默认登录与免费云部署（当前事实）
 
