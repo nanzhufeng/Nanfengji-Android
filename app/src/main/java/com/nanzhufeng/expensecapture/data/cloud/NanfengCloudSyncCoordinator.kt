@@ -12,6 +12,12 @@ sealed interface CloudSyncState {
     data object Unconfigured : CloudSyncState
     data object SignedOut : CloudSyncState
     data class AwaitingEmailVerification(val email: String) : CloudSyncState
+    data class AwaitingPhoneVerification(
+        val phone: String,
+        val isRegistration: Boolean,
+        val errorMessage: String? = null
+    ) : CloudSyncState
+    data class AwaitingPhoneLinkVerification(val phone: String, val errorMessage: String? = null) : CloudSyncState
     data class Working(val message: String) : CloudSyncState
     data class RecoveryCodeReady(val email: String, val recoveryCode: String) : CloudSyncState
     data class RecoveryCodeRequired(
@@ -31,7 +37,9 @@ sealed interface CloudSyncState {
         val message: String? = null,
         val authMethod: CloudAuthMethod = CloudAuthMethod.EMAIL_PASSWORD,
         val displayName: String? = null,
-        val avatarUrl: String? = null
+        val avatarUrl: String? = null,
+        val phone: String? = null,
+        val hasGoogleIdentity: Boolean = authMethod == CloudAuthMethod.GOOGLE
     ) : CloudSyncState
     data class RemoteUpdateAvailable(
         val email: String,
@@ -61,6 +69,7 @@ class NanfengCloudSyncCoordinator(
 ) {
     private val mutableState = MutableStateFlow(initialState())
     val state: StateFlow<CloudSyncState> = mutableState.asStateFlow()
+    val phoneAuthEnabled: Boolean get() = gateway.phoneAuthEnabled
 
     private var pendingRemotePayload: ByteArray? = null
     private var pendingRemoteRevision: Long = 0
@@ -70,6 +79,8 @@ class NanfengCloudSyncCoordinator(
     private var pendingAccountEnvelope: CloudAccountKeyEnvelope? = null
     private var pendingAccountRemote: CloudSyncDocument? = null
     private var pendingAccountEntryMode: CloudAccountEntryMode? = null
+    private var pendingPhonePassword: CharArray? = null
+    private var pendingPhoneLinkSession: CloudSession? = null
     private val syncMutex = Mutex()
 
     suspend fun signUp(email: String, password: CharArray) {
@@ -82,6 +93,9 @@ class NanfengCloudSyncCoordinator(
             when (val result = gateway.signUp(email, password)) {
                 is CloudSignUpResult.AwaitingEmailVerification -> {
                     mutableState.value = CloudSyncState.AwaitingEmailVerification(result.email)
+                }
+                is CloudSignUpResult.AwaitingPhoneVerification -> {
+                    error("邮箱注册返回了手机号验证状态")
                 }
                 is CloudSignUpResult.SignedIn -> bootstrapSignedIn(result.session, password)
             }
@@ -100,6 +114,169 @@ class NanfengCloudSyncCoordinator(
             bootstrapSignedIn(gateway.signIn(email, password), password)
         } catch (error: Exception) {
             showFailure(error)
+        }
+    }
+
+    suspend fun signUpWithPhone(phone: String, password: CharArray) {
+        if (!requirePhoneAuthEnabled()) return
+        if (!gateway.configured) {
+            mutableState.value = CloudSyncState.Unconfigured
+            return
+        }
+        mutableState.value = CloudSyncState.Working("正在创建手机号账号…")
+        try {
+            when (val result = gateway.signUpWithPhone(phone, password)) {
+                is CloudSignUpResult.AwaitingPhoneVerification -> {
+                    clearPendingPhonePassword()
+                    pendingPhonePassword = password.copyOf()
+                    mutableState.value = CloudSyncState.AwaitingPhoneVerification(result.phone, isRegistration = true)
+                }
+                is CloudSignUpResult.SignedIn -> bootstrapSignedIn(result.session, password)
+                is CloudSignUpResult.AwaitingEmailVerification -> error("手机号注册返回了邮箱验证状态")
+            }
+        } catch (error: Exception) {
+            showFailure(error)
+        }
+    }
+
+    suspend fun signInWithPhonePassword(phone: String, password: CharArray) {
+        if (!requirePhoneAuthEnabled()) return
+        if (!gateway.configured) {
+            mutableState.value = CloudSyncState.Unconfigured
+            return
+        }
+        mutableState.value = CloudSyncState.Working("正在验证手机号和密码…")
+        try {
+            bootstrapSignedIn(gateway.signInWithPhone(phone, password), password)
+        } catch (error: Exception) {
+            showFailure(error)
+        }
+    }
+
+    suspend fun requestPhoneOtp(phone: String) {
+        if (!requirePhoneAuthEnabled()) return
+        if (!gateway.configured) {
+            mutableState.value = CloudSyncState.Unconfigured
+            return
+        }
+        mutableState.value = CloudSyncState.Working("正在发送短信验证码…")
+        try {
+            gateway.sendPhoneOtp(phone)
+            mutableState.value = CloudSyncState.AwaitingPhoneVerification(phone, isRegistration = false)
+        } catch (error: Exception) {
+            showFailure(error)
+        }
+    }
+
+    suspend fun verifyPhoneEntry(phone: String, code: CharArray) {
+        if (!requirePhoneAuthEnabled()) return
+        mutableState.value = CloudSyncState.Working("正在验证短信验证码…")
+        try {
+            val password = pendingPhonePassword
+            val session = gateway.verifyPhoneOtp(phone, code)
+            try {
+                bootstrapSignedIn(session, password)
+            } finally {
+                clearPendingPhonePassword()
+            }
+        } catch (error: Exception) {
+            val registration = pendingPhonePassword != null
+            mutableState.value = CloudSyncState.AwaitingPhoneVerification(
+                phone,
+                registration,
+                "验证码未通过或已失效，请检查后重试"
+            )
+        }
+    }
+
+    suspend fun requestPhoneLink(phone: String, password: CharArray?) {
+        if (!requirePhoneAuthEnabled()) return
+        val stored = runCatching { credentialStore.read() }.getOrNull() ?: run {
+            mutableState.value = CloudSyncState.SignedOut
+            return
+        }
+        mutableState.value = CloudSyncState.Working("正在发送绑定验证码…")
+        try {
+            gateway.requestPhoneLink(stored.session, phone, password)
+            clearPendingPhonePassword()
+            pendingPhonePassword = password?.copyOf()
+            pendingPhoneLinkSession = stored.session
+            mutableState.value = CloudSyncState.AwaitingPhoneLinkVerification(
+                phone,
+                "验证码未通过或已失效，请检查后重试"
+            )
+        } catch (error: Exception) {
+            showFailure(error, stored.session.email)
+        } finally {
+            stored.vaultKey.fill(0)
+        }
+    }
+
+    suspend fun verifyPhoneLink(phone: String, code: CharArray) {
+        if (!requirePhoneAuthEnabled()) return
+        val originalSession = pendingPhoneLinkSession ?: run {
+            mutableState.value = CloudSyncState.Failure("手机号绑定已失效，请重新开始", "pending phone link session missing")
+            return
+        }
+        val stored = runCatching { credentialStore.read() }.getOrNull() ?: run {
+            mutableState.value = CloudSyncState.SignedOut
+            return
+        }
+        mutableState.value = CloudSyncState.Working("正在确认手机号绑定…")
+        try {
+            val linked = gateway.verifyPhoneLink(originalSession, phone, code)
+            check(linked.userId == stored.session.userId) { "绑定结果不属于当前账号" }
+            val password = pendingPhonePassword
+            if (password != null) {
+                val wrapped = NanfengCloudCrypto.wrapVaultKey(
+                    stored.vaultKey,
+                    password,
+                    NanfengCloudCrypto.PasswordKdfIterations
+                )
+                val envelope = gateway.readAccountKey(linked) ?: error("账号加密密钥资料不存在")
+                gateway.updateAccountKey(
+                    linked,
+                    envelope.copy(
+                        passwordWrappedKey = wrapped.ciphertext,
+                        passwordSalt = wrapped.salt,
+                        passwordNonce = wrapped.nonce,
+                        kdfIterations = wrapped.iterations
+                    )
+                )
+            }
+            val savedSession = linked.copy(
+                authMethod = stored.session.authMethod,
+                hasGoogleIdentity = stored.session.hasGoogleIdentity || linked.hasGoogleIdentity
+            )
+            credentialStore.write(stored.copy(session = savedSession))
+            clearPendingPhoneLink()
+            mutableState.value = readyState(stored.copy(session = savedSession), "手机号已绑定，可用密码或验证码登录")
+        } catch (error: Exception) {
+            mutableState.value = CloudSyncState.AwaitingPhoneLinkVerification(phone)
+        } finally {
+            stored.vaultKey.fill(0)
+        }
+    }
+
+    suspend fun linkGoogleIdentity(idToken: String, nonce: String, displayName: String?, avatarUrl: String?) {
+        val stored = runCatching { credentialStore.read() }.getOrNull() ?: run {
+            mutableState.value = CloudSyncState.SignedOut
+            return
+        }
+        mutableState.value = CloudSyncState.Working("正在绑定 Google 账号…")
+        try {
+            val linked = gateway.linkGoogleIdentity(stored.session, idToken, nonce).copy(
+                displayName = stored.session.displayName ?: displayName?.trim()?.takeIf(String::isNotBlank),
+                avatarUrl = stored.session.avatarUrl ?: avatarUrl?.trim()?.takeIf { it.startsWith("https://") },
+                hasGoogleIdentity = true
+            )
+            check(linked.userId == stored.session.userId) { "Google 绑定结果不属于当前账号" }
+            credentialStore.write(stored.copy(session = linked))
+            mutableState.value = readyState(stored.copy(session = linked), "Google 账号已绑定")
+        } catch (error: Exception) {
+            showFailure(error, stored.session.email)
+        } finally {
+            stored.vaultKey.fill(0)
         }
     }
 
@@ -364,6 +541,8 @@ class NanfengCloudSyncCoordinator(
             clearPendingRemote()
             clearPendingRecovery()
             clearPendingAccountEntry()
+            clearPendingPhonePassword()
+            clearPendingPhoneLink()
             mutableState.value = CloudSyncState.SignedOut
         } catch (error: Exception) {
             showFailure(error, stored?.session?.email)
@@ -393,9 +572,11 @@ class NanfengCloudSyncCoordinator(
                 recoveryCode
             )
             try {
-                if (session.authMethod == CloudAuthMethod.EMAIL_PASSWORD) {
+                if (session.authMethod == CloudAuthMethod.EMAIL_PASSWORD ||
+                    session.authMethod == CloudAuthMethod.PHONE_PASSWORD
+                ) {
                     require(currentPassword != null && currentPassword.size >= 10) {
-                        "邮箱登录恢复时需要当前密码"
+                        "密码登录恢复时需要当前密码"
                     }
                     val passwordWrapped = NanfengCloudCrypto.wrapVaultKey(
                         vaultKey,
@@ -445,6 +626,8 @@ class NanfengCloudSyncCoordinator(
         clearPendingRemote()
         clearPendingRecovery()
         clearPendingAccountEntry()
+        clearPendingPhonePassword()
+        clearPendingPhoneLink()
         mutableState.value = initialState()
     }
 
@@ -692,6 +875,15 @@ class NanfengCloudSyncCoordinator(
         }
     }
 
+    private fun requirePhoneAuthEnabled(): Boolean {
+        if (gateway.phoneAuthEnabled) return true
+        mutableState.value = CloudSyncState.Failure(
+            "手机号登录暂未开通，请继续使用 Google 登录",
+            "phone auth disabled in local configuration"
+        )
+        return false
+    }
+
     private fun readyState(credentials: StoredCloudCredentials, message: String? = null) = CloudSyncState.Ready(
         email = credentials.session.email,
         remoteRevision = credentials.syncMetadata.remoteRevision,
@@ -699,15 +891,17 @@ class NanfengCloudSyncCoordinator(
         message = message,
         authMethod = credentials.session.authMethod,
         displayName = credentials.session.displayName,
-        avatarUrl = credentials.session.avatarUrl
+        avatarUrl = credentials.session.avatarUrl,
+        phone = credentials.session.phone,
+        hasGoogleIdentity = credentials.session.hasGoogleIdentity
     )
 
     private fun showFailure(error: Throwable, signedInEmail: String? = null) {
         val failure = (error as? CloudGatewayException)?.failure
         val message = when (failure) {
             is CloudGatewayFailure.InvalidInput -> failure.detail
-            is CloudGatewayFailure.Authentication -> "账号验证失败，请检查邮箱、密码或重新登录"
-            is CloudGatewayFailure.EmailVerificationRequired -> "邮箱尚未验证，请完成验证后重试"
+            is CloudGatewayFailure.Authentication -> "账号验证失败，请检查手机号、邮箱、密码或重新登录"
+            is CloudGatewayFailure.EmailVerificationRequired -> "账号尚未验证，请完成邮箱或短信验证后重试"
             is CloudGatewayFailure.Network -> "无法连接南枫云，本地记账不受影响；网络恢复后可重试"
             is CloudGatewayFailure.RateLimited -> "请求过于频繁，请稍后再试"
             is CloudGatewayFailure.Server -> "南枫云暂时不可用，本地数据没有丢失"
@@ -737,6 +931,15 @@ class NanfengCloudSyncCoordinator(
         pendingAccountEnvelope = null
         pendingAccountRemote = null
         pendingAccountEntryMode = null
+    }
+
+    private fun clearPendingPhonePassword() {
+        pendingPhonePassword?.fill('\u0000')
+        pendingPhonePassword = null
+    }
+
+    private fun clearPendingPhoneLink() {
+        pendingPhoneLinkSession = null
     }
 
     private companion object {

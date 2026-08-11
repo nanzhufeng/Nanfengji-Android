@@ -9,7 +9,9 @@ const val NANFENGJI_CLOUD_SCHEMA_VERSION = 1
 
 enum class CloudAuthMethod {
     GOOGLE,
-    EMAIL_PASSWORD
+    EMAIL_PASSWORD,
+    PHONE_PASSWORD,
+    PHONE_OTP
 }
 
 enum class CloudAccountEntryMode {
@@ -25,11 +27,14 @@ data class CloudSession(
     val expiresAtEpochSeconds: Long,
     val authMethod: CloudAuthMethod = CloudAuthMethod.EMAIL_PASSWORD,
     val displayName: String? = null,
-    val avatarUrl: String? = null
+    val avatarUrl: String? = null,
+    val phone: String? = null,
+    val hasGoogleIdentity: Boolean = authMethod == CloudAuthMethod.GOOGLE
 )
 
 sealed interface CloudSignUpResult {
     data class AwaitingEmailVerification(val email: String) : CloudSignUpResult
+    data class AwaitingPhoneVerification(val phone: String) : CloudSignUpResult
     data class SignedIn(val session: CloudSession) : CloudSignUpResult
 }
 
@@ -105,10 +110,18 @@ class CloudGatewayException(val failure: CloudGatewayFailure) : Exception(failur
 
 interface NanfengCloudGateway {
     val configured: Boolean
+    val phoneAuthEnabled: Boolean get() = false
 
     suspend fun signUp(email: String, password: CharArray): CloudSignUpResult
     suspend fun signIn(email: String, password: CharArray): CloudSession
+    suspend fun signUpWithPhone(phone: String, password: CharArray): CloudSignUpResult
+    suspend fun signInWithPhone(phone: String, password: CharArray): CloudSession
+    suspend fun sendPhoneOtp(phone: String)
+    suspend fun verifyPhoneOtp(phone: String, code: CharArray): CloudSession
     suspend fun signInWithGoogle(idToken: String, nonce: String): CloudSession
+    suspend fun linkGoogleIdentity(session: CloudSession, idToken: String, nonce: String): CloudSession
+    suspend fun requestPhoneLink(session: CloudSession, phone: String, password: CharArray?)
+    suspend fun verifyPhoneLink(session: CloudSession, phone: String, code: CharArray): CloudSession
     suspend fun refresh(session: CloudSession): CloudSession
     suspend fun signOut(session: CloudSession)
     suspend fun fetchGoogleAvatar(session: CloudSession, avatarUrl: String): ByteArray? = null

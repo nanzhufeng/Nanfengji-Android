@@ -23,7 +23,11 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
-data class SupabaseCloudConfig(val url: String, val publishableKey: String) {
+data class SupabaseCloudConfig(
+    val url: String,
+    val publishableKey: String,
+    val phoneAuthEnabled: Boolean = false
+) {
     val configured: Boolean
         get() = runCatching {
             val uri = URI(url)
@@ -57,6 +61,9 @@ class SupabaseNanfengCloudGateway(
     override val configured: Boolean
         get() = config.configured
 
+    override val phoneAuthEnabled: Boolean
+        get() = configured && config.phoneAuthEnabled
+
     override suspend fun signUp(email: String, password: CharArray): CloudSignUpResult {
         validateCredentials(email, password)
         val response = request(
@@ -84,6 +91,62 @@ class SupabaseNanfengCloudGateway(
         ).requireSession(email.trim(), CloudAuthMethod.EMAIL_PASSWORD)
     }
 
+    override suspend fun signUpWithPhone(phone: String, password: CharArray): CloudSignUpResult {
+        val normalizedPhone = normalizePhone(phone)
+        validatePassword(password)
+        val response = request(
+            method = "POST",
+            path = "/auth/v1/signup",
+            body = buildJsonObject {
+                put("phone", normalizedPhone)
+                put("password", password.concatToString())
+            }
+        )
+        val session = response.sessionOrNull(normalizedPhone, CloudAuthMethod.PHONE_PASSWORD)
+        return session?.let(CloudSignUpResult::SignedIn)
+            ?: CloudSignUpResult.AwaitingPhoneVerification(normalizedPhone)
+    }
+
+    override suspend fun signInWithPhone(phone: String, password: CharArray): CloudSession {
+        val normalizedPhone = normalizePhone(phone)
+        validatePassword(password)
+        return request(
+            method = "POST",
+            path = "/auth/v1/token?grant_type=password",
+            body = buildJsonObject {
+                put("phone", normalizedPhone)
+                put("password", password.concatToString())
+            }
+        ).requireSession(normalizedPhone, CloudAuthMethod.PHONE_PASSWORD)
+    }
+
+    override suspend fun sendPhoneOtp(phone: String) {
+        val normalizedPhone = normalizePhone(phone)
+        request(
+            method = "POST",
+            path = "/auth/v1/otp",
+            body = buildJsonObject {
+                put("phone", normalizedPhone)
+                put("should_create_user", false)
+            },
+            allowEmpty = true
+        )
+    }
+
+    override suspend fun verifyPhoneOtp(phone: String, code: CharArray): CloudSession {
+        val normalizedPhone = normalizePhone(phone)
+        validateOtp(code)
+        return request(
+            method = "POST",
+            path = "/auth/v1/verify",
+            body = buildJsonObject {
+                put("phone", normalizedPhone)
+                put("token", code.concatToString())
+                put("type", "sms")
+            }
+        ).requireSession(normalizedPhone, CloudAuthMethod.PHONE_OTP)
+    }
+
     override suspend fun signInWithGoogle(idToken: String, nonce: String): CloudSession {
         if (idToken.isBlank() || nonce.length < 32) throw CloudGatewayException(
             CloudGatewayFailure.InvalidInput("Google 登录凭据无效，请重新选择账号")
@@ -97,6 +160,63 @@ class SupabaseNanfengCloudGateway(
                 put("nonce", nonce)
             }
         ).requireSession("", CloudAuthMethod.GOOGLE)
+    }
+
+    override suspend fun linkGoogleIdentity(
+        session: CloudSession,
+        idToken: String,
+        nonce: String
+    ): CloudSession {
+        if (idToken.isBlank() || nonce.length < 32) throw CloudGatewayException(
+            CloudGatewayFailure.InvalidInput("Google 绑定凭据无效，请重新选择账号")
+        )
+        return request(
+            method = "POST",
+            path = "/auth/v1/token?grant_type=id_token",
+            session = session,
+            body = buildJsonObject {
+                put("provider", "google")
+                put("id_token", idToken)
+                put("nonce", nonce)
+                put("link_identity", true)
+            }
+        ).requireSession(session.email, session.authMethod).copy(
+            hasGoogleIdentity = true
+        )
+    }
+
+    override suspend fun requestPhoneLink(session: CloudSession, phone: String, password: CharArray?) {
+        val normalizedPhone = normalizePhone(phone)
+        password?.let(::validatePassword)
+        request(
+            method = "PUT",
+            path = "/auth/v1/user",
+            session = session,
+            body = buildJsonObject {
+                put("phone", normalizedPhone)
+                password?.let { put("password", it.concatToString()) }
+            },
+            allowEmpty = true
+        )
+    }
+
+    override suspend fun verifyPhoneLink(
+        session: CloudSession,
+        phone: String,
+        code: CharArray
+    ): CloudSession {
+        val normalizedPhone = normalizePhone(phone)
+        validateOtp(code)
+        return request(
+            method = "POST",
+            path = "/auth/v1/verify",
+            session = session,
+            body = buildJsonObject {
+                put("phone", normalizedPhone)
+                put("token", code.concatToString())
+                put("type", "phone_change")
+            }
+        ).requireSession(session.email, session.authMethod).copy(phone = normalizedPhone)
     }
 
     override suspend fun refresh(session: CloudSession): CloudSession = request(
@@ -315,12 +435,12 @@ class SupabaseNanfengCloudGateway(
         val refreshToken = obj["refresh_token"]?.jsonPrimitive?.contentOrNull ?: return null
         val user = obj["user"]?.jsonObject ?: obj
         val userId = user["id"]?.jsonPrimitive?.contentOrNull ?: throw protocol("登录结果缺少账号 ID")
-        val email = user["email"]?.jsonPrimitive?.contentOrNull ?: fallbackEmail
+        val phone = user["phone"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf(String::isNotBlank)
+        val email = user["email"]?.jsonPrimitive?.contentOrNull ?: phone ?: fallbackEmail
         val expiresAt = obj["expires_at"]?.jsonPrimitive?.longOrNull
             ?: (nowEpochSeconds() + (obj["expires_in"]?.jsonPrimitive?.longOrNull ?: 3600L))
-        val provider = user["app_metadata"]?.jsonObject
-            ?.get("provider")?.jsonPrimitive?.contentOrNull
-        val authMethod = if (provider == "google") CloudAuthMethod.GOOGLE else fallbackAuthMethod
+        val providers = user["app_metadata"]?.jsonObject?.get("providers")
+            ?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }?.toSet().orEmpty()
         val profile = user.cloudIdentityProfile()
         return CloudSession(
             userId = userId,
@@ -328,9 +448,11 @@ class SupabaseNanfengCloudGateway(
             accessToken = accessToken,
             refreshToken = refreshToken,
             expiresAtEpochSeconds = expiresAt,
-            authMethod = authMethod,
+            authMethod = fallbackAuthMethod,
             displayName = profile.displayName,
-            avatarUrl = profile.avatarUrl
+            avatarUrl = profile.avatarUrl,
+            phone = phone,
+            hasGoogleIdentity = "google" in providers || fallbackAuthMethod == CloudAuthMethod.GOOGLE
         )
     }
 
@@ -359,8 +481,30 @@ class SupabaseNanfengCloudGateway(
         if (!EmailPattern.matches(email.trim())) throw CloudGatewayException(
             CloudGatewayFailure.InvalidInput("请输入有效邮箱地址")
         )
+        validatePassword(password)
+    }
+
+    private fun validatePassword(password: CharArray) {
         if (password.size < 10) throw CloudGatewayException(
             CloudGatewayFailure.InvalidInput("密码至少需要 10 个字符")
+        )
+    }
+
+    private fun validateOtp(code: CharArray) {
+        if (code.size !in 6..10 || !code.all(Char::isDigit)) throw CloudGatewayException(
+            CloudGatewayFailure.InvalidInput("请输入短信中的 6 位验证码")
+        )
+    }
+
+    private fun normalizePhone(value: String): String {
+        val compact = value.trim().replace(" ", "").replace("-", "")
+        val normalized = when {
+            compact.matches(ChinaMobilePattern) -> "+86$compact"
+            compact.matches(E164Pattern) -> compact
+            else -> null
+        }
+        return normalized ?: throw CloudGatewayException(
+            CloudGatewayFailure.InvalidInput("请输入中国大陆 11 位手机号，或以 + 开头的国际号码")
         )
     }
 
@@ -377,5 +521,7 @@ class SupabaseNanfengCloudGateway(
     private companion object {
         const val MaxResponseBytes = 2 * 1024 * 1024
         val EmailPattern = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+        val ChinaMobilePattern = Regex("^1[3-9]\\d{9}$")
+        val E164Pattern = Regex("^\\+[1-9]\\d{7,14}$")
     }
 }

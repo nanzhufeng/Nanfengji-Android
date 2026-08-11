@@ -63,6 +63,11 @@ android {
             "NANFENG_CLOUD_GOOGLE_SERVER_CLIENT_ID",
             quotedBuildConfig(optionalLocalProperty("nanfeng.cloud.googleServerClientId"))
         )
+        buildConfigField(
+            "boolean",
+            "NANFENG_CLOUD_PHONE_AUTH_ENABLED",
+            optionalLocalProperty("nanfeng.cloud.phoneAuthEnabled").equals("true", ignoreCase = true).toString()
+        )
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -15,7 +15,7 @@ class NanfengCloudSettingsContractTest {
     @Test
     fun dataSettingsExposeOneSharedAccountAndSyncEntry() {
         assertTrue(settings.contains("SettingsPage.NANFENG_CLOUD"))
-        assertTrue(settings.contains("title = \"Google 账号\""))
+        assertTrue(settings.contains("title = \"Google 账号与同步\""))
         assertTrue(settings.contains("cloudSyncStateLabel(cloudSyncState)"))
     }
 
@@ -57,6 +57,22 @@ class NanfengCloudSettingsContractTest {
     }
 
     @Test
+    fun phoneLoginSupportsPasswordOtpAndSafeIdentityBinding() {
+        val signInCard = cloud.substringAfter("private fun SignInCard(")
+            .substringBefore("private fun GoogleSignInButton(")
+
+        assertTrue(signInCard.contains("手机号登录或注册"))
+        assertTrue(signInCard.contains("手机号和密码登录"))
+        assertTrue(signInCard.contains("短信验证码登录"))
+        assertTrue(signInCard.contains("注册并发送验证码"))
+        assertTrue(cloud.contains("绑定手机号"))
+        assertTrue(cloud.contains("绑定 Google 账号"))
+        assertTrue(cloud.contains("CloudSyncState.AwaitingPhoneVerification"))
+        assertTrue(cloud.contains("CloudSyncState.AwaitingPhoneLinkVerification"))
+        assertTrue(cloud.contains("本机账本不会因此被上传或覆盖"))
+    }
+
+    @Test
     fun copyingRecoveryCodeShowsAnExplicitConfirmation() {
         val recoveryCard = cloud.substringAfter("private fun RecoveryCodeCard(")
             .substringBefore("private fun RecoveryRequiredCard(")
@@ -78,6 +94,7 @@ class NanfengCloudSettingsContractTest {
         assertTrue(readyCard.contains("GoogleAccountHero"))
         assertTrue(readyCard.contains("切换 Google 账号"))
         assertTrue(readyCard.contains("南枫云同步"))
+        assertTrue(!readyCard.contains("版本 \${state.remoteRevision}"))
     }
 
     @Test

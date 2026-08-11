@@ -6,6 +6,7 @@ import com.nanzhufeng.expensecapture.data.db.ExpenseEntity
 import com.nanzhufeng.expensecapture.data.db.MerchantCategoryWeightEntity
 import com.nanzhufeng.expensecapture.data.db.MerchantLearningDao
 import com.nanzhufeng.expensecapture.data.db.MerchantProfileEntity
+import com.nanzhufeng.expensecapture.data.db.LedgerLearningDao
 import com.nanzhufeng.expensecapture.data.db.RateSource
 import com.nanzhufeng.expensecapture.data.db.RateStatus
 import com.nanzhufeng.expensecapture.data.db.SubscriptionDao
@@ -45,6 +46,9 @@ class RoomLedgerMutationService(
     private val transactionRunner: LedgerTransactionRunner,
     private val detachDeletedEvidence: suspend (Long) -> DetachedEvidenceLinks,
     private val rateSnapshots: ExpenseRateSnapshotPreparer,
+    private val ledgerLearningDao: LedgerLearningDao? = null,
+    private val correctionLearningRecorder: LedgerCorrectionLearningRecorder = NoopLedgerCorrectionLearningRecorder,
+    private val onAutomaticCorrectionRecorded: () -> Unit = {},
     private val mutationGate: LedgerMutationGate = LedgerMutationGate(),
     private val nowMillis: () -> Long = System::currentTimeMillis
 ) : LedgerMutationService {
@@ -107,7 +111,8 @@ class RoomLedgerMutationService(
     ): LedgerMutationResult = mutationGate.withWritePermit {
         val expense = expenseDao.findById(expenseId)
             ?: return@withWritePermit LedgerMutationResult.Rejected("流水不存在或已删除")
-        transactionRunner.run {
+        var recordedLearning = false
+        val result = transactionRunner.run {
             val currentWeights = merchantLearningDao.weightsForMerchant(expense.normalizedMerchant)
                 .associate { it.l1Category to it.weight }
             val updatedWeights = ClassificationEngine.applyCorrection(currentWeights, category)
@@ -138,17 +143,18 @@ class RoomLedgerMutationService(
                     consistentCorrections = consistentCorrections
                 )
             )
-            persistWithRateSnapshot(
-                expense.copy(
+            val corrected = expense.copy(
                     l1Category = category,
                     l2Category = CategoryCatalog.defaultL2(category),
                     userCorrected = true,
                     updatedAt = now
-                ),
-                previous = expense
-            )
+                )
+            persistWithRateSnapshot(corrected, previous = expense)
+            recordedLearning = correctionLearningRecorder.recordFirstAutomaticCorrection(expense, corrected)
             LedgerMutationResult.Updated(expenseId)
         }
+        if (recordedLearning) onAutomaticCorrectionRecorded()
+        result
     }
 
     override suspend fun recordAutomaticEvent(
@@ -459,8 +465,14 @@ class RoomLedgerMutationService(
             userCorrected = true,
             updatedAt = nowMillis()
         )
-        persistWithRateSnapshot(saved, previous = current)
-        return LedgerMutationResult.Updated(expenseId)
+        var recordedLearning = false
+        val result = transactionRunner.run {
+            persistWithRateSnapshot(saved, previous = current)
+            recordedLearning = correctionLearningRecorder.recordFirstAutomaticCorrection(current, saved)
+            LedgerMutationResult.Updated(expenseId)
+        }
+        if (recordedLearning) onAutomaticCorrectionRecorded()
+        return result
     }
 
     private suspend fun applyImportedRefundInsideGate(
@@ -502,12 +514,17 @@ class RoomLedgerMutationService(
         if (event.sourceType in PORTABLE_OR_MANUAL_SOURCES || event.normalizedMerchant.isBlank()) {
             return event
         }
-        val profile = merchantLearningDao.profileForMerchant(event.normalizedMerchant) ?: return event
-        if (profile.consistentCorrections < REQUIRED_CONSISTENT_CORRECTIONS) return event
-        return event.copy(
-            l1Category = profile.preferredCategory,
-            l2Category = CategoryCatalog.defaultL2(profile.preferredCategory)
-        )
+        val semanticText = "${event.merchant} ${event.ledgerNote}".lowercase()
+        val rules = ledgerLearningDao?.enabledRulesForMerchant(event.normalizedMerchant).orEmpty()
+        val matchingChoices = rules.mapNotNull { rule ->
+            val keywords = rule.requiredKeywords.split('\u001F').filter(String::isNotBlank)
+            rule.takeIf { keywords.isNotEmpty() && keywords.all { keyword -> semanticText.contains(keyword.lowercase()) } }
+                ?.let { CategoryCatalog.normalizeStoredChoice(it.l1Category, it.l2Category) }
+        }.distinct()
+        // 商户本身不能再作为自动覆盖规则。多个个人规则相撞时宁可保持原裁决并进入既有可编辑链。
+        return matchingChoices.singleOrNull()?.let { choice ->
+            event.copy(l1Category = choice.l1, l2Category = choice.l2)
+        } ?: event
     }
 
     private suspend fun persistWithRateSnapshot(

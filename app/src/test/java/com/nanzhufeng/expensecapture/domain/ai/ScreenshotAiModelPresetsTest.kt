@@ -9,36 +9,47 @@ class ScreenshotAiModelPresetsTest {
     @Test
     fun publicProvidersOfferDirectUsefulModelChoices() {
         assertEquals(
-            listOf("qwen3-vl-plus", "qwen-vl-max"),
-            ScreenshotAiModelPresets.forProvider(ScreenshotAiProviderId.QWEN).map { it.id }
+            "openrouter/auto",
+            ScreenshotAiModelPresets.forProvider(ScreenshotAiProviderId.OPEN_ROUTER).first().model
         )
         assertEquals(
-            listOf("deepseek-v4-flash", "deepseek-v4-pro"),
-            ScreenshotAiModelPresets.forProvider(ScreenshotAiProviderId.DEEPSEEK).map { it.id }
-        )
-        assertTrue(
+            "openai/gpt-5.6-terra",
             ScreenshotAiModelPresets.forProvider(ScreenshotAiProviderId.OPEN_ROUTER)
-                .any { it.model == "openrouter/auto" }
+                .first { it.id == "gpt-5-6-terra" }
+                .model
         )
-        assertFalse(ScreenshotAiModelPresets.forProvider(ScreenshotAiProviderId.OPEN_ROUTER).isEmpty())
+        assertEquals(
+            listOf("deepseek-v4-pro", "deepseek-v4-flash"),
+            ScreenshotAiModelPresets.forProvider(ScreenshotAiProviderId.DEEPSEEK).map { it.model }
+        )
+        assertEquals(
+            listOf("qwen3.7-max", "qwen3.7-plus", "qwen3.7-flash"),
+            ScreenshotAiModelPresets.forProvider(ScreenshotAiProviderId.QWEN).map { it.model }
+        )
+        assertTrue(ScreenshotAiModelPresets.forProvider(ScreenshotAiProviderId.OPEN_ROUTER).isNotEmpty())
     }
 
     @Test
     fun presetSelectionProvidesTheModelEndpointAndInputModeTogether() {
-        val qwen = ScreenshotAiModelPresets.forProvider(ScreenshotAiProviderId.QWEN).first()
+        val openRouter = ScreenshotAiModelPresets.forProvider(ScreenshotAiProviderId.OPEN_ROUTER).first()
 
-        assertEquals("qwen3-vl-plus", qwen.model)
-        assertEquals(ScreenshotAiModelPresets.QWEN_BASE_URL, qwen.baseUrl)
-        assertEquals(ScreenshotAiInputMode.OCR_TEXT_AND_IMAGE, qwen.inputMode)
+        assertEquals("openrouter/auto", openRouter.model)
+        assertEquals(ScreenshotAiModelPresets.OPEN_ROUTER_BASE_URL, openRouter.baseUrl)
+        assertEquals(ScreenshotAiInputMode.OCR_TEXT_ONLY, openRouter.inputMode)
+        assertTrue(
+            ScreenshotAiModelPresets.configurableProviderIds
+                .flatMap(ScreenshotAiModelPresets::forProvider)
+                .all { it.inputMode == ScreenshotAiInputMode.OCR_TEXT_ONLY }
+        )
     }
 
     @Test
     fun onlyActualExternalServicesAppearInTheConfigurableProviderList() {
         assertEquals(
             listOf(
-                ScreenshotAiProviderId.QWEN,
+                ScreenshotAiProviderId.OPEN_ROUTER,
                 ScreenshotAiProviderId.DEEPSEEK,
-                ScreenshotAiProviderId.OPEN_ROUTER
+                ScreenshotAiProviderId.QWEN
             ),
             ScreenshotAiModelPresets.configurableProviderIds
         )

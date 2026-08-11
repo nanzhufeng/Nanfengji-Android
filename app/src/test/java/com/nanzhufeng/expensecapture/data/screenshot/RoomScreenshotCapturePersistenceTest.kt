@@ -100,6 +100,7 @@ class RoomScreenshotCapturePersistenceTest {
         override suspend fun listAll(): List<ScreenshotEvidenceEntity> = emptyList()
         override fun observeLatest(): Flow<ScreenshotEvidenceEntity?> = flowOf(null)
         override suspend fun findByMediaStoreId(mediaStoreId: Long): ScreenshotEvidenceEntity? = null
+        override suspend fun importedForExpense(expenseId: Long): ScreenshotEvidenceEntity? = null
         override suspend fun listAutomaticLedgerCandidates(limit: Int): List<ScreenshotEvidenceEntity> = emptyList()
         override suspend fun listRecentResolvedEvidence(start: Long, end: Long): List<ScreenshotEvidenceEntity> = emptyList()
         override suspend fun listDedupHistory(): List<ScreenshotEvidenceEntity> = emptyList()

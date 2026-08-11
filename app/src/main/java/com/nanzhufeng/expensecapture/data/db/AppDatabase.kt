@@ -20,9 +20,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CaptureReviewEntity::class,
         DailyExchangeRateEntity::class,
         AiUsageEntity::class,
-        AiAnalysisEntity::class
+        AiAnalysisEntity::class,
+        LedgerLearningCorrectionEntity::class,
+        PersonalCategoryRuleEntity::class
     ],
-    version = 23,
+    version = 24,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -38,6 +40,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun dailyExchangeRateDao(): DailyExchangeRateDao
     abstract fun aiUsageDao(): AiUsageDao
     abstract fun aiAnalysisDao(): AiAnalysisDao
+    abstract fun ledgerLearningDao(): LedgerLearningDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -610,6 +613,51 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_23_24 = object : Migration(23, 24) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS ledger_learning_corrections (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        expenseId INTEGER NOT NULL,
+                        evidenceId INTEGER NOT NULL,
+                        originalL1 TEXT NOT NULL,
+                        originalL2 TEXT NOT NULL,
+                        correctedL1 TEXT NOT NULL,
+                        correctedL2 TEXT NOT NULL,
+                        normalizedMerchant TEXT NOT NULL,
+                        merchantSemantic TEXT NOT NULL,
+                        productSemantic TEXT NOT NULL,
+                        changedFields TEXT NOT NULL,
+                        state TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        processedAt INTEGER
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_ledger_learning_corrections_expenseId ON ledger_learning_corrections (expenseId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_ledger_learning_corrections_state_createdAt ON ledger_learning_corrections (state, createdAt)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS personal_category_rules (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        normalizedMerchant TEXT NOT NULL,
+                        requiredKeywords TEXT NOT NULL,
+                        l1Category TEXT NOT NULL,
+                        l2Category TEXT NOT NULL,
+                        rationale TEXT NOT NULL,
+                        sourceCorrectionIds TEXT NOT NULL,
+                        enabled INTEGER NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_personal_category_rules_normalizedMerchant_enabled ON personal_category_rules (normalizedMerchant, enabled)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_personal_category_rules_createdAt ON personal_category_rules (createdAt)")
+            }
+        }
+
         val MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -632,7 +680,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_19_20,
             MIGRATION_20_21,
             MIGRATION_21_22,
-            MIGRATION_22_23
+            MIGRATION_22_23,
+            MIGRATION_23_24
         )
     }
 }

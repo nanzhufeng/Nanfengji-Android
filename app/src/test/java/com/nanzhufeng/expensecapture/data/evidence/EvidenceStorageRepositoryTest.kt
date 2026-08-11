@@ -248,6 +248,8 @@ private class FakeScreenshotEvidenceDao(
     override suspend fun listAll(): List<ScreenshotEvidenceEntity> = evidence.toList()
     override fun observeLatest(): Flow<ScreenshotEvidenceEntity?> = emptyFlow()
     override suspend fun findByMediaStoreId(mediaStoreId: Long): ScreenshotEvidenceEntity? = evidence.firstOrNull { it.mediaStoreId == mediaStoreId }
+    override suspend fun importedForExpense(expenseId: Long): ScreenshotEvidenceEntity? =
+        evidence.lastOrNull { it.linkedExpenseId == expenseId && it.decision == ScreenshotCaptureDecision.IMPORTED }
     override suspend fun listAutomaticLedgerCandidates(limit: Int): List<ScreenshotEvidenceEntity> = emptyList()
     override suspend fun listRecentResolvedEvidence(start: Long, end: Long): List<ScreenshotEvidenceEntity> = emptyList()
     override suspend fun listDedupHistory(): List<ScreenshotEvidenceEntity> = emptyList()

@@ -117,6 +117,8 @@ class AndroidKeystoreCloudCredentialStore(context: Context) : NanfengCloudCreden
         val authMethod: CloudAuthMethod = CloudAuthMethod.EMAIL_PASSWORD,
         val displayName: String? = null,
         val avatarUrl: String? = null,
+        val phone: String? = null,
+        val hasGoogleIdentity: Boolean = authMethod == CloudAuthMethod.GOOGLE,
         val vaultKey: String,
         val deviceId: String,
         val remoteRevision: Long,
@@ -132,7 +134,9 @@ class AndroidKeystoreCloudCredentialStore(context: Context) : NanfengCloudCreden
                 expiresAtEpochSeconds = expiresAtEpochSeconds,
                 authMethod = authMethod,
                 displayName = displayName,
-                avatarUrl = avatarUrl
+                avatarUrl = avatarUrl,
+                phone = phone,
+                hasGoogleIdentity = hasGoogleIdentity
             ),
             vaultKey = Base64.decode(vaultKey, Base64.NO_WRAP),
             deviceId = deviceId,
@@ -149,6 +153,8 @@ class AndroidKeystoreCloudCredentialStore(context: Context) : NanfengCloudCreden
                 authMethod = value.session.authMethod,
                 displayName = value.session.displayName,
                 avatarUrl = value.session.avatarUrl,
+                phone = value.session.phone,
+                hasGoogleIdentity = value.session.hasGoogleIdentity,
                 vaultKey = Base64.encodeToString(value.vaultKey, Base64.NO_WRAP),
                 deviceId = value.deviceId,
                 remoteRevision = value.syncMetadata.remoteRevision,

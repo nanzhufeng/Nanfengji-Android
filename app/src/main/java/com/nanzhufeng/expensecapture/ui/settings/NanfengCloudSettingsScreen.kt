@@ -92,6 +92,7 @@ internal fun NanfengCloudSettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val state by coordinator.state.collectAsState()
+    val phoneAuthEnabled = coordinator.phoneAuthEnabled
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -99,6 +100,15 @@ internal fun NanfengCloudSettingsScreen(
     var password by rememberSaveable { mutableStateOf("") }
     var registerMode by rememberSaveable { mutableStateOf(false) }
     var emailFallbackVisible by rememberSaveable { mutableStateOf(false) }
+    var phone by rememberSaveable { mutableStateOf("") }
+    var phonePassword by rememberSaveable { mutableStateOf("") }
+    var phoneRegisterMode by rememberSaveable { mutableStateOf(true) }
+    var phoneOtpMode by rememberSaveable { mutableStateOf(false) }
+    var phoneFallbackVisible by rememberSaveable { mutableStateOf(false) }
+    var smsCode by rememberSaveable { mutableStateOf("") }
+    var bindPhoneDialogVisible by rememberSaveable { mutableStateOf(false) }
+    var bindPhonePassword by rememberSaveable { mutableStateOf("") }
+    var googleLinkMode by rememberSaveable { mutableStateOf(false) }
     var googleSignInMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var googlePickerBusy by rememberSaveable { mutableStateOf(false) }
     var recoveryCode by rememberSaveable { mutableStateOf("") }
@@ -119,15 +129,25 @@ internal fun NanfengCloudSettingsScreen(
                 when (val result = googleSignInClient.signIn(context)) {
                     GoogleSignInLaunchResult.Cancelled -> Unit
                     is GoogleSignInLaunchResult.Failure -> googleSignInMessage = result.message
-                    is GoogleSignInLaunchResult.Success -> coordinator.signInWithGoogle(
-                        result.token.idToken,
-                        result.token.rawNonce,
-                        result.token.displayName,
-                        result.token.avatarUrl
-                    )
+                    is GoogleSignInLaunchResult.Success -> if (googleLinkMode) {
+                        coordinator.linkGoogleIdentity(
+                            result.token.idToken,
+                            result.token.rawNonce,
+                            result.token.displayName,
+                            result.token.avatarUrl
+                        )
+                    } else {
+                        coordinator.signInWithGoogle(
+                            result.token.idToken,
+                            result.token.rawNonce,
+                            result.token.displayName,
+                            result.token.avatarUrl
+                        )
+                    }
                 }
             } finally {
                 googlePickerBusy = false
+                googleLinkMode = false
             }
         }
     }
@@ -154,9 +174,9 @@ internal fun NanfengCloudSettingsScreen(
             TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
                 Text("‹ 返回设置")
             }
-            Text("Google 账号", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("南枫账号", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
-                "Google 负责账号身份；南枫云只同步端到端加密后的结构化账本。",
+                "可使用 Google 或手机号登录；绑定后可任选方式。南枫云只同步端到端加密后的结构化账本。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)
@@ -171,13 +191,24 @@ internal fun NanfengCloudSettingsScreen(
                     googlePickerBusy = googlePickerBusy,
                     googleSignInMessage = googleSignInMessage,
                     emailFallbackVisible = emailFallbackVisible,
+                    phoneAuthEnabled = phoneAuthEnabled,
+                    phoneFallbackVisible = phoneFallbackVisible,
                     email = email,
                     password = password,
                     registerMode = registerMode,
+                    phone = phone,
+                    phonePassword = phonePassword,
+                    phoneRegisterMode = phoneRegisterMode,
+                    phoneOtpMode = phoneOtpMode,
                     onEmailChange = { email = it },
                     onPasswordChange = { password = it },
                     onToggleMode = { registerMode = !registerMode },
                     onToggleEmailFallback = { emailFallbackVisible = !emailFallbackVisible },
+                    onTogglePhoneFallback = { phoneFallbackVisible = !phoneFallbackVisible },
+                    onPhoneChange = { phone = it },
+                    onPhonePasswordChange = { phonePassword = it },
+                    onTogglePhoneRegisterMode = { phoneRegisterMode = !phoneRegisterMode },
+                    onTogglePhoneOtpMode = { phoneOtpMode = !phoneOtpMode },
                     onGoogleSignIn = { launchGooglePicker(resetCredentialSelection = false) },
                     onSubmit = {
                         val secret = password.toCharArray()
@@ -186,6 +217,21 @@ internal fun NanfengCloudSettingsScreen(
                             try {
                                 if (registerMode) coordinator.signUp(email, secret)
                                 else coordinator.signIn(email, secret)
+                            } finally {
+                                secret.fill('\u0000')
+                            }
+                        }
+                    },
+                    onPhoneSubmit = {
+                        val secret = phonePassword.toCharArray()
+                        phonePassword = ""
+                        scope.launch {
+                            try {
+                                when {
+                                    phoneOtpMode -> coordinator.requestPhoneOtp(phone)
+                                    phoneRegisterMode -> coordinator.signUpWithPhone(phone, secret)
+                                    else -> coordinator.signInWithPhonePassword(phone, secret)
+                                }
                             } finally {
                                 secret.fill('\u0000')
                             }
@@ -199,6 +245,48 @@ internal fun NanfengCloudSettingsScreen(
                     registerMode = false
                     coordinator.returnToAccountState()
                 }
+            }
+            is CloudSyncState.AwaitingPhoneVerification -> item {
+                PhoneVerificationCard(
+                    phone = current.phone,
+                    isRegistration = current.isRegistration,
+                    errorMessage = current.errorMessage,
+                    code = smsCode,
+                    onCodeChange = { smsCode = it.filter(Char::isDigit).take(10) },
+                    onVerify = {
+                        val code = smsCode.toCharArray()
+                        smsCode = ""
+                        scope.launch {
+                            try {
+                                coordinator.verifyPhoneEntry(current.phone, code)
+                            } finally {
+                                code.fill('\u0000')
+                            }
+                        }
+                    },
+                    onCancel = coordinator::returnToAccountState
+                )
+            }
+            is CloudSyncState.AwaitingPhoneLinkVerification -> item {
+                PhoneVerificationCard(
+                    phone = current.phone,
+                    isRegistration = false,
+                    errorMessage = current.errorMessage,
+                    code = smsCode,
+                    onCodeChange = { smsCode = it.filter(Char::isDigit).take(10) },
+                    onVerify = {
+                        val code = smsCode.toCharArray()
+                        smsCode = ""
+                        scope.launch {
+                            try {
+                                coordinator.verifyPhoneLink(current.phone, code)
+                            } finally {
+                                code.fill('\u0000')
+                            }
+                        }
+                    },
+                    onCancel = coordinator::returnToAccountState
+                )
             }
             is CloudSyncState.Working -> item { WorkingCard(current.message) }
             is CloudSyncState.RecoveryCodeReady -> item {
@@ -216,7 +304,9 @@ internal fun NanfengCloudSettingsScreen(
                     onPasswordChange = { recoveryPassword = it },
                     onRecover = {
                         val codeSecret = recoveryCode.filterNot(Char::isWhitespace).toCharArray()
-                        val passwordSecret = if (current.authMethod == CloudAuthMethod.EMAIL_PASSWORD) {
+                        val passwordSecret = if (current.authMethod == CloudAuthMethod.EMAIL_PASSWORD ||
+                            current.authMethod == CloudAuthMethod.PHONE_PASSWORD
+                        ) {
                             recoveryPassword.toCharArray()
                         } else {
                             null
@@ -267,6 +357,12 @@ internal fun NanfengCloudSettingsScreen(
                             .onFailure { googleSignInMessage = "无法打开 Google 账号管理页面" }
                     },
                     onSwitchGoogleAccount = { confirmSwitchGoogleAccount = true },
+                    onBindPhone = { bindPhoneDialogVisible = true },
+                    phoneAuthEnabled = phoneAuthEnabled,
+                    onBindGoogle = {
+                        googleLinkMode = true
+                        launchGooglePicker(resetCredentialSelection = false)
+                    },
                     onSync = { scope.launch { coordinator.syncNow() } },
                     onSignOut = { confirmSignOut = true }
                 )
@@ -317,6 +413,65 @@ internal fun NanfengCloudSettingsScreen(
             dismissButton = { TextButton(onClick = { confirmReplace = false }) { Text("取消") } }
         )
     }
+
+    if (bindPhoneDialogVisible && phoneAuthEnabled) {
+        val requiresNewPassword = (state as? CloudSyncState.Ready)?.authMethod == CloudAuthMethod.GOOGLE
+        AppAlertDialog(
+            onDismissRequest = { bindPhoneDialogVisible = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("绑定手机号") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("绑定后可使用手机号和密码，或短信验证码登录同一个南枫云账号。")
+                    OutlinedTextField(
+                        value = phone,
+                        onValueChange = { phone = it },
+                        label = { Text("手机号（中国大陆）") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (requiresNewPassword) {
+                        OutlinedTextField(
+                            value = bindPhonePassword,
+                            onValueChange = { bindPhonePassword = it },
+                            label = { Text("设置手机号登录密码（至少 10 个字符）") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        Text(
+                            "将沿用当前账号密码；验证码只用于确认手机号归属。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val secret = bindPhonePassword.toCharArray()
+                        bindPhonePassword = ""
+                        bindPhoneDialogVisible = false
+                        scope.launch {
+                            try {
+                                coordinator.requestPhoneLink(phone, secret.takeIf { requiresNewPassword })
+                            } finally {
+                                secret.fill('\u0000')
+                            }
+                        }
+                    },
+                    enabled = phone.isNotBlank() && (!requiresNewPassword || bindPhonePassword.length >= 10)
+                ) { Text("发送绑定验证码") }
+            },
+            dismissButton = {
+                TextButton(onClick = { bindPhoneDialogVisible = false }) { Text("取消") }
+            }
+        )
+    }
     if (confirmOverwriteCloud) {
         AppAlertDialog(
             onDismissRequest = { confirmOverwriteCloud = false },
@@ -343,6 +498,7 @@ internal fun NanfengCloudSettingsScreen(
             confirmButton = {
                 Button(onClick = {
                     confirmSwitchGoogleAccount = false
+                    googleLinkMode = false
                     launchGooglePicker(resetCredentialSelection = true)
                 }) { Text("选择其他账号") }
             },
@@ -440,15 +596,27 @@ private fun SignInCard(
     googlePickerBusy: Boolean,
     googleSignInMessage: String?,
     emailFallbackVisible: Boolean,
+    phoneAuthEnabled: Boolean,
+    phoneFallbackVisible: Boolean,
     email: String,
     password: String,
     registerMode: Boolean,
+    phone: String,
+    phonePassword: String,
+    phoneRegisterMode: Boolean,
+    phoneOtpMode: Boolean,
     onEmailChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onToggleMode: () -> Unit,
     onToggleEmailFallback: () -> Unit,
+    onTogglePhoneFallback: () -> Unit,
+    onPhoneChange: (String) -> Unit,
+    onPhonePasswordChange: (String) -> Unit,
+    onTogglePhoneRegisterMode: () -> Unit,
+    onTogglePhoneOtpMode: () -> Unit,
     onGoogleSignIn: () -> Unit,
-    onSubmit: () -> Unit
+    onSubmit: () -> Unit,
+    onPhoneSubmit: () -> Unit
 ) = CloudCard {
     Text("使用 Google 账号继续", style = MaterialTheme.typography.titleMedium)
     Text(
@@ -471,6 +639,66 @@ private fun SignInCard(
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     googleSignInMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    if (phoneAuthEnabled) {
+        TextButton(onClick = onTogglePhoneFallback, modifier = Modifier.fillMaxWidth()) {
+            Text(if (phoneFallbackVisible) "收起手机号登录" else "使用手机号登录或注册")
+        }
+    }
+    if (phoneAuthEnabled && phoneFallbackVisible) {
+        Text(
+            when {
+                phoneOtpMode -> "手机号验证码登录"
+                phoneRegisterMode -> "注册手机号账号"
+                else -> "手机号和密码登录"
+            },
+            style = MaterialTheme.typography.titleSmall
+        )
+        OutlinedTextField(
+            value = phone,
+            onValueChange = onPhoneChange,
+            label = { Text("手机号（中国大陆）") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (!phoneOtpMode) {
+            OutlinedTextField(
+                value = phonePassword,
+                onValueChange = onPhonePasswordChange,
+                label = { Text("密码（至少 10 个字符）") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        OutlinedButton(
+            onClick = onPhoneSubmit,
+            enabled = phone.isNotBlank() && (phoneOtpMode || phonePassword.length >= 10),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                when {
+                    phoneOtpMode -> "发送验证码"
+                    phoneRegisterMode -> "注册并发送验证码"
+                    else -> "手机号登录"
+                }
+            )
+        }
+        TextButton(onClick = onTogglePhoneOtpMode, modifier = Modifier.fillMaxWidth()) {
+            Text(if (phoneOtpMode) "改用手机号和密码" else "改用短信验证码登录")
+        }
+        if (!phoneOtpMode) {
+            TextButton(onClick = onTogglePhoneRegisterMode, modifier = Modifier.fillMaxWidth()) {
+                Text(if (phoneRegisterMode) "已有手机号账号，去登录" else "没有手机号账号，注册")
+            }
+        }
+        Text(
+            "验证码只用于登录或确认归属，不会上传账本内容。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
     TextButton(onClick = onToggleEmailFallback, modifier = Modifier.fillMaxWidth()) {
         Text(if (emailFallbackVisible) "收起其他登录方式" else "其他登录方式（邮箱）")
     }
@@ -573,7 +801,7 @@ private fun GoogleAccountHero(
                 ) { Text("管理您的 Google 账号") }
             } else {
                 Text(
-                    "当前通过邮箱备用方式登录",
+                    "当前通过手机号或邮箱登录",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -699,6 +927,34 @@ private fun AwaitingEmailCard(email: String, onContinue: () -> Unit) = CloudCard
 }
 
 @Composable
+private fun PhoneVerificationCard(
+    phone: String,
+    isRegistration: Boolean,
+    errorMessage: String?,
+    code: String,
+    onCodeChange: (String) -> Unit,
+    onVerify: () -> Unit,
+    onCancel: () -> Unit
+) = CloudCard {
+    Text(if (isRegistration) "验证手机号并完成注册" else "验证短信验证码", style = MaterialTheme.typography.titleMedium)
+    Text("验证码已发送至 $phone。请在有效期内输入；本机账本不会因此被上传或覆盖。")
+    errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    OutlinedTextField(
+        value = code,
+        onValueChange = onCodeChange,
+        label = { Text("短信验证码") },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+        visualTransformation = PasswordVisualTransformation(),
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+    )
+    Button(onClick = onVerify, enabled = code.length in 6..10, modifier = Modifier.fillMaxWidth()) {
+        Text(if (isRegistration) "确认注册" else "确认登录")
+    }
+    TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("取消") }
+}
+
+@Composable
 private fun WorkingCard(message: String) = CloudCard {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         CircularProgressIndicator(modifier = Modifier.widthIn(max = 22.dp))
@@ -748,10 +1004,10 @@ private fun RecoveryRequiredCard(
 ) = CloudCard {
     Text("需要恢复码", style = MaterialTheme.typography.titleMedium, color = SuishoujiColors.WarmOrange)
     Text(
-        if (authMethod == CloudAuthMethod.GOOGLE) {
-            "$email 已通过 Google 验证。为防止云服务读取账本，新设备仍需输入首次登录时保存的恢复码。"
-        } else {
-            "$email 已登录，但当前密码无法解锁原有云端密文。请输入首次注册时保存的恢复码。"
+        when (authMethod) {
+            CloudAuthMethod.GOOGLE -> "$email 已通过 Google 验证。为防止云服务读取账本，新设备仍需输入首次登录时保存的恢复码。"
+            CloudAuthMethod.PHONE_OTP -> "$email 已通过短信验证。为防止云服务读取账本，新设备仍需输入首次登录时保存的恢复码。"
+            else -> "$email 已登录，但当前密码无法解锁原有云端密文。请输入首次注册时保存的恢复码。"
         }
     )
     OutlinedTextField(
@@ -761,7 +1017,9 @@ private fun RecoveryRequiredCard(
         singleLine = false,
         modifier = Modifier.fillMaxWidth()
     )
-    if (authMethod == CloudAuthMethod.EMAIL_PASSWORD) {
+    val needsCurrentPassword = authMethod == CloudAuthMethod.EMAIL_PASSWORD ||
+        authMethod == CloudAuthMethod.PHONE_PASSWORD
+    if (needsCurrentPassword) {
         OutlinedTextField(
             value = currentPassword,
             onValueChange = onPasswordChange,
@@ -775,9 +1033,9 @@ private fun RecoveryRequiredCard(
     Button(
         onClick = onRecover,
         enabled = recoveryCode.filterNot(Char::isWhitespace).length >= 40 &&
-            (authMethod == CloudAuthMethod.GOOGLE || currentPassword.length >= 10),
+            (!needsCurrentPassword || currentPassword.length >= 10),
         modifier = Modifier.fillMaxWidth()
-    ) { Text(if (authMethod == CloudAuthMethod.GOOGLE) "解锁加密保险库" else "解锁并重新绑定") }
+    ) { Text(if (needsCurrentPassword) "解锁并重新绑定" else "解锁加密保险库") }
     TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("取消") }
 }
 
@@ -849,10 +1107,13 @@ private fun ReadyCard(
     googleSignInMessage: String?,
     onManageGoogleAccount: () -> Unit,
     onSwitchGoogleAccount: () -> Unit,
+    onBindPhone: () -> Unit,
+    onBindGoogle: () -> Unit,
+    phoneAuthEnabled: Boolean,
     onSync: () -> Unit,
     onSignOut: () -> Unit
 ) {
-    val isGoogleAccount = state.authMethod == CloudAuthMethod.GOOGLE
+    val isGoogleAccount = state.hasGoogleIdentity
     val displayName = accountDisplayName(state.displayName, state.email)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GoogleAccountHero(
@@ -863,65 +1124,52 @@ private fun ReadyCard(
             isGoogleAccount = isGoogleAccount,
             onManageGoogleAccount = onManageGoogleAccount
         )
-        if (isGoogleAccount) {
-            SettingsActionGroup(
-                items = listOf(
+        SettingsActionGroup(
+            items = buildList {
+                if (isGoogleAccount) add(
                     SettingsActionItem(
                         key = "switch-google-account",
                         title = if (googlePickerBusy) "正在打开账号选择器…" else "切换 Google 账号",
                         supportingText = "从此设备上的账号中重新选择",
                         enabled = !googlePickerBusy,
                         accent = SuishoujiColors.MistBlue,
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.SwitchAccount,
-                                contentDescription = null,
-                                tint = SuishoujiColors.MistBlue,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        },
+                        icon = { Icon(Icons.Outlined.SwitchAccount, null, tint = SuishoujiColors.MistBlue, modifier = Modifier.size(20.dp)) },
                         onClick = onSwitchGoogleAccount
-                    ),
+                    )
+                ) else add(
                     SettingsActionItem(
-                        key = "sign-out-google-account",
-                        title = "退出 Google 账号",
+                        key = "bind-google-account",
+                        title = if (googlePickerBusy) "正在打开 Google…" else "绑定 Google 账号",
+                        supportingText = "绑定后可任选 Google 或当前方式登录",
+                        enabled = !googlePickerBusy,
+                        accent = SuishoujiColors.MistBlue,
+                        icon = { Icon(Icons.Outlined.SwitchAccount, null, tint = SuishoujiColors.MistBlue, modifier = Modifier.size(20.dp)) },
+                        onClick = onBindGoogle
+                    )
+                )
+                if (phoneAuthEnabled && state.phone.isNullOrBlank()) add(
+                    SettingsActionItem(
+                        key = "bind-phone-account",
+                        title = "绑定手机号",
+                        supportingText = "增加手机号密码和短信验证码登录",
+                        accent = SuishoujiColors.MossGreen,
+                        icon = { Icon(Icons.Outlined.SwitchAccount, null, tint = SuishoujiColors.MossGreen, modifier = Modifier.size(20.dp)) },
+                        onClick = onBindPhone
+                    )
+                )
+                add(
+                    SettingsActionItem(
+                        key = "sign-out-account",
+                        title = "退出南枫账号",
                         supportingText = "保留本机账本并停止自动同步",
                         showsDisclosure = false,
                         accent = SuishoujiColors.DustyRed,
-                        icon = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Logout,
-                                contentDescription = null,
-                                tint = SuishoujiColors.DustyRed,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        },
+                        icon = { Icon(Icons.AutoMirrored.Outlined.Logout, null, tint = SuishoujiColors.DustyRed, modifier = Modifier.size(20.dp)) },
                         onClick = onSignOut
                     )
                 )
-            )
-        } else {
-            SettingsActionGroup(
-                items = listOf(
-                    SettingsActionItem(
-                        key = "sign-out-email-account",
-                        title = "退出邮箱备用账号",
-                        supportingText = "保留本机账本并停止自动同步",
-                        showsDisclosure = false,
-                        accent = SuishoujiColors.DustyRed,
-                        icon = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Logout,
-                                contentDescription = null,
-                                tint = SuishoujiColors.DustyRed,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        },
-                        onClick = onSignOut
-                    )
-                )
-            )
-        }
+            }
+        )
         googleSignInMessage?.let {
             Text(
                 it,
@@ -948,11 +1196,6 @@ private fun ReadyCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Text(
-                    if (state.remoteRevision > 0) "版本 ${state.remoteRevision}" else "待同步",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = SuishoujiColors.MossGreen
-                )
             }
             state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             Text(
@@ -1034,6 +1277,8 @@ internal fun cloudSyncStateLabel(state: CloudSyncState): String = when (state) {
     CloudSyncState.Unconfigured -> "待部署"
     CloudSyncState.SignedOut -> "未登录"
     is CloudSyncState.AwaitingEmailVerification -> "待验证"
+    is CloudSyncState.AwaitingPhoneVerification -> "待短信验证"
+    is CloudSyncState.AwaitingPhoneLinkVerification -> "待绑定确认"
     is CloudSyncState.Working -> "处理中"
     is CloudSyncState.RecoveryCodeReady -> "待保存恢复码"
     is CloudSyncState.RecoveryCodeRequired -> "需恢复码"

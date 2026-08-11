@@ -29,18 +29,60 @@ class SecureScreenshotAiSettings(context: Context) {
 
     val configs: StateFlow<Map<ScreenshotAiProviderId, ScreenshotAiProviderConfig>> = mutableConfigs
 
+    /** 开启后，后台仅上传脱敏后的“自动录入 → 人工修正”差异批次。默认关闭。 */
+    fun isLedgerLearningEnabled(): Boolean = preferences.getBoolean(LEDGER_LEARNING_ENABLED, false)
+
+    fun setLedgerLearningEnabled(enabled: Boolean) {
+        preferences.edit()
+            .putBoolean(LEDGER_LEARNING_ENABLED, enabled)
+            .apply {
+                if (enabled) putLong(LEDGER_LEARNING_CONSENT_SINCE, System.currentTimeMillis())
+            }
+            .apply()
+        if (enabled) LedgerLearningScheduler.enqueue(applicationContext)
+    }
+
+    /** 首次或每次重新开启都只处理该时刻之后的修正，旧记录永不外发。 */
+    fun ledgerLearningConsentSince(): Long = preferences.getLong(LEDGER_LEARNING_CONSENT_SINCE, 0L)
+        .takeIf { it > 0L }
+        ?: System.currentTimeMillis().also { now ->
+            preferences.edit().putLong(LEDGER_LEARNING_CONSENT_SINCE, now).apply()
+        }
+
+    fun ledgerLearningProviderId(): ScreenshotAiProviderId? = preferences
+        .getString(LEDGER_LEARNING_PROVIDER, null)
+        ?.let { saved -> runCatching { ScreenshotAiProviderId.valueOf(saved) }.getOrNull() }
+
+    fun setLedgerLearningProviderId(providerId: ScreenshotAiProviderId) {
+        preferences.edit().putString(LEDGER_LEARNING_PROVIDER, providerId.name).apply()
+        if (isLedgerLearningEnabled()) LedgerLearningScheduler.enqueue(applicationContext)
+    }
+
     fun config(providerId: ScreenshotAiProviderId): ScreenshotAiProviderConfig =
         mutableConfigs.value.getValue(providerId)
 
     fun update(config: ScreenshotAiProviderConfig) {
+        val safeConfig = ScreenshotAiModelPresets.forProvider(config.providerId)
+            .firstOrNull { preset -> preset.model == config.model }
+            ?.let { preset ->
+                config.copy(
+                    baseUrl = preset.baseUrl,
+                    model = preset.model,
+                    inputMode = preset.inputMode
+                )
+            }
+            ?: config
         preferences.edit()
-            .putBoolean(key(config.providerId, "enabled"), config.enabled)
-            .putString(key(config.providerId, "base"), config.baseUrl.trim())
-            .putString(key(config.providerId, "model"), config.model.trim())
-            .putString(key(config.providerId, "input"), config.inputMode.name)
-            .putString(key(config.providerId, "balance"), config.balanceEndpoint?.trim().orEmpty())
+            .putBoolean(key(safeConfig.providerId, "enabled"), safeConfig.enabled)
+            .putString(key(safeConfig.providerId, "base"), safeConfig.baseUrl.trim())
+            .putString(key(safeConfig.providerId, "model"), safeConfig.model.trim())
+            .putString(key(safeConfig.providerId, "input"), safeConfig.inputMode.name)
+            .putString(key(safeConfig.providerId, "balance"), safeConfig.balanceEndpoint?.trim().orEmpty())
             .apply()
         mutableConfigs.value = readConfigs()
+        if (isLedgerLearningEnabled() && safeConfig.enabled && hasApiKey(safeConfig.providerId)) {
+            LedgerLearningScheduler.enqueue(applicationContext)
+        }
     }
 
     fun saveApiKey(providerId: ScreenshotAiProviderId, apiKey: String) {
@@ -48,6 +90,9 @@ class SecureScreenshotAiSettings(context: Context) {
         preferences.edit()
             .putString(key(providerId, "secret"), normalized.takeIf(String::isNotBlank)?.let(::encrypt))
             .apply()
+        if (isLedgerLearningEnabled() && config(providerId).enabled && normalized.isNotBlank()) {
+            LedgerLearningScheduler.enqueue(applicationContext)
+        }
     }
 
     fun apiKey(providerId: ScreenshotAiProviderId): String? =
@@ -75,15 +120,18 @@ class SecureScreenshotAiSettings(context: Context) {
     private fun readConfigs(): Map<ScreenshotAiProviderId, ScreenshotAiProviderConfig> =
         ScreenshotAiProviderId.entries.associateWith { providerId ->
             val defaults = defaults(providerId)
+            val safePreset = ScreenshotAiModelPresets.forProvider(providerId)
+                .firstOrNull { preset ->
+                    preset.model == preferences.getString(key(providerId, "model"), defaults.model) &&
+                        preset.baseUrl == preferences.getString(key(providerId, "base"), defaults.baseUrl)
+                }
             ScreenshotAiProviderConfig(
                 providerId = providerId,
                 enabled = providerId in ScreenshotAiModelPresets.configurableProviderIds &&
                     preferences.getBoolean(key(providerId, "enabled"), false),
-                baseUrl = preferences.getString(key(providerId, "base"), defaults.baseUrl).orEmpty(),
-                model = preferences.getString(key(providerId, "model"), defaults.model).orEmpty(),
-                inputMode = preferences.getString(key(providerId, "input"), defaults.inputMode.name)
-                    ?.let { saved -> runCatching { ScreenshotAiInputMode.valueOf(saved) }.getOrNull() }
-                    ?: defaults.inputMode,
+                baseUrl = safePreset?.baseUrl ?: defaults.baseUrl,
+                model = safePreset?.model ?: defaults.model,
+                inputMode = safePreset?.inputMode ?: defaults.inputMode,
                 balanceEndpoint = preferences.getString(key(providerId, "balance"), null)
                     ?.trim()
                     ?.takeIf(String::isNotBlank)
@@ -133,21 +181,11 @@ class SecureScreenshotAiSettings(context: Context) {
     )
 
     private fun defaults(providerId: ScreenshotAiProviderId): Defaults = when (providerId) {
-        ScreenshotAiProviderId.QWEN -> Defaults(
-            baseUrl = ScreenshotAiModelPresets.QWEN_BASE_URL,
-            model = "qwen3-vl-plus",
-            inputMode = ScreenshotAiInputMode.OCR_TEXT_AND_IMAGE
-        )
-        ScreenshotAiProviderId.DEEPSEEK -> Defaults(
-            baseUrl = ScreenshotAiModelPresets.DEEPSEEK_BASE_URL,
-            model = "deepseek-v4-flash",
-            inputMode = ScreenshotAiInputMode.OCR_TEXT_ONLY
-        )
-        ScreenshotAiProviderId.OPEN_ROUTER -> Defaults(
-            baseUrl = ScreenshotAiModelPresets.OPEN_ROUTER_BASE_URL,
-            model = "openrouter/auto",
-            inputMode = ScreenshotAiInputMode.OCR_TEXT_ONLY
-        )
+        ScreenshotAiProviderId.QWEN,
+        ScreenshotAiProviderId.DEEPSEEK,
+        ScreenshotAiProviderId.OPEN_ROUTER -> ScreenshotAiModelPresets.forProvider(providerId).first().let { preset ->
+            Defaults(preset.baseUrl, preset.model, preset.inputMode)
+        }
         ScreenshotAiProviderId.NANFENG_AI -> Defaults(
             baseUrl = "",
             model = "",
@@ -160,6 +198,9 @@ class SecureScreenshotAiSettings(context: Context) {
 
     private companion object {
         const val PREFERENCES = "screenshot_ai_settings"
+        const val LEDGER_LEARNING_ENABLED = "ledger_learning_enabled"
+        const val LEDGER_LEARNING_CONSENT_SINCE = "ledger_learning_consent_since"
+        const val LEDGER_LEARNING_PROVIDER = "ledger_learning_provider"
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
         const val KEY_ALIAS = "nanfengji.screenshot.ai.credentials.v1"
         const val TRANSFORMATION = "AES/GCM/NoPadding"

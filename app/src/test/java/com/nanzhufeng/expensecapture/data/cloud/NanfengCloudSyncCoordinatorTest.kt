@@ -93,6 +93,61 @@ class NanfengCloudSyncCoordinatorTest {
     }
 
     @Test
+    fun `phone registration waits for SMS then uses password to create the same encrypted vault`() = runTest {
+        val gateway = FakeGateway().apply {
+            phoneSignUpResult = CloudSignUpResult.AwaitingPhoneVerification("+8613800138000")
+            phoneSession = session.copy(
+                email = "+8613800138000",
+                phone = "+8613800138000",
+                authMethod = CloudAuthMethod.PHONE_PASSWORD
+            )
+        }
+        val coordinator = NanfengCloudSyncCoordinator(
+            gateway,
+            MemoryCredentialStore(null),
+            FakeBridge(CloudSnapshotFacts("empty".encodeToByteArray(), "p".repeat(64), 0))
+        )
+
+        coordinator.signUpWithPhone("13800138000", "phone-password".toCharArray())
+        assertEquals(
+            CloudSyncState.AwaitingPhoneVerification("+8613800138000", isRegistration = true),
+            coordinator.state.value
+        )
+
+        coordinator.verifyPhoneEntry("+8613800138000", "123456".toCharArray())
+        val recovery = coordinator.state.value as CloudSyncState.RecoveryCodeReady
+        assertEquals("+8613800138000", recovery.email)
+        assertTrue(requireNotNull(gateway.accountKey).passwordWrappedKey != null)
+    }
+
+    @Test
+    fun `linking Google or phone keeps the existing Supabase user id`() = runTest {
+        val gateway = FakeGateway().apply {
+            accountKey = CloudAccountKeyEnvelope(
+                userId = session.userId,
+                recoveryWrappedKey = "recovery",
+                recoverySalt = "salt",
+                recoveryNonce = "nonce"
+            )
+        }
+        val store = MemoryCredentialStore(credentials(CloudSyncMetadata()))
+        val coordinator = NanfengCloudSyncCoordinator(
+            gateway,
+            store,
+            FakeBridge(CloudSnapshotFacts("empty".encodeToByteArray(), "q".repeat(64), 0))
+        )
+
+        coordinator.linkGoogleIdentity("id-token", "nonce-with-at-least-thirty-two-characters", null, null)
+        assertEquals(session.userId, requireNotNull(store.read()).session.userId)
+        assertTrue(requireNotNull(store.read()).session.hasGoogleIdentity)
+
+        coordinator.requestPhoneLink("+8613800138000", null)
+        coordinator.verifyPhoneLink("+8613800138000", "123456".toCharArray())
+        assertEquals(session.userId, requireNotNull(store.read()).session.userId)
+        assertEquals("+8613800138000", requireNotNull(store.read()).session.phone)
+    }
+
+    @Test
     fun `recovery code rebinds vault key to current auth password`() = runTest {
         val recoveryCode = "NF-RECOVERY-TEST".toCharArray()
         val oldPassword = "old-password".toCharArray()
@@ -281,17 +336,35 @@ class NanfengCloudSyncCoordinatorTest {
 
     private inner class FakeGateway : NanfengCloudGateway {
         override val configured = true
+        override val phoneAuthEnabled = true
         var remote: CloudSyncDocument? = null
         var commitCalls = 0
         var signUpResult: CloudSignUpResult = CloudSignUpResult.AwaitingEmailVerification(session.email)
+        var phoneSignUpResult: CloudSignUpResult = CloudSignUpResult.AwaitingPhoneVerification("+8613800138000")
         var googleSession: CloudSession = session.copy(authMethod = CloudAuthMethod.GOOGLE)
+        var phoneSession: CloudSession = session.copy(
+            email = "+8613800138000",
+            phone = "+8613800138000",
+            authMethod = CloudAuthMethod.PHONE_PASSWORD
+        )
         var accountKey: CloudAccountKeyEnvelope? = null
         var updatedAccountKey: CloudAccountKeyEnvelope? = null
 
         override suspend fun signUp(email: String, password: CharArray) = signUpResult
         override suspend fun signIn(email: String, password: CharArray) = session
+        override suspend fun signUpWithPhone(phone: String, password: CharArray) = phoneSignUpResult
+        override suspend fun signInWithPhone(phone: String, password: CharArray) =
+            phoneSession
+        override suspend fun sendPhoneOtp(phone: String) = Unit
+        override suspend fun verifyPhoneOtp(phone: String, code: CharArray) =
+            phoneSession.copy(authMethod = CloudAuthMethod.PHONE_OTP)
         override suspend fun signInWithGoogle(idToken: String, nonce: String) =
             googleSession
+        override suspend fun linkGoogleIdentity(session: CloudSession, idToken: String, nonce: String) =
+            session.copy(hasGoogleIdentity = true)
+        override suspend fun requestPhoneLink(session: CloudSession, phone: String, password: CharArray?) = Unit
+        override suspend fun verifyPhoneLink(session: CloudSession, phone: String, code: CharArray) =
+            session.copy(phone = phone)
         override suspend fun refresh(session: CloudSession) = session
         override suspend fun signOut(session: CloudSession) = Unit
         override suspend fun readAccountKey(session: CloudSession): CloudAccountKeyEnvelope? = accountKey

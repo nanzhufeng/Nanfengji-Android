@@ -134,7 +134,7 @@ class EvidenceAssetEntityTest {
 
     @Test
     fun `database v16 migration preserves legacy screenshot evidence and adds analysis summary`() {
-        assertEquals(23, AppDatabase.MIGRATIONS.last().endVersion)
+        assertEquals(24, AppDatabase.MIGRATIONS.last().endVersion)
         assertEquals(15, AppDatabase.MIGRATION_15_16.startVersion)
         assertEquals(16, AppDatabase.MIGRATION_15_16.endVersion)
 
@@ -162,7 +162,7 @@ class EvidenceAssetEntityTest {
 
     @Test
     fun `database v17 migration renames legacy AI membership everywhere`() {
-        assertEquals(23, AppDatabase.MIGRATIONS.last().endVersion)
+        assertEquals(24, AppDatabase.MIGRATIONS.last().endVersion)
 
         val migration = AppDatabase.MIGRATIONS.singleOrNull {
             it.startVersion == 16 && it.endVersion == 17
