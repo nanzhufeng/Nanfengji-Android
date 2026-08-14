@@ -18,6 +18,8 @@ class SettingsRootInteractionContractTest {
             .substringBefore("private fun ImportReportCard(")
         val titles = listOf(
             "皮肤",
+            "南枫云",
+            "AI 服务",
             "记录",
             "数据",
             "高级"
@@ -38,9 +40,24 @@ class SettingsRootInteractionContractTest {
         assertTrue(root.contains("SettingsRecordSection("))
         assertTrue(root.contains("SettingsDataSection("))
         assertTrue(root.contains("SettingsAdvancedSection("))
+        assertTrue(root.contains("SettingsNanfengAccountSection("))
+        assertTrue(root.contains("SettingsAiServiceSection("))
         assertTrue("顶部皮肤选择器必须保持原入口", root.contains("SkinPickerSettingRow("))
         assertTrue("设置根页不得继续使用统计宫格", !root.contains("GroupedActionCard("))
         assertTrue("设置根页不得继续展示独立大卡", !root.contains("SourceEntryCard("))
+    }
+
+    @Test
+    fun accountAndAiServiceAreTopLevelEntriesInsteadOfDataOrAdvancedItems() {
+        val data = source.substringAfter("private fun SettingsDataSection(")
+            .substringBefore("private fun ExportActionsPanel(")
+        val advanced = source.substringAfter("private fun SettingsAdvancedSection(")
+            .substringBefore("private fun DataClearDialog(")
+
+        assertTrue(source.contains("title = \"Google 账号与同步\""))
+        assertTrue(source.contains("title = \"AI 模型服务\""))
+        assertTrue(!data.contains("nanfeng-account"))
+        assertTrue(!advanced.contains("nanfeng-ai"))
     }
 
     @Test

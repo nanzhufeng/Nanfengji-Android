@@ -61,8 +61,8 @@ class ScreenshotOrderDecisionTest {
         assertEquals("OpenRouter, Inc", event.merchant)
         assertEquals(357.81, event.amount, 0.001)
         assertEquals(SourceType.ALIPAY, event.sourceType)
-        assertEquals(L1Category.DIGITAL_SERVICE, event.l1Category)
-        assertEquals("网络服务", event.l2Category)
+        assertEquals(L1Category.MEMBERSHIP, event.l1Category)
+        assertEquals("OpenRouter", event.l2Category)
         assertEquals("OpenRouter 模型服务", event.ledgerNote)
     }
 

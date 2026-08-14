@@ -72,6 +72,8 @@ import com.nanzhufeng.expensecapture.data.ai.ScreenshotAiEnrichmentCoordinator
 import com.nanzhufeng.expensecapture.data.ai.ScreenshotAiUsageController
 import com.nanzhufeng.expensecapture.data.ai.ScreenshotAiProviderRegistry
 import com.nanzhufeng.expensecapture.data.ai.SecureScreenshotAiSettings
+import com.nanzhufeng.expensecapture.data.ai.LedgerLearningCoordinator
+import com.nanzhufeng.expensecapture.data.ai.LedgerLearningScheduler
 import com.nanzhufeng.expensecapture.data.review.RoomCaptureReviewRepository
 import com.nanzhufeng.expensecapture.data.subscription.SubscriptionCoordinator
 import com.nanzhufeng.expensecapture.data.subscription.SharedPreferencesSubscriptionEditorDraftStore
@@ -89,6 +91,7 @@ import com.nanzhufeng.expensecapture.data.repository.LedgerTransactionRunner
 import com.nanzhufeng.expensecapture.data.repository.LedgerQueryRepository
 import com.nanzhufeng.expensecapture.data.repository.RoomLedgerQueryRepository
 import com.nanzhufeng.expensecapture.data.repository.RoomLedgerMutationService
+import com.nanzhufeng.expensecapture.data.repository.RoomLedgerCorrectionLearningRecorder
 import com.nanzhufeng.expensecapture.data.repository.DataClearSelection
 import com.nanzhufeng.expensecapture.data.repository.DataClearSummary
 import com.nanzhufeng.expensecapture.data.maintenance.DataClearCoordinator
@@ -175,6 +178,8 @@ class ExpenseCaptureApplication : Application() {
     lateinit var screenshotAiSettings: SecureScreenshotAiSettings
     lateinit var screenshotAiUsageController: ScreenshotAiUsageController
         private set
+    lateinit var ledgerLearningCoordinator: LedgerLearningCoordinator
+        private set
     lateinit var fullBackupRepository: FullBackupRepository
         private set
     lateinit var fullBackupRestoreCoordinator: FullBackupRestoreCoordinator
@@ -233,6 +238,12 @@ class ExpenseCaptureApplication : Application() {
             },
             detachDeletedEvidence = evidenceLinkIntegrityService::detachDeletedExpense,
             rateSnapshots = exchangeRateSnapshots,
+            ledgerLearningDao = database.ledgerLearningDao(),
+            correctionLearningRecorder = RoomLedgerCorrectionLearningRecorder(
+                screenshotEvidenceDao = database.screenshotEvidenceDao(),
+                learningDao = database.ledgerLearningDao()
+            ),
+            onAutomaticCorrectionRecorded = { LedgerLearningScheduler.enqueue(applicationContext) },
             mutationGate = ledgerMutationGate
         )
         dataClearCoordinator = DataClearCoordinator(
@@ -245,7 +256,9 @@ class ExpenseCaptureApplication : Application() {
             },
             clearLearning = {
                 database.merchantLearningDao().deleteProfiles() +
-                    database.merchantLearningDao().deleteWeights()
+                    database.merchantLearningDao().deleteWeights() +
+                    database.ledgerLearningDao().deleteCorrections() +
+                    database.ledgerLearningDao().deleteRules()
             },
             clearCustomCategories = { database.categoryDao().deleteCustom() },
             clearSubscriptions = {
@@ -360,6 +373,12 @@ class ExpenseCaptureApplication : Application() {
             registry = ScreenshotAiProviderRegistry(),
             usageDao = database.aiUsageDao()
         )
+        ledgerLearningCoordinator = LedgerLearningCoordinator(
+            settings = screenshotAiSettings,
+            registry = ScreenshotAiProviderRegistry(),
+            dao = database.ledgerLearningDao(),
+            categoryCatalog = categoryRepository::currentRuntimeCatalog
+        )
         screenshotAutoCaptureManager = ScreenshotAutoCaptureManager(
             applicationContext,
             screenshotPreferences,
@@ -451,7 +470,8 @@ class ExpenseCaptureApplication : Application() {
             gateway = SupabaseNanfengCloudGateway(
                 SupabaseCloudConfig(
                     url = BuildConfig.NANFENG_CLOUD_URL,
-                    publishableKey = BuildConfig.NANFENG_CLOUD_PUBLISHABLE_KEY
+                    publishableKey = BuildConfig.NANFENG_CLOUD_PUBLISHABLE_KEY,
+                    phoneAuthEnabled = BuildConfig.NANFENG_CLOUD_PHONE_AUTH_ENABLED
                 )
             ),
             credentialStore = AndroidKeystoreCloudCredentialStore(applicationContext),

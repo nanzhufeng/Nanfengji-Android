@@ -72,21 +72,17 @@ transfer_dir="$(mktemp -d /tmp/nanfengji-release-transfer.XXXXXX)"
 trap '/usr/bin/trash "$transfer_dir" >/dev/null 2>&1 || true' EXIT
 upload_path="$transfer_dir/$asset_name"
 cp "$apk" "$upload_path"
-checksum_name="SHA256SUMS.txt"
-checksum_path="$transfer_dir/$checksum_name"
-printf '%s  %s\n' "$local_sha" "$asset_name" > "$checksum_path"
 
 remote_head="$(run_with_retry gh api "repos/$repo/commits/main" --jq '.sha')"
 for screenshot in "${screenshots[@]}"; do
   run_with_retry gh api "repos/$repo/contents/$screenshot?ref=main" >/dev/null
 done
 
-gh release upload "$tag" "$upload_path" "$checksum_path" --repo "$repo" --clobber
+gh release upload "$tag" "$upload_path" --repo "$repo" --clobber
 
 download_dir="$transfer_dir/download"
 mkdir -p "$download_dir"
 gh release download "$tag" --repo "$repo" --pattern "$asset_name" --dir "$download_dir" --clobber
-gh release download "$tag" --repo "$repo" --pattern "$checksum_name" --dir "$download_dir" --clobber
 
 remote_sha="$(shasum -a 256 "$download_dir/$asset_name" | awk '{print $1}')"
 remote_size="$(stat -f '%z' "$download_dir/$asset_name")"
@@ -99,17 +95,10 @@ test "$local_size" = "$remote_size" || {
   echo "Release APK 文件大小不一致。" >&2
   exit 1
 }
-expected_checksum_line="$local_sha  $asset_name"
-remote_checksum_line="$(tr -d '\r\n' < "$download_dir/$checksum_name")"
-test "$expected_checksum_line" = "$remote_checksum_line" || {
-  echo "Release SHA256SUMS 内容不一致。" >&2
-  exit 1
-}
-
 while IFS= read -r old_asset; do
   [[ -z "$old_asset" || "$old_asset" = "$asset_name" ]] && continue
   gh release delete-asset "$tag" "$old_asset" --repo "$repo" --yes
-done < <(gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name | select(endswith(".apk"))')
+done < <(gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name')
 
 run_with_retry gh api --method PATCH "repos/$repo/git/refs/tags/$tag" -f sha="$remote_head" -F force=true >/dev/null
 remote_tag_head="$(run_with_retry gh api "repos/$repo/git/ref/tags/$tag" --jq '.object.sha')"

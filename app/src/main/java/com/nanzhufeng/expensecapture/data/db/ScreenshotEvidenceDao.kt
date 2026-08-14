@@ -22,6 +22,9 @@ interface ScreenshotEvidenceDao : HistoricalEvidenceSource {
     @Query("SELECT * FROM screenshot_evidence WHERE mediaStoreId = :mediaStoreId LIMIT 1")
     suspend fun findByMediaStoreId(mediaStoreId: Long): ScreenshotEvidenceEntity?
 
+    @Query("SELECT * FROM screenshot_evidence WHERE linkedExpenseId = :expenseId AND decision = 'IMPORTED' ORDER BY id DESC LIMIT 1")
+    suspend fun importedForExpense(expenseId: Long): ScreenshotEvidenceEntity?
+
     suspend fun findById(evidenceId: Long): ScreenshotEvidenceEntity? =
         listAll().firstOrNull { it.id == evidenceId }
 

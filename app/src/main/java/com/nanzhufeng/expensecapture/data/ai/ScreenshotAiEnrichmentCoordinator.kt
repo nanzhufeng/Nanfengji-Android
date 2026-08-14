@@ -12,10 +12,12 @@ import com.nanzhufeng.expensecapture.data.importexport.OcrTextCandidate
 import com.nanzhufeng.expensecapture.data.importexport.OcrPreprocessKind
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiInputMode
-import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelPresets
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderId
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderRouting
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiRequest
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiTask
 import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotMerchantTextRoleClassifier
 import com.nanzhufeng.expensecapture.domain.engine.LedgerRemarkComposer
 import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
@@ -66,18 +68,22 @@ class ScreenshotAiEnrichmentCoordinator(
             Log.d(AI_LOG_TAG, "模型结构化跳过：不是交易页，capture=$captureKey")
             return ScreenshotAiEnrichmentResult(candidates)
         }
-        val snapshots = ScreenshotAiModelPresets.configurableProviderIds
-            .map { providerId -> providerId to settings.captureSnapshot(providerId) }
-        val enabled = snapshots
-            .mapNotNull { (_, snapshot) -> snapshot }
-            .filter { snapshot -> snapshot.config.enabled && !snapshot.apiKey.isNullOrBlank() }
+        val modelSelection = settings.captureModelSelection()
+        if (modelSelection == null) {
+            Log.w(AI_LOG_TAG, "模型兜底未调用：CONFIG_BRIDGE_UNAVAILABLE，capture=$captureKey")
+            return ScreenshotAiEnrichmentResult(candidates)
+        }
+        val routedModels = ScreenshotAiProviderRouting.modelsFor(ScreenshotAiTask.SCREENSHOT_IMPORT, modelSelection)
+        val enabled = routedModels.mapNotNull { preset ->
+            val providerId = com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelPresets.providerIdFor(preset)
+            settings.captureSnapshot(providerId)
+                ?.takeIf { snapshot -> snapshot.config.enabled && !snapshot.apiKey.isNullOrBlank() }
+                ?.let { snapshot ->
+                    snapshot.copy(config = snapshot.config.forRoutedPreset(preset))
+                }
+        }
         if (enabled.isEmpty()) {
-            val reason = if (snapshots.all { (_, snapshot) -> snapshot == null }) {
-                "CONFIG_BRIDGE_UNAVAILABLE"
-            } else {
-                "NO_ENABLED_PROVIDER"
-            }
-            Log.w(AI_LOG_TAG, "模型兜底未调用：$reason，capture=$captureKey")
+            Log.w(AI_LOG_TAG, "模型兜底未调用：NO_ENABLED_ROUTED_MODEL，capture=$captureKey")
             return ScreenshotAiEnrichmentResult(candidates)
         }
 
@@ -227,6 +233,14 @@ class ScreenshotAiEnrichmentCoordinator(
             )
         )
     }
+
+    private fun ScreenshotAiProviderConfig.forRoutedPreset(
+        preset: com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelPreset
+    ): ScreenshotAiProviderConfig = copy(
+        model = preset.model,
+        baseUrl = preset.baseUrl,
+        inputMode = preset.inputMode
+    )
 
     private companion object {
         const val MAX_IMAGE_UPLOAD_BYTES = 6 * 1024 * 1024

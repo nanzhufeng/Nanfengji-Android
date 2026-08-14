@@ -25,7 +25,7 @@ class CategoryRepositoryImplTest {
         assertFalse(groups.any { it.l1 == L1Category.INCOME })
         assertNotNull(dao.findByKey(ManagedCategoryEntity.l1Key(L1Category.MEMBERSHIP)))
         assertEquals(
-            listOf("AI", "ChatGPT", "Claude", "Apple", "酷狗", "知识星球", "京东", "其他会员"),
+            listOf("AI", "OpenRouter", "ChatGPT", "Claude", "Apple", "酷狗", "知识星球", "京东", "其他会员"),
             groups.first { it.l1 == L1Category.MEMBERSHIP }.l2Options.map { it.name }
         )
     }
@@ -66,10 +66,10 @@ class CategoryRepositoryImplTest {
 
         val membership = repository.enabledGroupsSnapshot().first { it.l1 == L1Category.MEMBERSHIP }
         assertEquals(
-            listOf("AI", "ChatGPT", "Claude", "Apple", "酷狗", "知识星球", "京东", "其他会员"),
+            listOf("AI", "OpenRouter", "ChatGPT", "Claude", "Apple", "酷狗", "知识星球", "京东", "其他会员"),
             membership.l2Options.map { it.name }
         )
-        assertEquals(8, membership.l2Options.size)
+        assertEquals(9, membership.l2Options.size)
         assertEquals(
             "其他会员",
             dao.findByKey(ManagedCategoryEntity.defaultL2Key(L1Category.MEMBERSHIP, 1))?.name

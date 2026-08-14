@@ -31,7 +31,7 @@ object CategoryCatalog {
         L1Category.TRANSPORT to listOf("打车公交", "地铁高铁", "飞机出行", "加油停车", "共享出行"),
         L1Category.LIVING to listOf("房租房贷", "水电燃气", "物业维修", "家居家电", "生活杂费"),
         L1Category.SHOPPING to listOf("衣物鞋包", "数码硬件", "个护清洁", "日用百货", "电商购物"),
-        L1Category.MEMBERSHIP to listOf("AI", "ChatGPT", "Claude", "Apple", "酷狗", "知识星球", "京东", "其他会员"),
+        L1Category.MEMBERSHIP to listOf("AI", "OpenRouter", "ChatGPT", "Claude", "Apple", "酷狗", "知识星球", "京东", "其他会员"),
         L1Category.ENTERTAINMENT to listOf("休闲玩乐", "游戏充值", "电影演出", "旅游度假", "数字内容"),
         L1Category.LEARNING to listOf("课程培训", "书籍资料", "考试证书", "专业资料", "学习工具"),
         L1Category.SOCIAL to listOf("红包礼金", "礼物", "聚会", "组织会费", "社交往来"),
@@ -48,6 +48,7 @@ object CategoryCatalog {
 
     val membershipQuickChoices = listOf(
         MembershipQuickChoice("AI", "AI"),
+        MembershipQuickChoice("OpenRouter", "OpenRouter"),
         MembershipQuickChoice("ChatGPT", "ChatGPT"),
         MembershipQuickChoice("Claude", "Claude"),
         MembershipQuickChoice("Apple", "Apple"),
@@ -136,6 +137,7 @@ object CategoryCatalog {
                 "酷狗" -> 5
                 "知识星球" -> 6
                 "京东" -> 7
+                "OpenRouter" -> 8
                 else -> displayIndex
             }
         } else {
@@ -235,14 +237,15 @@ object CategoryClassifier {
         }
 
         val candidate = when {
-            hasAny(compactLower, "chatgpt", "openai") ->
-                CategoryChoice(L1Category.MEMBERSHIP, "ChatGPT")
-            hasAny(compactLower, "deepseek", "深度求索") ->
+            hasAny(compactLower, "openrouter") ->
+                CategoryChoice(L1Category.MEMBERSHIP, "OpenRouter")
+            hasAny(text, "人工智能", "AI工具", "模型调用", "模型额度", "API", "Token") ||
+                hasAny(compactLower, "openai", "deepseek", "深度求索", "midjourney", "runway") ->
                 CategoryChoice(L1Category.MEMBERSHIP, "AI")
+            hasAny(compactLower, "chatgpt") ->
+                CategoryChoice(L1Category.MEMBERSHIP, "ChatGPT")
             hasAny(compactLower, "claude") ->
                 CategoryChoice(L1Category.MEMBERSHIP, "Claude")
-            hasAny(compactLower, "midjourney", "runway") || hasAny(text, "人工智能", "AI工具") ->
-                CategoryChoice(L1Category.MEMBERSHIP, "AI")
 
             hasAny(
                 text,

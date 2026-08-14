@@ -14,7 +14,7 @@ class CategoryCatalogTest {
     )
 
     @Test
-    fun `legacy ChatGPT membership rows map to the dedicated membership category`() {
+    fun `ChatGPT subscription uses the dedicated membership category`() {
         val result = CategoryClassifier.classifyExpense(
             primaryCategory = "生活",
             secondaryCategory = "会员",
@@ -228,7 +228,7 @@ class CategoryCatalogTest {
     @Test
     fun `membership catalog exposes the same eight canonical options used by the editor`() {
         assertEquals(
-            listOf("AI", "ChatGPT", "Claude", "Apple", "酷狗", "知识星球", "京东", "其他会员"),
+            listOf("AI", "OpenRouter", "ChatGPT", "Claude", "Apple", "酷狗", "知识星球", "京东", "其他会员"),
             CategoryCatalog.l2OptionsFor(L1Category.MEMBERSHIP)
         )
         assertFalse(CategoryCatalog.l2OptionsFor(L1Category.MEMBERSHIP).contains("数字平台会员"))
@@ -346,9 +346,17 @@ class CategoryCatalogTest {
     }
 
     @Test
-    fun `explicit ChatGPT provider uses its dedicated membership category`() {
-        val result = CategoryClassifier.classifyExpense(merchant = "ChatGPT Plus")
+    fun `model APIs use AI while subscriptions keep dedicated membership categories`() {
+        val chatGpt = CategoryClassifier.classifyExpense(merchant = "ChatGPT Plus")
+        val claude = CategoryClassifier.classifyExpense(merchant = "Claude Pro")
+        val api = CategoryClassifier.classifyExpense(merchant = "ChatGPT", note = "API Token 充值")
 
-        assertEquals(CategoryChoice(L1Category.MEMBERSHIP, "ChatGPT"), result)
+        assertEquals(CategoryChoice(L1Category.MEMBERSHIP, "ChatGPT"), chatGpt)
+        assertEquals(CategoryChoice(L1Category.MEMBERSHIP, "Claude"), claude)
+        assertEquals(CategoryChoice(L1Category.MEMBERSHIP, "AI"), api)
+        assertEquals(
+            CategoryChoice(L1Category.MEMBERSHIP, "OpenRouter"),
+            CategoryClassifier.classifyExpense(merchant = "OpenRouter 模型服务")
+        )
     }
 }

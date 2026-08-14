@@ -1,6 +1,8 @@
 package com.nanzhufeng.expensecapture.data.ai
 
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate
+import com.nanzhufeng.expensecapture.domain.ai.LedgerLearningAiProposal
+import com.nanzhufeng.expensecapture.domain.ai.LedgerLearningAiRequest
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiInputMode
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelPresets
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProvider
@@ -9,6 +11,8 @@ import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderId
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiRequest
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiUsage
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +30,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-/** 三个公开接口均使用 OpenAI 兼容的 chat/completions 协议；模型名和域名始终由用户配置。 */
+/** 三个默认服务均使用固定官方 OpenAI 兼容 chat/completions 接口与预设模型。 */
 internal class OpenAiCompatibleScreenshotAiProvider(
     override val providerId: ScreenshotAiProviderId
 ) : ScreenshotAiProvider {
@@ -102,6 +106,52 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         }
     }
 
+    override suspend fun summarizeLedgerCorrections(
+        config: ScreenshotAiProviderConfig,
+        apiKey: String?,
+        request: LedgerLearningAiRequest
+    ): Result<List<LedgerLearningAiProposal>> = withContext(Dispatchers.IO) {
+        if (apiKey.isNullOrBlank()) return@withContext Result.failure(IllegalStateException("未配置 ${providerId.displayName} API Key"))
+        if (config.baseUrl.isBlank() || config.model.isBlank()) {
+            return@withContext Result.failure(IllegalStateException("请先配置 ${providerId.displayName} 的模型"))
+        }
+        val body = buildJsonObject {
+            put("model", config.model)
+            put("stream", false)
+            put("temperature", 0.0)
+            put("response_format", buildJsonObject { put("type", "json_object") })
+            put("messages", buildJsonArray {
+                add(buildJsonObject {
+                    put("role", "system")
+                    put("content", "你是本地记账软件的个人分类规则归纳助手。只能提出受现有修正样本支持的窄规则，不能改账、不能推测金额时间、不能输出敏感信息。只返回 JSON。")
+                })
+                add(buildJsonObject {
+                    put("role", "user")
+                    put("content", learningPromptFor(request))
+                })
+            })
+        }
+        val endpoint = config.baseUrl.trimEnd('/') + "/chat/completions"
+        val response = request(endpoint, apiKey, body.toString())
+        if (response is HttpResponse.Failure) return@withContext Result.failure(IllegalStateException(response.message))
+        response as HttpResponse.Success
+        val content = runCatching {
+            json.parseToJsonElement(response.body).jsonObject["choices"]!!.jsonArray.first().jsonObject
+                .getValue("message").jsonObject.getValue("content").jsonPrimitive.contentOrNull.orEmpty()
+        }.getOrElse { return@withContext Result.failure(IllegalStateException("${providerId.displayName} 未返回学习 JSON")) }
+        val rules = parseObjectContent(content)?.get("rules")?.jsonArray.orEmpty().mapNotNull { element ->
+            val rule = element.jsonObject
+            val ids = rule["sourceCorrectionIds"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull?.toLongOrNull() }.orEmpty()
+            val merchant = rule["merchant"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val keywords = rule["requiredKeywords"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty()
+            val category = rule["categoryHint"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val rationale = rule["rationale"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            LedgerLearningAiProposal(ids, merchant, keywords, category, rationale)
+                .takeIf { ids.isNotEmpty() && merchant.isNotBlank() && keywords.isNotEmpty() && category.isNotBlank() }
+        }
+        Result.success(rules)
+    }
+
     private fun call(
         config: ScreenshotAiProviderConfig,
         apiKey: String,
@@ -160,10 +210,15 @@ internal class OpenAiCompatibleScreenshotAiProvider(
     }
 
     private fun request(endpoint: String, apiKey: String, body: String?): HttpResponse = runCatching {
-        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+        require(isSecureAiEndpoint(endpoint)) {
+            "模型服务地址必须使用 HTTPS"
+        }
+        val url = URL(endpoint)
+        val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = if (body == null) "GET" else "POST"
             connectTimeout = CONNECT_TIMEOUT_MILLIS
             readTimeout = READ_TIMEOUT_MILLIS
+            instanceFollowRedirects = false
             doInput = true
             setRequestProperty("Authorization", "Bearer $apiKey")
             setRequestProperty("Accept", "application/json")
@@ -177,11 +232,13 @@ internal class OpenAiCompatibleScreenshotAiProvider(
             }
         }
         val code = connection.responseCode
-        val payload = (if (code in 200..299) connection.inputStream else connection.errorStream)
-            ?.bufferedReader(Charsets.UTF_8)
-            ?.use { it.readText() }
-            .orEmpty()
+        val payloadBytes = (if (code in 200..299) connection.inputStream else connection.errorStream)
+            ?.use { input -> input.readAtMost(MAX_RESPONSE_BYTES + 1) }
+            ?: byteArrayOf()
         connection.disconnect()
+        require(payloadBytes.size <= MAX_RESPONSE_BYTES) { "模型服务返回内容超过安全上限" }
+        val payload = payloadBytes.toString(Charsets.UTF_8)
+        payloadBytes.fill(0)
         if (code in 200..299) HttpResponse.Success(payload)
         else HttpResponse.Failure("${providerId.displayName} 请求失败（HTTP $code）", code >= 500 || code == 429)
     }.getOrElse { error ->
@@ -200,6 +257,16 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         {"merchant":string|null,"amount":number|null,"transactionTime":string|null,"platform":string|null,"categoryHint":string|null,"remark":string|null,"paymentMethod":string|null,"rationale":string|null}
         OCR 文本：
         $ocrText
+    """.trimIndent()
+
+    private fun learningPromptFor(request: LedgerLearningAiRequest): String = """
+        根据以下“自动分类 → 用户人工分类”的脱敏差异，生成极窄的个人分类规则。
+        允许分类目录：${request.categorySchema}
+        每条规则必须只引用一个商户的 sourceCorrectionIds，requiredKeywords 必须逐字来自该条或这些修正的“商品语义”，且至少一个关键词；不要使用平台名、金额、日期、订单号或宽泛词。无法形成窄规则时返回空数组。
+        只返回 JSON：
+        {"rules":[{"sourceCorrectionIds":[number],"merchant":string,"requiredKeywords":[string],"categoryHint":"一级分类/二级分类","rationale":string}]}
+        修正样本：
+        ${request.correctionSamples}
     """.trimIndent()
 
     private fun parseObjectContent(content: String): JsonObject? {
@@ -230,8 +297,28 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
         const val CONNECT_TIMEOUT_MILLIS = 6_000
         const val READ_TIMEOUT_MILLIS = 12_000
+        const val MAX_RESPONSE_BYTES = 512 * 1024
     }
 }
+
+private fun InputStream.readAtMost(limit: Int): ByteArray {
+    val buffer = ByteArray(8 * 1024)
+    return ByteArrayOutputStream().use { output ->
+        while (true) {
+            val read = read(buffer)
+            if (read <= 0) break
+            output.write(buffer, 0, read)
+            if (output.size() > limit) break
+        }
+        buffer.fill(0)
+        output.toByteArray()
+    }
+}
+
+internal fun isSecureAiEndpoint(endpoint: String): Boolean = runCatching {
+    val url = URL(endpoint)
+    url.protocol.equals("https", ignoreCase = true) && !url.host.isNullOrBlank()
+}.getOrDefault(false)
 
 class ScreenshotAiProviderRegistry {
     private val providers = ScreenshotAiModelPresets.configurableProviderIds.associateWith { providerId ->

@@ -37,6 +37,23 @@ data class ScreenshotAiRequest(
     val imageDataUrl: String? = null
 )
 
+/**
+ * 编辑后的账本修正仅以最小化的商品／服务语义和字段差异构成批次；禁止附带截图、订单号、
+ * 地址、账号或原始 OCR。外部模型只归纳规则提案，不能直接修改账本。
+ */
+data class LedgerLearningAiRequest(
+    val categorySchema: String,
+    val correctionSamples: String
+)
+
+data class LedgerLearningAiProposal(
+    val sourceCorrectionIds: List<Long>,
+    val merchant: String,
+    val requiredKeywords: List<String>,
+    val categoryHint: String,
+    val rationale: String
+)
+
 @Serializable
 data class ScreenshotAiFieldCandidate(
     val merchant: String? = null,
@@ -83,4 +100,14 @@ interface ScreenshotAiProvider {
         config: ScreenshotAiProviderConfig,
         apiKey: String?
     ): ScreenshotAiProviderResult
+
+    /** 默认拒绝，避免旧 Provider 或未配置服务意外上传用户修正记录。 */
+    suspend fun summarizeLedgerCorrections(
+        config: ScreenshotAiProviderConfig,
+        apiKey: String?,
+        request: LedgerLearningAiRequest
+    ): Result<List<LedgerLearningAiProposal>> = Result.failure(
+        UnsupportedOperationException("当前模型服务不支持账本修正学习")
+    )
+
 }

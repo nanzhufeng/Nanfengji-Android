@@ -28,6 +28,8 @@ class NanfengCloudSyncWorker(
             CloudSyncState.SignedOut,
             CloudSyncState.Unconfigured,
             is CloudSyncState.AwaitingEmailVerification,
+            is CloudSyncState.AwaitingPhoneVerification,
+            is CloudSyncState.AwaitingPhoneLinkVerification,
             is CloudSyncState.RecoveryCodeReady -> Result.success()
             is CloudSyncState.RecoveryCodeRequired -> Result.success()
             is CloudSyncState.AccountEntryChoice -> Result.success()

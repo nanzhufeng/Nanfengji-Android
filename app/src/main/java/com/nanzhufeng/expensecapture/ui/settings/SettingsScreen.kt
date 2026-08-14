@@ -382,6 +382,29 @@ private fun SettingsRootScreen(
 
                 item {
                     SectionHeader(
+                        title = "南枫云",
+                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
+                    )
+                }
+                item {
+                    SettingsNanfengAccountSection(
+                        cloudSyncState = cloudSyncState,
+                        onOpenCloudSync = onOpenCloudSync
+                    )
+                }
+
+                item {
+                    SectionHeader(
+                        title = "AI 服务",
+                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
+                    )
+                }
+                item {
+                    SettingsAiServiceSection(onOpenAiSettings = onOpenAiSettings)
+                }
+
+                item {
+                    SectionHeader(
                         title = "记录",
                         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
                     )
@@ -409,8 +432,6 @@ private fun SettingsRootScreen(
                         onExportImage = onExportImage,
                         operationProgressMessage = operationProgressMessage,
                         onOpenBackupRestore = onOpenBackupRestore,
-                        cloudSyncState = cloudSyncState,
-                        onOpenCloudSync = onOpenCloudSync,
                         readTemporaryStorage = readTemporaryStorage,
                         clearTemporaryStorage = clearTemporaryStorage
                     )
@@ -425,7 +446,6 @@ private fun SettingsRootScreen(
                 item {
                     SettingsAdvancedSection(
                         onOpenOcrDiagnostics = onOpenOcrDiagnostics,
-                        onOpenAiSettings = onOpenAiSettings,
                         onClearData = onClearData
                     )
                 }
@@ -707,6 +727,54 @@ private fun SettingsRecordSection(
 internal fun recordMethodActionEnabled(source: SourceType, isImporting: Boolean): Boolean =
     !isImporting || source == SourceType.MANUAL
 
+/** 账户与模型服务紧随皮肤选择，独立于数据与高级工具。 */
+@Composable
+private fun SettingsNanfengAccountSection(
+    cloudSyncState: CloudSyncState,
+    onOpenCloudSync: () -> Unit
+) {
+    SettingsActionGroup(
+        items = listOf(
+            SettingsActionItem(
+                key = "nanfeng-account",
+                title = "Google 账号与同步",
+                supportingText = cloudSyncStateLabel(cloudSyncState),
+                accent = SuishoujiColors.MistBlue,
+                icon = {
+                    FlatIcon(
+                        FlatIconKind.SHIELD,
+                        SuishoujiColors.MistBlue,
+                        Modifier.size(20.dp)
+                    )
+                },
+                onClick = onOpenCloudSync
+            )
+        )
+    )
+}
+
+@Composable
+private fun SettingsAiServiceSection(onOpenAiSettings: () -> Unit) {
+    SettingsActionGroup(
+        items = listOf(
+            SettingsActionItem(
+                key = "nanfeng-ai",
+                title = "AI 模型服务",
+                supportingText = "模型设置与调用记录",
+                accent = SuishoujiColors.WarmOrange,
+                icon = {
+                    FlatIcon(
+                        FlatIconKind.AI_KNOT,
+                        SuishoujiColors.WarmOrange,
+                        Modifier.size(20.dp)
+                    )
+                },
+                onClick = onOpenAiSettings
+            )
+        )
+    )
+}
+
 @Composable
 private fun SettingsDataSection(
     onExportCsv: (ExportDateRange) -> Unit,
@@ -714,8 +782,6 @@ private fun SettingsDataSection(
     onExportImage: (ExportDateRange) -> Unit,
     operationProgressMessage: String?,
     onOpenBackupRestore: () -> Unit,
-    cloudSyncState: CloudSyncState,
-    onOpenCloudSync: () -> Unit,
     readTemporaryStorage: () -> TemporaryStorageSummary,
     clearTemporaryStorage: () -> TemporaryCleanupResult
 ) {
@@ -728,20 +794,6 @@ private fun SettingsDataSection(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SettingsActionGroup(
             items = listOf(
-                SettingsActionItem(
-                    key = "nanfeng-cloud",
-                    title = "Google 账号",
-                    valueText = cloudSyncStateLabel(cloudSyncState),
-                    accent = SuishoujiColors.MistBlue,
-                    icon = {
-                        FlatIcon(
-                            FlatIconKind.SHIELD,
-                            SuishoujiColors.MistBlue,
-                            Modifier.size(20.dp)
-                        )
-                    },
-                    onClick = onOpenCloudSync
-                ),
                 SettingsActionItem(
                     key = "export",
                     title = "导出记录",
@@ -915,27 +967,10 @@ private fun ExportActionsPanel(
 @Composable
 private fun SettingsAdvancedSection(
     onOpenOcrDiagnostics: () -> Unit,
-    onOpenAiSettings: () -> Unit,
     onClearData: (DataClearSelection) -> Unit
 ) {
     var clearDialogVisible by rememberSaveable { mutableStateOf(false) }
     val items = buildList {
-        add(
-            SettingsActionItem(
-                key = "nanfeng-ai",
-                title = "南枫 AI",
-                supportingText = "模型、余额与调用账本",
-                accent = SuishoujiColors.MistBlue,
-                icon = {
-                    FlatIcon(
-                        FlatIconKind.TABLE_FILE,
-                        SuishoujiColors.MistBlue,
-                        Modifier.size(20.dp)
-                    )
-                },
-                onClick = onOpenAiSettings
-            )
-        )
         if (BuildConfig.DEBUG) {
             add(
                 SettingsActionItem(
