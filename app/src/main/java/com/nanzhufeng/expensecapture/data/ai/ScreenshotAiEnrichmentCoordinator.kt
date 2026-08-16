@@ -28,7 +28,7 @@ import java.security.MessageDigest
 
 private const val AI_APPLICATION_ID = "nanfengji-android"
 private const val SCREENSHOT_TASK_TYPE = "screenshot_capture"
-private const val PROMPT_VERSION = "screenshot-transaction-v4-runtime-category-validity"
+private const val PROMPT_VERSION = "screenshot-transaction-v5-non-thinking-transport"
 private const val AI_LOG_TAG = "NanfengScreenshotAi"
 
 /** 模型结构化结果的唯一跨层载体；不要把类型字段重新解析成 OCR 文本。 */

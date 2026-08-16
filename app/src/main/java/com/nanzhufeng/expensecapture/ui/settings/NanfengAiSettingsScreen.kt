@@ -581,6 +581,7 @@ private fun AiUsageRecordCard(row: AiUsageEntity) {
                 buildString {
                     append("${row.taskType.toUserFacingTask()} · 输入 ${row.inputTokens ?: "-"} / 输出 ${row.outputTokens ?: "-"} tokens")
                     row.costAmount?.let { append(" · 费用 $it ${row.providerCurrency.orEmpty()}") }
+                    append(" · ${formatAiDuration(row.completedAt - row.createdAt)}")
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -651,6 +652,15 @@ private fun String.toUserFacingTask(): String = when (this) {
     "screenshot_order_enrichment", "screenshot_capture" -> "截图订单识别"
     "balance_query" -> "余额查询"
     else -> this
+}
+
+private fun formatAiDuration(durationMillis: Long): String {
+    val safeMillis = durationMillis.coerceAtLeast(0L)
+    return if (safeMillis < 1_000L) {
+        "${safeMillis}ms"
+    } else {
+        String.format(java.util.Locale.ROOT, "%.1f秒", safeMillis / 1_000.0)
+    }
 }
 
 private val BaziGreen = SuishoujiColors.NanfengAiGreen

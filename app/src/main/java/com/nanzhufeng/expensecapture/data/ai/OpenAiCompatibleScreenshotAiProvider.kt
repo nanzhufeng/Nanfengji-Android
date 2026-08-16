@@ -13,8 +13,12 @@ import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiRequest
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiUsage
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.net.ConnectException
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.net.URL
+import javax.net.ssl.SSLException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -63,6 +67,7 @@ internal class OpenAiCompatibleScreenshotAiProvider(
             put("stream", false)
             put("temperature", 0.1)
             put("response_format", buildJsonObject { put("type", "json_object") })
+            structuredExtractionOptions(providerId).forEach { (key, value) -> put(key, value) }
             put("messages", buildJsonArray {
                 add(buildJsonObject {
                     put("role", "system")
@@ -120,6 +125,7 @@ internal class OpenAiCompatibleScreenshotAiProvider(
             put("stream", false)
             put("temperature", 0.0)
             put("response_format", buildJsonObject { put("type", "json_object") })
+            structuredExtractionOptions(providerId).forEach { (key, value) -> put(key, value) }
             put("messages", buildJsonArray {
                 add(buildJsonObject {
                     put("role", "system")
@@ -209,40 +215,52 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         )
     }
 
-    private fun request(endpoint: String, apiKey: String, body: String?): HttpResponse = runCatching {
-        require(isSecureAiEndpoint(endpoint)) {
-            "模型服务地址必须使用 HTTPS"
+    private fun request(endpoint: String, apiKey: String, body: String?): HttpResponse {
+        if (!isSecureAiEndpoint(endpoint)) {
+            return HttpResponse.Failure("模型服务地址必须使用 HTTPS", false)
         }
-        val url = URL(endpoint)
-        val connection = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = if (body == null) "GET" else "POST"
-            connectTimeout = CONNECT_TIMEOUT_MILLIS
-            readTimeout = READ_TIMEOUT_MILLIS
-            instanceFollowRedirects = false
-            doInput = true
-            setRequestProperty("Authorization", "Bearer $apiKey")
-            setRequestProperty("Accept", "application/json")
-            if (providerId == ScreenshotAiProviderId.OPEN_ROUTER) {
-                setRequestProperty("X-OpenRouter-Title", "南枫记")
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                requestMethod = if (body == null) "GET" else "POST"
+                connectTimeout = AI_CONNECT_TIMEOUT_MILLIS
+                readTimeout = AI_READ_TIMEOUT_MILLIS
+                instanceFollowRedirects = false
+                doInput = true
+                setRequestProperty("Authorization", "Bearer $apiKey")
+                setRequestProperty("Accept", "application/json")
+                if (providerId == ScreenshotAiProviderId.OPEN_ROUTER) {
+                    // Header values stay ASCII-safe; the title is only attribution metadata.
+                    setRequestProperty("X-OpenRouter-Title", "Nanfengji Android")
+                }
+                if (body != null) {
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(body) }
+                }
             }
-            if (body != null) {
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(body) }
+            val code = connection.responseCode
+            val payloadBytes = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                ?.use { input -> input.readAtMost(MAX_RESPONSE_BYTES + 1) }
+                ?: byteArrayOf()
+            if (payloadBytes.size > MAX_RESPONSE_BYTES) {
+                payloadBytes.fill(0)
+                return HttpResponse.Failure("${providerId.displayName} 返回内容超过安全上限", false)
             }
+            val payload = payloadBytes.toString(Charsets.UTF_8)
+            payloadBytes.fill(0)
+            if (code in 200..299) {
+                HttpResponse.Success(payload)
+            } else {
+                val failure = classifyAiHttpFailure(providerId, code, payload)
+                HttpResponse.Failure(failure.message, failure.retryable)
+            }
+        } catch (error: Exception) {
+            val failure = classifyAiNetworkFailure(providerId, error)
+            HttpResponse.Failure(failure.message, failure.retryable)
+        } finally {
+            connection?.disconnect()
         }
-        val code = connection.responseCode
-        val payloadBytes = (if (code in 200..299) connection.inputStream else connection.errorStream)
-            ?.use { input -> input.readAtMost(MAX_RESPONSE_BYTES + 1) }
-            ?: byteArrayOf()
-        connection.disconnect()
-        require(payloadBytes.size <= MAX_RESPONSE_BYTES) { "模型服务返回内容超过安全上限" }
-        val payload = payloadBytes.toString(Charsets.UTF_8)
-        payloadBytes.fill(0)
-        if (code in 200..299) HttpResponse.Success(payload)
-        else HttpResponse.Failure("${providerId.displayName} 请求失败（HTTP $code）", code >= 500 || code == 429)
-    }.getOrElse { error ->
-        HttpResponse.Failure("${providerId.displayName} 网络请求失败：${error.message.orEmpty()}", true)
     }
 
     private fun promptFor(ocrText: String, categorySchema: String): String = """
@@ -295,11 +313,92 @@ internal class OpenAiCompatibleScreenshotAiProvider(
 
     private companion object {
         val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
-        const val CONNECT_TIMEOUT_MILLIS = 6_000
-        const val READ_TIMEOUT_MILLIS = 12_000
         const val MAX_RESPONSE_BYTES = 512 * 1024
     }
 }
+
+/**
+ * 截图结构化只需要短 JSON，不需要默认开启的长思考链。三家接口的关闭参数不同，必须在
+ * 唯一适配器中显式发送，避免同一个业务请求在不同服务上出现不可控的延迟和费用。
+ */
+internal fun structuredExtractionOptions(providerId: ScreenshotAiProviderId): JsonObject = buildJsonObject {
+    when (providerId) {
+        ScreenshotAiProviderId.QWEN -> put("enable_thinking", false)
+        ScreenshotAiProviderId.DEEPSEEK -> put(
+            "thinking",
+            buildJsonObject { put("type", "disabled") }
+        )
+        ScreenshotAiProviderId.OPEN_ROUTER -> put(
+            "reasoning",
+            buildJsonObject { put("effort", "none") }
+        )
+        ScreenshotAiProviderId.NANFENG_AI -> Unit
+    }
+}
+
+internal data class AiRequestFailure(val message: String, val retryable: Boolean)
+
+/** 只提取服务端错误类别，不保存可能回显 OCR、截图文字或密钥的原始响应。 */
+internal fun classifyAiHttpFailure(
+    providerId: ScreenshotAiProviderId,
+    statusCode: Int,
+    responseBody: String
+): AiRequestFailure {
+    val signal = safeAiErrorSignal(responseBody)
+    val provider = providerId.displayName
+    return when {
+        statusCode == 401 -> AiRequestFailure("$provider API Key 无效或已失效，请重新保存密钥", false)
+        statusCode == 402 -> AiRequestFailure("$provider 余额或额度不足，请充值后重试", false)
+        statusCode == 403 && providerId == ScreenshotAiProviderId.OPEN_ROUTER &&
+            signal.containsAny("guardrail", "blocked", "moderation", "content filter") ->
+            AiRequestFailure("OpenRouter 请求被安全规则拦截，请检查该 Key 的 Guardrail 或内容过滤设置", false)
+        statusCode == 403 && providerId == ScreenshotAiProviderId.OPEN_ROUTER ->
+            AiRequestFailure("OpenRouter 已拒绝该 Key 的模型访问，请检查模型白名单、组织权限与 Guardrail", false)
+        statusCode == 403 -> AiRequestFailure("$provider 已拒绝访问，请检查 API Key 的模型权限", false)
+        statusCode == 404 || signal.containsAny("model_not_found", "model not found", "unknown model") ->
+            AiRequestFailure("$provider 当前找不到所选模型，请更新模型预设后重试", false)
+        statusCode == 408 -> AiRequestFailure("$provider 服务端处理超时，可稍后重试或切换模型", true)
+        statusCode == 429 -> AiRequestFailure("$provider 当前请求过多或触发限流，可稍后重试", true)
+        statusCode == 400 || statusCode == 422 ->
+            AiRequestFailure("$provider 不接受当前结构化请求，请更新兼容参数或切换模型", false)
+        statusCode >= 500 -> AiRequestFailure("$provider 服务暂时不可用，可稍后重试或切换模型", true)
+        else -> AiRequestFailure("$provider 请求失败（HTTP $statusCode），请稍后重试", false)
+    }
+}
+
+internal fun classifyAiNetworkFailure(
+    providerId: ScreenshotAiProviderId,
+    error: Exception
+): AiRequestFailure {
+    val provider = providerId.displayName
+    return when (error) {
+        is SocketTimeoutException -> AiRequestFailure(
+            "$provider 在 ${AI_READ_TIMEOUT_MILLIS / 1_000} 秒内未返回结果，可重试或切换模型",
+            true
+        )
+        is UnknownHostException -> AiRequestFailure("无法解析 $provider 服务地址，请检查网络或 DNS", true)
+        is ConnectException -> AiRequestFailure("无法连接 $provider，请检查网络后重试", true)
+        is SSLException -> AiRequestFailure("$provider 安全连接失败，请检查网络代理或系统时间", true)
+        else -> AiRequestFailure("$provider 网络请求失败，请检查网络后重试", true)
+    }
+}
+
+private fun safeAiErrorSignal(responseBody: String): String {
+    if (responseBody.isBlank()) return ""
+    val root = runCatching { Json.parseToJsonElement(responseBody).jsonObject }.getOrNull() ?: return ""
+    val error = root["error"] as? JsonObject
+    return listOfNotNull(
+        error?.get("code")?.jsonPrimitive?.contentOrNull,
+        error?.get("message")?.jsonPrimitive?.contentOrNull,
+        root["code"]?.jsonPrimitive?.contentOrNull,
+        root["message"]?.jsonPrimitive?.contentOrNull
+    ).joinToString(" ").lowercase()
+}
+
+private fun String.containsAny(vararg needles: String): Boolean = needles.any(::contains)
+
+internal const val AI_CONNECT_TIMEOUT_MILLIS = 8_000
+internal const val AI_READ_TIMEOUT_MILLIS = 30_000
 
 private fun InputStream.readAtMost(limit: Int): ByteArray {
     val buffer = ByteArray(8 * 1024)

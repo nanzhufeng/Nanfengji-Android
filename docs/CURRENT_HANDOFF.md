@@ -1,5 +1,14 @@
 # 当前交接：南枫记
 
+## 2026-08-14 AI 截图录入超时与 OpenRouter 403 根治（Release / OPPO 已覆盖，真实服务待一张非敏感截图复验）
+
+- 已确认当前 `qwen3.7-plus`、`deepseek-v4-pro`、`openai/gpt-5.6-terra` 及三家固定兼容端点仍在官方目录；失败不是模型名整体过期。千问 3.7 Plus 与 DeepSeek V4 Pro 默认启用思考，而旧适配器未显式关闭，非流式请求又统一使用 12 秒读取超时，因此调用记录稳定出现 `timeout`。OpenRouter 的 403 属权限、模型白名单、Guardrail 或内容过滤类别，但旧代码丢弃服务端错误分类，只留下无行动价值的 `HTTP 403`。
+- `OpenAiCompatibleScreenshotAiProvider` 现统一为结构化短任务关闭思考：千问发送 `enable_thinking=false`，DeepSeek 发送 `thinking.type=disabled`，OpenRouter 发送 `reasoning.effort=none`；连接 / 读取预算改为 8 / 30 秒，连接始终在 `finally` 释放，OpenRouter 标题头改用 ASCII 安全值。截图与修正学习共用同一策略，不改变 API Key、模型选择、截图准入、最终裁决或账本写入。
+- HTTP 与网络失败现结构化区分：无效 Key、余额不足、模型不可用、权限 / Guardrail、服务端超时、限流、5xx、DNS、连接、TLS 和本地 30 秒超时分别给出中文可执行提示；只读取错误类别，不保存可能回显 OCR 或敏感内容的原始响应。调用记录新增真实耗时。分析身份升级为 `screenshot-transaction-v5-non-thinking-transport`，让旧身份已达两次上限的失败截图能按新传输策略重新尝试。
+- 新增 `OpenAiCompatibleScreenshotAiProviderTest` 覆盖三家关闭思考参数、统一策略接线、30 秒预算、OpenRouter 权限 / Guardrail 脱敏分类、限流和本地超时。全量 `:app:testDebugUnitTest :app:assembleRelease` 通过：1182 tests、0 failures、0 errors、1 skipped。期间发现 `ReleaseDeliveryContractTest` 仍要求已废弃的 `SHA256SUMS.txt` Release 附件，已按当前“Release 只留正式 APK、下载回读后本地核对 SHA-256”规则修正测试；未修改或执行发布脚本。
+- 当前正式 APK 为 `app/build/outputs/apk/nanfeng/20260814_南枫记-Android_v1.0.0_正式版.apk`，118,097,746 bytes，SHA-256 `2a89496ac42b20c5daaf30d5799f46c896df88a1674363e4a0006e685677b43d`，签名证书 SHA-256 `0f89…fdf3`。已同签名覆盖 OPPO `PKH120`，安装前后 `ceDataInode=1663076`，设备回拉 `base.apk` 哈希一致，`stopped=false` 且主进程已启动；未卸载、未清数据、未触发模型、未写真实账本。
+- 尚未达到的唯一门槛是真实服务复验：需由南烛枫在已安装版本上使用一张允许外发的非敏感交易截图，确认千问不再超时；若自动回退到 OpenRouter，新调用记录将明确显示 403 的权限 / Guardrail 类别，再按对应控制台设置处理。没有这一步不得宣称三家真实服务全部成功。
+
 ## 2026-08-14 AI 全局模型选择与任务路由（JVM / Release 已通过，真实服务待验）
 
 - 模型设置已从“服务商模型 + 截图主/备/备 + 修正学习服务”三套选择收敛为唯一的“模型选择”。可选项为自动、OpenAI GPT-5.6 Terra、DeepSeek V4 Pro、千问 Qwen 3.7 Max、千问 Qwen 3.7 Plus；每项在选择面第二行说明其对南枫记截图录入、中文消费语义、修正学习或疑难核对的适用场景。已移除第三方 `openrouter/auto`、Flash、Claude 等没有当前业务价值的入口。
