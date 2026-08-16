@@ -1,5 +1,11 @@
 # 当前交接：南枫记
 
+## 2026-08-16 GitHub v1.0.0 发布完成（源码与唯一正式 APK 已远端回读）
+
+- 脱敏源码快照已推送到 GitHub `main`；Release 标签 `v1.0.0` 与其指向同一提交。Release 只保留 `20260816_Nanfengji-Android_v1.0.0_Release.apk`，旧的签名、哈希和说明附件已在 APK 上传并验证后清理。
+- 本地冻结候选与从 GitHub Release 下载的 APK 均为 118,097,746 bytes，SHA-256 同为 `2a89496ac42b20c5daaf30d5799f46c896df88a1674363e4a0006e685677b43d`；未重新构建、重签名或替换产物。
+- 自动门禁已通过：`:app:testDebugUnitTest`、`:app:lintRelease`、`:app:assembleRelease`。本轮 OPPO `PKH120` 未在线，故该 2026-08-16 同字节候选未新增实机覆盖证据；此前同一 SHA-256 候选的 OPPO 数据保留覆盖证据仍保留，但不代替本轮在线状态验收。
+
 ## 2026-08-14 AI 截图录入超时与 OpenRouter 403 根治（Release / OPPO 已覆盖，真实服务待一张非敏感截图复验）
 
 - 已确认当前 `qwen3.7-plus`、`deepseek-v4-pro`、`openai/gpt-5.6-terra` 及三家固定兼容端点仍在官方目录；失败不是模型名整体过期。千问 3.7 Plus 与 DeepSeek V4 Pro 默认启用思考，而旧适配器未显式关闭，非流式请求又统一使用 12 秒读取超时，因此调用记录稳定出现 `timeout`。OpenRouter 的 403 属权限、模型白名单、Guardrail 或内容过滤类别，但旧代码丢弃服务端错误分类，只留下无行动价值的 `HTTP 403`。
