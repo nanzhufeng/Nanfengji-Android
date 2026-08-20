@@ -68,9 +68,9 @@ asset_name="${NANFENGJI_RELEASE_ASSET_NAME:-${release_date}_Nanfengji-Android_v1
 local_sha="$(shasum -a 256 "$apk" | awk '{print $1}')"
 local_size="$(stat -f '%z' "$apk")"
 
-transfer_dir="$(mktemp -d /tmp/nanfengji-release-transfer.XXXXXX)"
+transfer_dir="$(mktemp -d /tmp/nfrel.XXXXXX)"
 trap '/usr/bin/trash "$transfer_dir" >/dev/null 2>&1 || true' EXIT
-upload_path="$transfer_dir/$asset_name"
+upload_path="$transfer_dir/app.apk"
 cp "$apk" "$upload_path"
 
 remote_head="$(run_with_retry gh api "repos/$repo/commits/main" --jq '.sha')"
@@ -78,7 +78,7 @@ for screenshot in "${screenshots[@]}"; do
   run_with_retry gh api "repos/$repo/contents/$screenshot?ref=main" >/dev/null
 done
 
-gh release upload "$tag" "$upload_path" --repo "$repo" --clobber
+gh release upload "$tag" "$upload_path#$asset_name" --repo "$repo" --clobber
 
 download_dir="$transfer_dir/download"
 mkdir -p "$download_dir"
