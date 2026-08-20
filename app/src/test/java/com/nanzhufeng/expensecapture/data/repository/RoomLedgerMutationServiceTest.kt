@@ -477,6 +477,7 @@ class RoomLedgerMutationServiceTest {
         override fun observeLedgerAmountFacts(query: SupportSQLiteQuery): Flow<List<LedgerAmountFact>> = flowOf(emptyList())
         override fun observeLedgerCategoryFacts(query: SupportSQLiteQuery): Flow<List<LedgerCategoryFact>> = flowOf(emptyList())
         override fun observeLedgerSummary(query: SupportSQLiteQuery): Flow<List<LedgerSummaryRow>> = flowOf(emptyList())
+        override fun observeLedgerSourceStatusesQuery(query: SupportSQLiteQuery): Flow<List<LedgerSourceStatusRow>> = flowOf(emptyList())
         override fun observeLedgerSourceStatuses(): Flow<List<LedgerSourceStatusRow>> = flowOf(emptyList())
         override suspend fun listAll(): List<ExpenseEntity> = existing
         override suspend fun findByDedupGroupId(dedupGroupId: String): ExpenseEntity? =

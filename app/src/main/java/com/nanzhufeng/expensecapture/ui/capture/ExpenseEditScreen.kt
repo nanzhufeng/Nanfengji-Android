@@ -49,7 +49,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -105,6 +108,7 @@ import com.nanzhufeng.expensecapture.domain.model.SourceType
 import com.nanzhufeng.expensecapture.domain.model.displayLabel
 import com.nanzhufeng.expensecapture.ui.common.SuishoujiColors
 import com.nanzhufeng.expensecapture.ui.common.AppHapticEvent
+import com.nanzhufeng.expensecapture.ui.common.AppAlertDialog
 import com.nanzhufeng.expensecapture.ui.common.accessibleContentColor
 import com.nanzhufeng.expensecapture.ui.common.AppDatePickerHost
 import com.nanzhufeng.expensecapture.ui.common.appDatePickerColors
@@ -165,6 +169,9 @@ fun ExpenseEditScreen(
     var activeSheet by rememberSaveable(draftKey) { mutableStateOf<EditSheet?>(null) }
     var saveInProgress by rememberSaveable(draftKey) { mutableStateOf(false) }
     var saveError by rememberSaveable(draftKey) { mutableStateOf<String?>(null) }
+    var hiddenFromDefaultViews by rememberSaveable(draftKey) { mutableStateOf(draft.hiddenFromDefaultViews) }
+    var overflowMenuVisible by rememberSaveable(draftKey) { mutableStateOf(false) }
+    var removeFromListConfirmationVisible by rememberSaveable(draftKey) { mutableStateOf(false) }
     var sheetBackdropVisible by rememberSaveable(draftKey) { mutableStateOf(false) }
     val sheetBackdropProgress by animateFloatAsState(
         targetValue = if (sheetBackdropVisible) 1f else 0f,
@@ -205,6 +212,48 @@ fun ExpenseEditScreen(
     val accent = categoryAccent(effectiveCategory)
     val entryAccent = entryType.accentColor(accent)
     val canSave = ExpenseEditInteractionPolicy.canSave(amountText)
+
+    fun saveCurrentDraft() {
+        val amount = ExpenseAmountInputPolicy.evaluate(amountText)
+        val eventType = entryType.eventType
+        val cleanMerchant = merchant
+            .ifBlank { effectiveL2 }
+            .ifBlank { entryType.defaultMerchant }
+        val saveTimestamp = LedgerEditDateTime.parseEditedOrOriginal(selectedDate, draft.timestamp)
+        val updatedDraft = draft.copy(
+            amount = amount,
+            merchant = cleanMerchant,
+            userRemark = note,
+            l1Category = effectiveCategory,
+            l2Category = effectiveL2,
+            region = region,
+            source = source,
+            eventType = eventType,
+            hiddenFromDefaultViews = hiddenFromDefaultViews,
+            timestamp = saveTimestamp
+        )
+        sheetScope.launch {
+            saveInProgress = true
+            saveError = null
+            runCatching { onSave(updatedDraft) }
+                .onSuccess { result ->
+                    val failure = ExpenseEditInteractionPolicy.saveFailure(result)
+                    if (failure == null) {
+                        haptics.perform(AppHapticEvent.CONFIRM)
+                        onSaved()
+                    } else {
+                        saveError = failure
+                    }
+                }
+                .onFailure { error ->
+                    saveError = error.message
+                        ?.takeIf(String::isNotBlank)
+                        ?.let { "保存失败：$it" }
+                        ?: "保存失败，请稍后重试"
+                }
+            saveInProgress = false
+        }
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -258,6 +307,28 @@ fun ExpenseEditScreen(
                         color = colors.textSecondary
                     )
                 }
+                        Box {
+                            IconButton(onClick = { overflowMenuVisible = true }) {
+                                Text("⋮", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
+                            }
+                            DropdownMenu(
+                                expanded = overflowMenuVisible,
+                                onDismissRequest = { overflowMenuVisible = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(if (hiddenFromDefaultViews) "恢复到列表" else "从列表移除") },
+                                    onClick = {
+                                        overflowMenuVisible = false
+                                        if (hiddenFromDefaultViews) {
+                                            hiddenFromDefaultViews = false
+                                            if (!saveInProgress && canSave) saveCurrentDraft()
+                                        } else {
+                                            removeFromListConfirmationVisible = true
+                                        }
+                                    }
+                                )
+                            }
+                        }
                     }
 
                     EntryTypeTabs(
@@ -318,46 +389,7 @@ fun ExpenseEditScreen(
                     )
 
                     Button(
-                onClick = {
-                    val amount = ExpenseAmountInputPolicy.evaluate(amountText)
-                    val eventType = entryType.eventType
-                    val cleanMerchant = merchant
-                        .ifBlank { effectiveL2 }
-                        .ifBlank { entryType.defaultMerchant }
-                    val saveTimestamp = LedgerEditDateTime.parseEditedOrOriginal(selectedDate, draft.timestamp)
-                    val updatedDraft = draft.copy(
-                            amount = amount,
-                            merchant = cleanMerchant,
-                            userRemark = note,
-                            l1Category = effectiveCategory,
-                            l2Category = effectiveL2,
-                            region = region,
-                            source = source,
-                            eventType = eventType,
-                            timestamp = saveTimestamp
-                        )
-                    sheetScope.launch {
-                        saveInProgress = true
-                        saveError = null
-                        runCatching { onSave(updatedDraft) }
-                            .onSuccess { result ->
-                                val failure = ExpenseEditInteractionPolicy.saveFailure(result)
-                                if (failure == null) {
-                                    haptics.perform(AppHapticEvent.CONFIRM)
-                                    onSaved()
-                                } else {
-                                    saveError = failure
-                                }
-                            }
-                            .onFailure { error ->
-                                saveError = error.message
-                                    ?.takeIf(String::isNotBlank)
-                                    ?.let { "保存失败：$it" }
-                                    ?: "保存失败，请稍后重试"
-                            }
-                        saveInProgress = false
-                    }
-                },
+                onClick = ::saveCurrentDraft,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
@@ -558,6 +590,24 @@ fun ExpenseEditScreen(
                 }
             }
         }
+    }
+    if (removeFromListConfirmationVisible) {
+        AppAlertDialog(
+            onDismissRequest = { removeFromListConfirmationVisible = false },
+            containerColor = colors.modalSurface,
+            title = { Text("从列表移除？") },
+            text = {},
+            confirmButton = {
+                TextButton(onClick = {
+                    hiddenFromDefaultViews = true
+                    removeFromListConfirmationVisible = false
+                    if (!saveInProgress && canSave) saveCurrentDraft()
+                }) { Text("移除") }
+            },
+            dismissButton = {
+                TextButton(onClick = { removeFromListConfirmationVisible = false }) { Text("取消") }
+            }
+        )
     }
 }
 

@@ -14,5 +14,6 @@ internal fun ExpenseEntity.toEditorDraft(): ExpenseEditorDraft = ExpenseEditorDr
     region = region,
     timestamp = timestamp,
     source = source,
-    eventType = eventType
+    eventType = eventType,
+    hiddenFromDefaultViews = hiddenFromDefaultViews
 )

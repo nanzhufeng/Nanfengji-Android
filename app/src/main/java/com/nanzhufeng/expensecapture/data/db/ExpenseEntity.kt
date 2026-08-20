@@ -17,7 +17,8 @@ import java.time.ZoneId
         Index(value = ["timestamp", "id"]),
         Index(value = ["source", "timestamp", "id"]),
         Index(value = ["l1Category", "timestamp", "id"]),
-        Index(value = ["eventType", "includedInSpending", "timestamp", "id"])
+        Index(value = ["eventType", "includedInSpending", "timestamp", "id"]),
+        Index(value = ["hiddenFromDefaultViews", "timestamp", "id"])
     ]
 )
 data class ExpenseEntity(
@@ -43,6 +44,8 @@ data class ExpenseEntity(
     val eventType: EventType,
     val includedInSpending: Boolean,
     val dedupGroupId: String,
+    /** 用户选择“从列表移除”后为 true；记录与证据保留，仅默认视图不展示。 */
+    val hiddenFromDefaultViews: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val cnyRate: Double? = if (currencyCode == "CNY") 1.0 else null,

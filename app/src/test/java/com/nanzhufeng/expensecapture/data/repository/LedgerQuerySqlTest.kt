@@ -4,6 +4,7 @@ import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerCursor
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerPageDirection
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerPageRequest
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerQuery
+import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerVisibility
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.Region
@@ -170,12 +171,19 @@ class LedgerQuerySqlTest {
 
     @Test
     fun rowsByIdsBindsOnlyTheRequestedStablePage() {
-        val statement = LedgerQuerySql.rowsByIds(listOf(8L, 5L, 3L))
+        val statement = LedgerQuerySql.rowsByIds(listOf(8L, 5L, 3L), LedgerVisibility.DEFAULT)
 
         assertEquals(
-            "SELECT * FROM expenses WHERE id IN (?, ?, ?) ORDER BY timestamp DESC, id DESC",
+            "SELECT * FROM expenses WHERE id IN (?, ?, ?) AND hiddenFromDefaultViews = 0 ORDER BY timestamp DESC, id DESC",
             statement.sql
         )
         assertEquals(listOf(8L, 5L, 3L), statement.arguments)
+    }
+
+    @Test
+    fun fullViewIntentionallyOmitsTheHiddenPredicate() {
+        val statement = LedgerQuerySql.summary(LedgerQuery(visibility = LedgerVisibility.FULL))
+
+        assertFalse(statement.sql.contains("hiddenFromDefaultViews"))
     }
 }

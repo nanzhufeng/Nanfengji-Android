@@ -45,8 +45,8 @@ android {
         applicationId = "com.nanzhufeng.expensecapture"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.0"
+        versionCode = 3
+        versionName = "1.0.1"
 
         buildConfigField(
             "String",
@@ -145,6 +145,7 @@ dependencies {
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+    implementation("com.google.zxing:core:3.5.4")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
@@ -167,7 +168,7 @@ tasks.configureEach {
             project.copy {
                 from(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
                 into(layout.buildDirectory.dir("outputs/apk/nanfeng"))
-                rename { "${deliveryDate}_南枫记-Android_v1.0.0_验收版.apk" }
+                rename { "${deliveryDate}_南枫记-Android_v1.0.1_验收版.apk" }
             }
         }
     }
@@ -176,7 +177,7 @@ tasks.configureEach {
             project.copy {
                 from(layout.buildDirectory.file("outputs/apk/release/app-release.apk"))
                 into(layout.buildDirectory.dir("outputs/apk/nanfeng"))
-                rename { "${deliveryDate}_南枫记-Android_v1.0.0_正式版.apk" }
+                rename { "${deliveryDate}_南枫记-Android_v1.0.1_正式版.apk" }
             }
         }
     }

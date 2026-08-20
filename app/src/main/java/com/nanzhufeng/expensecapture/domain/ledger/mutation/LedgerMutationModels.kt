@@ -51,7 +51,8 @@ data class ExpenseEditorDraft(
     val region: Region,
     val timestamp: Long,
     val source: SourceType,
-    val eventType: EventType
+    val eventType: EventType,
+    val hiddenFromDefaultViews: Boolean = false
 ) {
     companion object {
         fun newManual(now: Long, l2Category: String): ExpenseEditorDraft = ExpenseEditorDraft(
@@ -64,7 +65,8 @@ data class ExpenseEditorDraft(
             region = Region.CN,
             timestamp = now,
             source = SourceType.MANUAL,
-            eventType = EventType.EXPENSE
+            eventType = EventType.EXPENSE,
+            hiddenFromDefaultViews = false
         )
     }
 }

@@ -10,6 +10,7 @@ import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerCursor
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerPageDirection
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerPageRequest
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerQuery
+import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerVisibility
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 
 internal interface LedgerQueryDataSource {
@@ -26,7 +29,11 @@ internal interface LedgerQueryDataSource {
     fun observeCategoryFacts(statement: LedgerSqlStatement): Flow<List<LedgerCategoryFact>>
     fun observeSummary(statement: LedgerSqlStatement): Flow<List<LedgerSummaryRow>>
     fun observeSourceStatuses(): Flow<List<LedgerSourceStatusRow>>
+    fun observeSourceStatuses(statement: LedgerSqlStatement): Flow<List<LedgerSourceStatusRow>> =
+        observeSourceStatuses()
     fun observeRowsByIds(ids: List<Long>): Flow<List<ExpenseEntity>>
+    fun observeRowsByIds(statement: LedgerSqlStatement): Flow<List<ExpenseEntity>> =
+        observeRowsByIds(statement.arguments.filterIsInstance<Long>())
     suspend fun findById(id: Long): ExpenseEntity?
 }
 
@@ -45,11 +52,16 @@ private class RoomLedgerQueryDataSource(
     override fun observeSummary(statement: LedgerSqlStatement): Flow<List<LedgerSummaryRow>> =
         dao.observeLedgerSummary(statement.asRoomQuery())
 
-    override fun observeSourceStatuses(): Flow<List<LedgerSourceStatusRow>> =
-        dao.observeLedgerSourceStatuses()
+    override fun observeSourceStatuses(): Flow<List<LedgerSourceStatusRow>> = dao.observeLedgerSourceStatuses()
+
+    override fun observeSourceStatuses(statement: LedgerSqlStatement): Flow<List<LedgerSourceStatusRow>> =
+        dao.observeLedgerSourceStatusesQuery(statement.asRoomQuery())
 
     override fun observeRowsByIds(ids: List<Long>): Flow<List<ExpenseEntity>> =
-        dao.observeLedgerPage(LedgerQuerySql.rowsByIds(ids).asRoomQuery())
+        dao.observeLedgerPage(LedgerQuerySql.rowsByIds(ids, LedgerVisibility.DEFAULT).asRoomQuery())
+
+    override fun observeRowsByIds(statement: LedgerSqlStatement): Flow<List<ExpenseEntity>> =
+        dao.observeLedgerPage(statement.asRoomQuery())
 
     override suspend fun findById(id: Long): ExpenseEntity? = dao.findById(id)
 }
@@ -57,17 +69,27 @@ private class RoomLedgerQueryDataSource(
 @OptIn(ExperimentalCoroutinesApi::class)
 class RoomLedgerQueryRepository internal constructor(
     private val dataSource: LedgerQueryDataSource,
-    private val computationDispatcher: CoroutineDispatcher
+    private val computationDispatcher: CoroutineDispatcher,
+    private val visibility: StateFlow<LedgerVisibility> = MutableStateFlow(LedgerVisibility.DEFAULT)
 ) : LedgerQueryRepository {
     constructor(
         expenseDao: ExpenseDao,
-        computationDispatcher: CoroutineDispatcher = Dispatchers.Default
-    ) : this(RoomLedgerQueryDataSource(expenseDao), computationDispatcher)
+        computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
+        visibility: StateFlow<LedgerVisibility> = MutableStateFlow(LedgerVisibility.DEFAULT)
+    ) : this(
+        dataSource = RoomLedgerQueryDataSource(expenseDao),
+        computationDispatcher = computationDispatcher,
+        visibility = visibility
+    )
 
     override fun observePage(
         query: LedgerQuery,
         pageRequest: LedgerPageRequest
-    ): Flow<LedgerPage> = if (query.effectiveCategory == null) {
+    ): Flow<LedgerPage> = observeWithVisibility(query) { scopedQuery ->
+        observePageFor(scopedQuery, pageRequest)
+    }
+
+    private fun observePageFor(query: LedgerQuery, pageRequest: LedgerPageRequest): Flow<LedgerPage> = if (query.effectiveCategory == null) {
         dataSource.observePage(LedgerQuerySql.page(query, pageRequest)).map { rows ->
             buildPage(rows, pageRequest)
         }
@@ -78,7 +100,11 @@ class RoomLedgerQueryRepository internal constructor(
     override fun observeWindow(
         query: LedgerQuery,
         request: LedgerWindowRequest
-    ): Flow<LedgerPage> = if (query.effectiveCategory == null) {
+    ): Flow<LedgerPage> = observeWithVisibility(query) { scopedQuery ->
+        observeWindowFor(scopedQuery, request)
+    }
+
+    private fun observeWindowFor(query: LedgerQuery, request: LedgerWindowRequest): Flow<LedgerPage> = if (query.effectiveCategory == null) {
         dataSource.observePage(LedgerQuerySql.window(query, request)).map { rows ->
             buildWindow(rows, request)
         }
@@ -86,7 +112,11 @@ class RoomLedgerQueryRepository internal constructor(
         observeEffectiveCategoryWindow(query, request)
     }
 
-    override fun observeSummary(query: LedgerQuery): Flow<LedgerSummary> =
+    override fun observeSummary(query: LedgerQuery): Flow<LedgerSummary> = observeWithVisibility(query) { scopedQuery ->
+        observeSummaryFor(scopedQuery)
+    }
+
+    private fun observeSummaryFor(query: LedgerQuery): Flow<LedgerSummary> =
         if (query.effectiveCategory == null) {
             dataSource.observeSummary(LedgerQuerySql.summary(query)).map { rows ->
                 withContext(computationDispatcher) { LedgerQueryAggregation.summary(rows) }
@@ -105,6 +135,14 @@ class RoomLedgerQueryRepository internal constructor(
         }
 
     override fun observeBuckets(
+        query: LedgerQuery,
+        dimension: LedgerBucketDimension,
+        zoneId: ZoneId
+    ): Flow<List<LedgerBucket>> = observeWithVisibility(query) { scopedQuery ->
+        observeBucketsFor(scopedQuery, dimension, zoneId)
+    }
+
+    private fun observeBucketsFor(
         query: LedgerQuery,
         dimension: LedgerBucketDimension,
         zoneId: ZoneId
@@ -130,11 +168,15 @@ class RoomLedgerQueryRepository internal constructor(
     }
 
     override fun observeSourceStatuses(): Flow<List<LedgerSourceStatus>> =
-        dataSource.observeSourceStatuses().map { rows ->
+        visibility.flatMapLatest { activeVisibility ->
+            dataSource.observeSourceStatuses(LedgerQuerySql.sourceStatuses(activeVisibility))
+        }.map { rows ->
             rows.map { row -> LedgerSourceStatus(row.source, row.recordCount, row.latestTimestamp) }
         }
 
-    override suspend fun findExpense(id: Long): ExpenseEntity? = dataSource.findById(id)
+    override suspend fun findExpense(id: Long): ExpenseEntity? = dataSource.findById(id)?.takeIf {
+        visibility.value == LedgerVisibility.FULL || !it.hiddenFromDefaultViews
+    }
 
     private fun observeEffectiveCategoryPage(
         query: LedgerQuery,
@@ -152,7 +194,7 @@ class RoomLedgerQueryRepository internal constructor(
                 )
             }
         }
-        .flatMapLatest(::materializeSelection)
+        .flatMapLatest { selection -> materializeSelection(selection, query.visibility) }
 
     private fun observeEffectiveCategoryWindow(
         query: LedgerQuery,
@@ -177,7 +219,7 @@ class RoomLedgerQueryRepository internal constructor(
                 )
             }
         }
-        .flatMapLatest(::materializeSelection)
+        .flatMapLatest { selection -> materializeSelection(selection, query.visibility) }
 
     private fun selectEffectivePage(
         facts: List<LedgerCategoryFact>,
@@ -219,11 +261,14 @@ class RoomLedgerQueryRepository internal constructor(
     private fun buildWindow(rows: List<ExpenseEntity>, request: LedgerWindowRequest): LedgerPage =
         buildPageFromVisible(rows.take(request.limit), rows.size <= request.limit)
 
-    private fun materializeSelection(selection: PageSelection): Flow<LedgerPage> =
+    private fun materializeSelection(
+        selection: PageSelection,
+        visibility: LedgerVisibility
+    ): Flow<LedgerPage> =
         if (selection.ids.isEmpty()) {
             flowOf(LedgerPage(emptyList(), null, null, selection.endReached))
         } else {
-            dataSource.observeRowsByIds(selection.ids).map { rows ->
+            dataSource.observeRowsByIds(LedgerQuerySql.rowsByIds(selection.ids, visibility)).map { rows ->
                 val byId = rows.associateBy(ExpenseEntity::id)
                 check(selection.ids.all(byId::containsKey)) {
                     "Ledger query materialization lost one or more selected rows"
@@ -251,4 +296,11 @@ class RoomLedgerQueryRepository internal constructor(
         val ids: List<Long>,
         val endReached: Boolean
     )
+
+    private fun <T> observeWithVisibility(
+        query: LedgerQuery,
+        block: (LedgerQuery) -> Flow<T>
+    ): Flow<T> = visibility.flatMapLatest { activeVisibility ->
+        block(query.copy(visibility = activeVisibility))
+    }
 }

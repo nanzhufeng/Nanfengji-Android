@@ -1,5 +1,18 @@
 # 当前交接：南枫记
 
+## 2026-08-20 显示偏好扁平验证、完整显示关闭与皮肤卡边缘（Debug / OPPO 已覆盖）
+
+- 高级入口和页面统一使用中性名称“显示偏好”，没有“私密”或“隐藏”等直白文案；页面标题通过状态栏安全区，设置页不再保留小字提示。默认状态只显示“打开完整显示”入口；它会请求验证后才显示完整账单。完整显示时，在页面标题下方显示独立、满宽的“关闭完整显示”按钮；它唯一职责是恢复默认显示。
+- 系统指纹／锁屏凭据与 Google Authenticator 现在是两条独立的解锁路径：已配置动态码后，验证弹层会让用户任选其一，任一验证成功均可显示全部，不存在长期切换或相互依赖。Google Authenticator 直接位于显示偏好页，可直接配置或更换，不要求先进入完整视图；已删除无业务意义的“系统验证”中间页；TOTP 种子仅以 Android Keystore 加密后保存在本机。
+- Google Authenticator 配置弹层把二维码放在居中主视觉位，密钥置于独立只读输入框并提供“复制”，动态码明确为当前 6 位码。二维码链接经过 JVM 可验证的 UTF-8 编码，新增配置链接契约测试。
+- Google Authenticator 的当前 6 位动态码输入框改为全宽单行，空态提示、输入内容与光标均居中显示，并以较高数字层级突出码值；`GoogleAuthenticatorSetupDialogContractTest` 锁定居中、单行和宽度约束。
+- 显示偏好默认只有页面中央的“打开完整显示”主操作，已删除独立的 Google Authenticator 第二入口；已设置时保留“系统验证／Google Authenticator”二选一入口，选择后者显示原有小验证窗，六码内容居中。尚未设置时，这一个主操作直接进入二维码／密钥首次配置；首次确认成功后，后续回到二选一入口与小验证窗。`PrivateLedgerTotpPromptContractTest` 锁定该路径。
+- 图一小验证窗已删除标题下方说明小字；居中输入框的唯一提示为“请输入6位动态码”。
+- 设置顶部皮肤预览卡已移除浅色描边，改为同圆角短阴影；图片边缘不再出现白线，未改动皮肤资产或选择逻辑。
+- 编辑／记一笔右上角的“从列表移除”确认弹窗已删除“这不会删除账单。”说明小字，只保留标题和“移除／取消”操作；菜单动作名不变。确认“移除”或直接点“恢复到列表”都会立即走保存链路并返回列表，不能再只改编辑草稿而要求用户二次点保存；`ExpenseEditRemoveFromListContractTest` 锁定两条即时持久化路径。
+- 指纹／锁屏和 Google Authenticator 任一成功后，完整显示会话最长为 30 分钟；到期、应用退后台或点“关闭完整显示”都会立即恢复默认显示。`PrivateLedgerAccessControllerTest` 锁定 30 分钟常量，避免回归。
+- 实际执行 `:app:testDebugUnitTest :app:assembleDebug --no-daemon`：1192 tests、0 failures、0 errors、1 skipped。Debug APK SHA-256 `b28f7d9eef20e6ba3964ca5e702949ecc3946b598ad29e03b690ce3e2120bad3`，v2 签名证书 SHA-256 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`；已用 `pm install -r --user 0` 同签名覆盖 OPPO `3B157F009E800000`，设备 `base.apk` 哈希一致、`ceDataInode=1663076`、`stopped=false`。未录入账单、未配置动态码、未触发模型调用。
+
 ## 2026-08-16 GitHub v1.0.0 发布完成（源码与唯一正式 APK 已远端回读）
 
 - 脱敏源码快照已推送到 GitHub `main`；Release 标签 `v1.0.0` 与其指向同一提交。Release 只保留 `20260816_Nanfengji-Android_v1.0.0_Release.apk`，旧的签名、哈希和说明附件已在 APK 上传并验证后清理。

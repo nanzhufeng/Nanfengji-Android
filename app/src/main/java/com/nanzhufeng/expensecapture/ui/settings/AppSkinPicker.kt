@@ -45,6 +45,7 @@ import com.nanzhufeng.expensecapture.ui.common.AppHapticEvent
 import com.nanzhufeng.expensecapture.ui.common.accessiblePreferredColor
 import com.nanzhufeng.expensecapture.ui.common.ModalWindowBlurBehindEffect
 import com.nanzhufeng.expensecapture.ui.common.rememberAppHapticFeedback
+import com.nanzhufeng.expensecapture.ui.common.whiteCardShadow
 import com.nanzhufeng.expensecapture.ui.home.AppSkinHeaderArtwork
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -61,15 +62,15 @@ fun SkinPickerSettingRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = LocalAppSkinTokens.current
     val preview = selectedSkin.tokens
+    val shape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(87.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .whiteCardShadow(shape)
+            .clip(shape)
             .background(preview.surface)
-            .border(1.dp, colors.outline, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
     ) {
         AppSkinHeaderArtwork(

@@ -1,5 +1,7 @@
 package com.nanzhufeng.expensecapture.ui.settings
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -7,11 +9,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,10 +23,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,9 +43,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nanzhufeng.expensecapture.data.importexport.ImportReport
 import com.nanzhufeng.expensecapture.data.db.ScreenshotEvidenceEntity
@@ -80,6 +91,10 @@ import com.nanzhufeng.expensecapture.data.ai.SecureScreenshotAiSettings
 import com.nanzhufeng.expensecapture.data.cloud.CloudSyncState
 import com.nanzhufeng.expensecapture.data.cloud.NanfengCloudSyncCoordinator
 import com.nanzhufeng.expensecapture.data.cloud.NanfengGoogleSignInClient
+import com.nanzhufeng.expensecapture.data.privacy.TotpProvisioning
+import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerVisibility
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.MultiFormatWriter
 
 internal val SettingsBottomContentInset = MainBottomNavigationContentInset + 38.dp
 
@@ -120,6 +135,15 @@ fun SettingsScreen(
     onOpenCategories: () -> Unit,
     onOpenSubscriptions: () -> Unit,
     onOpenOcrDiagnostics: () -> Unit,
+    privateLedgerVisibility: LedgerVisibility,
+    onRequestPrivateLedgerAccess: () -> Unit,
+    onLockPrivateLedger: () -> Unit,
+    privateLedgerAuthenticatorConfigured: Boolean,
+    onVerifyPrivateLedgerTotp: (String) -> Boolean,
+    onUnlockPrivateLedger: () -> Unit,
+    onBeginPrivateLedgerTotp: () -> TotpProvisioning,
+    onConfirmPrivateLedgerTotp: (String) -> Boolean,
+    onCancelPrivateLedgerTotpEnrollment: () -> Unit,
     screenshotAiSettings: SecureScreenshotAiSettings,
     screenshotAiUsageController: ScreenshotAiUsageController,
     nanfengCloudSyncCoordinator: NanfengCloudSyncCoordinator,
@@ -172,6 +196,7 @@ fun SettingsScreen(
             nearestSubscriptionDue = nearestSubscriptionDue,
             onOpenSubscriptions = onOpenSubscriptions,
             onOpenOcrDiagnostics = onOpenOcrDiagnostics,
+            onOpenPrivateLedger = { page = SettingsPage.PRIVATE_LEDGER },
             onOpenAiSettings = { page = SettingsPage.NANFENG_AI },
             readTemporaryStorage = readTemporaryStorage,
             clearTemporaryStorage = clearTemporaryStorage,
@@ -275,6 +300,19 @@ fun SettingsScreen(
             onBack = { page = SettingsPage.ROOT },
             modifier = modifier
         )
+        SettingsPage.PRIVATE_LEDGER -> PrivateLedgerSettingsScreen(
+            visibility = privateLedgerVisibility,
+            onRequestAccess = onRequestPrivateLedgerAccess,
+            onLock = onLockPrivateLedger,
+            authenticatorConfigured = privateLedgerAuthenticatorConfigured,
+            onVerifyTotp = onVerifyPrivateLedgerTotp,
+            onUnlock = onUnlockPrivateLedger,
+            onBeginTotp = onBeginPrivateLedgerTotp,
+            onConfirmTotp = onConfirmPrivateLedgerTotp,
+            onCancelTotpEnrollment = onCancelPrivateLedgerTotpEnrollment,
+            onBack = { page = SettingsPage.ROOT },
+            modifier = modifier
+        )
     }
 }
 
@@ -284,7 +322,8 @@ private enum class SettingsPage {
     IMPORT_REPORT,
     IMAGE_IMPORT_REVIEW,
     NANFENG_AI,
-    NANFENG_CLOUD
+    NANFENG_CLOUD,
+    PRIVATE_LEDGER
 }
 
 internal enum class RecordSourceSection {
@@ -330,6 +369,7 @@ private fun SettingsRootScreen(
     nearestSubscriptionDue: LocalDate?,
     onOpenSubscriptions: () -> Unit,
     onOpenOcrDiagnostics: () -> Unit,
+    onOpenPrivateLedger: () -> Unit,
     onOpenAiSettings: () -> Unit,
     readTemporaryStorage: () -> TemporaryStorageSummary,
     clearTemporaryStorage: () -> TemporaryCleanupResult,
@@ -446,6 +486,7 @@ private fun SettingsRootScreen(
                 item {
                     SettingsAdvancedSection(
                         onOpenOcrDiagnostics = onOpenOcrDiagnostics,
+                        onOpenPrivateLedger = onOpenPrivateLedger,
                         onClearData = onClearData
                     )
                 }
@@ -965,8 +1006,276 @@ private fun ExportActionsPanel(
 }
 
 @Composable
+private fun PrivateLedgerSettingsScreen(
+    visibility: LedgerVisibility,
+    onRequestAccess: () -> Unit,
+    onLock: () -> Unit,
+    authenticatorConfigured: Boolean,
+    onVerifyTotp: (String) -> Boolean,
+    onUnlock: () -> Unit,
+    onBeginTotp: () -> TotpProvisioning,
+    onConfirmTotp: (String) -> Boolean,
+    onCancelTotpEnrollment: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalAppSkinTokens.current
+    val fullView = visibility == LedgerVisibility.FULL
+    var authenticatorSetupVisible by rememberSaveable { mutableStateOf(false) }
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "‹",
+                style = MaterialTheme.typography.headlineSmall,
+                color = colors.textPrimary,
+                modifier = Modifier.clickable(onClick = onBack)
+            )
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text("显示偏好", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
+            }
+        }
+        if (fullView) {
+            Button(
+                onClick = onLock,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = SuishoujiColors.DustyRed)
+            ) {
+                Text("关闭完整显示")
+            }
+        }
+        if (!fullView) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                SettingsActionGroup(
+                    items = listOf(
+                        SettingsActionItem(
+                            key = "private-ledger-open",
+                            title = "打开完整显示",
+                            supportingText = null,
+                            accent = SuishoujiColors.MistBlue,
+                            icon = {
+                                FlatIcon(FlatIconKind.BOX, SuishoujiColors.MistBlue, Modifier.size(20.dp))
+                            },
+                            onClick = {
+                                if (authenticatorConfigured) {
+                                    onRequestAccess()
+                                } else {
+                                    authenticatorSetupVisible = true
+                                }
+                            }
+                        )
+                    ),
+                    modifier = Modifier.widthIn(max = 460.dp)
+                )
+            }
+        }
+    }
+    if (authenticatorSetupVisible) {
+        GoogleAuthenticatorDialog(
+            mode = GoogleAuthenticatorDialogMode.SETUP,
+            onVerifyTotp = onVerifyTotp,
+            onUnlock = onUnlock,
+            onRequestDeviceAccess = onRequestAccess,
+            onBeginTotp = onBeginTotp,
+            onConfirmTotp = onConfirmTotp,
+            onCancelTotpEnrollment = onCancelTotpEnrollment,
+            onSwitchToSetup = {},
+            onDismiss = { authenticatorSetupVisible = false }
+        )
+    }
+}
+
+private enum class GoogleAuthenticatorDialogMode {
+    VERIFY_TO_DISPLAY,
+    SETUP
+}
+
+@Composable
+private fun GoogleAuthenticatorDialog(
+    mode: GoogleAuthenticatorDialogMode,
+    onVerifyTotp: (String) -> Boolean,
+    onUnlock: () -> Unit,
+    onRequestDeviceAccess: () -> Unit,
+    onBeginTotp: () -> TotpProvisioning,
+    onConfirmTotp: (String) -> Boolean,
+    onCancelTotpEnrollment: () -> Unit,
+    onSwitchToSetup: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalAppSkinTokens.current
+    var totpCode by rememberSaveable { mutableStateOf("") }
+    var totpError by rememberSaveable { mutableStateOf<String?>(null) }
+    if (mode == GoogleAuthenticatorDialogMode.VERIFY_TO_DISPLAY) {
+        AppAlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = colors.modalSurface,
+            title = { Text("Google Authenticator 验证") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedTextField(
+                        value = totpCode,
+                        onValueChange = { value ->
+                            totpCode = value.filter(Char::isDigit).take(6)
+                            totpError = null
+                        },
+                        placeholder = {
+                            Text(
+                                "输入当前 6 位动态码",
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center
+                            )
+                        },
+                        textStyle = MaterialTheme.typography.titleLarge.copy(textAlign = TextAlign.Center),
+                        isError = totpError != null,
+                        supportingText = { totpError?.let { message -> Text(message) } },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(onClick = onSwitchToSetup) { Text("重新设置") }
+                        TextButton(onClick = {
+                            onDismiss()
+                            onRequestDeviceAccess()
+                        }) { Text("使用系统验证") }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (onVerifyTotp(totpCode)) {
+                        onUnlock()
+                        onDismiss()
+                    } else {
+                        totpError = "动态码无效或已过期"
+                    }
+                }) { Text("验证并显示") }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        )
+        return
+    }
+    var provisioning by remember { mutableStateOf<TotpProvisioning?>(onBeginTotp()) }
+    provisioning?.let { enrollment ->
+        val clipboard = LocalClipboardManager.current
+        val qrCode = remember(enrollment.secret) {
+            runCatching {
+                val matrix = MultiFormatWriter().encode(enrollment.otpAuthUri(), BarcodeFormat.QR_CODE, 512, 512)
+                Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888).apply {
+                    for (x in 0 until matrix.width) {
+                        for (y in 0 until matrix.height) {
+                            setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+                        }
+                    }
+                }.asImageBitmap()
+            }.getOrNull()
+        }
+        AppAlertDialog(
+            onDismissRequest = {
+                onCancelTotpEnrollment()
+                provisioning = null
+                onDismiss()
+            },
+            containerColor = colors.modalSurface,
+            title = { Text("设置 Google Authenticator") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text("扫描二维码", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                    qrCode?.let { bitmap ->
+                        Image(
+                            bitmap = bitmap,
+                            contentDescription = "Google Authenticator 配置二维码",
+                            modifier = Modifier.size(208.dp)
+                        )
+                    }
+                    Text(
+                        "手动输入密钥",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.textPrimary,
+                        modifier = Modifier.align(Alignment.Start)
+                    )
+                    OutlinedTextField(
+                        value = enrollment.secret,
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        label = { Text("密钥") },
+                        trailingIcon = {
+                            TextButton(onClick = { clipboard.setText(AnnotatedString(enrollment.secret)) }) {
+                                Text("复制")
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = totpCode,
+                        onValueChange = { value ->
+                            totpCode = value.filter(Char::isDigit).take(6)
+                            totpError = null
+                        },
+                        placeholder = {
+                            Text(
+                                "输入当前 6 位动态码",
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center
+                            )
+                        },
+                        textStyle = MaterialTheme.typography.titleLarge.copy(textAlign = TextAlign.Center),
+                        isError = totpError != null,
+                        supportingText = { totpError?.let { message -> Text(message) } },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (onConfirmTotp(totpCode)) {
+                        provisioning = null
+                        onDismiss()
+                    } else {
+                        totpError = "动态码无效或已过期"
+                    }
+                }) { Text("启用") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    onCancelTotpEnrollment()
+                    provisioning = null
+                    onDismiss()
+                }) { Text("取消") }
+            }
+        )
+    }
+}
+
+@Composable
 private fun SettingsAdvancedSection(
     onOpenOcrDiagnostics: () -> Unit,
+    onOpenPrivateLedger: () -> Unit,
     onClearData: (DataClearSelection) -> Unit
 ) {
     var clearDialogVisible by rememberSaveable { mutableStateOf(false) }
@@ -989,6 +1298,22 @@ private fun SettingsAdvancedSection(
                 )
             )
         }
+        add(
+            SettingsActionItem(
+                key = "private-ledger",
+                title = "显示偏好",
+                supportingText = null,
+                accent = SuishoujiColors.MistBlue,
+                icon = {
+                    FlatIcon(
+                        FlatIconKind.BOX,
+                        SuishoujiColors.MistBlue,
+                        Modifier.size(20.dp)
+                    )
+                },
+                onClick = onOpenPrivateLedger
+            )
+        )
         add(
             SettingsActionItem(
                 key = "clear-data",

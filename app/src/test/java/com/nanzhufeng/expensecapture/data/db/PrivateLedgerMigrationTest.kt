@@ -1,0 +1,32 @@
+package com.nanzhufeng.expensecapture.data.db
+
+import androidx.sqlite.db.SupportSQLiteDatabase
+import java.lang.reflect.Proxy
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PrivateLedgerMigrationTest {
+    @Test
+    fun `migration keeps existing expenses visible and indexes default visibility`() {
+        val sql = mutableListOf<String>()
+        val database = Proxy.newProxyInstance(
+            SupportSQLiteDatabase::class.java.classLoader,
+            arrayOf(SupportSQLiteDatabase::class.java)
+        ) { _, method, args ->
+            if (method.name == "execSQL") sql += args!![0] as String
+            when (method.returnType) {
+                Boolean::class.javaPrimitiveType -> false
+                Int::class.javaPrimitiveType -> 0
+                Long::class.javaPrimitiveType -> 0L
+                else -> null
+            }
+        } as SupportSQLiteDatabase
+
+        AppDatabase.MIGRATION_24_25.migrate(database)
+
+        assertEquals(25, AppDatabase.MIGRATIONS.last().endVersion)
+        assertTrue(sql.any { it.contains("hiddenFromDefaultViews INTEGER NOT NULL DEFAULT 0") })
+        assertTrue(sql.any { it.contains("index_expenses_hiddenFromDefaultViews_timestamp_id") })
+    }
+}

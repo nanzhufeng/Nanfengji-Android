@@ -5,6 +5,7 @@ import androidx.sqlite.db.SupportSQLiteQuery
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerPageDirection
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerPageRequest
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerQuery
+import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerVisibility
 
 internal data class LedgerSqlStatement(
     val sql: String,
@@ -90,19 +91,20 @@ internal object LedgerQuerySql {
         )
     }
 
-    fun sourceStatuses(): LedgerSqlStatement = LedgerSqlStatement(
+    fun sourceStatuses(visibility: LedgerVisibility): LedgerSqlStatement = LedgerSqlStatement(
         sql = "SELECT source, COUNT(*) AS recordCount, MAX(timestamp) AS latestTimestamp " +
-            "FROM expenses GROUP BY source",
+            "FROM expenses" + visibilityClause(visibility) + " GROUP BY source",
         arguments = emptyList()
     )
 
-    fun rowsByIds(ids: List<Long>): LedgerSqlStatement {
+    fun rowsByIds(ids: List<Long>, visibility: LedgerVisibility): LedgerSqlStatement {
         require(ids.isNotEmpty()) { "At least one ledger id is required" }
         require(ids.size <= LedgerWindowRequest.MAX_WINDOW_SIZE) {
             "A ledger window cannot materialize more than ${LedgerWindowRequest.MAX_WINDOW_SIZE} rows"
         }
         return LedgerSqlStatement(
-            sql = "SELECT * FROM expenses WHERE id IN (${ids.joinToString(", ") { "?" }}) " +
+            sql = "SELECT * FROM expenses WHERE id IN (${ids.joinToString(", ") { "?" }})" +
+                visibilityClause(visibility, prefix = " AND") + " " +
                 "ORDER BY timestamp DESC, id DESC",
             arguments = ids
         )
@@ -113,6 +115,9 @@ internal object LedgerQuerySql {
         private val arguments = mutableListOf<Any?>()
 
         fun appendQuery(query: LedgerQuery) {
+            if (query.visibility == LedgerVisibility.DEFAULT) {
+                append("hiddenFromDefaultViews = 0")
+            }
             query.startInclusive?.let { append("timestamp >= ?", it) }
             query.endExclusive?.let { append("timestamp < ?", it) }
             appendEnumSet("source", query.sources.map { it.name })
@@ -167,4 +172,7 @@ internal object LedgerQuerySql {
             .replace("%", "\\%")
             .replace("_", "\\_")
     }
+
+    private fun visibilityClause(visibility: LedgerVisibility, prefix: String = " WHERE"): String =
+        if (visibility == LedgerVisibility.DEFAULT) "$prefix hiddenFromDefaultViews = 0" else ""
 }

@@ -13,6 +13,7 @@ internal object FullBackupEntityMapper {
         source = entity.source.name, confidence = entity.confidence, userCorrected = entity.userCorrected,
         eventType = entity.eventType.name, includedInSpending = entity.includedInSpending,
         dedupGroupId = entity.dedupGroupId, createdAt = entity.createdAt, updatedAt = entity.updatedAt,
+        hiddenFromDefaultViews = entity.hiddenFromDefaultViews,
         userRemark = entity.userRemark, cnyRate = entity.cnyRate,
         rateReferenceEpochDay = entity.rateReferenceEpochDay,
         rateSource = entity.rateSource?.name, rateStatus = entity.rateStatus.name

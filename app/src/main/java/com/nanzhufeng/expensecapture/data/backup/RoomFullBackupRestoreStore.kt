@@ -471,6 +471,7 @@ class RoomFullBackupRestoreStore(
         importEvidence = importEvidence, timestamp = timestamp, source = parseEnum(source), confidence = confidence,
         userCorrected = userCorrected, eventType = parseEnum(eventType), includedInSpending = includedInSpending,
         dedupGroupId = dedupGroupId, createdAt = createdAt, updatedAt = updatedAt, userRemark = userRemark,
+        hiddenFromDefaultViews = hiddenFromDefaultViews,
         cnyRate = cnyRate ?: if (currencyCode == "CNY") 1.0 else null,
         rateReferenceEpochDay = rateReferenceEpochDay ?: if (currencyCode == "CNY") {
             java.time.Instant.ofEpochMilli(timestamp).atZone(java.time.ZoneId.systemDefault())

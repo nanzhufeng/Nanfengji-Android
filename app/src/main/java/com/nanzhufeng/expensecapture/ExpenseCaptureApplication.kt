@@ -87,6 +87,8 @@ import com.nanzhufeng.expensecapture.data.repository.currentRuntimeCatalog
 import com.nanzhufeng.expensecapture.data.repository.toRuntimeCategoryCatalog
 import com.nanzhufeng.expensecapture.data.repository.ExpenseRepository
 import com.nanzhufeng.expensecapture.data.repository.ExpenseRepositoryImpl
+import com.nanzhufeng.expensecapture.data.privacy.PrivateLedgerAccessController
+import com.nanzhufeng.expensecapture.data.privacy.PrivateLedgerTotpStore
 import com.nanzhufeng.expensecapture.data.repository.LedgerTransactionRunner
 import com.nanzhufeng.expensecapture.data.repository.LedgerQueryRepository
 import com.nanzhufeng.expensecapture.data.repository.RoomLedgerQueryRepository
@@ -127,6 +129,11 @@ class ExpenseCaptureApplication : Application() {
         private set
 
     lateinit var ledgerQueries: LedgerQueryRepository
+        private set
+
+    lateinit var privateLedgerAccess: PrivateLedgerAccessController
+        private set
+    lateinit var privateLedgerTotp: PrivateLedgerTotpStore
         private set
 
     lateinit var ledgerMutations: LedgerMutationService
@@ -215,11 +222,17 @@ class ExpenseCaptureApplication : Application() {
             screenshotEvidenceDao = database.screenshotEvidenceDao(),
             notificationEvidenceDao = database.notificationEvidenceDao()
         )
+        privateLedgerAccess = PrivateLedgerAccessController()
+        privateLedgerTotp = PrivateLedgerTotpStore(applicationContext)
         repository = ExpenseRepositoryImpl(
-            expenseDao = database.expenseDao()
+            expenseDao = database.expenseDao(),
+            visibility = privateLedgerAccess.visibility
         )
         categoryRepository = CategoryRepositoryImpl(database.categoryDao())
-        ledgerQueries = RoomLedgerQueryRepository(database.expenseDao())
+        ledgerQueries = RoomLedgerQueryRepository(
+            expenseDao = database.expenseDao(),
+            visibility = privateLedgerAccess.visibility
+        )
         exchangeRateSnapshots = ExchangeRateSnapshotService(
             store = RoomExchangeRateStore(
                 rates = database.dailyExchangeRateDao(),

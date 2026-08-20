@@ -93,6 +93,9 @@ interface ExpenseDao {
     @RawQuery(observedEntities = [ExpenseEntity::class])
     fun observeLedgerSummary(query: SupportSQLiteQuery): Flow<List<LedgerSummaryRow>>
 
+    @RawQuery(observedEntities = [ExpenseEntity::class])
+    fun observeLedgerSourceStatusesQuery(query: SupportSQLiteQuery): Flow<List<LedgerSourceStatusRow>>
+
     @Query(
         "SELECT source, COUNT(*) AS recordCount, MAX(timestamp) AS latestTimestamp " +
             "FROM expenses GROUP BY source"

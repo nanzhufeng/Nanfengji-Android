@@ -16,8 +16,17 @@ data class LedgerQuery(
     val searchText: String? = null,
     val regions: Set<Region> = emptySet(),
     val effectiveCategory: L1Category? = null,
+    /** 仅由 [PrivateLedgerAccessController] 注入，界面筛选不得自行绕过。 */
+    val visibility: LedgerVisibility = LedgerVisibility.DEFAULT,
     val sort: LedgerSort = LedgerSort.NEWEST_FIRST
 )
+
+enum class LedgerVisibility {
+    /** 默认应用视图：排除用户从列表移除的流水。 */
+    DEFAULT,
+    /** 已完成私密账单验证后的临时完整视图。 */
+    FULL
+}
 
 enum class LedgerSort {
     NEWEST_FIRST

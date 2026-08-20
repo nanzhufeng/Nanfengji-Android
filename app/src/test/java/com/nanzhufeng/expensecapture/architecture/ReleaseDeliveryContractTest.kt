@@ -11,8 +11,8 @@ class ReleaseDeliveryContractTest {
 
     @Test
     fun `formal package is non-debuggable and uses the stable identity`() {
-        assertTrue(buildScript.contains("versionCode = 2"))
-        assertTrue(buildScript.contains("versionName = \"1.0.0\""))
+        assertTrue(buildScript.contains("versionCode = 3"))
+        assertTrue(buildScript.contains("versionName = \"1.0.1\""))
         assertTrue(buildScript.contains("getByName(\"release\")"))
         assertTrue(buildScript.contains("isDebuggable = false"))
         assertTrue(buildScript.contains("signingConfig = signingConfigs.getByName(\"nanfengjiStable\")"))
@@ -20,8 +20,8 @@ class ReleaseDeliveryContractTest {
 
     @Test
     fun `delivery artifacts use the product name instead of gradle placeholders`() {
-        assertTrue(buildScript.contains("_南枫记-Android_v1.0.0_验收版.apk"))
-        assertTrue(buildScript.contains("_南枫记-Android_v1.0.0_正式版.apk"))
+        assertTrue(buildScript.contains("_南枫记-Android_v1.0.1_验收版.apk"))
+        assertTrue(buildScript.contains("_南枫记-Android_v1.0.1_正式版.apk"))
         assertFalse(buildScript.contains("南枫记-v0.1.0-debug.apk"))
     }
 
@@ -43,7 +43,7 @@ class ReleaseDeliveryContractTest {
         }
         assertTrue(publishScript.contains("gh release upload"))
         assertTrue(publishScript.contains("gh release download"))
-        assertTrue(publishScript.contains("Nanfengji-Android_v1.0.0_Release.apk"))
+        assertTrue(publishScript.contains("Nanfengji-Android_v1.0.1_Release.apk"))
         assertFalse(publishScript.contains("SHA256SUMS.txt"))
         assertTrue(publishScript.contains("shasum -a 256"))
         assertTrue(publishScript.contains("git/refs/tags/\$tag"))

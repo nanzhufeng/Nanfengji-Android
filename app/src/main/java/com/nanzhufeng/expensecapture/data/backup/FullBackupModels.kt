@@ -40,7 +40,8 @@ data class BackupExpense(
     val eventType: String, val includedInSpending: Boolean, val dedupGroupId: String,
     val createdAt: Long, val updatedAt: Long, val userRemark: String? = null,
     val cnyRate: Double? = null, val rateReferenceEpochDay: Long? = null,
-    val rateSource: String? = null, val rateStatus: String = "PENDING"
+    val rateSource: String? = null, val rateStatus: String = "PENDING",
+    val hiddenFromDefaultViews: Boolean = false
 )
 
 @Serializable

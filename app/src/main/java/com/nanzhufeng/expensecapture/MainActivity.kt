@@ -1,14 +1,20 @@
 package com.nanzhufeng.expensecapture
 
 import android.Manifest
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
 import android.widget.Toast
+import android.widget.EditText
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -201,6 +207,8 @@ class MainActivity : ComponentActivity() {
                 appCurrentDateClock.monitor()
             }
             val currentDate by appCurrentDateClock.currentDate.collectAsState()
+            val privateLedgerVisibility by app.privateLedgerAccess.visibility.collectAsState()
+            var privateLedgerAuthenticatorConfigured by remember { mutableStateOf(app.privateLedgerTotp.configured) }
             var selectedSkin by remember { mutableStateOf(app.appSkinPreferenceStore.read()) }
             ExpenseCaptureTheme(skin = selectedSkin) {
                 AppSurfaceBackground {
@@ -818,6 +826,23 @@ class MainActivity : ComponentActivity() {
                                             "$packageName.debug.OcrDiagnosticActivity"
                                         ).also(::startActivity)
                                     },
+                                    privateLedgerVisibility = privateLedgerVisibility,
+                                    onRequestPrivateLedgerAccess = {
+                                        authenticatePrivateLedger {
+                                            app.privateLedgerAccess.unlock()
+                                        }
+                                    },
+                                    onLockPrivateLedger = app.privateLedgerAccess::lock,
+                                    privateLedgerAuthenticatorConfigured = privateLedgerAuthenticatorConfigured,
+                                    onVerifyPrivateLedgerTotp = app.privateLedgerTotp::verify,
+                                    onUnlockPrivateLedger = app.privateLedgerAccess::unlock,
+                                    onBeginPrivateLedgerTotp = app.privateLedgerTotp::beginEnrollment,
+                                    onConfirmPrivateLedgerTotp = { code ->
+                                        app.privateLedgerTotp.confirmEnrollment(code).also { configured ->
+                                            privateLedgerAuthenticatorConfigured = configured
+                                        }
+                                    },
+                                    onCancelPrivateLedgerTotpEnrollment = app.privateLedgerTotp::cancelEnrollment,
                                     screenshotAiSettings = app.screenshotAiSettings,
                                     screenshotAiUsageController = app.screenshotAiUsageController,
                                     nanfengCloudSyncCoordinator = app.nanfengCloudSyncCoordinator,
@@ -1479,6 +1504,92 @@ class MainActivity : ComponentActivity() {
             "enabled_notification_listeners"
         ).orEmpty()
         return enabledListeners.contains(packageName)
+    }
+
+    private fun authenticatePrivateLedger(onAuthenticated: () -> Unit) {
+        val app = application as ExpenseCaptureApplication
+        if (app.privateLedgerTotp.configured) {
+            AlertDialog.Builder(this)
+                .setTitle("验证显示")
+                .setItems(arrayOf("系统验证", "Google Authenticator")) { _, selected ->
+                    if (selected == 0) authenticatePrivateLedgerWithDevice(onAuthenticated)
+                    else promptPrivateLedgerTotp(app, onAuthenticated)
+                }
+                .show()
+            return
+        }
+        authenticatePrivateLedgerWithDevice(onAuthenticated)
+    }
+
+    private fun authenticatePrivateLedgerWithDevice(onAuthenticated: () -> Unit) {
+        val prompt = BiometricPrompt.Builder(this)
+            .setTitle("验证显示")
+            .apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    setAllowedAuthenticators(
+                        BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    setDeviceCredentialAllowed(true)
+                }
+            }
+            .build()
+        prompt.authenticate(
+            CancellationSignal(),
+            mainExecutor,
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    super.onAuthenticationSucceeded(result)
+                    onAuthenticated()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    super.onAuthenticationError(errorCode, errString)
+                    if (errorCode != BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED) {
+                        showCenteredToast("验证未完成：$errString")
+                    }
+                }
+            }
+        )
+    }
+
+    private fun promptPrivateLedgerTotp(
+        app: ExpenseCaptureApplication,
+        onAuthenticated: () -> Unit
+    ) {
+        val codeInput = EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            hint = "请输入6位动态码"
+            gravity = Gravity.CENTER
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Google Authenticator 验证")
+            .setView(codeInput)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("验证", null)
+            .create()
+            .also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        if (app.privateLedgerTotp.verify(codeInput.text.toString())) {
+                            dialog.dismiss()
+                            onAuthenticated()
+                        } else {
+                            codeInput.error = "动态码无效或已过期"
+                        }
+                    }
+                }
+                dialog.show()
+            }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) {
+            (application as ExpenseCaptureApplication).privateLedgerAccess.lock()
+        }
     }
 
 }

@@ -19,7 +19,7 @@ class LedgerQueryBoundaryContractTest {
             1,
             Regex(Regex.escape("RoomLedgerQueryRepository(")).findAll(application).count()
         )
-        assertTrue(application.contains("RoomLedgerQueryRepository(database.expenseDao())"))
+        assertTrue(application.contains("expenseDao = database.expenseDao()"))
     }
 
     @Test

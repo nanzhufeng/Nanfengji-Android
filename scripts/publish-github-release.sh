@@ -2,7 +2,7 @@
 set -euo pipefail
 
 repo="${NANFENGJI_GITHUB_REPO:-nanzhufeng/Nanfengji-Android}"
-tag="${NANFENGJI_RELEASE_TAG:-v1.0.0}"
+tag="${NANFENGJI_RELEASE_TAG:-v1.0.1}"
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 apk="${1:-}"
 
@@ -64,7 +64,7 @@ test -n "$apk" && test -s "$apk" || {
 
 local_asset_name="$(basename "$apk")"
 release_date="${local_asset_name%%_*}"
-asset_name="${NANFENGJI_RELEASE_ASSET_NAME:-${release_date}_Nanfengji-Android_v1.0.0_Release.apk}"
+asset_name="${NANFENGJI_RELEASE_ASSET_NAME:-${release_date}_Nanfengji-Android_v1.0.1_Release.apk}"
 local_sha="$(shasum -a 256 "$apk" | awk '{print $1}')"
 local_size="$(stat -f '%z' "$apk")"
 

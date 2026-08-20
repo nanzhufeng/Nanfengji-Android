@@ -435,6 +435,7 @@ class RoomLedgerMutationService(
                 eventType = draft.eventType,
                 includedInSpending = draft.eventType.includedInSpending,
                 dedupGroupId = "manual:${draft.timestamp}:$now",
+                hiddenFromDefaultViews = draft.hiddenFromDefaultViews,
                 createdAt = now,
                 updatedAt = now
             )
@@ -462,6 +463,7 @@ class RoomLedgerMutationService(
             confidence = 1.0,
             eventType = draft.eventType,
             includedInSpending = draft.eventType.includedInSpending,
+            hiddenFromDefaultViews = draft.hiddenFromDefaultViews,
             userCorrected = true,
             updatedAt = nowMillis()
         )
