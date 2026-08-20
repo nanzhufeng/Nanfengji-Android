@@ -78,7 +78,18 @@ for screenshot in "${screenshots[@]}"; do
   run_with_retry gh api "repos/$repo/contents/$screenshot?ref=main" >/dev/null
 done
 
-gh release upload "$tag" "$upload_path#$asset_name" --repo "$repo" --clobber
+while IFS= read -r existing_asset_id; do
+  [[ -z "$existing_asset_id" ]] && continue
+  gh api --method DELETE "repos/$repo/releases/assets/$existing_asset_id" >/dev/null
+done < <(gh api "repos/$repo/releases/tags/$tag" --jq ".assets[] | select(.name == \"$asset_name\" or .name == \"app.apk\") | .id")
+
+gh release upload "$tag" "$upload_path" --repo "$repo" --clobber
+uploaded_asset_id="$(gh api "repos/$repo/releases/tags/$tag" --jq '.assets[] | select(.name == "app.apk") | .id')"
+test -n "$uploaded_asset_id" || {
+  echo "GitHub 未返回临时 APK 资产。" >&2
+  exit 1
+}
+gh api --method PATCH "repos/$repo/releases/assets/$uploaded_asset_id" -f name="$asset_name" >/dev/null
 
 download_dir="$transfer_dir/download"
 mkdir -p "$download_dir"
