@@ -7,14 +7,19 @@ import com.nanzhufeng.expensecapture.data.db.LedgerAmountFact
 import com.nanzhufeng.expensecapture.data.db.LedgerCategoryFact
 import com.nanzhufeng.expensecapture.data.db.LedgerSourceStatusRow
 import com.nanzhufeng.expensecapture.data.db.LedgerSummaryRow
+import com.nanzhufeng.expensecapture.data.db.LedgerLearningDao
+import com.nanzhufeng.expensecapture.data.db.LedgerLearningCorrectionEntity
+import com.nanzhufeng.expensecapture.data.db.ScreenshotEvidenceEntity
 import com.nanzhufeng.expensecapture.data.db.MerchantCategoryWeightEntity
 import com.nanzhufeng.expensecapture.data.db.MerchantLearningDao
 import com.nanzhufeng.expensecapture.data.db.MerchantProfileEntity
+import com.nanzhufeng.expensecapture.data.db.PersonalCategoryRuleEntity
 import com.nanzhufeng.expensecapture.data.db.SubscriptionDao
 import com.nanzhufeng.expensecapture.data.db.SubscriptionOccurrenceEntity
 import com.nanzhufeng.expensecapture.data.db.SubscriptionPlanEntity
 import com.nanzhufeng.expensecapture.data.evidence.DetachedEvidenceLinks
 import com.nanzhufeng.expensecapture.data.exchangerate.ExpenseRateSnapshotPreparer
+import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureDecision
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.AutomaticEventPolicy
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.ExpenseEditorDraft
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.ImportedExpenseDraft
@@ -126,6 +131,120 @@ class RoomLedgerMutationServiceTest {
 
         assertEquals(LedgerMutationResult.Duplicate(13_230L), result)
         assertTrue(fixture.expenses.inserted.isEmpty())
+    }
+
+    @Test
+    fun learnedRuleIsAppliedByTheActualScreenshotAutomaticEntryPath() = runTest {
+        val rules = FakeLedgerLearningDao().apply {
+            this.rules += PersonalCategoryRuleEntity(
+                normalizedMerchant = "测试外卖",
+                requiredKeywords = "牛肉",
+                l1Category = L1Category.FOOD,
+                l2Category = "正餐",
+                rationale = "首次分类修正归纳",
+                sourceCorrectionIds = "1",
+                createdAt = 1L,
+                updatedAt = 1L
+            )
+        }
+        val fixture = Fixture(now = 9_000L, ledgerLearningDao = rules)
+
+        val result = fixture.service.recordAutomaticEvent(
+            event = ParsedExpenseEvent(
+                amount = 28.0,
+                merchant = "测试外卖",
+                normalizedMerchant = "测试外卖",
+                rawText = "午餐牛肉面",
+                ledgerNote = "午餐牛肉面",
+                l1Category = L1Category.OTHER_ABNORMAL,
+                l2Category = "其他消费",
+                region = Region.CN,
+                timestamp = 10_000L,
+                sourceType = SourceType.IMAGE,
+                eventType = EventType.EXPENSE,
+                confidence = 0.9
+            ),
+            policy = AutomaticEventPolicy.SCREENSHOT_WINDOW
+        )
+
+        assertTrue(result is LedgerMutationResult.Created)
+        val saved = fixture.expenses.inserted.single()
+        assertEquals(L1Category.FOOD, saved.l1Category)
+        assertEquals("正餐", saved.l2Category)
+    }
+
+    @Test
+    fun firstAutomaticScreenshotCategoryCorrectionReachesTheLearningRecorderAndScheduler() = runTest {
+        val recorder = RecordingCorrectionRecorder()
+        var scheduled = 0
+        val fixture = Fixture(
+            now = 9_000L,
+            correctionLearningRecorder = recorder,
+            onAutomaticCorrectionRecorded = { scheduled += 1 }
+        )
+        fixture.expenses.existing += expense(
+            id = 7L,
+            merchant = "测试外卖",
+            normalizedMerchant = "测试外卖",
+            rawText = "午餐牛肉面"
+        ).copy(source = SourceType.IMAGE, userCorrected = false, l1Category = L1Category.OTHER_ABNORMAL, l2Category = "其他消费")
+
+        val result = fixture.service.saveEditorDraft(
+            ExpenseEditorDraft(
+                expenseId = 7L,
+                amount = 20.0,
+                merchant = "测试外卖",
+                userRemark = "",
+                l1Category = L1Category.FOOD,
+                l2Category = "正餐",
+                region = Region.CN,
+                timestamp = 10_000L,
+                source = SourceType.IMAGE,
+                eventType = EventType.EXPENSE
+            )
+        )
+
+        assertEquals(LedgerMutationResult.Updated(7L), result)
+        assertEquals(1, recorder.calls)
+        assertEquals(L1Category.OTHER_ABNORMAL, recorder.before?.l1Category)
+        assertEquals(L1Category.FOOD, recorder.after?.l1Category)
+        assertEquals(1, scheduled)
+    }
+
+    @Test
+    fun actualRecorderPersistsTheFirstScreenshotCategoryCorrectionWithLinkedEvidence() = runTest {
+        val learningDao = FakeLedgerLearningDao()
+        val recorder = RoomLedgerCorrectionLearningRecorder(
+            learningDao = learningDao,
+            importedEvidenceForExpense = { expenseId ->
+                ScreenshotEvidenceEntity(
+                    id = 91L,
+                    mediaStoreId = 7L,
+                    contentUri = "content://test/$expenseId",
+                    capturedAt = 1_000L,
+                    observedAt = 1_000L,
+                    rawText = "午餐牛肉面",
+                    linkedExpenseId = expenseId,
+                    decision = ScreenshotCaptureDecision.IMPORTED,
+                    decisionReason = "测试"
+                )
+            },
+            nowMillis = { 9_000L }
+        )
+        val before = expense(
+            id = 7L,
+            merchant = "测试外卖",
+            normalizedMerchant = "测试外卖",
+            rawText = "午餐牛肉面"
+        ).copy(source = SourceType.IMAGE, userCorrected = false, l1Category = L1Category.OTHER_ABNORMAL, l2Category = "其他消费")
+        val after = before.copy(userCorrected = true, l1Category = L1Category.FOOD, l2Category = "正餐")
+
+        assertTrue(recorder.recordFirstAutomaticCorrection(before, after))
+        val sample = learningDao.corrections.single()
+        assertEquals(7L, sample.expenseId)
+        assertEquals(91L, sample.evidenceId)
+        assertEquals("CATEGORY", sample.changedFields)
+        assertEquals("午餐牛肉面", sample.productSemantic)
     }
 
     @Test
@@ -377,7 +496,12 @@ class RoomLedgerMutationServiceTest {
         assertTrue(fixture.expenses.inserted.isEmpty())
     }
 
-    private class Fixture(now: Long) {
+    private class Fixture(
+        now: Long,
+        ledgerLearningDao: LedgerLearningDao? = null,
+        correctionLearningRecorder: LedgerCorrectionLearningRecorder = NoopLedgerCorrectionLearningRecorder,
+        onAutomaticCorrectionRecorded: () -> Unit = {}
+    ) {
         val calls = mutableListOf<String>()
         val expenses = FakeExpenseDao(calls)
         val subscriptions = FakeSubscriptionDao(calls)
@@ -403,6 +527,9 @@ class RoomLedgerMutationServiceTest {
                 detachResult
             },
             rateSnapshots = ratePreparer,
+            ledgerLearningDao = ledgerLearningDao,
+            correctionLearningRecorder = correctionLearningRecorder,
+            onAutomaticCorrectionRecorded = onAutomaticCorrectionRecorded,
             nowMillis = { now }
         )
     }
@@ -593,6 +720,37 @@ class RoomLedgerMutationServiceTest {
         }
         override suspend fun weightsForMerchant(normalizedMerchant: String): List<MerchantCategoryWeightEntity> =
             weights.filter { it.normalizedMerchant == normalizedMerchant }
+    }
+
+    private class FakeLedgerLearningDao : LedgerLearningDao {
+        val rules = mutableListOf<PersonalCategoryRuleEntity>()
+        val corrections = mutableListOf<LedgerLearningCorrectionEntity>()
+
+        override suspend fun insertCorrection(correction: LedgerLearningCorrectionEntity): Long {
+            corrections += correction.copy(id = corrections.size + 1L)
+            return corrections.size.toLong()
+        }
+        override suspend fun listPendingSince(consentSince: Long, limit: Int): List<LedgerLearningCorrectionEntity> = emptyList()
+        override suspend fun excludePendingBefore(consentSince: Long, processedAt: Long): Int = 0
+        override suspend fun markProcessed(ids: List<Long>, state: String, processedAt: Long): Int = 0
+        override suspend fun deleteCorrections(): Int = 0
+        override suspend fun enabledRulesForMerchant(normalizedMerchant: String): List<PersonalCategoryRuleEntity> =
+            rules.filter { it.normalizedMerchant == normalizedMerchant && it.enabled }
+        override suspend fun insertRule(rule: PersonalCategoryRuleEntity): Long = 0L
+        override suspend fun deleteRules(): Int = 0
+    }
+
+    private class RecordingCorrectionRecorder : LedgerCorrectionLearningRecorder {
+        var calls = 0
+        var before: ExpenseEntity? = null
+        var after: ExpenseEntity? = null
+
+        override suspend fun recordFirstAutomaticCorrection(before: ExpenseEntity, after: ExpenseEntity): Boolean {
+            calls += 1
+            this.before = before
+            this.after = after
+            return true
+        }
     }
 
     private companion object {

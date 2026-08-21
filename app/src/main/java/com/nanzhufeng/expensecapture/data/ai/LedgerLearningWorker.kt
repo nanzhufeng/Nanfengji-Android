@@ -18,6 +18,7 @@ class LedgerLearningWorker(context: Context, params: WorkerParameters) : Corouti
             LedgerLearningRunResult.Disabled,
             LedgerLearningRunResult.WaitingForConfiguredModel,
             LedgerLearningRunResult.NothingToLearn,
+            LedgerLearningRunResult.RetainedForMoreEvidence,
             is LedgerLearningRunResult.Applied -> Result.success()
             is LedgerLearningRunResult.Retry -> Result.retry()
         }

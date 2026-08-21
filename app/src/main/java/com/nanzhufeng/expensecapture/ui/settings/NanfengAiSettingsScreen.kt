@@ -63,6 +63,7 @@ import androidx.compose.ui.window.PopupProperties
 import com.nanzhufeng.expensecapture.R
 import com.nanzhufeng.expensecapture.data.ai.ScreenshotAiUsageController
 import com.nanzhufeng.expensecapture.data.ai.SecureScreenshotAiSettings
+import com.nanzhufeng.expensecapture.data.ai.LedgerLearningStatus
 import com.nanzhufeng.expensecapture.data.db.AiUsageEntity
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelPreset
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelPresets
@@ -89,6 +90,7 @@ internal fun NanfengAiSettingsScreen(
 ) {
     val configs by settings.configs.collectAsState()
     val usageRows by usageController.usageHistory.collectAsState(initial = emptyList())
+    val learningStatus by settings.ledgerLearningStatus.collectAsState()
     var settingsVisible by rememberSaveable { mutableStateOf(false) }
     var historyVisible by rememberSaveable { mutableStateOf(false) }
 
@@ -106,6 +108,7 @@ internal fun NanfengAiSettingsScreen(
             apiKeyFor = settings::apiKey,
             modelSelection = settings.modelSelection(),
             learningEnabled = settings.isLedgerLearningEnabled(),
+            learningStatus = learningStatus,
             onDismiss = { settingsVisible = false },
             onSaveProvider = { config, apiKey ->
                 settings.update(config)
@@ -221,6 +224,7 @@ private fun AiModelSettingsDialog(
     apiKeyFor: (ScreenshotAiProviderId) -> String?,
     modelSelection: ScreenshotAiModelSelection,
     learningEnabled: Boolean,
+    learningStatus: LedgerLearningStatus,
     onDismiss: () -> Unit,
     onSaveProvider: (ScreenshotAiProviderConfig, String) -> Unit,
     onModelSelectionChange: (ScreenshotAiModelSelection) -> Unit,
@@ -301,6 +305,7 @@ private fun AiModelSettingsDialog(
                 )
                 AiLedgerLearningSection(
                     enabled = learningEnabled,
+                    status = learningStatus,
                     onEnabledChange = onLearningEnabledChange
                 )
                 AiModelRoutingGuidance()
@@ -482,6 +487,7 @@ private fun AiProviderCredentialEditor(
 @Composable
 private fun AiLedgerLearningSection(
     enabled: Boolean,
+    status: LedgerLearningStatus,
     onEnabledChange: (Boolean) -> Unit
 ) {
     Surface(
@@ -494,6 +500,11 @@ private fun AiLedgerLearningSection(
                 Text("修正学习", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                 Switch(checked = enabled, onCheckedChange = onEnabledChange)
             }
+            Text(
+                "功能审阅 · ${status.userSummary()}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -561,6 +572,7 @@ private fun AiUsageRecordCard(row: AiUsageEntity) {
         Instant.ofEpochMilli(row.createdAt).atZone(ZoneId.systemDefault()).format(AI_USAGE_TIME_FORMATTER)
     }
     val succeeded = row.status == "SUCCESS"
+    val noApplicableRule = row.status == "NO_APPLICABLE_RULE"
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -569,8 +581,16 @@ private fun AiUsageRecordCard(row: AiUsageEntity) {
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (succeeded) "成功" else row.status.toAiUsageStatus(),
-                    color = if (succeeded) BaziGreen else MaterialTheme.colorScheme.error,
+                    when {
+                        succeeded -> "成功"
+                        noApplicableRule -> "未生成规则"
+                        else -> row.status.toAiUsageStatus()
+                    },
+                    color = when {
+                        succeeded -> BaziGreen
+                        noApplicableRule -> BaziGold
+                        else -> MaterialTheme.colorScheme.error
+                    },
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.weight(1f))
@@ -587,7 +607,13 @@ private fun AiUsageRecordCard(row: AiUsageEntity) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             row.errorMessage.takeIf(String::isNotBlank)?.let { error ->
-                Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    error,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (noApplicableRule) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -650,6 +676,7 @@ private fun String.toAiUsageStatus(): String = when (this) {
 
 private fun String.toUserFacingTask(): String = when (this) {
     "screenshot_order_enrichment", "screenshot_capture" -> "截图订单识别"
+    "ledger_correction_learning" -> "修正学习"
     "balance_query" -> "余额查询"
     else -> this
 }

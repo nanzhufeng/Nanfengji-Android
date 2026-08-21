@@ -3,6 +3,8 @@ package com.nanzhufeng.expensecapture.data.ai
 import com.nanzhufeng.expensecapture.data.db.LedgerLearningCorrectionEntity
 import com.nanzhufeng.expensecapture.data.db.LedgerLearningDao
 import com.nanzhufeng.expensecapture.data.db.PersonalCategoryRuleEntity
+import com.nanzhufeng.expensecapture.data.db.AiUsageDao
+import com.nanzhufeng.expensecapture.data.db.AiUsageEntity
 import com.nanzhufeng.expensecapture.domain.ai.LedgerLearningAiProposal
 import com.nanzhufeng.expensecapture.domain.ai.LedgerLearningAiRequest
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig
@@ -17,14 +19,19 @@ import com.nanzhufeng.expensecapture.domain.engine.MerchantNormalizer
  * 收敛为带商品关键词的本地规则；模型离线、失败或返回越界内容时，一律不影响记账。
  */
 class LedgerLearningCoordinator(
-    private val settings: SecureScreenshotAiSettings,
+    private val settings: LedgerLearningSettings,
     private val registry: ScreenshotAiProviderRegistry,
     private val dao: LedgerLearningDao,
     private val categoryCatalog: suspend () -> CategoryRuntimeCatalog,
+    private val usageDao: AiUsageDao,
+    private val providerFor: (com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderId) -> com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProvider = registry::provider,
     private val nowMillis: () -> Long = System::currentTimeMillis
 ) {
     suspend fun processPending(): LedgerLearningRunResult {
-        if (!settings.isLedgerLearningEnabled()) return LedgerLearningRunResult.Disabled
+        if (!settings.isLedgerLearningEnabled()) {
+            updateStatus(LedgerLearningStatusKind.DISABLED)
+            return LedgerLearningRunResult.Disabled
+        }
         val snapshot = ScreenshotAiProviderRouting
             .modelsFor(ScreenshotAiTask.LEDGER_LEARNING, settings.modelSelection())
             .firstNotNullOfOrNull { preset ->
@@ -33,7 +40,10 @@ class LedgerLearningCoordinator(
                     ?.takeIf { config -> config.enabled && settings.hasApiKey(providerId) }
                     ?.forRoutedPreset(preset)
             }
-            ?: return LedgerLearningRunResult.WaitingForConfiguredModel
+            ?: run {
+                updateStatus(LedgerLearningStatusKind.WAITING_FOR_MODEL)
+                return LedgerLearningRunResult.WaitingForConfiguredModel
+            }
         val consentSince = settings.ledgerLearningConsentSince()
         val now = nowMillis()
         dao.excludePendingBefore(consentSince, now)
@@ -41,8 +51,13 @@ class LedgerLearningCoordinator(
         val corrections = pending.filter { row -> row.originalL1 != row.correctedL1 || row.originalL2 != row.correctedL2 }
         val nonCategoryIds = pending.minus(corrections.toSet()).map(LedgerLearningCorrectionEntity::id)
         if (nonCategoryIds.isNotEmpty()) dao.markProcessed(nonCategoryIds, "OBSERVED", nowMillis())
-        if (corrections.isEmpty()) return LedgerLearningRunResult.NothingToLearn
-        val result = registry.provider(snapshot.providerId).summarizeLedgerCorrections(
+        if (corrections.isEmpty()) {
+            updateStatus(LedgerLearningStatusKind.WAITING_FOR_ELIGIBLE_CORRECTION)
+            return LedgerLearningRunResult.NothingToLearn
+        }
+        val startedAt = nowMillis()
+        updateStatus(LedgerLearningStatusKind.PROCESSING, updatedAt = startedAt)
+        val result = providerFor(snapshot.providerId).summarizeLedgerCorrections(
             config = snapshot,
             apiKey = settings.apiKey(snapshot.providerId),
             request = LedgerLearningAiRequest(
@@ -50,16 +65,65 @@ class LedgerLearningCoordinator(
                 correctionSamples = corrections.toSafePromptSamples()
             )
         )
-        val proposals = result.getOrElse { return LedgerLearningRunResult.Retry(it.message.orEmpty()) }
+        val completedAt = nowMillis()
+        val proposals = result.getOrElse { failure ->
+            val message = failure.toSafeUsageMessage()
+            recordUsage(snapshot, "FAILURE", message, startedAt, completedAt)
+            updateStatus(LedgerLearningStatusKind.RETRYING, detail = message, updatedAt = completedAt)
+            return LedgerLearningRunResult.Retry(failure.message.orEmpty())
+        }
         val validRules = proposals.mapNotNull { proposal ->
             proposal.toRuleOrNull(corrections, categoryCatalog(), now)
         }
         for (rule in validRules) {
             dao.insertRule(rule)
         }
-        dao.markProcessed(corrections.map(LedgerLearningCorrectionEntity::id), "ANALYZED", now)
+        val acceptedCorrectionIds = validRules.flatMap { rule ->
+            rule.sourceCorrectionIds.split(',').mapNotNull(String::toLongOrNull)
+        }.distinct()
+        if (acceptedCorrectionIds.isNotEmpty()) dao.markProcessed(acceptedCorrectionIds, "ANALYZED", now)
+        if (validRules.isEmpty()) {
+            val message = "模型未生成可用分类规则，样本已保留"
+            recordUsage(snapshot, "NO_APPLICABLE_RULE", message, startedAt, completedAt)
+            updateStatus(LedgerLearningStatusKind.RETAINED_FOR_MORE_EVIDENCE, updatedAt = completedAt)
+            return LedgerLearningRunResult.RetainedForMoreEvidence
+        }
+        recordUsage(snapshot, "SUCCESS", "", startedAt, completedAt)
+        updateStatus(LedgerLearningStatusKind.APPLIED, ruleCount = validRules.size, updatedAt = completedAt)
         return LedgerLearningRunResult.Applied(validRules.size)
     }
+
+    private suspend fun recordUsage(
+        config: ScreenshotAiProviderConfig,
+        status: String,
+        errorMessage: String,
+        startedAt: Long,
+        completedAt: Long
+    ) {
+        usageDao.insert(
+            AiUsageEntity(
+                captureKey = "ledger-learning:$startedAt",
+                applicationId = "nanfengji-android",
+                taskType = LEDGER_LEARNING_TASK_TYPE,
+                analysisIdentity = LEDGER_LEARNING_AUDIT_VERSION,
+                providerId = config.providerId,
+                model = config.model,
+                status = status,
+                errorMessage = errorMessage,
+                createdAt = startedAt,
+                completedAt = completedAt
+            )
+        )
+    }
+
+    private fun updateStatus(
+        kind: LedgerLearningStatusKind,
+        detail: String = "",
+        ruleCount: Int = 0,
+        updatedAt: Long = nowMillis()
+    ) = settings.updateLedgerLearningStatus(
+        LedgerLearningStatus(kind = kind, updatedAt = updatedAt, ruleCount = ruleCount, detail = detail)
+    )
 
     private fun List<LedgerLearningCorrectionEntity>.toSafePromptSamples(): String = joinToString("\n") { row ->
         "id=${row.id}; 商户=${row.merchantSemantic}; 商品语义=${row.productSemantic}; " +
@@ -103,6 +167,8 @@ class LedgerLearningCoordinator(
     }
 
     private companion object {
+        const val LEDGER_LEARNING_TASK_TYPE = "ledger_correction_learning"
+        const val LEDGER_LEARNING_AUDIT_VERSION = "ledger-learning-v2"
         const val MAX_BATCH_SIZE = 12
         const val MAX_KEYWORDS = 3
         const val MAX_RATIONALE_LENGTH = 180
@@ -113,6 +179,14 @@ sealed interface LedgerLearningRunResult {
     data object Disabled : LedgerLearningRunResult
     data object WaitingForConfiguredModel : LedgerLearningRunResult
     data object NothingToLearn : LedgerLearningRunResult
+    data object RetainedForMoreEvidence : LedgerLearningRunResult
     data class Applied(val ruleCount: Int) : LedgerLearningRunResult
     data class Retry(val message: String) : LedgerLearningRunResult
+}
+
+private fun Throwable.toSafeUsageMessage(): String {
+    val message = message?.trim().orEmpty()
+    return message.takeIf {
+        it.length <= 160 && it.contains(Regex("未配置|API Key|模型|HTTPS|超时|限流|权限|余额|网络|连接|TLS|JSON"))
+    } ?: "修正学习请求失败"
 }

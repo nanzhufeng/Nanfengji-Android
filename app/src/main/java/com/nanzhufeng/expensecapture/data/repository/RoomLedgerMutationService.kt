@@ -7,6 +7,7 @@ import com.nanzhufeng.expensecapture.data.db.MerchantCategoryWeightEntity
 import com.nanzhufeng.expensecapture.data.db.MerchantLearningDao
 import com.nanzhufeng.expensecapture.data.db.MerchantProfileEntity
 import com.nanzhufeng.expensecapture.data.db.LedgerLearningDao
+import com.nanzhufeng.expensecapture.data.db.PersonalCategoryRuleEntity
 import com.nanzhufeng.expensecapture.data.db.RateSource
 import com.nanzhufeng.expensecapture.data.db.RateStatus
 import com.nanzhufeng.expensecapture.data.db.SubscriptionDao
@@ -513,20 +514,8 @@ class RoomLedgerMutationService(
     }
 
     private suspend fun applyPersonalCategoryIfEligible(event: ParsedExpenseEvent): ParsedExpenseEvent {
-        if (event.sourceType in PORTABLE_OR_MANUAL_SOURCES || event.normalizedMerchant.isBlank()) {
-            return event
-        }
-        val semanticText = "${event.merchant} ${event.ledgerNote}".lowercase()
         val rules = ledgerLearningDao?.enabledRulesForMerchant(event.normalizedMerchant).orEmpty()
-        val matchingChoices = rules.mapNotNull { rule ->
-            val keywords = rule.requiredKeywords.split('\u001F').filter(String::isNotBlank)
-            rule.takeIf { keywords.isNotEmpty() && keywords.all { keyword -> semanticText.contains(keyword.lowercase()) } }
-                ?.let { CategoryCatalog.normalizeStoredChoice(it.l1Category, it.l2Category) }
-        }.distinct()
-        // 商户本身不能再作为自动覆盖规则。多个个人规则相撞时宁可保持原裁决并进入既有可编辑链。
-        return matchingChoices.singleOrNull()?.let { choice ->
-            event.copy(l1Category = choice.l1, l2Category = choice.l2)
-        } ?: event
+        return applyPersonalCategoryRules(event, rules)
     }
 
     private suspend fun persistWithRateSnapshot(
@@ -638,6 +627,28 @@ class RoomLedgerMutationService(
         const val AMOUNT_TOLERANCE = 0.01
         const val REFUND_LOOKBACK_MS = 180L * 24 * 60 * 60 * 1000
         const val REQUIRED_CONSISTENT_CORRECTIONS = 2
-        val PORTABLE_OR_MANUAL_SOURCES = setOf(SourceType.CSV, SourceType.XLSX, SourceType.MANUAL)
     }
 }
+
+/**
+ * 个人规则只覆盖后续自动录入，并要求商户与商品语义同时唯一命中。
+ * 提取为纯函数以锁定“学习规则 → 下一笔自动录入”的完整回归路径。
+ */
+internal fun applyPersonalCategoryRules(
+    event: ParsedExpenseEvent,
+    rules: List<PersonalCategoryRuleEntity>
+): ParsedExpenseEvent {
+    if (event.sourceType in PERSONAL_CATEGORY_INELIGIBLE_SOURCES || event.normalizedMerchant.isBlank()) return event
+    val semanticText = "${event.merchant} ${event.ledgerNote}".lowercase()
+    val matchingChoices = rules.mapNotNull { rule ->
+        val keywords = rule.requiredKeywords.split('\u001F').filter(String::isNotBlank)
+        rule.takeIf { keywords.isNotEmpty() && keywords.all { keyword -> semanticText.contains(keyword.lowercase()) } }
+            ?.let { CategoryCatalog.normalizeStoredChoice(it.l1Category, it.l2Category) }
+    }.distinct()
+    // 商户本身不能再作为自动覆盖规则。多个个人规则相撞时宁可保持原裁决并进入既有可编辑链。
+    return matchingChoices.singleOrNull()?.let { choice ->
+        event.copy(l1Category = choice.l1, l2Category = choice.l2)
+    } ?: event
+}
+
+private val PERSONAL_CATEGORY_INELIGIBLE_SOURCES = setOf(SourceType.CSV, SourceType.XLSX, SourceType.MANUAL)

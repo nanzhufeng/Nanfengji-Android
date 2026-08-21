@@ -45,8 +45,8 @@ android {
         applicationId = "com.nanzhufeng.expensecapture"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.0.1"
+        versionCode = 4
+        versionName = "1.0.2"
 
         buildConfigField(
             "String",
@@ -168,7 +168,7 @@ tasks.configureEach {
             project.copy {
                 from(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
                 into(layout.buildDirectory.dir("outputs/apk/nanfeng"))
-                rename { "${deliveryDate}_南枫记-Android_v1.0.1_验收版.apk" }
+                rename { "${deliveryDate}_南枫记-Android_v1.0.2_验收版.apk" }
             }
         }
     }
@@ -177,7 +177,7 @@ tasks.configureEach {
             project.copy {
                 from(layout.buildDirectory.file("outputs/apk/release/app-release.apk"))
                 into(layout.buildDirectory.dir("outputs/apk/nanfeng"))
-                rename { "${deliveryDate}_南枫记-Android_v1.0.1_正式版.apk" }
+                rename { "${deliveryDate}_南枫记-Android_v1.0.2_正式版.apk" }
             }
         }
     }

@@ -1,5 +1,29 @@
 # 当前交接：南枫记
 
+## 2026-08-21 v1.0.2 GitHub 发布候选（Draft PR #9，未发布）
+
+- 因 GitHub 已存在正式 `v1.0.1`，当前增量已按通用发布规则升级为 `1.0.2 / versionCode 4`；正式产物为 `app/build/outputs/apk/nanfeng/20260821_南枫记-Android_v1.0.2_正式版.apk`，大小 `118,687,574` bytes，SHA-256 `13e8d76b5557b34de755bab6394080c3df245ce7dc108b1f3a6a70dc20c4311a`，包名 `com.nanzhufeng.expensecapture`，v2 签名证书 SHA-256 为 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`。
+- 实际执行 `bash -n scripts/publish-github-release.sh` 与 `JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' ./gradlew :app:testDebugUnitTest :app:lintRelease :app:assembleRelease --rerun-tasks --no-daemon`：1198 tests、0 failures、0 errors，Release lint/build 通过。未执行 `connected*AndroidTest`，未安装/覆盖/清理 OPPO，也未触发真实模型服务。
+- 发布脚本已收敛为安全正式流程：只能在与远端一致的 `main` 运行，标签必须与 `versionName` 对齐，既有 Release 立即拒绝并要求升版；脚本只创建新 Release、上传后下载回读 SHA-256/大小/标签/目标提交/资产状态，不再覆盖资产或强制移动已有标签。
+- 已查明原工作区分支与 GitHub `main` 没有共同提交历史，且项目源码位于工作区 `ExpenseCaptureSystem/` 子目录、GitHub 仓库以项目根目录发布。直接 push 会错误传送 209 个提交、约 334 MiB 历史对象，并使目录层级和 PR 合并基线失真；未继续盲目重推。
+- 新增 `scripts/prepare-github-draft-pr.sh`：从 GitHub `main` 创建干净临时工作树，将当前项目源码同步到正确根目录，排除 `verification/`、`artifacts/`、构建产物和私密配置；以 HTTP/1.1、`--progress` 推送并创建/更新 Draft PR。分析时可发布的代码和文档仅约 1.16 MiB；本机验收图片继续保留在工作区。
+- `scripts/prepare-github-draft-pr.sh` 已实测创建 [Draft PR #9](https://github.com/nanzhufeng/Nanfengji-Android/pull/9)：基线 `main`，分支 `codex/nanfengji-v1-0-2-release-20260821-publish`，提交 `08cdf84af26307392775db32ada26f393e0eefe2`，21 个文件、945 新增/359 删除，GitHub 回读为 `OPEN`、`isDraft=true`、`mergeable=MERGEABLE`。上传在约 11 秒完成，实际传输包 30.49 KiB。
+- 待 PR 合并 `main` 后，重新从合并提交构建和核验，再创建 `v1.0.2` 正式 Release；Draft PR、构建成功和本地 APK 均不得称为已发布或 OPPO 已验收。
+
+## 2026-08-21 ChatGPT 项目上下文与长期建议路由（文档/记忆更新待应用）
+
+- [chatgpt-project-context.md](chatgpt-project-context.md) 已从过期的 Windows/Debug 历史说明重写为当前项目理解入口：明确源码/交接优先级、产品定位、核心所有者、修正学习闭环、OPPO 安全门禁、验证等级、真实服务缺口和建议方式。它只保存稳定理解与文档路由；版本、哈希、设备状态、测试数和下一任务仍只看本交接顶部。
+- 已按南烛枫明确授权写入一份个人长期记忆更新说明，沉淀“建议先读当前项目事实、分层陈述证据、一个最小可验收增量、真实设备隔离”的跨项目工作方式。记忆系统状态为“待应用”，所以当前对话可引用该说明，但不得宣称 `MEMORY.md` / 摘要已经完成合并。
+- 本项只改项目说明文档与记忆更新说明；未改生产代码，未运行 App 构建、测试、模拟器、OPPO 或外部模型调用。
+
+## 2026-08-21 修正学习闭环与可诊断状态（JVM / Release / OPPO 覆盖通过；未触发真实模型）
+
+- 修正学习协调器现由稳定源码唯一持有：真实模型请求会写入既有“调用记录”，成功显示“修正学习”，失败保留安全错误类别；模型返回但未生成可用规则会显示“未生成规则”，不伪造成成功。
+- 未发起模型请求的事实不再伪装成调用记录：修正学习设置内新增“功能审阅”状态，明确显示关闭、未配置可用模型、等待合格的自动截图首次分类修正、处理中、已生成规则、样本保留或网络重试。状态只保存诊断与规则数，不保存账单、样本、模型原文或密钥。
+- 模型无可用提案时，待学习修正保留为 `PENDING`，不会再被静默标记为 `ANALYZED`；只有实际生成规则所引用的修正才标记完成。下一笔修正会携带保留样本再次归纳。运行时规则仍只覆盖后续自动录入，要求规范商户和商品语义唯一命中，手工/CSV/XLSX 不会被静默覆盖。
+- `RoomLedgerMutationServiceTest` 锁定首个自动截图账单的分类修正会调用学习记录器、持久化截图证据关联并调度学习；同一测试还锁定已学习规则在真正的 `recordAutomaticEvent` 截图录入路径生效。`LedgerLearningCoordinatorTest` 锁定“样本 → 模型规则 → 调用记录 → 下一笔自动录入命中”、无规则保留、未配置模型不伪造调用记录；隐私与 AI 设置展示契约同步回归。
+- 实际执行 `JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' ./gradlew :app:testDebugUnitTest :app:lintRelease --rerun-tasks --no-daemon` 通过（1198 tests、0 failures、0 errors，Release lint 通过），并在不重打正式产物的前提下复核 `:app:assembleRelease` 通过；未执行任何 `connected*AndroidTest`，未读写账本、未触发外部模型。Release `app/build/outputs/apk/release/app-release.apk`（1.0.1 / versionCode 3）v2 签名证书 SHA-256 为 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`，候选与 OPPO `PKH120` 实际 `base.apk` SHA-256 同为 `18e4747475fe12761f80be4eb131f045e4c26b796819bf7df974ecce5473537b`；已用 `pm install -r --user 0` 同签名覆盖，安装前后 `ceDataInode=1663076`、`stopped=false`，已启动主界面并移除设备临时安装包。未卸载、未清数据、未修改账本或配置。正式增量审计已更新至 [app-development-experience-audit.md](app-development-experience-audit.md)。真实验收仍需在隔离环境以可外发的非敏感截图完成“首次自动录入 → 人工改分类 → 规则生成 → 同类再次自动录入”。
+
 ## 2026-08-20 显示偏好扁平验证、完整显示关闭与皮肤卡边缘（Debug / OPPO 已覆盖）
 
 - 高级入口和页面统一使用中性名称“显示偏好”，没有“私密”或“隐藏”等直白文案；页面标题通过状态栏安全区，设置页不再保留小字提示。默认状态只显示“打开完整显示”入口；它会请求验证后才显示完整账单。完整显示时，在页面标题下方显示独立、满宽的“关闭完整显示”按钮；它唯一职责是恢复默认显示。
