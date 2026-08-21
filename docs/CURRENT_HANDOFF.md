@@ -1,14 +1,14 @@
 # 当前交接：南枫记
 
-## 2026-08-21 v1.0.2 GitHub 发布候选（Draft PR #9，未发布）
+## 2026-08-21 v1.0.2 GitHub 正式发布完成
 
-- 因 GitHub 已存在正式 `v1.0.1`，当前增量已按通用发布规则升级为 `1.0.2 / versionCode 4`；正式产物为 `app/build/outputs/apk/nanfeng/20260821_南枫记-Android_v1.0.2_正式版.apk`，大小 `118,687,574` bytes，SHA-256 `13e8d76b5557b34de755bab6394080c3df245ce7dc108b1f3a6a70dc20c4311a`，包名 `com.nanzhufeng.expensecapture`，v2 签名证书 SHA-256 为 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`。
-- 实际执行 `bash -n scripts/publish-github-release.sh` 与 `JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' ./gradlew :app:testDebugUnitTest :app:lintRelease :app:assembleRelease --rerun-tasks --no-daemon`：1198 tests、0 failures、0 errors，Release lint/build 通过。未执行 `connected*AndroidTest`，未安装/覆盖/清理 OPPO，也未触发真实模型服务。
+- 因 GitHub 已存在正式 `v1.0.1`，当前增量已按通用发布规则升级为 `1.0.2 / versionCode 4`。Draft PR #9 已合并到 `main`（提交 `16d220304c6d1ecb89f765a251b44216920c2a99`），正式 [Release v1.0.2](https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.2) 已发布。
+- 从合并后 `main` 的干净检出实际执行 `JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' ./gradlew :app:testDebugUnitTest :app:lintRelease :app:assembleRelease --rerun-tasks --no-daemon`：1199 tests、0 failures、0 errors，Release lint/build 通过。正式 APK 为 `20260821_Nanfengji-Android_v1.0.2_Release.apk`，大小 `118,687,574` bytes，SHA-256 `43dc28d8ba87ce47e639bb6c30ecc008afac745f5b4148c07416143a62ab71fa`，包名 `com.nanzhufeng.expensecapture`，v2 签名证书 SHA-256 为 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`；GitHub 下载回读的大小与 SHA-256 一致。未执行 `connected*AndroidTest`，未安装/覆盖/清理 OPPO，也未触发真实模型服务。
 - 发布脚本已收敛为安全正式流程：只能在与远端一致的 `main` 运行，标签必须与 `versionName` 对齐，既有 Release 立即拒绝并要求升版；脚本只创建新 Release、上传后下载回读 SHA-256/大小/标签/目标提交/资产状态，不再覆盖资产或强制移动已有标签。
 - 已查明原工作区分支与 GitHub `main` 没有共同提交历史，且项目源码位于工作区 `ExpenseCaptureSystem/` 子目录、GitHub 仓库以项目根目录发布。直接 push 会错误传送 209 个提交、约 334 MiB 历史对象，并使目录层级和 PR 合并基线失真；未继续盲目重推。
 - 新增 `scripts/prepare-github-draft-pr.sh`：从 GitHub `main` 创建干净临时工作树，将当前项目源码同步到正确根目录，排除 `verification/`、`artifacts/`、构建产物和私密配置；以 HTTP/1.1、`--progress` 推送并创建/更新 Draft PR。分析时可发布的代码和文档仅约 1.16 MiB；本机验收图片继续保留在工作区。
-- `scripts/prepare-github-draft-pr.sh` 已实测创建 [Draft PR #9](https://github.com/nanzhufeng/Nanfengji-Android/pull/9)：基线 `main`，分支 `codex/nanfengji-v1-0-2-release-20260821-publish`，提交 `08cdf84af26307392775db32ada26f393e0eefe2`，21 个文件、945 新增/359 删除，GitHub 回读为 `OPEN`、`isDraft=true`、`mergeable=MERGEABLE`。上传在约 11 秒完成，实际传输包 30.49 KiB。
-- 待 PR 合并 `main` 后，重新从合并提交构建和核验，再创建 `v1.0.2` 正式 Release；Draft PR、构建成功和本地 APK 均不得称为已发布或 OPPO 已验收。
+- `scripts/prepare-github-draft-pr.sh` 已实测创建 [Draft PR #9](https://github.com/nanzhufeng/Nanfengji-Android/pull/9)：基线 `main`，分支 `codex/nanfengji-v1-0-2-release-20260821-publish`，21 个文件、945 新增/359 删除，上传约 11 秒、实际传输包 30.49 KiB；随后已合并并完成正式 Release。
+- GitHub CLI 的 Release 大文件 HTTP/2 上传在本机透明代理下会降至约 6 KB/s；已验证 libcurl/HTTP/1.1 可恢复稳定吞吐。`publish-github-release.sh` 已在当前源码改为上传和下载回读均强制 HTTP/1.1，待随下一次干净源码 PR 合并。正式 Release 已发布不等于 OPPO 已验收。
 
 ## 2026-08-21 ChatGPT 项目上下文与长期建议路由（文档/记忆更新待应用）
 
