@@ -23,15 +23,17 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * API Key 只加密保存在当前设备的 Android Keystore 中；备份、日志与 Room 用量记录均不保存明文。
  */
-class SecureScreenshotAiSettings(context: Context) {
+class SecureScreenshotAiSettings(context: Context) : LedgerLearningSettings {
     private val applicationContext = context.applicationContext
     private val preferences: SharedPreferences = applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
     private val mutableConfigs = MutableStateFlow(readConfigs())
+    private val mutableLedgerLearningStatus = MutableStateFlow(readLedgerLearningStatus())
 
-    val configs: StateFlow<Map<ScreenshotAiProviderId, ScreenshotAiProviderConfig>> = mutableConfigs
+    override val configs: StateFlow<Map<ScreenshotAiProviderId, ScreenshotAiProviderConfig>> = mutableConfigs
+    val ledgerLearningStatus: StateFlow<LedgerLearningStatus> = mutableLedgerLearningStatus
 
     /** 开启后，后台仅上传脱敏后的“自动录入 → 人工修正”差异批次。默认关闭。 */
-    fun isLedgerLearningEnabled(): Boolean = preferences.getBoolean(LEDGER_LEARNING_ENABLED, false)
+    override fun isLedgerLearningEnabled(): Boolean = preferences.getBoolean(LEDGER_LEARNING_ENABLED, false)
 
     fun setLedgerLearningEnabled(enabled: Boolean) {
         preferences.edit()
@@ -40,18 +42,24 @@ class SecureScreenshotAiSettings(context: Context) {
                 if (enabled) putLong(LEDGER_LEARNING_CONSENT_SINCE, System.currentTimeMillis())
             }
             .apply()
+        updateLedgerLearningStatus(
+            LedgerLearningStatus(
+                kind = if (enabled) LedgerLearningStatusKind.WAITING_FOR_ELIGIBLE_CORRECTION else LedgerLearningStatusKind.DISABLED,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
         if (enabled) LedgerLearningScheduler.enqueue(applicationContext)
     }
 
     /** 首次或每次重新开启都只处理该时刻之后的修正，旧记录永不外发。 */
-    fun ledgerLearningConsentSince(): Long = preferences.getLong(LEDGER_LEARNING_CONSENT_SINCE, 0L)
+    override fun ledgerLearningConsentSince(): Long = preferences.getLong(LEDGER_LEARNING_CONSENT_SINCE, 0L)
         .takeIf { it > 0L }
         ?: System.currentTimeMillis().also { now ->
             preferences.edit().putLong(LEDGER_LEARNING_CONSENT_SINCE, now).apply()
         }
 
     /** 唯一的全局模型选择；首次安装默认自动，旧的截图主模型会迁移为手动选择，避免改变费用去向。 */
-    fun modelSelection(): ScreenshotAiModelSelection {
+    override fun modelSelection(): ScreenshotAiModelSelection {
         preferences.getString(MODEL_SELECTION, null)?.let(::decodeModelSelection)?.let { return it }
         return legacyModelSelection() ?: ScreenshotAiModelSelection.Automatic
     }
@@ -98,10 +106,20 @@ class SecureScreenshotAiSettings(context: Context) {
         }
     }
 
-    fun apiKey(providerId: ScreenshotAiProviderId): String? =
+    override fun apiKey(providerId: ScreenshotAiProviderId): String? =
         preferences.getString(key(providerId, "secret"), null)?.let(::decrypt)
 
-    fun hasApiKey(providerId: ScreenshotAiProviderId): Boolean = !apiKey(providerId).isNullOrBlank()
+    override fun hasApiKey(providerId: ScreenshotAiProviderId): Boolean = !apiKey(providerId).isNullOrBlank()
+
+    override fun updateLedgerLearningStatus(status: LedgerLearningStatus) {
+        preferences.edit()
+            .putString(LEDGER_LEARNING_STATUS_KIND, status.kind.name)
+            .putLong(LEDGER_LEARNING_STATUS_UPDATED_AT, status.updatedAt)
+            .putInt(LEDGER_LEARNING_STATUS_RULE_COUNT, status.ruleCount)
+            .putString(LEDGER_LEARNING_STATUS_DETAIL, status.detail.take(160))
+            .apply()
+        mutableLedgerLearningStatus.value = status
+    }
 
     /**
      * 截图采集运行在独立进程。SharedPreferences 与 StateFlow 都是进程内缓存，不能直接作为
@@ -148,6 +166,18 @@ class SecureScreenshotAiSettings(context: Context) {
                     ?.takeIf(String::isNotBlank)
             )
         }
+
+    private fun readLedgerLearningStatus(): LedgerLearningStatus {
+        val kind = preferences.getString(LEDGER_LEARNING_STATUS_KIND, null)
+            ?.let { raw -> LedgerLearningStatusKind.entries.firstOrNull { it.name == raw } }
+            ?: LedgerLearningStatusKind.NOT_STARTED
+        return LedgerLearningStatus(
+            kind = kind,
+            updatedAt = preferences.getLong(LEDGER_LEARNING_STATUS_UPDATED_AT, 0L),
+            ruleCount = preferences.getInt(LEDGER_LEARNING_STATUS_RULE_COUNT, 0),
+            detail = preferences.getString(LEDGER_LEARNING_STATUS_DETAIL, "").orEmpty()
+        )
+    }
 
     private fun legacyModelSelection(): ScreenshotAiModelSelection? {
         if (!preferences.contains(SCREENSHOT_PROVIDER_ORDER)) return null
@@ -236,6 +266,10 @@ class SecureScreenshotAiSettings(context: Context) {
         const val PREFERENCES = "screenshot_ai_settings"
         const val LEDGER_LEARNING_ENABLED = "ledger_learning_enabled"
         const val LEDGER_LEARNING_CONSENT_SINCE = "ledger_learning_consent_since"
+        const val LEDGER_LEARNING_STATUS_KIND = "ledger_learning_status_kind"
+        const val LEDGER_LEARNING_STATUS_UPDATED_AT = "ledger_learning_status_updated_at"
+        const val LEDGER_LEARNING_STATUS_RULE_COUNT = "ledger_learning_status_rule_count"
+        const val LEDGER_LEARNING_STATUS_DETAIL = "ledger_learning_status_detail"
         const val MODEL_SELECTION = "model_selection_v2"
         const val MODEL_SELECTION_AUTOMATIC = "automatic"
         const val SCREENSHOT_PROVIDER_ORDER = "screenshot_provider_order"

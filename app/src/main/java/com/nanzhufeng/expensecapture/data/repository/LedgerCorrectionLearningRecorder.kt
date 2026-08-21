@@ -3,7 +3,7 @@ package com.nanzhufeng.expensecapture.data.repository
 import com.nanzhufeng.expensecapture.data.db.ExpenseEntity
 import com.nanzhufeng.expensecapture.data.db.LedgerLearningCorrectionEntity
 import com.nanzhufeng.expensecapture.data.db.LedgerLearningDao
-import com.nanzhufeng.expensecapture.data.db.ScreenshotEvidenceDao
+import com.nanzhufeng.expensecapture.data.db.ScreenshotEvidenceEntity
 
 fun interface LedgerCorrectionLearningRecorder {
     suspend fun recordFirstAutomaticCorrection(before: ExpenseEntity, after: ExpenseEntity): Boolean
@@ -14,13 +14,13 @@ object NoopLedgerCorrectionLearningRecorder : LedgerCorrectionLearningRecorder {
 }
 
 class RoomLedgerCorrectionLearningRecorder(
-    private val screenshotEvidenceDao: ScreenshotEvidenceDao,
     private val learningDao: LedgerLearningDao,
+    private val importedEvidenceForExpense: suspend (Long) -> ScreenshotEvidenceEntity?,
     private val nowMillis: () -> Long = System::currentTimeMillis
 ) : LedgerCorrectionLearningRecorder {
     override suspend fun recordFirstAutomaticCorrection(before: ExpenseEntity, after: ExpenseEntity): Boolean {
         if (before.userCorrected || before.id <= 0) return false
-        val evidence = screenshotEvidenceDao.importedForExpense(before.id) ?: return false
+        val evidence = importedEvidenceForExpense(before.id) ?: return false
         val fields = buildList {
             if (before.l1Category != after.l1Category || before.l2Category != after.l2Category) add("CATEGORY")
             if (before.merchant != after.merchant) add("MERCHANT")

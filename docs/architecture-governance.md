@@ -69,6 +69,12 @@
 - 支付成功页的几何同行只按当前 OCR 行高和坐标相交判断；禁止放大容差把顶部实扣与下方商户/原价错误配对。页面角色和字段解析可以提供候选，最终写账仍由唯一订单裁决和 `LedgerMutationService` 完成。
 - 截图模型选路由 `ScreenshotAiProviderRouting` 定义完整且无重复的主备顺序，由 `SecureScreenshotAiSettings` 持久化，并经应用私有 `ScreenshotAiSettingsProvider` 交给独立截图进程。协调器只能按该顺序串行调用已启用且有密钥的服务；首个可用结果停止，失败、超时、无有效字段或达到重试上限才继续下一位。修正学习仍独立消费用户明确选择的单一服务，禁止复用截图主备顺序。
 
+### 2026-08-21 修正学习闭环与审计边界
+
+- `RoomLedgerCorrectionLearningRecorder` 只从已保存的自动截图流水首次修正中记录最小学习事实；`LedgerLearningCoordinator` 是待学习修正、外部归纳、个人规则提案和处理状态的唯一编排者；`AiUsageDao` 是真实模型调用的唯一审计写入处。设置页只展示 `SecureScreenshotAiSettings` 持久化的非敏感状态与既有调用账本，不能自行判定学习成功。
+- 只有实际发起模型请求才写入 `ledger_correction_learning` 调用记录；关闭、未配置模型或没有合格分类修正只更新本地可诊断状态，绝不伪造调用。模型失败写安全错误类别；模型响应没有有效规则时写“未生成规则”并保留样本为 `PENDING`，只有实际被规则引用的修正才可标记 `ANALYZED`。
+- `RoomLedgerMutationService` 只在后续自动录入中以“规范商户 + 全部商品语义关键词”的唯一命中应用个人规则；手工、CSV、XLSX 和冲突规则维持原裁决。学习任务、调用历史与规则应用不得直接改写已保存账本。
+
 ## 输入入口矩阵
 
 | 入口 | 允许职责 | 必须复用 | 特殊边界 |

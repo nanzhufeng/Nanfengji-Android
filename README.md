@@ -45,18 +45,24 @@
 正式产物输出为：
 
 ```text
-app/build/outputs/apk/nanfeng/日期_南枫记-Android_v1.0.1_正式版.apk
+app/build/outputs/apk/nanfeng/日期_南枫记-Android_v1.0.2_正式版.apk
 ```
 
 ## GitHub 发布
 
-正式发布必须同时包含源码、README 当前界面截图和 GitHub Release APK。上传前执行：
+正式发布必须同时包含源码、README 当前界面截图和 GitHub Release APK。默认流程为“任务分支 → Draft PR → 合并 `main` → 重新构建和核验 → 新版本正式 Release”；已有同版本 Release 时必须升级版本，不覆盖旧标签或资产。仅在已合并且本地与远端 `main` 同一提交时执行：
 
 ```bash
 ./scripts/publish-github-release.sh
 ```
 
-脚本会拒绝缺少截图、README 未引用截图或正式 APK 不存在的发布，并在上传后重新下载 APK 核对 SHA-256。正式安装包见 [GitHub Releases](https://github.com/nanzhufeng/Nanfengji-Android/releases/latest)。
+当前开发工作区与 GitHub 仓库的 Git 历史、根目录不同，提交 Draft PR 必须从 GitHub `main` 建立干净快照，不能直接 push 工作区分支：
+
+```bash
+./scripts/prepare-github-draft-pr.sh
+```
+
+该脚本只同步代码、脱敏截图与项目文档，保留本机 `verification/`、`artifacts/`、构建输出和私密配置；使用 HTTP/1.1 与可见进度上传。正式 Release 脚本会拒绝缺少截图、README 未引用截图或正式 APK 不存在的发布，并在上传后重新下载 APK 核对 SHA-256。正式安装包见 [GitHub Releases](https://github.com/nanzhufeng/Nanfengji-Android/releases/latest)。
 
 ## 项目文档
 

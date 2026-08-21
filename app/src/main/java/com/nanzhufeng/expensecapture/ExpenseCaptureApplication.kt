@@ -253,8 +253,8 @@ class ExpenseCaptureApplication : Application() {
             rateSnapshots = exchangeRateSnapshots,
             ledgerLearningDao = database.ledgerLearningDao(),
             correctionLearningRecorder = RoomLedgerCorrectionLearningRecorder(
-                screenshotEvidenceDao = database.screenshotEvidenceDao(),
-                learningDao = database.ledgerLearningDao()
+                learningDao = database.ledgerLearningDao(),
+                importedEvidenceForExpense = database.screenshotEvidenceDao()::importedForExpense
             ),
             onAutomaticCorrectionRecorded = { LedgerLearningScheduler.enqueue(applicationContext) },
             mutationGate = ledgerMutationGate
@@ -390,7 +390,8 @@ class ExpenseCaptureApplication : Application() {
             settings = screenshotAiSettings,
             registry = ScreenshotAiProviderRegistry(),
             dao = database.ledgerLearningDao(),
-            categoryCatalog = categoryRepository::currentRuntimeCatalog
+            categoryCatalog = categoryRepository::currentRuntimeCatalog,
+            usageDao = database.aiUsageDao()
         )
         screenshotAutoCaptureManager = ScreenshotAutoCaptureManager(
             applicationContext,

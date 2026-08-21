@@ -2,7 +2,6 @@
 set -euo pipefail
 
 repo="${NANFENGJI_GITHUB_REPO:-nanzhufeng/Nanfengji-Android}"
-tag="${NANFENGJI_RELEASE_TAG:-v1.0.1}"
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 apk="${1:-}"
 
@@ -20,20 +19,34 @@ gh auth status >/dev/null 2>&1 || {
   exit 1
 }
 
-run_with_retry() {
-  local attempt=1
-  local max_attempts=4
-  local delay_seconds=2
-  while ! "$@"; do
-    if (( attempt >= max_attempts )); then
-      return 1
-    fi
-    echo "GitHub 请求暂时失败，准备第 $((attempt + 1)) 次尝试。" >&2
-    sleep "$delay_seconds"
-    attempt=$((attempt + 1))
-    delay_seconds=$((delay_seconds * 2))
-  done
+version_name="$(sed -nE 's/^[[:space:]]*versionName = "([^"]+)"/\1/p' app/build.gradle.kts | head -n 1)"
+test -n "$version_name" || {
+  echo "无法从 app/build.gradle.kts 读取 versionName。" >&2
+  exit 1
 }
+tag="${NANFENGJI_RELEASE_TAG:-v$version_name}"
+test "$tag" = "v$version_name" || {
+  echo "Release 标签必须与 versionName 对齐：期望 v$version_name，实际 $tag。" >&2
+  exit 1
+}
+
+branch="$(git branch --show-current)"
+test "$branch" = "main" || {
+  echo "正式 Release 只能从已合并的 main 发布；当前分支为 $branch。" >&2
+  exit 1
+}
+
+remote_head="$(gh api "repos/$repo/commits/main" --jq '.sha')"
+local_head="$(git rev-parse HEAD)"
+test "$local_head" = "$remote_head" || {
+  echo "本地 main 与 GitHub main 不一致；请先同步后重新构建。" >&2
+  exit 1
+}
+
+if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+  echo "GitHub 已存在正式 Release $tag；请先升级版本后重新打包，绝不覆盖旧 Release。" >&2
+  exit 1
+fi
 
 screenshots=(
   docs/screenshots/home.png
@@ -54,46 +67,34 @@ for screenshot in "${screenshots[@]}"; do
 done
 
 if [[ -z "$apk" ]]; then
-  apk="$(find app/build/outputs/apk/nanfeng -maxdepth 1 -type f -name '*_正式版.apk' -print 2>/dev/null | sort | tail -n 1)"
+  apk="$(find app/build/outputs/apk/nanfeng -maxdepth 1 -type f -name "*_南枫记-Android_v${version_name}_正式版.apk" -print 2>/dev/null | sort | tail -n 1)"
 fi
 
 test -n "$apk" && test -s "$apk" || {
-  echo "未找到正式 APK。请先完成 Release 构建。" >&2
+  echo "未找到 versionName=$version_name 的正式 APK。请先完成 Release 构建。" >&2
   exit 1
 }
 
 local_asset_name="$(basename "$apk")"
 release_date="${local_asset_name%%_*}"
-asset_name="${NANFENGJI_RELEASE_ASSET_NAME:-${release_date}_Nanfengji-Android_v1.0.1_Release.apk}"
+asset_name="${NANFENGJI_RELEASE_ASSET_NAME:-${release_date}_Nanfengji-Android_v${version_name}_Release.apk}"
 local_sha="$(shasum -a 256 "$apk" | awk '{print $1}')"
 local_size="$(stat -f '%z' "$apk")"
 
-transfer_dir="$(mktemp -d /tmp/nfrel.XXXXXX)"
+transfer_dir="$(mktemp -d /tmp/nanfengji-release-transfer.XXXXXX)"
 trap '/usr/bin/trash "$transfer_dir" >/dev/null 2>&1 || true' EXIT
-upload_path="$transfer_dir/app.apk"
+upload_path="$transfer_dir/$asset_name"
 cp "$apk" "$upload_path"
 
-remote_head="$(run_with_retry gh api "repos/$repo/commits/main" --jq '.sha')"
-for screenshot in "${screenshots[@]}"; do
-  run_with_retry gh api "repos/$repo/contents/$screenshot?ref=main" >/dev/null
-done
-
-while IFS= read -r existing_asset_id; do
-  [[ -z "$existing_asset_id" ]] && continue
-  gh api --method DELETE "repos/$repo/releases/assets/$existing_asset_id" >/dev/null
-done < <(gh api "repos/$repo/releases/tags/$tag" --jq ".assets[] | select(.name == \"$asset_name\" or .name == \"app.apk\") | .id")
-
-gh release upload "$tag" "$upload_path" --repo "$repo" --clobber
-uploaded_asset_id="$(gh api "repos/$repo/releases/tags/$tag" --jq '.assets[] | select(.name == "app.apk") | .id')"
-test -n "$uploaded_asset_id" || {
-  echo "GitHub 未返回临时 APK 资产。" >&2
-  exit 1
-}
-gh api --method PATCH "repos/$repo/releases/assets/$uploaded_asset_id" -f name="$asset_name" >/dev/null
+gh release create "$tag" "$upload_path" \
+  --repo "$repo" \
+  --target "$remote_head" \
+  --title "南枫记 Android $tag" \
+  --notes "南枫记 Android $tag 正式发布。"
 
 download_dir="$transfer_dir/download"
 mkdir -p "$download_dir"
-gh release download "$tag" --repo "$repo" --pattern "$asset_name" --dir "$download_dir" --clobber
+gh release download "$tag" --repo "$repo" --pattern "$asset_name" --dir "$download_dir"
 
 remote_sha="$(shasum -a 256 "$download_dir/$asset_name" | awk '{print $1}')"
 remote_size="$(stat -f '%z' "$download_dir/$asset_name")"
@@ -106,21 +107,31 @@ test "$local_size" = "$remote_size" || {
   echo "Release APK 文件大小不一致。" >&2
   exit 1
 }
-while IFS= read -r old_asset; do
-  [[ -z "$old_asset" || "$old_asset" = "$asset_name" ]] && continue
-  gh release delete-asset "$tag" "$old_asset" --repo "$repo" --yes
-done < <(gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name')
 
-run_with_retry gh api --method PATCH "repos/$repo/git/refs/tags/$tag" -f sha="$remote_head" -F force=true >/dev/null
-remote_tag_head="$(run_with_retry gh api "repos/$repo/git/ref/tags/$tag" --jq '.object.sha')"
-test "$remote_head" = "$remote_tag_head" || {
-  echo "Release 标签未与 main 对齐。" >&2
+release_json="$(gh release view "$tag" --repo "$repo" --json tagName,targetCommitish,isDraft,isPrerelease,assets,url)"
+printf '%s' "$release_json" | rg -Fq "\"tagName\":\"$tag\"" || {
+  echo "Release 标签回读不一致。" >&2
+  exit 1
+}
+printf '%s' "$release_json" | rg -Fq "\"targetCommitish\":\"$remote_head\"" || {
+  echo "Release 目标提交回读不一致。" >&2
+  exit 1
+}
+printf '%s' "$release_json" | rg -Fq '"isDraft":false' || {
+  echo "Release 仍为草稿。" >&2
+  exit 1
+}
+printf '%s' "$release_json" | rg -Fq '"isPrerelease":false' || {
+  echo "Release 被错误标记为预发布。" >&2
+  exit 1
+}
+printf '%s' "$release_json" | rg -Fq "\"name\":\"$asset_name\"" || {
+  echo "Release 资产名回读不一致。" >&2
   exit 1
 }
 
-printf 'GitHub 发布核验通过\n'
+printf 'GitHub 正式发布核验通过\n'
 printf '源码 main：%s\n' "$remote_head"
 printf 'APK：%s\n' "$asset_name"
 printf '大小：%s bytes\n' "$local_size"
 printf 'SHA-256：%s\n' "$local_sha"
-printf '标签：%s\n' "$remote_tag_head"
