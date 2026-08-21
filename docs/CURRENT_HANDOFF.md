@@ -8,7 +8,7 @@
 - 已查明原工作区分支与 GitHub `main` 没有共同提交历史，且项目源码位于工作区 `ExpenseCaptureSystem/` 子目录、GitHub 仓库以项目根目录发布。直接 push 会错误传送 209 个提交、约 334 MiB 历史对象，并使目录层级和 PR 合并基线失真；未继续盲目重推。
 - 新增 `scripts/prepare-github-draft-pr.sh`：从 GitHub `main` 创建干净临时工作树，将当前项目源码同步到正确根目录，排除 `verification/`、`artifacts/`、构建产物和私密配置；以 HTTP/1.1、`--progress` 推送并创建/更新 Draft PR。分析时可发布的代码和文档仅约 1.16 MiB；本机验收图片继续保留在工作区。
 - `scripts/prepare-github-draft-pr.sh` 已实测创建 [Draft PR #9](https://github.com/nanzhufeng/Nanfengji-Android/pull/9)：基线 `main`，分支 `codex/nanfengji-v1-0-2-release-20260821-publish`，21 个文件、945 新增/359 删除，上传约 11 秒、实际传输包 30.49 KiB；随后已合并并完成正式 Release。
-- GitHub CLI 的 Release 大文件 HTTP/2 上传在本机透明代理下会降至约 6 KB/s；已验证 libcurl/HTTP/1.1 可恢复稳定吞吐。`publish-github-release.sh` 已在当前源码改为上传和下载回读均强制 HTTP/1.1，待随下一次干净源码 PR 合并。正式 Release 已发布不等于 OPPO 已验收。
+- GitHub CLI 的 Release 大文件 HTTP/2 上传在本机透明代理下会降至约 6 KB/s；已验证 libcurl/HTTP/1.1 可恢复稳定吞吐。`publish-github-release.sh` 已改为上传和下载回读均强制 HTTP/1.1，并已由 [PR #11](https://github.com/nanzhufeng/Nanfengji-Android/pull/11) 合并到 `main`（`4470d7197f8f79740b1a6c843ab4a885feece11a`）。正式 Release 已发布不等于 OPPO 已验收。
 
 ## 2026-08-21 ChatGPT 项目上下文与长期建议路由（文档/记忆更新待应用）
 
