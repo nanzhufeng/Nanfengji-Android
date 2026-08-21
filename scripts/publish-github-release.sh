@@ -86,7 +86,9 @@ trap '/usr/bin/trash "$transfer_dir" >/dev/null 2>&1 || true' EXIT
 upload_path="$transfer_dir/$asset_name"
 cp "$apk" "$upload_path"
 
-gh release create "$tag" "$upload_path" \
+# The local transparent proxy throttles GitHub release uploads over HTTP/2.
+# Keep GitHub CLI on HTTP/1.1 for the binary transfer and its read-back.
+GODEBUG=http2client=0 gh release create "$tag" "$upload_path" \
   --repo "$repo" \
   --target "$remote_head" \
   --title "南枫记 Android $tag" \
@@ -94,7 +96,7 @@ gh release create "$tag" "$upload_path" \
 
 download_dir="$transfer_dir/download"
 mkdir -p "$download_dir"
-gh release download "$tag" --repo "$repo" --pattern "$asset_name" --dir "$download_dir"
+GODEBUG=http2client=0 gh release download "$tag" --repo "$repo" --pattern "$asset_name" --dir "$download_dir"
 
 remote_sha="$(shasum -a 256 "$download_dir/$asset_name" | awk '{print $1}')"
 remote_size="$(stat -f '%z' "$download_dir/$asset_name")"

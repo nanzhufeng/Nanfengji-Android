@@ -43,6 +43,8 @@ class ReleaseDeliveryContractTest {
         }
         assertTrue(publishScript.contains("gh release create"))
         assertTrue(publishScript.contains("gh release download"))
+        assertTrue(publishScript.contains("GODEBUG=http2client=0 gh release create"))
+        assertTrue(publishScript.contains("GODEBUG=http2client=0 gh release download"))
         assertTrue(publishScript.contains("Nanfengji-Android_v\${version_name}_Release.apk"))
         assertTrue(publishScript.contains("GitHub 已存在正式 Release"))
         assertTrue(publishScript.contains("正式 Release 只能从已合并的 main 发布"))
@@ -61,6 +63,8 @@ class ReleaseDeliveryContractTest {
         assertTrue(draftPrScript.contains("rsync -a --delete"))
         assertTrue(draftPrScript.contains("--exclude='verification/'"))
         assertTrue(draftPrScript.contains("--exclude='artifacts/'"))
+        assertTrue(draftPrScript.contains("rev-parse --short HEAD"))
+        assertTrue(draftPrScript.contains("source_revision"))
         assertTrue(draftPrScript.contains("-c http.version=HTTP/1.1 push --progress"))
         assertTrue(draftPrScript.contains("--draft"))
         assertTrue(draftPrScript.contains("HEAD:refs/heads/\$branch"))

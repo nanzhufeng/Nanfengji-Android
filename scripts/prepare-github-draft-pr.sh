@@ -33,7 +33,11 @@ test -n "$version_name" || {
   echo "无法从 app/build.gradle.kts 读取 versionName。" >&2
   exit 1
 }
-default_branch="codex/nanfengji-v${version_name//./-}-release-$(date +%Y%m%d)-publish"
+source_revision="$(git -C "$workspace_root" rev-parse --short HEAD)"
+# A squash merge does not preserve the old PR branch's commit ancestry.  Bind
+# the default branch to the source checkpoint so the next increment starts
+# cleanly from main while re-runs of the same checkpoint still update its PR.
+default_branch="codex/nanfengji-v${version_name//./-}-release-$(date +%Y%m%d)-${source_revision}"
 branch="${NANFENGJI_GITHUB_BRANCH:-$default_branch}"
 
 git -C "$workspace_root" fetch "$remote" "$base"

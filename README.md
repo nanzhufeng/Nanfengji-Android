@@ -62,7 +62,7 @@ app/build/outputs/apk/nanfeng/日期_南枫记-Android_v1.0.2_正式版.apk
 ./scripts/prepare-github-draft-pr.sh
 ```
 
-该脚本只同步代码、脱敏截图与项目文档，保留本机 `verification/`、`artifacts/`、构建输出和私密配置；使用 HTTP/1.1 与可见进度上传。正式 Release 脚本会拒绝缺少截图、README 未引用截图或正式 APK 不存在的发布，并在上传后重新下载 APK 核对 SHA-256。正式安装包见 [GitHub Releases](https://github.com/nanzhufeng/Nanfengji-Android/releases/latest)。
+该脚本只同步代码、脱敏截图与项目文档，保留本机 `verification/`、`artifacts/`、构建输出和私密配置；使用 HTTP/1.1 与可见进度上传。每个本地 checkpoint 默认生成唯一发布分支，避免 squash 合并后复用旧分支造成冲突。正式 Release 脚本会拒绝缺少截图、README 未引用截图或正式 APK 不存在的发布，并在上传与下载回读时强制 HTTP/1.1，避免本机代理将大文件 HTTP/2 传输限速；随后重新下载 APK 核对 SHA-256。正式安装包见 [GitHub Releases](https://github.com/nanzhufeng/Nanfengji-Android/releases/latest)。
 
 ## 项目文档
 
