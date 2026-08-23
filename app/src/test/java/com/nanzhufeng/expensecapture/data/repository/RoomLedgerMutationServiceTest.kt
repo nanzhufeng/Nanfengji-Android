@@ -737,6 +737,8 @@ class RoomLedgerMutationServiceTest {
         override suspend fun enabledRulesForMerchant(normalizedMerchant: String): List<PersonalCategoryRuleEntity> =
             rules.filter { it.normalizedMerchant == normalizedMerchant && it.enabled }
         override suspend fun insertRule(rule: PersonalCategoryRuleEntity): Long = 0L
+        override suspend fun markRuleApplied(ruleId: Long, now: Long): Int = 0
+        override suspend fun registerUserOverride(ruleId: Long, now: Long): Int = 0
         override suspend fun deleteRules(): Int = 0
     }
 

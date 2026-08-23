@@ -8,7 +8,7 @@ enum class LedgerLearningStatusKind(val userMessage: String) {
     NOT_STARTED("尚未产生可学习的自动截图分类修正"),
     DISABLED("修正学习已关闭"),
     WAITING_FOR_MODEL("等待已启用且已保存密钥的模型"),
-    WAITING_FOR_ELIGIBLE_CORRECTION("等待自动截图账单的首次分类修正"),
+    WAITING_FOR_ELIGIBLE_CORRECTION("等待自动录入账单的分类修正"),
     PROCESSING("正在生成分类规则"),
     APPLIED("已生成规则，后续自动录入会尝试匹配"),
     RETAINED_FOR_MORE_EVIDENCE("本次未生成可靠规则，样本已保留，后续修正会再次归纳"),
@@ -32,6 +32,7 @@ interface LedgerLearningSettings {
     val configs: kotlinx.coroutines.flow.StateFlow<Map<com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderId, com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig>>
 
     fun isLedgerLearningEnabled(): Boolean
+    fun isPersonalCategoryMemoryEnabled(): Boolean
     fun ledgerLearningConsentSince(): Long
     fun modelSelection(): com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelSelection
     fun hasApiKey(providerId: com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderId): Boolean

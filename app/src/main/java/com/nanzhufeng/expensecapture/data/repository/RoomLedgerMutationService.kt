@@ -8,6 +8,7 @@ import com.nanzhufeng.expensecapture.data.db.MerchantLearningDao
 import com.nanzhufeng.expensecapture.data.db.MerchantProfileEntity
 import com.nanzhufeng.expensecapture.data.db.LedgerLearningDao
 import com.nanzhufeng.expensecapture.data.db.PersonalCategoryRuleEntity
+import com.nanzhufeng.expensecapture.data.db.CorrectionLearningDao
 import com.nanzhufeng.expensecapture.data.db.RateSource
 import com.nanzhufeng.expensecapture.data.db.RateStatus
 import com.nanzhufeng.expensecapture.data.db.SubscriptionDao
@@ -48,6 +49,8 @@ class RoomLedgerMutationService(
     private val detachDeletedEvidence: suspend (Long) -> DetachedEvidenceLinks,
     private val rateSnapshots: ExpenseRateSnapshotPreparer,
     private val ledgerLearningDao: LedgerLearningDao? = null,
+    private val correctionLearningDao: CorrectionLearningDao? = null,
+    private val correctionLearningWriter: CorrectionLearningWriter = NoopCorrectionLearningWriter,
     private val correctionLearningRecorder: LedgerCorrectionLearningRecorder = NoopLedgerCorrectionLearningRecorder,
     private val onAutomaticCorrectionRecorded: () -> Unit = {},
     private val mutationGate: LedgerMutationGate = LedgerMutationGate(),
@@ -151,7 +154,8 @@ class RoomLedgerMutationService(
                     updatedAt = now
                 )
             persistWithRateSnapshot(corrected, previous = expense)
-            recordedLearning = correctionLearningRecorder.recordFirstAutomaticCorrection(expense, corrected)
+            recordedLearning = correctionLearningWriter.recordSavedAutomaticCorrection(expense, corrected)
+            recordedLearning = correctionLearningRecorder.recordFirstAutomaticCorrection(expense, corrected) || recordedLearning
             LedgerMutationResult.Updated(expenseId)
         }
         if (recordedLearning) onAutomaticCorrectionRecorded()
@@ -163,6 +167,7 @@ class RoomLedgerMutationService(
         policy: AutomaticEventPolicy
     ): LedgerMutationResult = mutationGate.withWritePermit {
         val categorized = applyPersonalCategoryIfEligible(event)
+        val categorizedEvent = categorized.event
         if (policy != AutomaticEventPolicy.PROVEN_DISTINCT_ORDER) {
             val window = when (policy) {
                 AutomaticEventPolicy.STANDARD_WINDOW -> DEDUP_WINDOW_MS
@@ -171,39 +176,42 @@ class RoomLedgerMutationService(
                 AutomaticEventPolicy.PROVEN_DISTINCT_ORDER -> error("已处理的订单策略")
             }
             val existing = expenseDao.findSimilar(
-                normalizedMerchant = categorized.normalizedMerchant,
-                minAmount = categorized.amount - AMOUNT_TOLERANCE,
-                maxAmount = categorized.amount + AMOUNT_TOLERANCE,
-                start = categorized.timestamp - window,
-                end = categorized.timestamp + window,
-                eventType = categorized.eventType
+                normalizedMerchant = categorizedEvent.normalizedMerchant,
+                minAmount = categorizedEvent.amount - AMOUNT_TOLERANCE,
+                maxAmount = categorizedEvent.amount + AMOUNT_TOLERANCE,
+                start = categorizedEvent.timestamp - window,
+                end = categorizedEvent.timestamp + window,
+                eventType = categorizedEvent.eventType
             )
             if (existing != null) return@withWritePermit LedgerMutationResult.Duplicate(existing.id)
             if (policy == AutomaticEventPolicy.SCREENSHOT_ORDER_TIME) {
                 val amountTimeMatches = expenseDao.findUncorrectedAmountTimeCandidates(
-                    minAmount = categorized.amount - AMOUNT_TOLERANCE,
-                    maxAmount = categorized.amount + AMOUNT_TOLERANCE,
-                    start = categorized.timestamp - EXPLICIT_ORDER_TIME_WINDOW_MS,
-                    end = categorized.timestamp + EXPLICIT_ORDER_TIME_WINDOW_MS,
-                    targetTimestamp = categorized.timestamp
+                    minAmount = categorizedEvent.amount - AMOUNT_TOLERANCE,
+                    maxAmount = categorizedEvent.amount + AMOUNT_TOLERANCE,
+                    start = categorizedEvent.timestamp - EXPLICIT_ORDER_TIME_WINDOW_MS,
+                    end = categorizedEvent.timestamp + EXPLICIT_ORDER_TIME_WINDOW_MS,
+                    targetTimestamp = categorizedEvent.timestamp
                 )
                 if (amountTimeMatches.size == 1) {
                     val current = amountTimeMatches.single()
                     persistWithRateSnapshot(
                         current.copy(
-                            amount = categorized.amount,
-                            merchant = categorized.merchant,
-                            normalizedMerchant = categorized.normalizedMerchant,
-                            rawText = categorized.ledgerNote,
-                            l1Category = categorized.l1Category,
-                            l2Category = categorized.l2Category,
-                            region = categorized.region,
-                            source = categorized.sourceType,
-                            confidence = categorized.confidence,
-                            eventType = categorized.eventType,
-                            includedInSpending = categorized.eventType.includedInSpending,
-                            timestamp = categorized.timestamp,
-                            dedupGroupId = buildDedupGroupId(categorized),
+                            amount = categorizedEvent.amount,
+                            merchant = categorizedEvent.merchant,
+                            normalizedMerchant = categorizedEvent.normalizedMerchant,
+                            rawText = categorizedEvent.ledgerNote,
+                            l1Category = categorizedEvent.l1Category,
+                            l2Category = categorizedEvent.l2Category,
+                            region = categorizedEvent.region,
+                            source = categorizedEvent.sourceType,
+                            confidence = categorizedEvent.confidence,
+                            eventType = categorizedEvent.eventType,
+                            includedInSpending = categorizedEvent.eventType.includedInSpending,
+                            timestamp = categorizedEvent.timestamp,
+                            dedupGroupId = buildDedupGroupId(categorizedEvent),
+                            decisionSource = categorized.decisionSource,
+                            appliedRuleId = categorized.appliedRuleId,
+                            appliedMemoryId = categorized.appliedMemoryId,
                             updatedAt = nowMillis()
                         ),
                         previous = current
@@ -218,11 +226,16 @@ class RoomLedgerMutationService(
             }
         }
         val discriminator = if (policy == AutomaticEventPolicy.PROVEN_DISTINCT_ORDER) {
-            "screenshot:${categorized.rawText.hashCode()}"
+            "screenshot:${categorizedEvent.rawText.hashCode()}"
         } else {
             null
         }
-        val insertedId = persistWithRateSnapshot(categorized.toExpenseEntity(discriminator))
+        val insertedId = persistWithRateSnapshot(categorized.event.toExpenseEntity(
+            dedupDiscriminator = discriminator,
+            decisionSource = categorized.decisionSource,
+            appliedRuleId = categorized.appliedRuleId,
+            appliedMemoryId = categorized.appliedMemoryId
+        ))
         LedgerMutationResult.Created(insertedId)
     }
 
@@ -308,7 +321,11 @@ class RoomLedgerMutationService(
                         .filterNot { event -> protectedRows.any { protected -> protected.matches(event) } }
                         .forEach { event ->
                             val categorized = applyPersonalCategoryIfEligible(event)
-                            persistWithRateSnapshot(categorized.toExpenseEntity())
+                            persistWithRateSnapshot(categorized.event.toExpenseEntity(
+                                decisionSource = categorized.decisionSource,
+                                appliedRuleId = categorized.appliedRuleId,
+                                appliedMemoryId = categorized.appliedMemoryId
+                            ))
                             insertedCount++
                             insertedEventKeys += imageImportMutationEventKey(event)
                         }
@@ -355,7 +372,11 @@ class RoomLedgerMutationService(
                         .filterNot { event -> protectedRows.any { protected -> protected.matches(event) } }
                         .forEach { event ->
                             val categorized = applyPersonalCategoryIfEligible(event)
-                            persistWithRateSnapshot(categorized.toExpenseEntity())
+                            persistWithRateSnapshot(categorized.event.toExpenseEntity(
+                                decisionSource = categorized.decisionSource,
+                                appliedRuleId = categorized.appliedRuleId,
+                                appliedMemoryId = categorized.appliedMemoryId
+                            ))
                             insertedCount++
                             insertedEventKeys += imageImportMutationEventKey(event)
                         }
@@ -471,7 +492,8 @@ class RoomLedgerMutationService(
         var recordedLearning = false
         val result = transactionRunner.run {
             persistWithRateSnapshot(saved, previous = current)
-            recordedLearning = correctionLearningRecorder.recordFirstAutomaticCorrection(current, saved)
+            recordedLearning = correctionLearningWriter.recordSavedAutomaticCorrection(current, saved)
+            recordedLearning = correctionLearningRecorder.recordFirstAutomaticCorrection(current, saved) || recordedLearning
             LedgerMutationResult.Updated(expenseId)
         }
         if (recordedLearning) onAutomaticCorrectionRecorded()
@@ -513,9 +535,31 @@ class RoomLedgerMutationService(
         return LedgerMutationResult.Updated(target.id)
     }
 
-    private suspend fun applyPersonalCategoryIfEligible(event: ParsedExpenseEvent): ParsedExpenseEvent {
+    private suspend fun applyPersonalCategoryIfEligible(event: ParsedExpenseEvent): PersonalCategoryApplication {
+        if (event.sourceType in PERSONAL_CATEGORY_INELIGIBLE_SOURCES || event.normalizedMerchant.isBlank()) {
+            return PersonalCategoryApplication(event)
+        }
+        val fingerprint = event.ledgerNote.toExternalProductSemantic().toFingerprint()
+        if (fingerprint.isNotBlank() && !event.normalizedMerchant.isAggregateMerchant()) {
+            val memories = correctionLearningDao?.activeSpecificMemories(event.normalizedMerchant, fingerprint).orEmpty()
+            val choices = memories.map { memory -> CategoryCatalog.normalizeStoredChoice(memory.l1Category, memory.l2Category) }
+                .distinct()
+            if (choices.size == 1) {
+                val memory = memories.first { CategoryCatalog.normalizeStoredChoice(it.l1Category, it.l2Category) == choices.single() }
+                correctionLearningDao?.markMemoryApplied(memory.id, nowMillis())
+                return PersonalCategoryApplication(
+                    event = event.copy(l1Category = choices.single().l1, l2Category = choices.single().l2),
+                    decisionSource = "PERSONAL_MEMORY",
+                    appliedMemoryId = memory.id
+                )
+            }
+        }
         val rules = ledgerLearningDao?.enabledRulesForMerchant(event.normalizedMerchant).orEmpty()
-        return applyPersonalCategoryRules(event, rules)
+        val ruleHit = applyPersonalCategoryRuleHit(event, rules)
+        return ruleHit?.let { hit ->
+            ledgerLearningDao?.markRuleApplied(hit.rule.id, nowMillis())
+            PersonalCategoryApplication(hit.event, decisionSource = "AI_PERSONAL_RULE", appliedRuleId = hit.rule.id)
+        } ?: PersonalCategoryApplication(event)
     }
 
     private suspend fun persistWithRateSnapshot(
@@ -524,7 +568,10 @@ class RoomLedgerMutationService(
     ): Long = expenseDao.insert(rateSnapshots.prepare(entity, previous))
 
     private fun ParsedExpenseEvent.toExpenseEntity(
-        dedupDiscriminator: String? = null
+        dedupDiscriminator: String? = null,
+        decisionSource: String = "AUTOMATIC",
+        appliedRuleId: Long? = null,
+        appliedMemoryId: Long? = null
     ): ExpenseEntity = ExpenseEntity(
         amount = amount,
         merchant = merchant,
@@ -538,7 +585,10 @@ class RoomLedgerMutationService(
         confidence = confidence,
         eventType = eventType,
         includedInSpending = includedInSpending,
-        dedupGroupId = buildDedupGroupId(this, dedupDiscriminator)
+        dedupGroupId = buildDedupGroupId(this, dedupDiscriminator),
+        decisionSource = decisionSource,
+        appliedRuleId = appliedRuleId,
+        appliedMemoryId = appliedMemoryId
     )
 
     private fun ImportedExpenseDraft.toExpenseEntity(): ExpenseEntity = ExpenseEntity(
@@ -634,21 +684,39 @@ class RoomLedgerMutationService(
  * 个人规则只覆盖后续自动录入，并要求商户与商品语义同时唯一命中。
  * 提取为纯函数以锁定“学习规则 → 下一笔自动录入”的完整回归路径。
  */
+internal data class PersonalCategoryApplication(
+    val event: ParsedExpenseEvent,
+    val decisionSource: String = "AUTOMATIC",
+    val appliedRuleId: Long? = null,
+    val appliedMemoryId: Long? = null
+)
+
+internal data class PersonalCategoryRuleHit(
+    val event: ParsedExpenseEvent,
+    val rule: PersonalCategoryRuleEntity
+)
+
 internal fun applyPersonalCategoryRules(
     event: ParsedExpenseEvent,
     rules: List<PersonalCategoryRuleEntity>
-): ParsedExpenseEvent {
-    if (event.sourceType in PERSONAL_CATEGORY_INELIGIBLE_SOURCES || event.normalizedMerchant.isBlank()) return event
+): ParsedExpenseEvent = applyPersonalCategoryRuleHit(event, rules)?.event ?: event
+
+internal fun applyPersonalCategoryRuleHit(
+    event: ParsedExpenseEvent,
+    rules: List<PersonalCategoryRuleEntity>
+): PersonalCategoryRuleHit? {
+    if (event.sourceType in PERSONAL_CATEGORY_INELIGIBLE_SOURCES || event.normalizedMerchant.isBlank()) return null
     val semanticText = "${event.merchant} ${event.ledgerNote}".lowercase()
-    val matchingChoices = rules.mapNotNull { rule ->
+    val matching = rules.mapNotNull { rule ->
         val keywords = rule.requiredKeywords.split('\u001F').filter(String::isNotBlank)
         rule.takeIf { keywords.isNotEmpty() && keywords.all { keyword -> semanticText.contains(keyword.lowercase()) } }
-            ?.let { CategoryCatalog.normalizeStoredChoice(it.l1Category, it.l2Category) }
-    }.distinct()
+            ?.let { matchingRule -> matchingRule to CategoryCatalog.normalizeStoredChoice(matchingRule.l1Category, matchingRule.l2Category) }
+    }
+    val matchingChoices = matching.map { (_, choice) -> choice }.distinct()
     // 商户本身不能再作为自动覆盖规则。多个个人规则相撞时宁可保持原裁决并进入既有可编辑链。
-    return matchingChoices.singleOrNull()?.let { choice ->
-        event.copy(l1Category = choice.l1, l2Category = choice.l2)
-    } ?: event
+    val choice = matchingChoices.singleOrNull() ?: return null
+    val rule = matching.firstOrNull { (_, current) -> current == choice }?.first ?: return null
+    return PersonalCategoryRuleHit(event.copy(l1Category = choice.l1, l2Category = choice.l2), rule)
 }
 
 private val PERSONAL_CATEGORY_INELIGIBLE_SOURCES = setOf(SourceType.CSV, SourceType.XLSX, SourceType.MANUAL)

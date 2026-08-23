@@ -30,6 +30,17 @@ class NanfengAiSettingsPresentationContractTest {
     }
 
     @Test
+    fun serviceMenuCardsReuseTheVerifiedSettingsActionGroupSurfaceRecipe() {
+        assertTrue(source.contains("val colors = LocalAppSkinTokens.current"))
+        assertTrue(source.contains("val shape = RoundedCornerShape(percent = 50)"))
+        assertTrue(source.contains(".whiteCardShadow(shape)"))
+        assertTrue(source.contains("CardDefaults.cardColors(containerColor = colors.calendarSurface)"))
+        assertTrue(source.contains("colors.outline.copy(alpha = 0.72f)"))
+        assertTrue(source.contains("CardDefaults.cardElevation(defaultElevation = 0.dp)"))
+        assertFalse(source.contains("shadowElevation = 5.dp"))
+    }
+
+    @Test
     fun modelSettingsDialogHasOneGlobalModelPickerAndSeparateCredentialEditors() {
         assertTrue(source.contains("Text(\"AI 模型设置\""))
         assertTrue(source.contains("Text(\"模型选择\""))
@@ -85,13 +96,15 @@ class NanfengAiSettingsPresentationContractTest {
     @Test
     fun usageHistoryAndCorrectionLearningAreBothPreservedUnderTheGlobalModelChoice() {
         assertTrue(source.contains("AiUsageHistoryDialog("))
-        assertTrue(source.contains("Text(\"仅记录模型、用量和运行状态\""))
-        assertTrue(source.contains("Text(\"暂无 AI 调用记录\""))
+        assertTrue(source.contains("Text(\"修正学习记录（本地）\""))
+        assertTrue(source.contains("Text(\"AI 调用记录（真实外发）\""))
+        assertTrue(source.contains("Text(\"你还没有修改过自动录入的分类\""))
         assertTrue(source.contains("AiLedgerLearningSection("))
         assertTrue(source.contains("AiModelRoutingGuidance()"))
         assertTrue(source.contains("Text(\"自动选择规则\""))
-        assertTrue(source.contains("Text(\"修正学习\""))
-        assertTrue(source.contains("功能审阅 · \${status.userSummary()}"))
+        assertTrue(source.contains("Text(\"个人分类记忆\""))
+        assertTrue(source.contains("\"AI 归纳（外发）\""))
+        assertTrue(source.contains("运行状态 · \${status.userSummary()}"))
         assertTrue(source.contains("row.status == \"NO_APPLICABLE_RULE\""))
         assertTrue(source.contains("\"ledger_correction_learning\" -> \"修正学习\""))
         assertFalse(source.contains("onLearningProviderChange"))

@@ -55,5 +55,13 @@ data class ExpenseEntity(
         null
     },
     val rateSource: RateSource? = if (currencyCode == "CNY") RateSource.CNY_SELF else null,
-    val rateStatus: RateStatus = if (currencyCode == "CNY") RateStatus.RESOLVED else RateStatus.PENDING
+    val rateStatus: RateStatus = if (currencyCode == "CNY") RateStatus.RESOLVED else RateStatus.PENDING,
+    /** 自动分类的最终来源；用户编辑不抹去原自动来源，供修正学习反向追踪。 */
+    val decisionSource: String = "AUTOMATIC",
+    /** 自动分类实际命中的 AI 泛化规则；null 代表未由该类规则覆盖。 */
+    val appliedRuleId: Long? = null,
+    /** 自动分类实际命中的离线个人记忆；null 代表未由该类记忆覆盖。 */
+    val appliedMemoryId: Long? = null,
+    /** 决策合同版本，便于未来安全演进而不重解释历史账本。 */
+    val decisionVersion: Int = 1
 )

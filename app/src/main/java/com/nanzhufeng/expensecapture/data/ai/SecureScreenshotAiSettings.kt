@@ -35,6 +35,14 @@ class SecureScreenshotAiSettings(context: Context) : LedgerLearningSettings {
     /** 开启后，后台仅上传脱敏后的“自动录入 → 人工修正”差异批次。默认关闭。 */
     override fun isLedgerLearningEnabled(): Boolean = preferences.getBoolean(LEDGER_LEARNING_ENABLED, false)
 
+    /** 纯本地个人记忆默认开启，不会向任何服务发送账单或修正样本。 */
+    override fun isPersonalCategoryMemoryEnabled(): Boolean =
+        preferences.getBoolean(PERSONAL_CATEGORY_MEMORY_ENABLED, true)
+
+    fun setPersonalCategoryMemoryEnabled(enabled: Boolean) {
+        preferences.edit().putBoolean(PERSONAL_CATEGORY_MEMORY_ENABLED, enabled).apply()
+    }
+
     fun setLedgerLearningEnabled(enabled: Boolean) {
         preferences.edit()
             .putBoolean(LEDGER_LEARNING_ENABLED, enabled)
@@ -265,6 +273,7 @@ class SecureScreenshotAiSettings(context: Context) : LedgerLearningSettings {
     private companion object {
         const val PREFERENCES = "screenshot_ai_settings"
         const val LEDGER_LEARNING_ENABLED = "ledger_learning_enabled"
+        const val PERSONAL_CATEGORY_MEMORY_ENABLED = "personal_category_memory_enabled"
         const val LEDGER_LEARNING_CONSENT_SINCE = "ledger_learning_consent_since"
         const val LEDGER_LEARNING_STATUS_KIND = "ledger_learning_status_kind"
         const val LEDGER_LEARNING_STATUS_UPDATED_AT = "ledger_learning_status_updated_at"

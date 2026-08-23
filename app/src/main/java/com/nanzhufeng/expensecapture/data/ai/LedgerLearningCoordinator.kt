@@ -5,6 +5,8 @@ import com.nanzhufeng.expensecapture.data.db.LedgerLearningDao
 import com.nanzhufeng.expensecapture.data.db.PersonalCategoryRuleEntity
 import com.nanzhufeng.expensecapture.data.db.AiUsageDao
 import com.nanzhufeng.expensecapture.data.db.AiUsageEntity
+import com.nanzhufeng.expensecapture.data.db.CorrectionLearningDao
+import com.nanzhufeng.expensecapture.data.db.CorrectionLearningEventEntity
 import com.nanzhufeng.expensecapture.domain.ai.LedgerLearningAiProposal
 import com.nanzhufeng.expensecapture.domain.ai.LedgerLearningAiRequest
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig
@@ -24,6 +26,7 @@ class LedgerLearningCoordinator(
     private val dao: LedgerLearningDao,
     private val categoryCatalog: suspend () -> CategoryRuntimeCatalog,
     private val usageDao: AiUsageDao,
+    private val correctionLearningDao: CorrectionLearningDao? = null,
     private val providerFor: (com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderId) -> com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProvider = registry::provider,
     private val nowMillis: () -> Long = System::currentTimeMillis
 ) {
@@ -32,6 +35,11 @@ class LedgerLearningCoordinator(
             updateStatus(LedgerLearningStatusKind.DISABLED)
             return LedgerLearningRunResult.Disabled
         }
+        val eventDao = correctionLearningDao
+        return if (eventDao == null) processLegacyPending() else processDurableEvents(eventDao)
+    }
+
+    private suspend fun processLegacyPending(): LedgerLearningRunResult {
         val snapshot = ScreenshotAiProviderRouting
             .modelsFor(ScreenshotAiTask.LEDGER_LEARNING, settings.modelSelection())
             .firstNotNullOfOrNull { preset ->
@@ -93,14 +101,100 @@ class LedgerLearningCoordinator(
         return LedgerLearningRunResult.Applied(validRules.size)
     }
 
+    private suspend fun processDurableEvents(eventDao: CorrectionLearningDao): LedgerLearningRunResult {
+        val now = nowMillis()
+        eventDao.recoverExpiredJobLeases(now)
+        val snapshot = ScreenshotAiProviderRouting
+            .modelsFor(ScreenshotAiTask.LEDGER_LEARNING, settings.modelSelection())
+            .firstNotNullOfOrNull { preset ->
+                val providerId = ScreenshotAiModelPresets.providerIdFor(preset)
+                settings.configs.value[providerId]
+                    ?.takeIf { config -> config.enabled && settings.hasApiKey(providerId) }
+                    ?.forRoutedPreset(preset)
+            }
+            ?: run {
+                val blockedEvents = eventDao.listAiRunnableEvents(MAX_BATCH_SIZE)
+                blockedEvents.map(CorrectionLearningEventEntity::id)
+                    .takeIf(List<Long>::isNotEmpty)
+                    ?.let { ids -> eventDao.updateEventsForRun(ids, "BLOCKED_NO_MODEL", "等待已启用且已保存密钥的模型", null, nowMillis()) }
+                blockedEvents.mapNotNull(CorrectionLearningEventEntity::jobId).takeIf(List<Long>::isNotEmpty)?.let { ids ->
+                    eventDao.finishJobs(ids, "WAITING_FOR_MODEL", "等待已启用且已保存密钥的模型", null, null, "NO_MODEL", nowMillis())
+                }
+                updateStatus(LedgerLearningStatusKind.WAITING_FOR_MODEL)
+                return LedgerLearningRunResult.WaitingForConfiguredModel
+            }
+        eventDao.requeueModelBlockedEvents(nowMillis())
+        val candidates = eventDao.listAiRunnableEvents(MAX_BATCH_SIZE)
+        val events = candidates.filter { event ->
+            event.jobId == null || eventDao.claimJob(event.jobId, now, now + JOB_LEASE_MILLIS) == 1
+        }
+        if (events.isEmpty()) {
+            updateStatus(LedgerLearningStatusKind.WAITING_FOR_ELIGIBLE_CORRECTION)
+            return LedgerLearningRunResult.NothingToLearn
+        }
+        val corrections = events.map { event ->
+            LedgerLearningCorrectionEntity(
+                id = event.id,
+                expenseId = event.expenseId,
+                evidenceId = event.evidenceId ?: 0L,
+                originalL1 = event.originalL1,
+                originalL2 = event.originalL2,
+                correctedL1 = event.correctedL1,
+                correctedL2 = event.correctedL2,
+                normalizedMerchant = event.normalizedMerchant,
+                merchantSemantic = event.normalizedMerchant,
+                productSemantic = event.safeProductSemantic,
+                changedFields = "CATEGORY",
+                createdAt = event.createdAt
+            )
+        }
+        val startedAt = nowMillis()
+        updateStatus(LedgerLearningStatusKind.PROCESSING, updatedAt = startedAt)
+        val proposals = providerFor(snapshot.providerId).summarizeLedgerCorrections(
+            config = snapshot,
+            apiKey = settings.apiKey(snapshot.providerId),
+            request = LedgerLearningAiRequest(categoryCatalog().promptSchema(), corrections.toSafePromptSamples())
+        ).getOrElse { failure ->
+            val message = failure.toSafeUsageMessage()
+            val completedAt = nowMillis()
+            val usageId = recordUsage(snapshot, "FAILURE", message, startedAt, completedAt)
+            eventDao.updateEventsForRun(events.map(CorrectionLearningEventEntity::id), "QUEUED", message, usageId, completedAt)
+            eventDao.finishJobs(
+                events.mapNotNull(CorrectionLearningEventEntity::jobId), "RETRY", message,
+                completedAt + RETRY_BACKOFF_MILLIS, usageId, "REQUEST_FAILURE", completedAt
+            )
+            updateStatus(LedgerLearningStatusKind.RETRYING, detail = message)
+            return LedgerLearningRunResult.Retry(failure.message.orEmpty())
+        }
+        val finishedAt = nowMillis()
+        val validRules = proposals.mapNotNull { proposal -> proposal.toRuleOrNull(corrections, categoryCatalog(), finishedAt) }
+        for (rule in validRules) dao.insertRule(rule)
+        val acceptedIds = validRules.flatMap { rule -> rule.sourceCorrectionIds.split(',').mapNotNull(String::toLongOrNull) }.distinct()
+        val usageStatus = if (validRules.isEmpty()) "NO_APPLICABLE_RULE" else "SUCCESS"
+        val usageMessage = if (validRules.isEmpty()) "模型未生成可用分类规则，样本已保留" else ""
+        val usageId = recordUsage(snapshot, usageStatus, usageMessage, startedAt, finishedAt)
+        if (acceptedIds.isNotEmpty()) eventDao.updateEventsForRun(acceptedIds, "ANALYZED", "已生成个人分类规则", usageId, finishedAt)
+        val remaining = events.map(CorrectionLearningEventEntity::id).filterNot(acceptedIds::contains)
+        if (remaining.isNotEmpty()) eventDao.updateEventsForRun(remaining, "RETAINED_FOR_MORE_EVIDENCE", usageMessage.ifBlank { "等待更多一致修正" }, usageId, finishedAt)
+        eventDao.finishJobs(
+            events.mapNotNull(CorrectionLearningEventEntity::jobId), "COMPLETED",
+            if (validRules.isEmpty()) usageMessage else "已完成 AI 归纳", null, usageId, "", finishedAt
+        )
+        if (validRules.isEmpty()) {
+            updateStatus(LedgerLearningStatusKind.RETAINED_FOR_MORE_EVIDENCE, updatedAt = finishedAt)
+            return LedgerLearningRunResult.RetainedForMoreEvidence
+        }
+        updateStatus(LedgerLearningStatusKind.APPLIED, ruleCount = validRules.size, updatedAt = finishedAt)
+        return LedgerLearningRunResult.Applied(validRules.size)
+    }
+
     private suspend fun recordUsage(
         config: ScreenshotAiProviderConfig,
         status: String,
         errorMessage: String,
         startedAt: Long,
         completedAt: Long
-    ) {
-        usageDao.insert(
+    ): Long = usageDao.insert(
             AiUsageEntity(
                 captureKey = "ledger-learning:$startedAt",
                 applicationId = "nanfengji-android",
@@ -114,7 +208,6 @@ class LedgerLearningCoordinator(
                 completedAt = completedAt
             )
         )
-    }
 
     private fun updateStatus(
         kind: LedgerLearningStatusKind,
@@ -161,6 +254,8 @@ class LedgerLearningCoordinator(
             l2Category = choice.l2,
             rationale = rationale.trim().take(MAX_RATIONALE_LENGTH),
             sourceCorrectionIds = sources.joinToString(",") { it.id.toString() },
+            status = if (sources.size >= 2) "ACTIVE" else "SHADOW",
+            evidenceCount = sources.size,
             createdAt = now,
             updatedAt = now
         )
@@ -172,6 +267,8 @@ class LedgerLearningCoordinator(
         const val MAX_BATCH_SIZE = 12
         const val MAX_KEYWORDS = 3
         const val MAX_RATIONALE_LENGTH = 180
+        const val JOB_LEASE_MILLIS = 10 * 60 * 1000L
+        const val RETRY_BACKOFF_MILLIS = 60 * 1000L
     }
 }
 

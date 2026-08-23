@@ -41,6 +41,15 @@ data class PersonalCategoryRuleEntity(
     val rationale: String,
     val sourceCorrectionIds: String,
     val enabled: Boolean = true,
+    /** ACTIVE 可自动应用；SHADOW 仅记录候选；其余状态绝不改写流水。 */
+    val status: String = "ACTIVE",
+    val evidenceCount: Int = 0,
+    val appliedCount: Int = 0,
+    val overriddenCount: Int = 0,
+    val disabledReason: String = "",
+    val lastAppliedAt: Long? = null,
+    val lastOverriddenAt: Long? = null,
+    val version: Int = 1,
     val createdAt: Long,
     val updatedAt: Long
 )
