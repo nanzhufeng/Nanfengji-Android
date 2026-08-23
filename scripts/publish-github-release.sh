@@ -78,13 +78,17 @@ test -n "$apk" && test -s "$apk" || {
 local_asset_name="$(basename "$apk")"
 release_date="${local_asset_name%%_*}"
 asset_name="${NANFENGJI_RELEASE_ASSET_NAME:-${release_date}_Nanfengji-Android_v${version_name}_Release.apk}"
-local_sha="$(shasum -a 256 "$apk" | awk '{print $1}')"
-local_size="$(stat -f '%z' "$apk")"
 
-transfer_dir="$(mktemp -d /tmp/nanfengji-release-transfer.XXXXXX)"
-trap '/usr/bin/trash "$transfer_dir" >/dev/null 2>&1 || true' EXIT
-upload_path="$transfer_dir/$asset_name"
+# 正式上传源固定为短、稳定的 ASCII 路径；绝不直接从长工作树或临时目录上传。
+staging_dir="${NANFENGJI_RELEASE_STAGING_DIR:-${HOME}/GitHub/Nanfengji-Android}"
+mkdir -p "$staging_dir"
+upload_path="$staging_dir/$asset_name"
 cp "$apk" "$upload_path"
+local_sha="$(shasum -a 256 "$upload_path" | awk '{print $1}')"
+local_size="$(stat -f '%z' "$upload_path")"
+
+transfer_dir="$(mktemp -d /tmp/nanfengji-release-readback.XXXXXX)"
+trap '/usr/bin/trash "$transfer_dir" >/dev/null 2>&1 || true' EXIT
 
 # The local transparent proxy throttles GitHub release uploads over HTTP/2.
 # Keep GitHub CLI on HTTP/1.1 for the binary transfer and its read-back.

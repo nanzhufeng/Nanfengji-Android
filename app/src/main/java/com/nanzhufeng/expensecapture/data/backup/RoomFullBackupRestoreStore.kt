@@ -479,7 +479,9 @@ class RoomFullBackupRestoreStore(
         } else null,
         rateSource = rateSource?.let { parseEnum<RateSource>(it) }
             ?: if (currencyCode == "CNY") RateSource.CNY_SELF else null,
-        rateStatus = if (currencyCode == "CNY") RateStatus.RESOLVED else parseEnum(rateStatus)
+        rateStatus = if (currencyCode == "CNY") RateStatus.RESOLVED else parseEnum(rateStatus),
+        decisionSource = decisionSource, appliedRuleId = appliedRuleId,
+        appliedMemoryId = appliedMemoryId, decisionVersion = decisionVersion
     )
 
     private fun BackupNotificationEvidence.toEntity(expenseId: Long?) = NotificationEvidenceEntity(

@@ -45,7 +45,7 @@
 正式产物输出为：
 
 ```text
-app/build/outputs/apk/nanfeng/日期_南枫记-Android_v1.0.2_正式版.apk
+app/build/outputs/apk/nanfeng/日期_南枫记-Android_v1.0.3_正式版.apk
 ```
 
 ## GitHub 发布

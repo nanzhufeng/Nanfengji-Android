@@ -1,5 +1,33 @@
 # 当前交接：南枫记
 
+## 2026-08-24 AI 模型服务胶囊卡覆盖安装（OPPO / 数据保留已核验）
+
+- 已将包含 AI 模型服务两张入口胶囊白卡的最新 Debug APK 同签名覆盖安装到 OPPO `3B157F009E800000`（`PKH120`）；采用设备临时目录 + `pm install -r --user 0`，安装成功后已移除设备临时 APK。未卸载、未清数据、未运行 `connected*AndroidTest`。
+- 安装前后均为 `v1.0.2 / versionCode 4`、`DEBUGGABLE`、v2 签名证书 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`；数据 `ceDataInode=1663076`、`deDataInode=1153036`、`stopped=false` 均保持不变。
+- 设备回读 `base.apk` 大小 `140,875,383` bytes，SHA-256 `d8e714829078663a0897ddad7e55ebbd382d5ea0704be96d7886ec76c15b24e6`，与本地候选逐字节一致。仅完成安装与数据保留核验，未打开 AI 页面、未写入账单或触发模型；本地回读副本已移入废纸篓。
+
+## 2026-08-24 AI 模型服务入口卡片收敛（代码 / 定向 UI 契约 / Debug 构建通过；未新增设备验收）
+
+- `NanfengAiSettingsScreen` 的“模型设置”“调用记录”两张入口卡不再使用独立 Material `shadowElevation=5dp` 与重边框。现完全复用设置页已验证的白卡配方：`calendarSurface`、`whiteCardShadow`、低对比 outline 和零 Material elevation；因此阴影短而柔和，边缘不再出现重黑线。
+- 两卡均改为 `RoundedCornerShape(percent = 50)` 胶囊；卡片表面、描边、阴影和点击反馈使用同一形状所有者，业务入口、文案、触控范围、模型配置和调用记录逻辑不变。
+- 实际执行 `JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' ./gradlew :app:testDebugUnitTest --tests 'com.nanzhufeng.expensecapture.ui.settings.NanfengAiSettingsPresentationContractTest' :app:assembleDebug`，通过。未执行 `connected*AndroidTest`，未覆盖安装、未写入账本或调用模型；视觉实看待下一次明确授权的设备覆盖安装。
+
+## 2026-08-24 修正学习 Debug 覆盖安装（OPPO / 数据保留已核验）
+
+- 已将本轮已验证的 `app/build/outputs/apk/debug/app-debug.apk` 同签名覆盖安装到 OPPO `3B157F009E800000`（`PKH120`），执行方式为推送至设备临时目录后 `pm install -r --user 0`；未卸载、未清数据、未运行 `connected*AndroidTest`，设备临时 APK 已移除。
+- 安装前为 `v1.0.1 / versionCode 3`，安装后为 `v1.0.2 / versionCode 4`，`DEBUGGABLE`，包名 `com.nanzhufeng.expensecapture`；候选与现装 APK 的 v2 签名证书 SHA-256 均为 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`。
+- 数据保留：安装前后 `ceDataInode=1663076`、`deDataInode=1153036`、`stopped=false`，权限状态未变。设备回读 `base.apk` 大小 `139,264,111` bytes、SHA-256 `f069d1150feae8f1757e72818a996e7c711c42e035c442a17d14f4d7214013b2`，与本地候选逐字节一致。
+- 本次只完成覆盖安装与包/数据不变核验；未打开截图录入、不写入账单、不触发真实模型。修正学习真实端到端验收仍须使用隔离环境的非敏感样本。
+
+## 2026-08-24 修正学习五层核心链路落地（JVM / Debug 构建通过；未触发真实模型、未安装设备）
+
+- 以 [修正学习方案审阅与实施裁决.md](修正学习方案审阅与实施裁决.md) 为约束，Room 升至 `25 → 26`：`expenses` 保存自动决策来源及应用的 rule/memory ID；新增 append-only `correction_learning_events`、可撤销 `personal_category_memories` 与 durable `learning_jobs`。编辑自动流水保存时，流水、修正事件、旧中间态折叠、记忆贡献和 AI job 在同一 Room transaction 中提交；无截图证据、第二/第三次修正、未配模型或关闭 AI 均不再静默丢失用户真实选择。
+- L0 已接入实际自动截图写入路径：仅“非聚合规范商户 + 安全商品指纹”的记忆会作用于后续 `recordAutomaticEvent`，并在流水上留 `PERSONAL_MEMORY` / memory ID provenance；微信支付、支付宝、美团、淘宝、京东等聚合商户绝不因一次修正变成商户级自动覆盖。个人记忆和 AI 外发为两个独立开关；关闭本地记忆不会阻断已明确同意的 AI 归纳。
+- L2/L3 已接线：事件与 job 关联，job 具备 CAS 领取、10 分钟 lease 恢复、失败退避和真实 `ai_usage_records` 关联。设置内“学习与调用记录”明确分为“修正学习记录（本地）”与“AI 调用记录（真实外发）”，未外发事件不会伪造调用。AI 输出只能生成经过本地分类、商户、关键词与来源集校验的规则；低于两条独立来源的规则为 `SHADOW`，不自动改写流水。
+- L4 已实现最小反向纠错：规则记录 evidence/applied/overridden 计数、状态、禁用原因与版本；用户修改由规则自动分类的流水会回写该 rule，低证据规则立即 `DISABLED`，高证据规则降为 `SHADOW` 复审。个人偏好在核心裁决中仅位于强语义之后、模型猜测之前，避免压过组织会费等确定事实。
+- 自动验证：`JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' ./gradlew :app:testDebugUnitTest :app:assembleDebug` 通过，`1205` tests、`0` failures、`0` errors、`1` skipped。未执行 `connected*AndroidTest`；未安装、覆盖、清理 OPPO；未发起任何真实模型请求。Debug APK 仅本地构建，尚未作为发布产物。
+- 仍未宣称完整产品验收：完整备份/恢复尚未纳入新学习表，规则/记忆的用户管理页与“单笔不参与 AI 归纳”操作尚未实现；真实模型和“截图录入 → 人工改类 → 同类截图再次命中”必须在隔离环境用可外发的非敏感样本复验后，才可称端到端完成。
+
 ## 2026-08-21 v1.0.2 GitHub 正式发布完成
 
 - 因 GitHub 已存在正式 `v1.0.1`，当前增量已按通用发布规则升级为 `1.0.2 / versionCode 4`。Draft PR #9 已合并到 `main`（提交 `16d220304c6d1ecb89f765a251b44216920c2a99`），正式 [Release v1.0.2](https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.2) 已发布。
@@ -15,6 +43,18 @@
 - [chatgpt-project-context.md](chatgpt-project-context.md) 已从过期的 Windows/Debug 历史说明重写为当前项目理解入口：明确源码/交接优先级、产品定位、核心所有者、修正学习闭环、OPPO 安全门禁、验证等级、真实服务缺口和建议方式。它只保存稳定理解与文档路由；版本、哈希、设备状态、测试数和下一任务仍只看本交接顶部。
 - 已按南烛枫明确授权写入一份个人长期记忆更新说明，沉淀“建议先读当前项目事实、分层陈述证据、一个最小可验收增量、真实设备隔离”的跨项目工作方式。记忆系统状态为“待应用”，所以当前对话可引用该说明，但不得宣称 `MEMORY.md` / 摘要已经完成合并。
 - 本项只改项目说明文档与记忆更新说明；未改生产代码，未运行 App 构建、测试、模拟器、OPPO 或外部模型调用。
+
+## 2026-08-24 修正学习产品合同复核（文档；未改生产代码）
+
+- 新增 [南枫记完整开发档案.md](南枫记完整开发档案.md)，供 Claude 或后续开发者接手。源码复核结论：当前实现确实具备“首次、关联截图证据仍存在的自动分类修正 → 模型归纳 → 规则应用”的窄链，但不满足“编辑流水保存的真实分类选择都必须可追溯学习并改善后续截图录入”的产品合同。
+- 根因不是简单漏写调用历史：第二次修正、缺少 imported evidence、学习关闭/同意时间截断等情况会静默不建样本；没有实际 HTTP 请求时 `ai_usage_records` 正确地不会产生伪调用行。改造必须引入事务性 learning event/outbox、可见阻塞状态、与真实调用的关联、规则 provenance 和反向纠错，不能仅扩大调用记录 UI。
+- 本项仅新增文档并核对源码；未运行构建、测试、模拟器、OPPO 或真实模型服务。
+
+## 2026-08-24 修正学习五层方案裁决（文档；未改生产代码）
+
+- 已审阅用户提供的漏洞清单与五层方案，完整裁决见 [修正学习方案审阅与实施裁决.md](修正学习方案审阅与实施裁决.md)。L0 本地记忆、事务事件/outbox、逐笔状态与真实调用关联、AI 受约束泛化、规则 provenance/反向纠错均为后续实现的绑定合同。
+- 两项安全修订同样是绑定合同：首次修正必须立即被本地记住，但不得以单一聚合商户一次修正全局改写；多次编辑保留 append-only 审计但本地聚合只使用当前有效最终修正，不能累计中间态。真实调用要可恢复幂等，不能伪称网络请求 exactly-once。
+- 实施从“数据基础 + L0”开始，而非先补 UI；在同一 Room transaction 中写流水、事件、有效贡献和 provenance 后，才可发布第一个离线即时生效增量。未运行构建、测试、模拟器、OPPO 或真实模型服务。
 
 ## 2026-08-21 修正学习闭环与可诊断状态（JVM / Release / OPPO 覆盖通过；未触发真实模型）
 

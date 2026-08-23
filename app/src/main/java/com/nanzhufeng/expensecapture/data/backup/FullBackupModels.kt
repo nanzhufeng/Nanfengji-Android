@@ -41,7 +41,9 @@ data class BackupExpense(
     val createdAt: Long, val updatedAt: Long, val userRemark: String? = null,
     val cnyRate: Double? = null, val rateReferenceEpochDay: Long? = null,
     val rateSource: String? = null, val rateStatus: String = "PENDING",
-    val hiddenFromDefaultViews: Boolean = false
+    val hiddenFromDefaultViews: Boolean = false,
+    val decisionSource: String = "AUTOMATIC", val appliedRuleId: Long? = null,
+    val appliedMemoryId: Long? = null, val decisionVersion: Int = 1
 )
 
 @Serializable

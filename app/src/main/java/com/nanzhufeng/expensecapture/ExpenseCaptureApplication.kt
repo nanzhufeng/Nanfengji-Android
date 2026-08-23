@@ -94,6 +94,8 @@ import com.nanzhufeng.expensecapture.data.repository.LedgerQueryRepository
 import com.nanzhufeng.expensecapture.data.repository.RoomLedgerQueryRepository
 import com.nanzhufeng.expensecapture.data.repository.RoomLedgerMutationService
 import com.nanzhufeng.expensecapture.data.repository.RoomLedgerCorrectionLearningRecorder
+import com.nanzhufeng.expensecapture.data.repository.NoopLedgerCorrectionLearningRecorder
+import com.nanzhufeng.expensecapture.data.repository.RoomCorrectionLearningWriter
 import com.nanzhufeng.expensecapture.data.repository.DataClearSelection
 import com.nanzhufeng.expensecapture.data.repository.DataClearSummary
 import com.nanzhufeng.expensecapture.data.maintenance.DataClearCoordinator
@@ -252,10 +254,15 @@ class ExpenseCaptureApplication : Application() {
             detachDeletedEvidence = evidenceLinkIntegrityService::detachDeletedExpense,
             rateSnapshots = exchangeRateSnapshots,
             ledgerLearningDao = database.ledgerLearningDao(),
-            correctionLearningRecorder = RoomLedgerCorrectionLearningRecorder(
-                learningDao = database.ledgerLearningDao(),
-                importedEvidenceForExpense = database.screenshotEvidenceDao()::importedForExpense
+            correctionLearningDao = database.correctionLearningDao(),
+            correctionLearningWriter = RoomCorrectionLearningWriter(
+                dao = database.correctionLearningDao(),
+                importedEvidenceForExpense = database.screenshotEvidenceDao()::importedForExpense,
+                aiLearningEnabled = { screenshotAiSettings.isLedgerLearningEnabled() },
+                personalMemoryEnabled = { screenshotAiSettings.isPersonalCategoryMemoryEnabled() },
+                ruleDao = database.ledgerLearningDao()
             ),
+            correctionLearningRecorder = NoopLedgerCorrectionLearningRecorder,
             onAutomaticCorrectionRecorded = { LedgerLearningScheduler.enqueue(applicationContext) },
             mutationGate = ledgerMutationGate
         )
@@ -271,7 +278,10 @@ class ExpenseCaptureApplication : Application() {
                 database.merchantLearningDao().deleteProfiles() +
                     database.merchantLearningDao().deleteWeights() +
                     database.ledgerLearningDao().deleteCorrections() +
-                    database.ledgerLearningDao().deleteRules()
+                    database.ledgerLearningDao().deleteRules() +
+                    database.correctionLearningDao().deleteEvents() +
+                    database.correctionLearningDao().deleteMemories() +
+                    database.correctionLearningDao().deleteJobs()
             },
             clearCustomCategories = { database.categoryDao().deleteCustom() },
             clearSubscriptions = {
@@ -384,14 +394,16 @@ class ExpenseCaptureApplication : Application() {
         screenshotAiUsageController = ScreenshotAiUsageController(
             settings = screenshotAiSettings,
             registry = ScreenshotAiProviderRegistry(),
-            usageDao = database.aiUsageDao()
+            usageDao = database.aiUsageDao(),
+            correctionLearningDao = database.correctionLearningDao()
         )
         ledgerLearningCoordinator = LedgerLearningCoordinator(
             settings = screenshotAiSettings,
             registry = ScreenshotAiProviderRegistry(),
             dao = database.ledgerLearningDao(),
             categoryCatalog = categoryRepository::currentRuntimeCatalog,
-            usageDao = database.aiUsageDao()
+            usageDao = database.aiUsageDao(),
+            correctionLearningDao = database.correctionLearningDao()
         )
         screenshotAutoCaptureManager = ScreenshotAutoCaptureManager(
             applicationContext,

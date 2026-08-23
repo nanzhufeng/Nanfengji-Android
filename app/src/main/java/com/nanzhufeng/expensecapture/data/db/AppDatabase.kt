@@ -22,9 +22,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AiUsageEntity::class,
         AiAnalysisEntity::class,
         LedgerLearningCorrectionEntity::class,
-        PersonalCategoryRuleEntity::class
+        PersonalCategoryRuleEntity::class,
+        CorrectionLearningEventEntity::class,
+        PersonalCategoryMemoryEntity::class,
+        LearningJobEntity::class
     ],
-    version = 25,
+    version = 26,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -41,6 +44,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun aiUsageDao(): AiUsageDao
     abstract fun aiAnalysisDao(): AiAnalysisDao
     abstract fun ledgerLearningDao(): LedgerLearningDao
+    abstract fun correctionLearningDao(): CorrectionLearningDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -670,6 +674,52 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_25_26 = object : Migration(25, 26) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE expenses ADD COLUMN decisionSource TEXT NOT NULL DEFAULT 'AUTOMATIC'")
+                db.execSQL("ALTER TABLE expenses ADD COLUMN appliedRuleId INTEGER")
+                db.execSQL("ALTER TABLE expenses ADD COLUMN appliedMemoryId INTEGER")
+                db.execSQL("ALTER TABLE expenses ADD COLUMN decisionVersion INTEGER NOT NULL DEFAULT 1")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS correction_learning_events (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, expenseId INTEGER NOT NULL, revision INTEGER NOT NULL, " +
+                        "sourceType TEXT NOT NULL, originalL1 TEXT NOT NULL, originalL2 TEXT NOT NULL, correctedL1 TEXT NOT NULL, correctedL2 TEXT NOT NULL, " +
+                        "decisionSource TEXT NOT NULL, correctedRuleId INTEGER, normalizedMerchant TEXT NOT NULL, safeProductSemantic TEXT NOT NULL, " +
+                        "evidenceId INTEGER, evidenceState TEXT NOT NULL, consentAtCreation INTEGER NOT NULL, localApplied INTEGER NOT NULL, " +
+                        "excludedFromAi INTEGER NOT NULL, status TEXT NOT NULL, statusReason TEXT NOT NULL, jobId INTEGER, usageId INTEGER, " +
+                        "createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL)"
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_correction_learning_events_expenseId_revision ON correction_learning_events (expenseId, revision)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_correction_learning_events_status_updatedAt ON correction_learning_events (status, updatedAt)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_correction_learning_events_normalizedMerchant ON correction_learning_events (normalizedMerchant)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_correction_learning_events_jobId ON correction_learning_events (jobId)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS personal_category_memories (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, eventId INTEGER NOT NULL, expenseId INTEGER NOT NULL, normalizedMerchant TEXT NOT NULL, " +
+                        "productFingerprint TEXT NOT NULL, l1Category TEXT NOT NULL, l2Category TEXT NOT NULL, specificity TEXT NOT NULL, " +
+                        "enabled INTEGER NOT NULL, pinned INTEGER NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, lastAppliedAt INTEGER)"
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_personal_category_memories_eventId ON personal_category_memories (eventId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_personal_category_memories_expenseId_enabled ON personal_category_memories (expenseId, enabled)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_personal_category_memories_normalizedMerchant_productFingerprint_enabled ON personal_category_memories (normalizedMerchant, productFingerprint, enabled)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS learning_jobs (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, idempotencyKey TEXT NOT NULL, status TEXT NOT NULL, statusReason TEXT NOT NULL, " +
+                        "attempt INTEGER NOT NULL, nextRunAt INTEGER, leaseUntil INTEGER, usageId INTEGER, errorCategory TEXT NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_learning_jobs_status_nextRunAt ON learning_jobs (status, nextRunAt)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_learning_jobs_idempotencyKey ON learning_jobs (idempotencyKey)")
+                db.execSQL("ALTER TABLE personal_category_rules ADD COLUMN status TEXT NOT NULL DEFAULT 'ACTIVE'")
+                db.execSQL("ALTER TABLE personal_category_rules ADD COLUMN evidenceCount INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE personal_category_rules ADD COLUMN appliedCount INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE personal_category_rules ADD COLUMN overriddenCount INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE personal_category_rules ADD COLUMN disabledReason TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE personal_category_rules ADD COLUMN lastAppliedAt INTEGER")
+                db.execSQL("ALTER TABLE personal_category_rules ADD COLUMN lastOverriddenAt INTEGER")
+                db.execSQL("ALTER TABLE personal_category_rules ADD COLUMN version INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
         val MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -694,7 +744,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_21_22,
             MIGRATION_22_23,
             MIGRATION_23_24,
-            MIGRATION_24_25
+            MIGRATION_24_25,
+            MIGRATION_25_26
         )
     }
 }

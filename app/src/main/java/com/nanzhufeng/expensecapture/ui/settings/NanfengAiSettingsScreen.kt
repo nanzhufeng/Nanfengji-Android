@@ -27,6 +27,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,6 +67,7 @@ import com.nanzhufeng.expensecapture.data.ai.ScreenshotAiUsageController
 import com.nanzhufeng.expensecapture.data.ai.SecureScreenshotAiSettings
 import com.nanzhufeng.expensecapture.data.ai.LedgerLearningStatus
 import com.nanzhufeng.expensecapture.data.db.AiUsageEntity
+import com.nanzhufeng.expensecapture.data.db.CorrectionLearningEventEntity
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelPreset
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelPresets
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig
@@ -73,9 +76,12 @@ import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderRouting
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelSelection
 import com.nanzhufeng.expensecapture.ui.common.ModalWindowBlurBehindEffect
 import com.nanzhufeng.expensecapture.ui.common.SuishoujiColors
+import com.nanzhufeng.expensecapture.ui.common.whiteCardShadow
+import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * 南枫八字 AI 模型服务的同源设置结构：服务菜单、模型配置弹窗与调用记录弹窗。
@@ -90,6 +96,7 @@ internal fun NanfengAiSettingsScreen(
 ) {
     val configs by settings.configs.collectAsState()
     val usageRows by usageController.usageHistory.collectAsState(initial = emptyList())
+    val learningEvents by (usageController.correctionLearningHistory ?: flowOf(emptyList())).collectAsState(initial = emptyList())
     val learningStatus by settings.ledgerLearningStatus.collectAsState()
     var settingsVisible by rememberSaveable { mutableStateOf(false) }
     var historyVisible by rememberSaveable { mutableStateOf(false) }
@@ -108,6 +115,7 @@ internal fun NanfengAiSettingsScreen(
             apiKeyFor = settings::apiKey,
             modelSelection = settings.modelSelection(),
             learningEnabled = settings.isLedgerLearningEnabled(),
+            personalMemoryEnabled = settings.isPersonalCategoryMemoryEnabled(),
             learningStatus = learningStatus,
             onDismiss = { settingsVisible = false },
             onSaveProvider = { config, apiKey ->
@@ -117,11 +125,12 @@ internal fun NanfengAiSettingsScreen(
             onModelSelectionChange = settings::setModelSelection,
             onLearningEnabledChange = { enabled ->
                 settings.setLedgerLearningEnabled(enabled)
-            }
+            },
+            onPersonalMemoryEnabledChange = settings::setPersonalCategoryMemoryEnabled
         )
     }
     if (historyVisible) {
-        AiUsageHistoryDialog(rows = usageRows, onDismiss = { historyVisible = false })
+        AiUsageHistoryDialog(rows = usageRows, learningEvents = learningEvents, onDismiss = { historyVisible = false })
     }
 }
 
@@ -188,13 +197,18 @@ private fun AiServiceMenuEntry(
     iconTint: Color,
     onClick: () -> Unit
 ) {
-    Surface(
+    val colors = LocalAppSkinTokens.current
+    val shape = RoundedCornerShape(percent = 50)
+    Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 5.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f))
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 2.dp, vertical = 2.dp)
+            .whiteCardShadow(shape),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = colors.calendarSurface),
+        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.72f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
@@ -224,11 +238,13 @@ private fun AiModelSettingsDialog(
     apiKeyFor: (ScreenshotAiProviderId) -> String?,
     modelSelection: ScreenshotAiModelSelection,
     learningEnabled: Boolean,
+    personalMemoryEnabled: Boolean,
     learningStatus: LedgerLearningStatus,
     onDismiss: () -> Unit,
     onSaveProvider: (ScreenshotAiProviderConfig, String) -> Unit,
     onModelSelectionChange: (ScreenshotAiModelSelection) -> Unit,
-    onLearningEnabledChange: (Boolean) -> Unit
+    onLearningEnabledChange: (Boolean) -> Unit,
+    onPersonalMemoryEnabledChange: (Boolean) -> Unit
 ) {
     var visibleSelection by remember(modelSelection) { mutableStateOf(modelSelection) }
     var modelPickerExpanded by rememberSaveable { mutableStateOf(false) }
@@ -305,8 +321,10 @@ private fun AiModelSettingsDialog(
                 )
                 AiLedgerLearningSection(
                     enabled = learningEnabled,
+                    personalMemoryEnabled = personalMemoryEnabled,
                     status = learningStatus,
-                    onEnabledChange = onLearningEnabledChange
+                    onEnabledChange = onLearningEnabledChange,
+                    onPersonalMemoryEnabledChange = onPersonalMemoryEnabledChange
                 )
                 AiModelRoutingGuidance()
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -487,8 +505,10 @@ private fun AiProviderCredentialEditor(
 @Composable
 private fun AiLedgerLearningSection(
     enabled: Boolean,
+    personalMemoryEnabled: Boolean,
     status: LedgerLearningStatus,
-    onEnabledChange: (Boolean) -> Unit
+    onEnabledChange: (Boolean) -> Unit,
+    onPersonalMemoryEnabledChange: (Boolean) -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -497,11 +517,23 @@ private fun AiLedgerLearningSection(
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("修正学习", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Column(Modifier.weight(1f)) {
+                    Text("个人分类记忆", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    Text("仅在本机记住你的分类选择，不会外发", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = personalMemoryEnabled, onCheckedChange = onPersonalMemoryEnabledChange)
+            }
+            Text(
+                "AI 归纳（外发）",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("仅在你允许后，将脱敏样本交给模型生成泛化规则", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Switch(checked = enabled, onCheckedChange = onEnabledChange)
             }
             Text(
-                "功能审阅 · ${status.userSummary()}",
+                "运行状态 · ${status.userSummary()}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -528,7 +560,11 @@ private fun AiModelRoutingGuidance() {
 }
 
 @Composable
-private fun AiUsageHistoryDialog(rows: List<AiUsageEntity>, onDismiss: () -> Unit) {
+private fun AiUsageHistoryDialog(
+    rows: List<AiUsageEntity>,
+    learningEvents: List<CorrectionLearningEventEntity>,
+    onDismiss: () -> Unit
+) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         ModalWindowBlurBehindEffect()
         Surface(
@@ -543,27 +579,73 @@ private fun AiUsageHistoryDialog(rows: List<AiUsageEntity>, onDismiss: () -> Uni
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("调用记录", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                        Text("仅记录模型、用量和运行状态", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("学习与调用记录", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text("本地修正与真实模型调用分开记录；未外发不会伪装成调用", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TextButton(onClick = onDismiss) { Text("返回") }
                 }
                 HorizontalDivider()
-                if (rows.isEmpty()) {
+                if (rows.isEmpty() && learningEvents.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("暂无 AI 调用记录", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("你还没有修改过自动录入的分类", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
                     Column(
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        rows.forEach { row -> AiUsageRecordCard(row) }
+                        Text("修正学习记录（本地）", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        if (learningEvents.isEmpty()) {
+                            Text("尚无自动录入分类修正", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            learningEvents.forEach { event -> CorrectionLearningEventCard(event) }
+                        }
+                        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                        Text("AI 调用记录（真实外发）", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        if (rows.isEmpty()) {
+                            Text("尚无真实模型调用", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            rows.forEach { row -> AiUsageRecordCard(row) }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun CorrectionLearningEventCard(event: CorrectionLearningEventEntity) {
+    val time = remember(event.createdAt) {
+        Instant.ofEpochMilli(event.createdAt).atZone(ZoneId.systemDefault()).format(AI_USAGE_TIME_FORMATTER)
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+    ) {
+        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(event.learningStatusLabel(), color = if (event.status == "ANALYZED") BaziGreen else BaziGold, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text("${event.originalL1.label}/${event.originalL2} → ${event.correctedL1.label}/${event.correctedL2}", style = MaterialTheme.typography.bodyMedium)
+            Text(event.statusReason.ifBlank { "已保存本地修正" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+private fun CorrectionLearningEventEntity.learningStatusLabel(): String = when (status) {
+    "ANALYZED" -> "已生成规则"
+    "QUEUED" -> "已本地记住 · 等待归纳"
+    "BLOCKED_LEARNING_OFF" -> "已本地记住 · 未外发"
+    "BLOCKED_NO_MODEL" -> "已本地记住 · 等待模型"
+    "LOCAL_MEMORY_DISABLED" -> "已保存 · 本地记忆关闭"
+    "BLOCKED_NEEDS_SEMANTIC" -> "已保存 · 商品语义不足"
+    "RETAINED_FOR_MORE_EVIDENCE" -> "样本已保留"
+    "SUPERSEDED" -> "已被后续修正替代"
+    else -> "修正已保存"
 }
 
 @Composable

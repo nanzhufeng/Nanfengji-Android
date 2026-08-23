@@ -16,7 +16,9 @@ internal object FullBackupEntityMapper {
         hiddenFromDefaultViews = entity.hiddenFromDefaultViews,
         userRemark = entity.userRemark, cnyRate = entity.cnyRate,
         rateReferenceEpochDay = entity.rateReferenceEpochDay,
-        rateSource = entity.rateSource?.name, rateStatus = entity.rateStatus.name
+        rateSource = entity.rateSource?.name, rateStatus = entity.rateStatus.name,
+        decisionSource = entity.decisionSource, appliedRuleId = entity.appliedRuleId,
+        appliedMemoryId = entity.appliedMemoryId, decisionVersion = entity.decisionVersion
     )
 
     fun notification(entity: NotificationEvidenceEntity) = BackupNotificationEvidence(

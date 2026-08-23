@@ -89,6 +89,15 @@ internal object AutomaticCategoryDecisionCore {
             return AutomaticCategoryDecision.ReviewRequired(semanticChoices, semanticEvidence)
         }
 
+        // 个人偏好只由受约束的本地记忆/规则提供。它可修正普通 OCR 或模型猜测，
+        // 但必须服从明确分类、已验证履约和组织/商品等强语义事实。
+        input.categoryCatalog.canonicalAutomaticChoice(input.personalPreference)?.let { choice ->
+            return AutomaticCategoryDecision.Resolved(
+                choice,
+                listOf(CategoryEvidence(choice, CategoryEvidenceKind.PERSONAL_PREFERENCE, input.merchant))
+            )
+        }
+
         val modelChoices = listOfNotNull(
             input.categoryCatalog.canonicalAutomaticChoice(input.modelSuggestion),
             input.categoryCatalog.canonicalAutomaticChoice(input.modelSemanticSuggestion)
@@ -120,13 +129,6 @@ internal object AutomaticCategoryDecisionCore {
             return AutomaticCategoryDecision.Resolved(
                 currentChoice,
                 listOf(CategoryEvidence(currentChoice, CategoryEvidenceKind.LEGACY_SEMANTIC, input.merchant))
-            )
-        }
-
-        input.categoryCatalog.canonicalAutomaticChoice(input.personalPreference)?.let { choice ->
-            return AutomaticCategoryDecision.Resolved(
-                choice,
-                listOf(CategoryEvidence(choice, CategoryEvidenceKind.PERSONAL_PREFERENCE, input.merchant))
             )
         }
 
