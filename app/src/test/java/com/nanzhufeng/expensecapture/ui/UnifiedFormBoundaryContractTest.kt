@@ -34,9 +34,17 @@ class UnifiedFormBoundaryContractTest {
     }
 
     @Test
-    fun merchantCorrectionStaysInPrefilledReviewInsteadOfOrdinaryEditor() {
-        assertFalse(editor.contains("label = \"商户\""))
+    fun ordinaryEditorUsesOneRemarkFieldInsteadOfDuplicateMerchantInput() {
+        assertFalse(editor.contains("label = \"商户 / 项目\""))
+        assertTrue(editor.contains("merchant = savedMerchant"))
+        assertTrue(editor.contains("value = note"))
         assertTrue(review.contains("label = \"商户\""))
         assertTrue(review.contains("placeholder = \"识别到的商户或商品\""))
+    }
+
+    @Test
+    fun primaryCategorySelectionClosesTheFullscreenPickerBeforeSave() {
+        assertTrue(editor.contains("一级分类已拥有可保存的默认二级分类"))
+        assertTrue(editor.contains("closeSheet()\n                        },\n                        onL2"))
     }
 }

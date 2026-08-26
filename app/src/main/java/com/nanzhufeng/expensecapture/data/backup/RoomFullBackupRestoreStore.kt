@@ -3,6 +3,8 @@ package com.nanzhufeng.expensecapture.data.backup
 import androidx.room.withTransaction
 import com.nanzhufeng.expensecapture.data.db.AppDatabase
 import com.nanzhufeng.expensecapture.data.db.CategoryDao
+import com.nanzhufeng.expensecapture.data.db.CorrectionLearningDao
+import com.nanzhufeng.expensecapture.data.db.CorrectionLearningEventEntity
 import com.nanzhufeng.expensecapture.data.db.CaptureReviewDao
 import com.nanzhufeng.expensecapture.data.db.CaptureReviewEntity
 import com.nanzhufeng.expensecapture.data.db.EvidenceAssetDao
@@ -15,10 +17,15 @@ import com.nanzhufeng.expensecapture.data.db.EvidenceAssetEntity
 import com.nanzhufeng.expensecapture.data.db.EvidenceAssetSource
 import com.nanzhufeng.expensecapture.data.db.EvidenceAssetStatus
 import com.nanzhufeng.expensecapture.data.db.ExpenseEntity
+import com.nanzhufeng.expensecapture.data.db.LedgerLearningCorrectionEntity
+import com.nanzhufeng.expensecapture.data.db.LedgerLearningDao
+import com.nanzhufeng.expensecapture.data.db.LearningJobEntity
 import com.nanzhufeng.expensecapture.data.db.ManagedCategoryEntity
 import com.nanzhufeng.expensecapture.data.db.MerchantCategoryWeightEntity
 import com.nanzhufeng.expensecapture.data.db.MerchantProfileEntity
 import com.nanzhufeng.expensecapture.data.db.NotificationEvidenceEntity
+import com.nanzhufeng.expensecapture.data.db.PersonalCategoryMemoryEntity
+import com.nanzhufeng.expensecapture.data.db.PersonalCategoryRuleEntity
 import com.nanzhufeng.expensecapture.data.db.RateSource
 import com.nanzhufeng.expensecapture.data.db.RateStatus
 import com.nanzhufeng.expensecapture.data.db.ScreenshotEvidenceEntity
@@ -47,6 +54,8 @@ interface RoomRestoreDaoBundle {
     val subscriptionDao: SubscriptionDao
     val merchantLearningDao: MerchantLearningDao
     val categoryDao: CategoryDao
+    val correctionLearningDao: CorrectionLearningDao
+    val ledgerLearningDao: LedgerLearningDao
     val captureReviewDao: CaptureReviewDao get() = error("复核任务恢复未配置")
     suspend fun <T> runInTransaction(block: suspend () -> T): T
 }
@@ -59,6 +68,8 @@ class AppDatabaseRoomRestoreDaoBundle(private val database: AppDatabase) : RoomR
     override val subscriptionDao get() = database.subscriptionDao()
     override val merchantLearningDao get() = database.merchantLearningDao()
     override val categoryDao get() = database.categoryDao()
+    override val correctionLearningDao get() = database.correctionLearningDao()
+    override val ledgerLearningDao get() = database.ledgerLearningDao()
     override val captureReviewDao get() = database.captureReviewDao()
     override suspend fun <T> runInTransaction(block: suspend () -> T): T = database.withTransaction { block() }
 }
@@ -90,7 +101,10 @@ class RoomFullBackupRestoreStore(
             snapshot.screenshotEvidence.isEmpty() && snapshot.subscriptionPlans.isEmpty() &&
             snapshot.subscriptionOccurrences.isEmpty() && snapshot.merchantProfiles.isEmpty() &&
             snapshot.merchantCategoryWeights.isEmpty() && snapshot.managedCategories.none { !it.builtIn } &&
-            snapshot.assets.isEmpty() && snapshot.subscriptionDrafts.isEmpty()
+            snapshot.assets.isEmpty() && snapshot.subscriptionDrafts.isEmpty() &&
+            snapshot.correctionLearningEvents.isEmpty() && snapshot.personalCategoryMemories.isEmpty() &&
+            snapshot.learningJobs.isEmpty() && snapshot.personalCategoryRules.isEmpty() &&
+            snapshot.ledgerLearningCorrections.isEmpty()
 
     override suspend fun createRollbackSnapshot(): RestoreRollbackSnapshot {
         val snapshot = captureCurrent()
@@ -259,9 +273,13 @@ class RoomFullBackupRestoreStore(
         val learningDao = daoBundle.merchantLearningDao
         val categoryDao = daoBundle.categoryDao
         val reviewDao = daoBundle.captureReviewDao
+        val correctionDao = daoBundle.correctionLearningDao
+        val legacyLearningDao = daoBundle.ledgerLearningDao
         reviewDao.deleteAll(); notificationDao.deleteAll(); screenshotDao.deleteAll(); subscriptionDao.deleteAllOccurrences()
         subscriptionDao.deleteAllPlans(); expenseDao.deleteAll(); assetDao.deleteAll()
         learningDao.deleteProfiles(); learningDao.deleteWeights(); categoryDao.deleteAll()
+        correctionDao.deleteMemories(); correctionDao.deleteEvents(); correctionDao.deleteJobs()
+        legacyLearningDao.deleteCorrections(); legacyLearningDao.deleteRules()
 
         val expenseIds = snapshot.expenses.associate { row -> row.id to expenseDao.insert(row.toEntity()) }
         val assetIds = mutableMapOf<String, String>()
@@ -291,6 +309,7 @@ class RoomFullBackupRestoreStore(
         snapshot.merchantProfiles.forEach { learningDao.upsertProfile(it.toEntity()) }
         learningDao.upsertWeights(snapshot.merchantCategoryWeights.map { it.toEntity() })
         categoryDao.upsertAll(snapshot.managedCategories.map { it.toEntity() })
+        restoreLearningTables(snapshot, expenseIds, screenshotIds)
         val drafts = snapshot.subscriptionDrafts.toDrafts(planIds)
         pendingDrafts = drafts
         return drafts
@@ -307,12 +326,13 @@ class RoomFullBackupRestoreStore(
         val categoryDao = daoBundle.categoryDao
         val learningDao = daoBundle.merchantLearningDao
         val expenseIds = mutableMapOf<String, Long>()
+        val addedExpenseIds = mutableSetOf<String>()
         var addedExpenses = 0; var addedAssets = 0; var addedPlans = 0; var addedOccurrences = 0
         var addedNotifications = 0; var addedScreenshots = 0; var addedProfiles = 0; var addedWeights = 0; var addedCategories = 0
         safeSnapshot.expenses.forEach { row ->
             val evidenceMatch = row.importEvidence.takeIf { it.isNotBlank() }?.let { expenseDao.findByImportEvidence(it) }
             val existing = evidenceMatch ?: row.dedupGroupId.takeIf { it.isNotBlank() }?.let { expenseDao.findByDedupGroupId(it) }
-            if (existing == null) { expenseIds[row.id] = expenseDao.insert(row.toEntity()); addedExpenses++ } else expenseIds[row.id] = existing.id
+            if (existing == null) { expenseIds[row.id] = expenseDao.insert(row.toEntity()); addedExpenses++; addedExpenseIds += row.id } else expenseIds[row.id] = existing.id
         }
         val assetIds = mutableMapOf<String, String>()
         safeSnapshot.assets.forEach { row ->
@@ -356,13 +376,18 @@ class RoomFullBackupRestoreStore(
             if (row.linkedExpenseId != null && expense == null) conflicts += RestoreConflict("notification_evidence", row.id, "流水关联不存在")
             else { daoBundle.notificationEvidenceDao.insert(row.toEntity(expense)); addedNotifications++ }
         }
+        val screenshotIds = mutableMapOf<String, Long>()
         safeSnapshot.screenshotEvidence.forEach { row ->
             val expense = row.linkedExpenseId?.let(expenseIds::get); val asset = row.assetId?.let(assetIds::get)
             if ((row.linkedExpenseId != null && expense == null) || (row.assetId != null && asset == null)) {
                 conflicts += RestoreConflict("screenshot_evidence", row.id, "流水或资源关联不存在")
-            } else if (daoBundle.screenshotEvidenceDao.insert(row.toEntity(expense, asset)) != -1L) addedScreenshots++
-            else conflicts += RestoreConflict("screenshot_evidence", row.id, "截图证据冲突，已跳过")
+            } else {
+                val inserted = daoBundle.screenshotEvidenceDao.insert(row.toEntity(expense, asset))
+                if (inserted != -1L) { screenshotIds[row.id] = inserted; addedScreenshots++ }
+                else conflicts += RestoreConflict("screenshot_evidence", row.id, "截图证据冲突，已跳过")
+            }
         }
+        val learningAdded = mergeLearningTables(safeSnapshot, expenseIds, screenshotIds, addedExpenseIds, conflicts)
         val incomingDrafts = safeSnapshot.subscriptionDrafts.toDrafts(planIds)
         val currentDrafts = draftStore.listAll()
         incomingDrafts.forEach { (key, draft) ->
@@ -377,10 +402,187 @@ class RoomFullBackupRestoreStore(
             "expenses" -> addedExpenses; "notification_evidence" -> addedNotifications; "screenshot_evidence" -> addedScreenshots
             "subscription_plans" -> addedPlans; "subscription_occurrences" -> addedOccurrences; "merchant_profiles" -> addedProfiles
             "merchant_category_weights" -> addedWeights; "managed_categories" -> addedCategories; "evidence_assets" -> addedAssets
+            "correction_learning_events" -> learningAdded.events; "personal_category_memories" -> learningAdded.memories
+            "learning_jobs" -> learningAdded.jobs; "personal_category_rules" -> learningAdded.rules
+            "ledger_learning_corrections" -> learningAdded.legacyCorrections
             else -> 0
         } }
         return RestoreConflictReport(conflicts)
     }
+
+    /**
+     * 替换恢复必须只使用本次恢复生成的 ID 映射。绝不能把归档中的 RowId 直接写回引用字段，
+     * 否则 SQLite 在清表后的 ID 复用会把一条旧规则错误挂到另一笔账单。
+     */
+    private suspend fun restoreLearningTables(
+        snapshot: FullBackupSnapshot,
+        expenseIds: Map<String, Long>,
+        screenshotIds: Map<String, Long>
+    ) {
+        val correctionDao = daoBundle.correctionLearningDao
+        val legacyDao = daoBundle.ledgerLearningDao
+        val legacyIds = mutableMapOf<String, Long>()
+        snapshot.ledgerLearningCorrections.forEach { row ->
+            val expenseId = requireNotNull(expenseIds[row.expenseId]) { "旧修正学习缺少流水: ${row.id}" }
+            val evidenceId = row.evidenceId?.let(screenshotIds::get)
+                ?: error("旧修正学习缺少截图证据: ${row.id}")
+            legacyIds[row.id] = legacyDao.insertCorrection(row.toEntity(expenseId, evidenceId))
+        }
+        val ruleIds = mutableMapOf<String, Long>()
+        snapshot.personalCategoryRules.forEach { row ->
+            val sourceIds = row.sourceCorrectionIds.map { source ->
+                requireNotNull(legacyIds[source]) { "个人规则缺少来源修正: ${row.id}" }
+            }
+            ruleIds[row.id] = legacyDao.insertRule(row.toEntity(sourceIds))
+        }
+        val jobIds = mutableMapOf<String, Long>()
+        snapshot.learningJobs.forEach { row ->
+            val restored = correctionDao.insertJob(row.toEntity())
+            check(restored > 0L) { "恢复学习任务冲突: ${row.id}" }
+            jobIds[row.id] = restored
+        }
+        val eventIds = mutableMapOf<String, Long>()
+        snapshot.correctionLearningEvents.forEach { row ->
+            val expenseId = requireNotNull(expenseIds[row.expenseId]) { "修正学习事件缺少流水: ${row.id}" }
+            val eventId = correctionDao.insertEvent(
+                row.toEntity(
+                    expenseId = expenseId,
+                    correctedRuleId = row.correctedRuleId?.let(ruleIds::get),
+                    evidenceId = row.evidenceId?.let(screenshotIds::get),
+                    jobId = row.jobId?.let(jobIds::get)
+                )
+            )
+            eventIds[row.id] = eventId
+        }
+        val memoryIds = mutableMapOf<String, Long>()
+        snapshot.personalCategoryMemories.forEach { row ->
+            val eventId = requireNotNull(eventIds[row.eventId]) { "个人记忆缺少修正事件: ${row.id}" }
+            val expenseId = requireNotNull(expenseIds[row.expenseId]) { "个人记忆缺少流水: ${row.id}" }
+            memoryIds[row.id] = correctionDao.insertMemory(row.toEntity(eventId, expenseId))
+        }
+        snapshot.expenses.forEach { row ->
+            val expenseId = requireNotNull(expenseIds[row.id])
+            daoBundle.expenseDao.updateAppliedLearningReferences(
+                expenseId,
+                row.appliedRuleId?.let { ruleIds[FullBackupEntityMapper.ruleId(it)] },
+                row.appliedMemoryId?.let { memoryIds[FullBackupEntityMapper.memoryId(it)] }
+            )
+        }
+    }
+
+    /** 合并只追加不存在的学习事实；同一账单修订已存在时，目标设备的最新状态优先。 */
+    private suspend fun mergeLearningTables(
+        snapshot: FullBackupSnapshot,
+        expenseIds: Map<String, Long>,
+        screenshotIds: Map<String, Long>,
+        addedExpenseIds: Set<String>,
+        conflicts: MutableList<RestoreConflict>
+    ): LearningMergeCounts {
+        val correctionDao = daoBundle.correctionLearningDao
+        val legacyDao = daoBundle.ledgerLearningDao
+        var addedLegacy = 0; var addedRules = 0; var addedJobs = 0; var addedEvents = 0; var addedMemories = 0
+        val existingLegacy = legacyDao.listAllCorrections().toMutableList()
+        val legacyIds = mutableMapOf<String, Long>()
+        snapshot.ledgerLearningCorrections.forEach { row ->
+            val expenseId = expenseIds[row.expenseId]
+            val evidenceId = row.evidenceId?.let(screenshotIds::get)
+            if (expenseId == null || evidenceId == null) {
+                conflicts += RestoreConflict("ledger_learning_corrections", row.id, "流水或截图证据未合并，已跳过")
+            } else {
+                val existing = existingLegacy.firstOrNull {
+                    it.expenseId == expenseId && it.createdAt == row.createdAt &&
+                        it.correctedL1.name == row.correctedL1 && it.correctedL2 == row.correctedL2
+                }
+                if (existing != null) legacyIds[row.id] = existing.id
+                else {
+                    val id = legacyDao.insertCorrection(row.toEntity(expenseId, evidenceId))
+                    legacyIds[row.id] = id
+                    existingLegacy += row.toEntity(expenseId, evidenceId).copy(id = id)
+                    addedLegacy++
+                }
+            }
+        }
+        val existingRules = legacyDao.listAllRules().toMutableList()
+        val ruleIds = mutableMapOf<String, Long>()
+        snapshot.personalCategoryRules.forEach { row ->
+            val existing = existingRules.firstOrNull {
+                it.normalizedMerchant == row.normalizedMerchant && it.requiredKeywords == row.requiredKeywords &&
+                    it.l1Category.name == row.l1Category && it.l2Category == row.l2Category
+            }
+            if (existing != null) ruleIds[row.id] = existing.id
+            else {
+                val sources = row.sourceCorrectionIds.mapNotNull(legacyIds::get)
+                if (sources.size != row.sourceCorrectionIds.size) {
+                    conflicts += RestoreConflict("personal_category_rules", row.id, "规则来源修正未完整合并，保留规则但清除失效来源")
+                }
+                val id = legacyDao.insertRule(row.toEntity(sources))
+                ruleIds[row.id] = id
+                existingRules += row.toEntity(sources).copy(id = id)
+                addedRules++
+            }
+        }
+        val existingJobs = correctionDao.listAllJobs().toMutableList()
+        val jobIds = mutableMapOf<String, Long>()
+        snapshot.learningJobs.forEach { row ->
+            val existing = existingJobs.firstOrNull { it.idempotencyKey == row.idempotencyKey }
+            if (existing != null) jobIds[row.id] = existing.id
+            else {
+                val id = correctionDao.insertJob(row.toEntity())
+                if (id > 0L) {
+                    jobIds[row.id] = id
+                    existingJobs += row.toEntity().copy(id = id)
+                    addedJobs++
+                } else conflicts += RestoreConflict("learning_jobs", row.id, "学习任务幂等冲突，已跳过")
+            }
+        }
+        val eventIds = mutableMapOf<String, Long>()
+        snapshot.correctionLearningEvents.forEach { row ->
+            val expenseId = expenseIds[row.expenseId]
+            if (expenseId == null) {
+                conflicts += RestoreConflict("correction_learning_events", row.id, "关联流水未合并，已跳过")
+            } else {
+                val existing = correctionDao.eventByExpenseAndRevision(expenseId, row.revision)
+                if (existing != null) eventIds[row.id] = existing.id
+                else {
+                    val id = correctionDao.insertEvent(row.toEntity(
+                        expenseId = expenseId,
+                        correctedRuleId = row.correctedRuleId?.let(ruleIds::get),
+                        evidenceId = row.evidenceId?.let(screenshotIds::get),
+                        jobId = row.jobId?.let(jobIds::get)
+                    ))
+                    eventIds[row.id] = id
+                    addedEvents++
+                }
+            }
+        }
+        snapshot.personalCategoryMemories.forEach { row ->
+            val eventId = eventIds[row.eventId]
+            val expenseId = expenseIds[row.expenseId]
+            if (eventId == null || expenseId == null) {
+                conflicts += RestoreConflict("personal_category_memories", row.id, "关联修正事件或流水未合并，已跳过")
+            } else if (correctionDao.memoryByEventId(eventId) == null) {
+                correctionDao.insertMemory(row.toEntity(eventId, expenseId))
+                addedMemories++
+            }
+        }
+        snapshot.expenses.filter { it.id in addedExpenseIds }.forEach { row ->
+            expenseIds[row.id]?.let { expenseId ->
+                daoBundle.expenseDao.updateAppliedLearningReferences(
+                    expenseId,
+                    row.appliedRuleId?.let { ruleIds[FullBackupEntityMapper.ruleId(it)] },
+                    row.appliedMemoryId?.let { memoryId ->
+                        snapshot.personalCategoryMemories.firstOrNull { FullBackupEntityMapper.memoryId(memoryId) == it.id }
+                            ?.let { memory -> correctionDao.memoryByEventId(eventIds[memory.eventId] ?: -1L)?.id }
+                    }
+                )
+            }
+        }
+        return LearningMergeCounts(addedEvents, addedMemories, addedJobs, addedRules, addedLegacy)
+    }
+
+    private data class LearningMergeCounts(
+        val events: Int, val memories: Int, val jobs: Int, val rules: Int, val legacyCorrections: Int
+    )
 
     private suspend fun tableCounts(): Map<String, Int> = linkedMapOf(
         "expenses" to daoBundle.expenseDao.listAll().size,
@@ -391,7 +593,12 @@ class RoomFullBackupRestoreStore(
         "merchant_profiles" to daoBundle.merchantLearningDao.listProfiles().size,
         "merchant_category_weights" to daoBundle.merchantLearningDao.listWeights().size,
         "managed_categories" to daoBundle.categoryDao.listAll().size,
-        "evidence_assets" to daoBundle.evidenceAssetDao.listAll().size
+        "evidence_assets" to daoBundle.evidenceAssetDao.listAll().size,
+        "correction_learning_events" to daoBundle.correctionLearningDao.listAllEvents().size,
+        "personal_category_memories" to daoBundle.correctionLearningDao.listAllMemories().size,
+        "learning_jobs" to daoBundle.correctionLearningDao.listAllJobs().size,
+        "personal_category_rules" to daoBundle.ledgerLearningDao.listAllRules().size,
+        "ledger_learning_corrections" to daoBundle.ledgerLearningDao.listAllCorrections().size
     )
 
     private fun FullBackupSnapshot.tableCounts(): Map<String, Int> = linkedMapOf(
@@ -399,7 +606,12 @@ class RoomFullBackupRestoreStore(
         "screenshot_evidence" to screenshotEvidence.size, "subscription_plans" to subscriptionPlans.size,
         "subscription_occurrences" to subscriptionOccurrences.size, "merchant_profiles" to merchantProfiles.size,
         "merchant_category_weights" to merchantCategoryWeights.size, "managed_categories" to managedCategories.size,
-        "evidence_assets" to assets.size
+        "evidence_assets" to assets.size,
+        "correction_learning_events" to correctionLearningEvents.size,
+        "personal_category_memories" to personalCategoryMemories.size,
+        "learning_jobs" to learningJobs.size,
+        "personal_category_rules" to personalCategoryRules.size,
+        "ledger_learning_corrections" to ledgerLearningCorrections.size
     )
 
     private fun List<BackupSubscriptionDraft>.toDrafts(planIds: Map<String, Long>): Map<String, SubscriptionEditorDraft> = associate { row ->
@@ -481,7 +693,59 @@ class RoomFullBackupRestoreStore(
             ?: if (currencyCode == "CNY") RateSource.CNY_SELF else null,
         rateStatus = if (currencyCode == "CNY") RateStatus.RESOLVED else parseEnum(rateStatus),
         decisionSource = decisionSource, appliedRuleId = appliedRuleId,
-        appliedMemoryId = appliedMemoryId, decisionVersion = decisionVersion
+        appliedMemoryId = appliedMemoryId, decisionVersion = decisionVersion,
+        correctionLearningPending = correctionLearningPending,
+        correctionLearningOriginalL1 = correctionLearningOriginalL1?.let { parseEnum<L1Category>(it) },
+        correctionLearningOriginalL2 = correctionLearningOriginalL2,
+        correctionLearningOriginalSource = correctionLearningOriginalSource?.let { parseEnum<SourceType>(it) }
+    )
+
+    private fun BackupCorrectionLearningEvent.toEntity(
+        expenseId: Long,
+        correctedRuleId: Long?,
+        evidenceId: Long?,
+        jobId: Long?
+    ) = CorrectionLearningEventEntity(
+        expenseId = expenseId, revision = revision, sourceType = parseEnum(sourceType),
+        originalL1 = parseEnum(originalL1), originalL2 = originalL2,
+        correctedL1 = parseEnum(correctedL1), correctedL2 = correctedL2,
+        decisionSource = decisionSource, correctedRuleId = correctedRuleId,
+        normalizedMerchant = normalizedMerchant, safeProductSemantic = safeProductSemantic,
+        evidenceId = evidenceId, evidenceState = evidenceState, consentAtCreation = consentAtCreation,
+        localApplied = localApplied, excludedFromAi = excludedFromAi, status = status,
+        statusReason = statusReason, jobId = jobId, usageId = null, createdAt = createdAt, updatedAt = updatedAt
+    )
+
+    private fun BackupPersonalCategoryMemory.toEntity(eventId: Long, expenseId: Long) = PersonalCategoryMemoryEntity(
+        eventId = eventId, expenseId = expenseId, normalizedMerchant = normalizedMerchant,
+        productFingerprint = productFingerprint, l1Category = parseEnum(l1Category), l2Category = l2Category,
+        specificity = specificity, enabled = enabled, pinned = pinned, createdAt = createdAt,
+        updatedAt = updatedAt, lastAppliedAt = lastAppliedAt
+    )
+
+    /** RUNNING 租约属于旧进程，恢复后必须重新排队，不能把死租约同步到新设备。 */
+    private fun BackupLearningJob.toEntity() = LearningJobEntity(
+        idempotencyKey = idempotencyKey,
+        status = if (status == "RUNNING") "QUEUED" else status,
+        statusReason = if (status == "RUNNING") "恢复后等待重新执行" else statusReason,
+        attempt = attempt, nextRunAt = nextRunAt, leaseUntil = null, usageId = null,
+        errorCategory = errorCategory, createdAt = createdAt, updatedAt = updatedAt
+    )
+
+    private fun BackupPersonalCategoryRule.toEntity(sourceIds: List<Long>) = PersonalCategoryRuleEntity(
+        normalizedMerchant = normalizedMerchant, requiredKeywords = requiredKeywords,
+        l1Category = parseEnum(l1Category), l2Category = l2Category, rationale = rationale,
+        sourceCorrectionIds = sourceIds.joinToString(","), enabled = enabled, status = status,
+        evidenceCount = evidenceCount, appliedCount = appliedCount, overriddenCount = overriddenCount,
+        disabledReason = disabledReason, lastAppliedAt = lastAppliedAt, lastOverriddenAt = lastOverriddenAt,
+        version = version, createdAt = createdAt, updatedAt = updatedAt
+    )
+
+    private fun BackupLedgerLearningCorrection.toEntity(expenseId: Long, evidenceId: Long) = LedgerLearningCorrectionEntity(
+        expenseId = expenseId, evidenceId = evidenceId, originalL1 = parseEnum(originalL1), originalL2 = originalL2,
+        correctedL1 = parseEnum(correctedL1), correctedL2 = correctedL2, normalizedMerchant = normalizedMerchant,
+        merchantSemantic = merchantSemantic, productSemantic = productSemantic, changedFields = changedFields,
+        state = state, createdAt = createdAt, processedAt = processedAt
     )
 
     private fun BackupNotificationEvidence.toEntity(expenseId: Long?) = NotificationEvidenceEntity(

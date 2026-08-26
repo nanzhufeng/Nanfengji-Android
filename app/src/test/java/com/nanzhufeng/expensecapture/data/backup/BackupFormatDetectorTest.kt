@@ -65,6 +65,16 @@ class BackupFormatDetectorTest {
     }
 
     @Test
+    fun `full v3 is complete and includes the correction learning capable format`() {
+        val result = detector.inspect(
+            zipOf("manifest.json" to "{\"format\":\"nanfeng-full-backup\",\"version\":3}".toByteArray())
+        )
+
+        assertEquals(BackupFormat.FULL_V3, result.format)
+        assertTrue(result.isCompleteBackup)
+    }
+
+    @Test
     fun `full v1 manifest larger than legacy detector limit remains recognizable`() {
         val manifest = fullManifestWithPadding(256 * 1024)
 
@@ -158,7 +168,7 @@ class BackupFormatDetectorTest {
             zipOf("manifest.properties" to legacyManifest("5"))
         )
         val wrongFullVersion = detector.inspect(
-            zipOf("manifest.json" to "{\"format\":\"nanfeng-full-backup\",\"version\":3}".toByteArray())
+            zipOf("manifest.json" to "{\"format\":\"nanfeng-full-backup\",\"version\":4}".toByteArray())
         )
         val wrongFullFormat = detector.inspect(
             zipOf("manifest.json" to "{\"format\":\"other\",\"version\":1}".toByteArray())

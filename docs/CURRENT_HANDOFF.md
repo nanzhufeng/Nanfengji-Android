@@ -1,5 +1,126 @@
 # 当前交接：南枫记
 
+## 2026-08-26 字体大小辅助小字移除与 OPPO 覆盖（数据保留）
+
+- 按南烛枫要求，已删除字体大小相关的全部辅助小字：外观页仅保留左上标题“字体大小”和“当前：较小/标准/较大”；选择弹层三项仅显示“较小 / 标准 / 较大”，不再显示解释性副标题。`AppFontSize` 也已移除不再消费的 description 字段，避免后续重新出现同类文案。
+- 自动验证：`AppTypographyTest`、`SettingsRootInteractionContractTest`、`AppSkinRootWiringContractTest`、`GroupedActionLayoutPolicyTest` 通过；`:app:packageRelease` 成功。未执行 `connected*AndroidTest`；隔离模拟器不可用，未做可见截图验收。
+- 已按本轮持续覆盖授权安装 OPPO `3B157F009E800000`：候选与已装包均为 `1.0.4 / versionCode 6`，同 v2 证书 SHA-256 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`，候选未标记为 `DEBUGGABLE`。临时 APK `/data/local/tmp/nanfengji-font-copy-d7a4.apk` 已删除；未卸载、未清数据。
+- 覆盖后设备实际 `base.apk` 与本地 `app/build/outputs/apk/release/app-release.apk` SHA-256 均为 `d7a4ef96d4e9c57b58197a79dde54b49ec3fc5347708bddc11c5ca2672374780`；`firstInstallTime=2026-07-09 00:49:35`、`ceDataInode=1663076`、`deDataInode=1153036` 不变，`stopped=false`，`MainActivity` 已为 top-resumed。
+
+## 2026-08-26 字体大小收口与首页四方格 OPPO 覆盖（数据保留）
+
+- 用户明确要求首页“今天 / 本周 / 本月 / 本年消费”始终恢复为两列两行四方格，不能随系统字体或软件内三档字体跳为纵向四行。已在共享 `GroupedActionCard` 按 OPPO Find N5 外屏真实可用宽度收口：当前设备 `1140×2616 / 520dpi`，首页统计卡实际只有约 `319dp`，故两列门槛由错误的 `320dp` 改为 `300dp`；在 `fontScale ≤ 1.5` 维持两列。四格状态统一使用紧凑日期，避免辅助文字把卡片撑高；超大无障碍字体仍保留单列降级。
+- “较小”字体从 `0.90x` 调整为明显可感的 `0.80x`；“标准 / 较大”维持 `1.00x / 1.12x`。设置页外观区现为左上独立标题“字体大小”，其下只显示“当前：较小/标准/较大”，已删除“仅影响南枫记内文字”等无价值说明；弹层标题同样为“字体大小”。
+- 自动验证：`GroupedActionLayoutPolicyTest`、`GroupedActionCardContractTest`、`HomeInteractionContractTest`、`AppTypographyTest`、`AppSkinRootWiringContractTest`、`SettingsRootInteractionContractTest` 通过；`:app:packageRelease` 成功。未执行 `connected*AndroidTest`；隔离模拟器不可用，未得到同视口截图验收。
+- 已按本轮持续覆盖授权安装至 OPPO `3B157F009E800000`：候选与已装包均为 `1.0.4 / versionCode 6`，v2 签名证书 SHA-256 为 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`，候选未标记为 `DEBUGGABLE`。使用 `/data/local/tmp/nanfengji-font-grid-3b2b.apk` 和 `pm install -r --user 0`；未卸载、未清数据，临时 APK 已删除。
+- 覆盖后设备 `base.apk` 与本地 `app/build/outputs/apk/release/app-release.apk` SHA-256 均为 `3b2b5186030c3cd3d24e2e224c086134ff19012719ff2b580965762612435878`；`firstInstallTime=2026-07-09 00:49:35`、`ceDataInode=1663076`、`deDataInode=1153036` 保持不变，`stopped=false`，`MainActivity` 已为 top-resumed。真实可见布局仍需南烛枫在 OPPO 切换系统字体及“设置 → 外观 → 字体大小”三档确认。
+
+## 2026-08-26 软件内字体大小三档与 OPPO 覆盖安装（数据保留）
+
+- 设置首页的“皮肤”分组已更名为“外观”，新增“软件内字体大小”入口。选择“较小 / 标准 / 较大”任一选项会立即作用于整棵 Compose 树并持久化到仅本机的 `AppFontSizePreferenceStore`；不进入账本、备份、恢复或云同步。`标准`等于此前当前效果；三档系数为 `0.90 / 1.00 / 1.12`，同时继续保留系统放大字体的 70% 增量策略。
+- 自动验证：`AppTypographyTest`、`AppSkinRootWiringContractTest`、`SettingsRootInteractionContractTest`、`GroupedActionLayoutPolicyTest` 通过；`:app:packageRelease` 成功。未执行 `connected*AndroidTest`；隔离模拟器仍不可用，未做可见截图验收。
+- 已按南烛枫授权覆盖 OPPO `3B157F009E800000`：候选与原安装均为 `1.0.4 / versionCode 6`，v2 签名证书 SHA-256 同为 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`，候选未标记为 `DEBUGGABLE`。使用 `/data/local/tmp/nanfengji-font-size-9bdf.apk` 与 `pm install -r --user 0`；未卸载、未清数据、未部署测试包，临时 APK 已删除。
+- 覆盖后设备实际 `base.apk` 与本地 `app/build/outputs/apk/release/app-release.apk` SHA-256 均为 `9bdf6578360ea9b1173a585a09df7f4aeefa475b2ff91f0a05406299e962626d`；`firstInstallTime=2026-07-09 00:49:35`、`ceDataInode=1663076`、`deDataInode=1153036` 未变，`stopped=false`，`MainActivity` 已为 top-resumed。真实可见性仍待南烛枫在“设置 → 外观 → 软件内字体大小”切换三档确认。
+
+## 2026-08-26 全局字体缩放收敛（代码与定向 JVM 回归通过；未安装）
+
+- 用户要求软件整体字体适当缩小。已在 `ExpenseCaptureTheme` 的唯一根密度入口实施全局策略，故 Material 排版和页面中直接使用的 `sp` 均一致生效；`dp` 几何、点击区和系统密度不变。
+- 策略不关闭系统字体：`1.0x` 及以下完全尊重系统设置；大于 `1.0x` 的增量按 70% 计入 App。例如系统 `1.3x → 1.21x`、`1.4x → 1.28x`、`2.0x → 1.70x`，在保留无障碍可读性的同时减轻首页、流水和表单的整体拥挤。
+- 已新增 `appFontScale` 纯函数回归，并执行 `:app:testDebugUnitTest --tests AppTypographyTest --tests GroupedActionLayoutPolicyTest --tests HomeSpendingRangeLabelsTest --tests AppSkinRootWiringContractTest`，结果 `BUILD SUCCESSFUL`。未执行 `connected*AndroidTest`，未安装到 OPPO，隔离模拟器仍不可用，尚缺可见验收。
+
+## 2026-08-26 首页系统字体缩放适配（代码与定向 JVM 回归通过；隔离模拟器不可用）
+
+- 用户截图中的首页统计卡由原两列变为四行单列，根因已确认是共享 `GroupedActionCard` 在 `fontScale > 1.3` 时无条件降为一列；这会把消费日历整体推到悬浮底栏之后，造成原有首页节奏明显变化。
+- 已调整为“先保留有足够宽度的两列，再压缩辅助日期”：卡片可用宽度至少 `360dp` 时，系统字体至 `1.5x` 仍保持两列；较窄屏或超过 `1.5x` 才退为一列。字体超过 `1.2x` 时，统计卡日期从完整范围切为不丢时间语义的紧凑文本（如 `8/24—8/30`、`2026年8月`），金额、标题与点击入口保持不变。
+- 已新增布局策略与日期文本回归，并执行 `:app:testDebugUnitTest --tests GroupedActionLayoutPolicyTest --tests HomeSpendingRangeLabelsTest --tests HomeInteractionContractTest --tests HomeSkinLayoutContractTest`，结果 `BUILD SUCCESSFUL`。未执行 `connected*AndroidTest`，未覆盖或操作 OPPO；隔离视觉模拟器 `emulator-5580` 当前不存在，故尚无同视口可见截图，不能宣称视觉验收完成。
+
+## 2026-08-25 给 Claude 的分类保存与修正学习未闭环档案
+
+- 南烛枫在 OPPO 的真实操作仍确认失败：既有截图流水从“饮料咖啡”改为“零食水果”并点保存后，列表和再次打开仍是旧分类。因此此前的单测、Release 构建、同签名覆盖与 APK 字节核验只能证明候选代码被装上，不能证明业务链路已打通。
+- 已整理可直接交给 Claude 的完整诊断档案：`docs/南枫记-分类保存与修正学习问题开发档案.md`。档案区分了已做的两阶段事务改造、真实 Room 回归与未证明项，追溯到 `601f656` 将学习副作用放入账单事务的回归点，并给出按优先级核查 UI 状态、运行时 DI、写后覆盖、Room 查询快照和真实迁移的任务书。
+- 当前必须按该档案从真实运行路径定位，不得再仅凭本地测试或界面推断宣称修复；不得对 OPPO 执行卸载、清数据、数据库注入或 `connected*AndroidTest`。
+
+## 2026-08-25 编辑分类保存根因修复覆盖安装（OPPO；数据保留，真实分类操作待用户验收）
+
+- 已将包含“账单先保存、学习后补偿”、真实 Room 防回退测试对应实现和分类写后回读校验的 Release 候选覆盖安装到 OPPO `3B157F009E800000`（PKH120）。安装方式为推送至 `/data/local/tmp/nanfengji-category-e91.apk` 后执行 `pm install -r --user 0`；未卸载、未清数据、未执行 `connected*AndroidTest`。设备临时 APK 已删除。
+- 覆盖前后均为 `1.0.4 / versionCode 6`；候选与旧包的 v2 签名证书 SHA-256 均为 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`，候选 `DEBUGGABLE=false`。首装时间仍为 `2026-07-09 00:49:35`，`ceDataInode=1663076`、`deDataInode=1153036` 均未变，启动后 `stopped=false`，`MainActivity` 为 top-resumed。
+- 本地候选与设备实际 `base.apk` SHA-256 均为 `e91d0221a148aaaf48f2c10ccd150b08ad4b951266570090d607922ab1c8d650`。本次没有修改真实账单、截图或模型配置；仍需南烛枫实际执行“饮料咖啡 → 零食水果 → 保存”，确认列表立即显示并重新打开同一笔仍为“零食水果”。
+
+## 2026-08-25 编辑分类保存回归根因与真实 Room 防回退验证（代码/Release 构建通过；未覆盖 OPPO）
+
+- 历史追溯结论：`3d5c6f4`（2026-07-19）编辑流水仅保存 `expenses`；`601f656`（2026-08-11）接入修正学习时，将 `recordFirstAutomaticCorrection` 纳入同一 `database.withTransaction`，从此学习表、截图证据关联或学习任务任一异常都可回滚人工分类。`a49c4e3`（2026-08-21）扩展学习闭环，但不是首次把编辑保存与学习副作用绑定的提交。
+- 当前实现保持两阶段边界：第一事务仅以 Room `@Update` 原地保存账单及恢复快照；第二独立事务写修正事件、个人记忆与任务。第二阶段和 WorkManager 调度失败只保留 `correctionLearningPending` 供回填，绝不将“饮料咖啡 → 零食水果”回滚。旧的商户权重兼容写入同样移至账单提交后并吞掉失败。分类变更后还会从同一 DAO 回读一级/二级分类；不一致即以“分类保存校验失败，请重试”阻止编辑页关闭，禁止伪报成功。
+- 新增 `RoomLedgerMutationServiceRoomTest`，使用 Robolectric + Room 生成 DAO + 实际 SQLite（不是 Fake DAO）：①截图流水编辑时强制学习写入失败，断言 `零食水果` 仍持久化且恢复快照完整；②快捷分类时强制旧商户学习读取失败，断言新分类仍持久化；③真实 SQLite 执行 `26 → 27` 恢复快照列迁移。此前只有 Fake DAO/伪事务测试，不能证明这一风险。
+- 实际执行：`testDebugUnitTest`（新真实 Room 测试、`RoomLedgerMutationServiceTest`、`LedgerViewModelTest`、`UnifiedFormBoundaryContractTest`、`PrivateLedgerMigrationTest`）通过；`:app:packageRelease --rerun-tasks` 通过。本地候选 `app/build/outputs/apk/release/app-release.apk` SHA-256 为 `e91d0221a148aaaf48f2c10ccd150b08ad4b951266570090d607922ab1c8d650`。未执行 `connected*AndroidTest`，未覆盖 OPPO、未读取或修改真实账单；尚未获得真实用户“编辑分类后立即显示并重新打开仍正确”的验收。
+
+## 2026-08-25 编辑分类保存后的可见值刷新热修复（OPPO 已覆盖；真实账单待用户确认）
+
+- 用户报告的准确现象是：将“饮料咖啡”改为“零食水果”后已点保存，但列表和再次打开同一笔流水仍显示旧分类；这不是单纯的点击交互问题。
+- 根因是 `LedgerViewModel` 的分组展开窗口只在首次展开时读取一次。Room 在账单更新后虽已重新发出分组摘要，但未重新加载该展开窗口，界面继续持有旧 `ExpenseEntity` 快照，故会把旧分类重新带回编辑页。现已在有效账本读取重新发出后刷新当前可见的平铺/分组窗口；新增 `groupedWindowReloadsAfterLedgerDatabaseReemits` 回归覆盖“旧分类 → 新分类”实体更新。
+- 同时保留此前两项必要修复：已有流水用 `@Update` 原地保存，避免 `INSERT OR REPLACE` 的删除重插；一级分类选中后立即关闭分类弹层，防止弹层吞掉保存按钮点击。编辑表单不再出现“商户 / 项目”输入栏，手动编辑项目语义统一取备注。
+- 已执行定向 JVM 回归：`LedgerViewModelTest`、`UnifiedFormBoundaryContractTest`、`RoomLedgerMutationServiceTest`，全部通过；未执行 `connected*AndroidTest`。
+- 已从新鲜 `:app:packageRelease --rerun-tasks` 产物覆盖 OPPO `3B157F009E800000`。设备为 `1.0.4 / 6`，`MainActivity` 已启动；`firstInstallTime=2026-07-09 00:49:35`、`ceDataInode=1663076`、`deDataInode=1153036` 保持不变，`stopped=false`。设备 `base.apk` SHA-256 为 `b948c5037eca6370eb4aca7c3a0816709d1e059d46d027bfe2f322a94f96f879`，设备临时 APK 已删除。本次未为验收修改真实账单；须由南烛枫实际执行一次“饮料咖啡 → 零食水果 → 保存”确认真实业务结果。
+
+## 2026-08-25 分类原地保存与编辑表单收敛（OPPO 覆盖；业务操作待用户验收）
+
+- 已移除编辑流水中的“商户 / 项目”重复输入栏。自动流水继续保留识别到的商户作为内部归属；手动账单仅以“备注”作为可编辑项目文本，修正学习优先使用该备注语义，备注为空才使用自动原始文字。
+- 已将已有 `expenses` 的持久化从 `INSERT OR REPLACE` 改为 Room `@Update` 原地更新；前者会先删除再插入，可能破坏截图与学习关联，后者保留同一账单主键及其关联事实。定向 JVM 回归通过：`RoomLedgerMutationServiceTest`、`ExpenseRepositoryImplTest`、`CorrectionLearningWriterTest`、`UnifiedFormBoundaryContractTest`。
+- 已以 `:app:packageRelease --rerun-tasks` 重建并覆盖 OPPO。DEX 主类门禁通过，设备 `MainActivity` 为 top-resumed；首装时间与 `ceDataInode=1663076`、`deDataInode=1153036` 未变，设备 APK 与本地 SHA-256 均为 `d45dbb5e25d4b8c9ec2e4f23cca0d2ef327961fdd3598c3faa3f752b8f26855c`。未为验收修改真实账单；“自动流水改分类 → 保存”待南烛枫实际操作确认。
+
+## 2026-08-25 v1.0.4 启动热修复覆盖（OPPO；数据保留、冷启动通过）
+
+- 前一份同为 `1.0.4 / 6` 的命名 Release 产物是陈旧 APK，启动时缺失 `ExpenseCaptureApplication` 主类，已确认导致 `ClassNotFoundException` 并退出桌面。不得再使用 `20260825_南枫记-Android_v1.0.4_正式版.apk` 作为安装候选。
+- 已以 `:app:packageRelease --rerun-tasks` 强制重建 `app/build/outputs/apk/release/app-release.apk`；DEX 验证 `classes3.dex` 定义了 `ExpenseCaptureApplication`。覆盖 OPPO 后 `MainActivity` 为 top-resumed，启动耗时 `795ms`，未再退出。
+- 数据保留核验：`firstInstallTime=2026-07-09 00:49:35`、`ceDataInode=1663076`、`deDataInode=1153036` 均未变，`stopped=false`。设备实际 `base.apk` 与本地修复包 SHA-256 同为 `5d839f357ebe06c7f81553d37a7ee01e37b495551d8f6db1330bb44da100408a`；设备临时 APK 已删除。未编辑账单、未触发截图录入或模型。
+
+## 2026-08-25 v1.0.4 数据保留覆盖安装（OPPO；未触发业务链路）
+
+- 已将 `app/build/outputs/apk/nanfeng/20260825_南枫记-Android_v1.0.4_正式版.apk` 覆盖安装到 OPPO `3B157F009E800000`（`PKH120`）。安装前为 `1.0.3 / 5`，安装后为 `1.0.4 / 6`；使用设备临时目录与 `pm install -r --user 0`，未卸载、未清数据、未执行 `connected*AndroidTest`。
+- 数据保留核验：`firstInstallTime=2026-07-09 00:49:35` 未变，`ceDataInode=1663076`、`deDataInode=1153036` 未变，启动后 `stopped=false`。设备临时 APK 已删除。
+- 设备实际 `base.apk` 与本地候选 SHA-256 同为 `365c4131828450b1e8e088fc65d357da68a663d5c49ac0d66f95b82a5a920950`。本次仅完成安装、启动、数据保留与字节一致性核验；未编辑账单、未触发截图录入或真实模型。
+
+## 2026-08-25 P0/P1 修正学习、备份恢复与发布门禁（当前事实）
+
+### 当前任务
+
+- 目标：使“截图录入 → 用户编辑分类并保存 → 本地学习/AI 归纳 → 后续截图录入”在备份、替换恢复与云结构化同步中保持同一学习事实，且学习故障不能回滚用户账单。
+- 已修改范围：`FullBackupSnapshot`/归档格式升级为 v3；学习事件、个人记忆、学习任务、当前/历史分类规则的导出、替换恢复、合并恢复、外部 ID 重映射、恢复校验、云快照排序与失效观察；Android 10–12 图片权限、回填 Worker 退避重试、学习状态文案、恢复权限提示、截图恢复 Receiver 可见性、自动删图权限；版本 `1.0.4 / 6`。
+- 未修改且受保护：未对 OPPO 安装、卸载、清数据、写入真实账单、触发真实模型或执行 `connected*AndroidTest`；未上传 GitHub。
+
+### 验证等级
+
+- 已实现：完整备份格式 v3 以稳定归档 ID 保存学习图谱；恢复时将账单、截图、规则、任务、事件和记忆全部映射至新的本地 ID，旧 `usageId` 和过期运行租约不跨设备复用。v1/v2 仍可读取，但不含历史备份本来就没有的学习表；替换恢复会清空目标设备旧学习表，避免旧规则残留误命中。
+- 定向契约通过：新增归档 v3 学习图谱往返与恢复 ID 重映射测试；全量 JVM `:app:testDebugUnitTest` 结果为 `1215` 通过、`1` 按条件跳过、`0` 失败。
+- 构建通过：`lintRelease` 与 `assembleRelease` 均通过；APK 包名 `com.nanzhufeng.expensecapture`，版本 `1.0.4 / 6`。
+- 模拟器或集成环境验证：未执行。当前 ADB 仅发现 OPPO `3B157F009E800000`，没有隔离模拟器，因此未把迁移或截图回归放到主设备执行。
+- 真实设备、真实文件、真实服务或真实用户路径验证：未执行；尤其尚未实际验证 `v26 → v27` 升级、备份替换恢复、云同步冲突、截图录入后近似学习命中和真实模型调用。
+- 发布阻断：本地 `assembleRelease` 产物的 v2 签名证书为 `CN=Android Debug`。它不是可发布或可覆盖安装的正式包；不得上传 GitHub Release，必须先提供/定位南枫记稳定签名身份并重新构建、验签。
+
+### 下一步
+
+- 唯一候选任务：在隔离模拟器以无敏感样本验证 `v26 → v27` 升级和“截图录入 → 改分类保存 → 后续相似截图命中”；正式发布前另行解决稳定签名证书门禁。
+- 开始前必须读取：`AGENTS.md`、本节、`docs/architecture-governance.md`、`app/src/main/java/com/nanzhufeng/expensecapture/data/backup/`、`app/src/main/java/com/nanzhufeng/expensecapture/data/repository/RoomLedgerMutationService.kt`。
+
+## 2026-08-25 修正学习不再污染流水保存结果（JVM / Debug 构建通过；未安装设备）
+
+- 新发现并修复两个独立断点：学习事件提交后，`LedgerLearningScheduler` / `CorrectionLearningBackfillScheduler` 的 WorkManager 调度异常曾直接传回编辑页，使已落库的账单被显示为“保存失败”；快捷改分类则把旧商户权重写入置于账单事务中，旧表失败会回滚分类。
+- 现在编辑页和快捷改分类均先提交 `expenses` 与 `correctionLearningPending` 恢复快照；修正事件、个人记忆、AI job 仍在独立的单个学习事务中保持原子性。学习写入、取消、调度或旧权重任一失败只保留 pending 快照并等待 Worker / 下次冷启动回补，绝不能反转账单保存结果。
+- 回归新增覆盖学习表失败、恢复调度失败、学习调度失败、旧商户学习表失败四条故障路径；执行 `:app:testDebugUnitTest` 与 `:app:assembleDebug` 均通过。未运行 `connected*AndroidTest`，未连接安装或写入 OPPO 数据。
+
+## 2026-08-25 编辑分类保存与修正学习事务解耦（JVM / Release 构建通过；未覆盖安装）
+
+- 已确认并修复根因：旧 `RoomLedgerMutationService` 将“编辑流水保存”与 `RoomCorrectionLearningWriter` 的事件、记忆、AI job 写入放进同一 Room transaction。学习链中任一 DAO 异常会回滚人工选择，造成“分类可选但点保存后不生效”。现在拆为两个原子阶段：先提交账单和用户分类；再独立提交学习写入。学习异常不再抛回编辑 UI，也不能回滚账单。
+- Room 由 `26 → 27`：`expenses` 新增 `correctionLearningPending` 与原分类/来源快照。自动流水改分类时先持久化快照；独立学习事务成功后清除。若失败、未写入或进程中断，`CorrectionLearningBackfillWorker` 会立即被调度，用该快照补建准确的“原分类 → 用户分类”事件与本地近似记忆，并标为 `RECOVERED_AFTER_SAVE` / `RECOVERED_NEEDS_SEMANTIC`。这既防止学习丢失，也不伪造 AI 调用记录。
+- 备份、恢复和数据库迁移均已同步该恢复状态；新增回归覆盖“学习写入故障时分类仍保存、恢复任务被请求、原分类保留”与“成功学习后清除快照”。
+- 实际执行：`JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' ./gradlew :app:testDebugUnitTest :app:assembleRelease --no-daemon`，JVM 结果目录 0 failed XML、Release APK 已生成。未执行 `connected*AndroidTest`，未覆盖安装 OPPO、未写入真实账单或调用模型；真机验证须在南烛枫明确要求覆盖安装后进行。
+
+## 2026-08-25 修正学习近似命中 Release 覆盖安装（OPPO / 数据保留已核验）
+
+- 已将本轮正式签名 Release `app/build/outputs/apk/release/app-release.apk` 覆盖安装至 OPPO `3B157F009E800000`（`PKH120`），使用设备临时目录与 `pm install -r --user 0`。未卸载、未清数据、未运行 `connected*AndroidTest`；设备临时 APK 已删除。
+- 安装前为 `1.0.2 / versionCode 4`，安装后为 `1.0.3 / versionCode 5`。目标与原包 v2 签名证书 SHA-256 均为 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`。
+- 数据保留：安装前后 `ceDataInode=1663076`、`deDataInode=1153036` 均未变化；覆盖后明确启动一次，`stopped=false`。
+- 设备回读 `base.apk` 与本地 Release 均为 `118,835,030` bytes、SHA-256 `2db371115e2d77e123451655c03d6d0a28d5b8c6dd024f1ec19dd2065760265e`。本次仅完成安装、启动与数据保留核验；未录入真实账单、未触发真实模型调用或截图学习闭环。
+
 ## 2026-08-24 AI 模型服务胶囊卡覆盖安装（OPPO / 数据保留已核验）
 
 - 已将包含 AI 模型服务两张入口胶囊白卡的最新 Debug APK 同签名覆盖安装到 OPPO `3B157F009E800000`（`PKH120`）；采用设备临时目录 + `pm install -r --user 0`，安装成功后已移除设备临时 APK。未卸载、未清数据、未运行 `connected*AndroidTest`。

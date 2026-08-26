@@ -286,6 +286,7 @@ private fun HomeSpendingOverview(
             key = "today",
             title = "今天消费",
             supportingText = ranges.today,
+            compactSupportingText = ranges.compactToday,
             valueText = MoneyText.cny(state.todayTotal),
             accent = SuishoujiColors.DustyRed,
             icon = {
@@ -301,6 +302,7 @@ private fun HomeSpendingOverview(
             key = "week",
             title = "本周消费",
             supportingText = ranges.week,
+            compactSupportingText = ranges.compactWeek,
             valueText = MoneyText.cny(state.weekTotal),
             accent = SuishoujiColors.WarmOrange,
             icon = {
@@ -316,6 +318,7 @@ private fun HomeSpendingOverview(
             key = "month",
             title = "本月消费",
             supportingText = ranges.month,
+            compactSupportingText = ranges.compactMonth,
             valueText = MoneyText.cny(state.monthTotal),
             accent = SuishoujiColors.MistBlue,
             icon = {
@@ -331,6 +334,7 @@ private fun HomeSpendingOverview(
             key = "year",
             title = "本年消费",
             supportingText = ranges.year,
+            compactSupportingText = ranges.compactYear,
             valueText = MoneyText.cny(state.yearTotal),
             accent = SuishoujiColors.MossGreen,
             icon = {
@@ -354,7 +358,11 @@ internal data class HomeSpendingRangeLabels(
     val today: String,
     val week: String,
     val month: String,
-    val year: String
+    val year: String,
+    val compactToday: String,
+    val compactWeek: String,
+    val compactMonth: String,
+    val compactYear: String
 )
 
 internal fun homeSpendingRangeLabels(today: LocalDate): HomeSpendingRangeLabels {
@@ -370,7 +378,11 @@ internal fun homeSpendingRangeLabels(today: LocalDate): HomeSpendingRangeLabels 
         today = today.label(),
         week = between(weekStart, weekEnd),
         month = between(monthStart, monthEnd),
-        year = between(yearStart, yearEnd)
+        year = between(yearStart, yearEnd),
+        compactToday = "${today.monthValue}月${today.dayOfMonth}日",
+        compactWeek = "${weekStart.monthValue}/${weekStart.dayOfMonth}—${weekEnd.monthValue}/${weekEnd.dayOfMonth}",
+        compactMonth = "${today.year}年${today.monthValue}月",
+        compactYear = "${today.year}年"
     )
 }
 

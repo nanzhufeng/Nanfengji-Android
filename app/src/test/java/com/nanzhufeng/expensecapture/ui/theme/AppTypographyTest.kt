@@ -25,4 +25,24 @@ class AppTypographyTest {
 
         assertEquals(FontWeight.Bold, typography.titleSmall.fontWeight)
     }
+
+    @Test
+    fun enlargedSystemFontIsDampedWithoutDiscardingAccessibilityPreference() {
+        assertEquals(1f, appFontScale(1f), 0.001f)
+        assertEquals(1.21f, appFontScale(1.3f), 0.001f)
+        assertEquals(1.7f, appFontScale(2f), 0.001f)
+    }
+
+    @Test
+    fun reducedSystemFontRemainsUserControlled() {
+        assertEquals(0.85f, appFontScale(0.85f), 0.001f)
+    }
+
+    @Test
+    fun threeInAppFontSizesScaleFromTheCurrentStandard() {
+        assertEquals(1f, appFontScale(1f, AppFontSize.STANDARD), 0.001f)
+        assertEquals(0.8f, appFontScale(1f, AppFontSize.SMALL), 0.001f)
+        assertEquals(1.12f, appFontScale(1f, AppFontSize.LARGE), 0.001f)
+        assertEquals(AppFontSize.STANDARD, AppFontSize.fromStoredId("unknown"))
+    }
 }

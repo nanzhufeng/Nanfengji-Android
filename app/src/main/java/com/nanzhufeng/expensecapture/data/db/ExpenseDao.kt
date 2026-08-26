@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RawQuery
+import androidx.room.Update
 import androidx.sqlite.db.SupportSQLiteQuery
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.L1Category
@@ -23,6 +24,10 @@ interface ExpenseDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(expense: ExpenseEntity): Long
+
+    /** 已有账单必须原地更新，不能用 REPLACE 的“先删后插”破坏关联事实。 */
+    @Update
+    suspend fun update(expense: ExpenseEntity): Int
 
     @Query("SELECT * FROM expenses WHERE id = :id LIMIT 1")
     suspend fun findById(id: Long): ExpenseEntity?
@@ -104,6 +109,36 @@ interface ExpenseDao {
 
     @Query("SELECT * FROM expenses ORDER BY timestamp DESC")
     suspend fun listAll(): List<ExpenseEntity>
+
+    /** 只取尚未拥有修正学习事件的历史自动流水，供一次性、可中断的本地回填使用。 */
+    @Query(
+        """
+        SELECT e.* FROM expenses e
+        WHERE (
+              e.correctionLearningPending = 1
+           OR (
+              e.userCorrected = 1
+              AND e.source NOT IN ('MANUAL', 'CSV', 'XLSX', 'SUBSCRIPTION_PLAN', 'UNKNOWN')
+           ))
+          AND NOT EXISTS (
+              SELECT 1 FROM correction_learning_events c WHERE c.expenseId = e.id
+          )
+        ORDER BY e.updatedAt ASC, e.id ASC
+        LIMIT :limit
+        """
+    )
+    suspend fun listHistoricalAutomaticCorrectionsWithoutLearning(limit: Int): List<ExpenseEntity>
+
+    @Query(
+        "UPDATE expenses SET correctionLearningPending = 0, " +
+            "correctionLearningOriginalL1 = NULL, correctionLearningOriginalL2 = '', " +
+            "correctionLearningOriginalSource = NULL " +
+            "WHERE id = :expenseId"
+    )
+    suspend fun clearCorrectionLearningRecovery(expenseId: Long): Int
+
+    @Query("UPDATE expenses SET appliedRuleId = :ruleId, appliedMemoryId = :memoryId WHERE id = :expenseId")
+    suspend fun updateAppliedLearningReferences(expenseId: Long, ruleId: Long?, memoryId: Long?): Int
 
     @Query("SELECT * FROM expenses WHERE dedupGroupId = :dedupGroupId LIMIT 1")
     suspend fun findByDedupGroupId(dedupGroupId: String): ExpenseEntity?

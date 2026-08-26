@@ -63,5 +63,13 @@ data class ExpenseEntity(
     /** 自动分类实际命中的离线个人记忆；null 代表未由该类记忆覆盖。 */
     val appliedMemoryId: Long? = null,
     /** 决策合同版本，便于未来安全演进而不重解释历史账本。 */
-    val decisionVersion: Int = 1
+    val decisionVersion: Int = 1,
+    /**
+     * 人工修正已保存，但对应学习事件尚未原子写入时保留恢复快照。
+     * 这不是“保存失败”：账单事实已经落库，后台会据此补齐学习事件。
+     */
+    val correctionLearningPending: Boolean = false,
+    val correctionLearningOriginalL1: L1Category? = null,
+    val correctionLearningOriginalL2: String = "",
+    val correctionLearningOriginalSource: SourceType? = null
 )

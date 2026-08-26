@@ -25,8 +25,10 @@ data class FullBackupManifest(
     companion object {
         const val FORMAT = "nanfeng-full-backup"
         const val LEGACY_VERSION = 1
-        const val VERSION = 2
-        val SUPPORTED_VERSIONS = setOf(LEGACY_VERSION, VERSION)
+        const val PREVIOUS_VERSION = 2
+        /** v3 起修正学习的事件、记忆、任务和规则与账本一起恢复。 */
+        const val VERSION = 3
+        val SUPPORTED_VERSIONS = setOf(LEGACY_VERSION, PREVIOUS_VERSION, VERSION)
     }
 }
 
@@ -43,7 +45,11 @@ data class BackupExpense(
     val rateSource: String? = null, val rateStatus: String = "PENDING",
     val hiddenFromDefaultViews: Boolean = false,
     val decisionSource: String = "AUTOMATIC", val appliedRuleId: Long? = null,
-    val appliedMemoryId: Long? = null, val decisionVersion: Int = 1
+    val appliedMemoryId: Long? = null, val decisionVersion: Int = 1,
+    val correctionLearningPending: Boolean = false,
+    val correctionLearningOriginalL1: String? = null,
+    val correctionLearningOriginalL2: String = "",
+    val correctionLearningOriginalSource: String? = null
 )
 
 @Serializable
@@ -126,6 +132,56 @@ data class BackupSubscriptionDraft(
     val targetPlanKey: String? = null
 )
 
+/**
+ * 下列 ID 都是归档内的稳定引用键，而不是恢复目标数据库的 RowId。恢复时必须重新映射，
+ * 防止“替换恢复后 RowId 复用”把学习结论挂到另一笔流水上。
+ */
+@Serializable
+data class BackupCorrectionLearningEvent(
+    val id: String, val expenseId: String, val revision: Int, val sourceType: String,
+    val originalL1: String, val originalL2: String, val correctedL1: String, val correctedL2: String,
+    val decisionSource: String, val correctedRuleId: String? = null, val normalizedMerchant: String,
+    val safeProductSemantic: String, val evidenceId: String? = null, val evidenceState: String,
+    val consentAtCreation: Boolean, val localApplied: Boolean, val excludedFromAi: Boolean,
+    val status: String, val statusReason: String = "", val jobId: String? = null,
+    val createdAt: Long, val updatedAt: Long
+)
+
+@Serializable
+data class BackupPersonalCategoryMemory(
+    val id: String, val eventId: String, val expenseId: String, val normalizedMerchant: String,
+    val productFingerprint: String, val l1Category: String, val l2Category: String, val specificity: String,
+    val enabled: Boolean, val pinned: Boolean, val createdAt: Long, val updatedAt: Long,
+    val lastAppliedAt: Long? = null
+)
+
+@Serializable
+data class BackupLearningJob(
+    val id: String, val idempotencyKey: String, val status: String, val statusReason: String = "",
+    val attempt: Int, val nextRunAt: Long? = null, val leaseUntil: Long? = null,
+    val errorCategory: String = "", val createdAt: Long, val updatedAt: Long
+)
+
+/** 旧版 AI 规则仍可能被截图录入使用，因此同样属于用户数据。 */
+@Serializable
+data class BackupPersonalCategoryRule(
+    val id: String, val normalizedMerchant: String, val requiredKeywords: String,
+    val l1Category: String, val l2Category: String, val rationale: String,
+    val sourceCorrectionIds: List<String> = emptyList(), val enabled: Boolean, val status: String,
+    val evidenceCount: Int, val appliedCount: Int, val overriddenCount: Int, val disabledReason: String,
+    val lastAppliedAt: Long? = null, val lastOverriddenAt: Long? = null, val version: Int,
+    val createdAt: Long, val updatedAt: Long
+)
+
+/** 仅用于把旧规则的来源审计一起迁移；不包含原始截图或完整 OCR。 */
+@Serializable
+data class BackupLedgerLearningCorrection(
+    val id: String, val expenseId: String, val evidenceId: String? = null,
+    val originalL1: String, val originalL2: String, val correctedL1: String, val correctedL2: String,
+    val normalizedMerchant: String, val merchantSemantic: String, val productSemantic: String,
+    val changedFields: String, val state: String, val createdAt: Long, val processedAt: Long? = null
+)
+
 data class ArchiveSafetyLimits(
     val maxEntries: Int = 100_000,
     val maxEntryBytes: Long = 256L * 1024 * 1024,
@@ -166,6 +222,11 @@ data class FullBackupSnapshot(
     val merchantCategoryWeights: List<BackupMerchantCategoryWeight> = emptyList(),
     val managedCategories: List<BackupManagedCategory> = emptyList(),
     val assets: List<BackupEvidenceAsset> = emptyList(),
+    val correctionLearningEvents: List<BackupCorrectionLearningEvent> = emptyList(),
+    val personalCategoryMemories: List<BackupPersonalCategoryMemory> = emptyList(),
+    val learningJobs: List<BackupLearningJob> = emptyList(),
+    val personalCategoryRules: List<BackupPersonalCategoryRule> = emptyList(),
+    val ledgerLearningCorrections: List<BackupLedgerLearningCorrection> = emptyList(),
     val settings: AppSettingsSnapshot,
     val subscriptionDrafts: List<BackupSubscriptionDraft> = emptyList(),
     val missingAssets: List<MissingAssetDiagnostic> = emptyList(),

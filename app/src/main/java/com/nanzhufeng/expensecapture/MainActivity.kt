@@ -173,7 +173,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var restoreFullBackupLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var screenshotImagePermissionLauncher: ActivityResultLauncher<String>
     private var screenshotOverlaySettingsRequested = false
-    private var screenshotDeletionSettingsRequested = false
     private var pendingExportRows: List<ExpenseEntity> = emptyList()
     private var onImportReportUpdated: ((ImportReport) -> Unit)? = null
     private var onPendingImageEventsUpdated: ((List<ParsedExpenseEvent>) -> Unit)? = null
@@ -210,7 +209,8 @@ class MainActivity : ComponentActivity() {
             val privateLedgerVisibility by app.privateLedgerAccess.visibility.collectAsState()
             var privateLedgerAuthenticatorConfigured by remember { mutableStateOf(app.privateLedgerTotp.configured) }
             var selectedSkin by remember { mutableStateOf(app.appSkinPreferenceStore.read()) }
-            ExpenseCaptureTheme(skin = selectedSkin) {
+            var selectedFontSize by remember { mutableStateOf(app.appFontSizePreferenceStore.read()) }
+            ExpenseCaptureTheme(skin = selectedSkin, fontSize = selectedFontSize) {
                 AppSurfaceBackground {
                     val navigationViewModel: AppNavigationViewModel = viewModel()
                     val navigationState by navigationViewModel.state.collectAsState()
@@ -669,13 +669,18 @@ class MainActivity : ComponentActivity() {
                                         app.appSkinPreferenceStore.write(skin)
                                         selectedSkin = skin
                                     },
+                                    selectedFontSize = selectedFontSize,
+                                    onFontSizeCommitted = { fontSize ->
+                                        app.appFontSizePreferenceStore.write(fontSize)
+                                        selectedFontSize = fontSize
+                                    },
                                     notificationEnabled = notificationEnabled,
                                     notificationSourceSetups = captureState.notificationSourceSetups,
                                     sourceStatuses = captureState.sourceStatuses,
                                     latestImportReport = latestImportReport,
                                     importProgressMessage = importProgressMessage,
                                     screenshotCaptureEnabled = screenshotCaptureEnabled,
-                                    screenshotAutoDeleteEnabled = hasAllFilesAccess(),
+                                    screenshotAutoDeleteEnabled = false,
                                     latestScreenshotEvidence = latestScreenshotEvidence,
                                     automaticLedgerRemarkCleanup = app.automaticLedgerRemarkCleanup,
                                     subscriptionPlanCount = subscriptionState.active.size,
@@ -708,7 +713,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                                     onEnableScreenshotCapture = {
-                                        screenshotImagePermissionLauncher.launch(Manifest.permission.READ_MEDIA_IMAGES)
+                                        screenshotImagePermissionLauncher.launch(screenshotImagePermissionForCurrentSdk())
                                     },
                                     onDisableScreenshotCapture = {
                                         app.screenshotAutoCaptureManager.disable()
@@ -716,7 +721,9 @@ class MainActivity : ComponentActivity() {
                                         ScreenshotCaptureForegroundService.stop(this@MainActivity)
                                         screenshotCaptureEnabled = false
                                     },
-                                    onOpenScreenshotDeletionSettings = ::openScreenshotDeletionSettings,
+                                    onOpenScreenshotDeletionSettings = {
+                                        showCenteredToast("为保护原截图，自动删图已关闭")
+                                    },
                                     onOpenScreenshotBackgroundSettings = {
                                         when (ScreenshotBackgroundStartupSupport.openSystemSettings(this@MainActivity)) {
                                             ScreenshotBackgroundStartupSupport.SettingsDestination.VENDOR_AUTOSTART ->
@@ -905,10 +912,6 @@ class MainActivity : ComponentActivity() {
             screenshotOverlaySettingsRequested = true
             openScreenshotOverlaySettingsIfNeeded()
         }
-        if (app.screenshotAutoCaptureManager.enabled && !screenshotDeletionSettingsRequested) {
-            screenshotDeletionSettingsRequested = true
-            openScreenshotDeletionSettingsIfNeeded()
-        }
         pendingNotificationSourcePlatform?.let { platform ->
             pendingNotificationSourcePlatform = null
             onNotificationSourceSettingsReturned?.invoke(platform)
@@ -946,19 +949,12 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
     }
 
-    private fun openScreenshotDeletionSettingsIfNeeded() {
-        if (hasAllFilesAccess()) return
-        openScreenshotDeletionSettings()
-    }
-
-    private fun hasAllFilesAccess(): Boolean =
-        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R &&
-            android.os.Environment.isExternalStorageManager()
-
-    private fun openScreenshotDeletionSettings() {
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return
-        startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
-    }
+    private fun screenshotImagePermissionForCurrentSdk(): String =
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_IMAGES
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
 
     private fun registerDataLaunchers(app: ExpenseCaptureApplication) {
         screenshotImagePermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->

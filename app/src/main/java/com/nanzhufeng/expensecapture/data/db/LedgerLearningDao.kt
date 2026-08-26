@@ -7,6 +7,11 @@ import androidx.room.Query
 
 @Dao
 interface LedgerLearningDao {
+    @Query("SELECT * FROM ledger_learning_corrections ORDER BY id")
+    suspend fun listAllCorrections(): List<LedgerLearningCorrectionEntity>
+
+    @Query("SELECT * FROM personal_category_rules ORDER BY id")
+    suspend fun listAllRules(): List<PersonalCategoryRuleEntity>
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertCorrection(correction: LedgerLearningCorrectionEntity): Long
 

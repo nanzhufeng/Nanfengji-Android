@@ -30,6 +30,8 @@ import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
 import com.nanzhufeng.expensecapture.domain.model.SourceType
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -50,9 +52,12 @@ class RoomLedgerMutationService(
     private val rateSnapshots: ExpenseRateSnapshotPreparer,
     private val ledgerLearningDao: LedgerLearningDao? = null,
     private val correctionLearningDao: CorrectionLearningDao? = null,
+    private val personalMemoryEnabled: () -> Boolean = { true },
     private val correctionLearningWriter: CorrectionLearningWriter = NoopCorrectionLearningWriter,
     private val correctionLearningRecorder: LedgerCorrectionLearningRecorder = NoopLedgerCorrectionLearningRecorder,
     private val onAutomaticCorrectionRecorded: () -> Unit = {},
+    /** 学习写入失败后立即调度本地恢复；绝不影响已保存的人工账单。 */
+    private val onAutomaticCorrectionRecoveryNeeded: () -> Unit = {},
     private val mutationGate: LedgerMutationGate = LedgerMutationGate(),
     private val nowMillis: () -> Long = System::currentTimeMillis
 ) : LedgerMutationService {
@@ -115,50 +120,20 @@ class RoomLedgerMutationService(
     ): LedgerMutationResult = mutationGate.withWritePermit {
         val expense = expenseDao.findById(expenseId)
             ?: return@withWritePermit LedgerMutationResult.Rejected("流水不存在或已删除")
-        var recordedLearning = false
+        val now = nowMillis()
+        val correctedForLearning = prepareCorrectionLearningRecovery(expense, expense.copy(
+            l1Category = category,
+            l2Category = CategoryCatalog.defaultL2(category),
+            userCorrected = true,
+            updatedAt = now
+        ))
         val result = transactionRunner.run {
-            val currentWeights = merchantLearningDao.weightsForMerchant(expense.normalizedMerchant)
-                .associate { it.l1Category to it.weight }
-            val updatedWeights = ClassificationEngine.applyCorrection(currentWeights, category)
-            val currentProfile = merchantLearningDao.profileForMerchant(expense.normalizedMerchant)
-            val consistentCorrections = if (currentProfile?.preferredCategory == category) {
-                currentProfile.consistentCorrections + 1
-            } else {
-                1
-            }
-            val now = nowMillis()
-            merchantLearningDao.upsertWeights(
-                updatedWeights.map { (l1Category, weight) ->
-                    MerchantCategoryWeightEntity(
-                        normalizedMerchant = expense.normalizedMerchant,
-                        l1Category = l1Category,
-                        weight = weight,
-                        lastUpdated = now
-                    )
-                }
-            )
-            merchantLearningDao.upsertProfile(
-                MerchantProfileEntity(
-                    normalizedMerchant = expense.normalizedMerchant,
-                    merchant = expense.merchant,
-                    preferredCategory = category,
-                    lastUpdated = now,
-                    totalCorrections = (currentProfile?.totalCorrections ?: 0) + 1,
-                    consistentCorrections = consistentCorrections
-                )
-            )
-            val corrected = expense.copy(
-                    l1Category = category,
-                    l2Category = CategoryCatalog.defaultL2(category),
-                    userCorrected = true,
-                    updatedAt = now
-                )
-            persistWithRateSnapshot(corrected, previous = expense)
-            recordedLearning = correctionLearningWriter.recordSavedAutomaticCorrection(expense, corrected)
-            recordedLearning = correctionLearningRecorder.recordFirstAutomaticCorrection(expense, corrected) || recordedLearning
+            // 账单事实是第一阶段，旧商户权重和新修正学习都不可参与它的回滚边界。
+            persistWithRateSnapshot(correctedForLearning, previous = expense)
             LedgerMutationResult.Updated(expenseId)
         }
-        if (recordedLearning) onAutomaticCorrectionRecorded()
+        recordCorrectionLearningAfterLedgerSave(expense, correctedForLearning)
+        recordLegacyMerchantLearningAfterLedgerSave(expense, category, now)
         result
     }
 
@@ -472,7 +447,7 @@ class RoomLedgerMutationService(
         val merchant = draft.merchant.trim()
             .ifBlank { draft.l2Category.trim() }
             .ifBlank { current.merchant }
-        val saved = current.copy(
+        val saved = prepareCorrectionLearningRecovery(current, current.copy(
             amount = draft.amount,
             merchant = merchant,
             normalizedMerchant = MerchantNormalizer.normalize(merchant),
@@ -488,16 +463,122 @@ class RoomLedgerMutationService(
             hiddenFromDefaultViews = draft.hiddenFromDefaultViews,
             userCorrected = true,
             updatedAt = nowMillis()
-        )
-        var recordedLearning = false
+        ))
         val result = transactionRunner.run {
             persistWithRateSnapshot(saved, previous = current)
-            recordedLearning = correctionLearningWriter.recordSavedAutomaticCorrection(current, saved)
-            recordedLearning = correctionLearningRecorder.recordFirstAutomaticCorrection(current, saved) || recordedLearning
             LedgerMutationResult.Updated(expenseId)
         }
-        if (recordedLearning) onAutomaticCorrectionRecorded()
+        recordCorrectionLearningAfterLedgerSave(current, saved)
         return result
+    }
+
+    /**
+     * 第一阶段只保存用户选择。对于自动流水的分类改正，同时保存恢复快照；第二阶段学习写入
+     * 无论成功、失败或被系统中断，都不再能回滚这里已经落下的账单事实。
+     */
+    private fun prepareCorrectionLearningRecovery(
+        before: ExpenseEntity,
+        after: ExpenseEntity
+    ): ExpenseEntity = if (requiresCorrectionLearning(before, after)) {
+        after.copy(
+            correctionLearningPending = true,
+            correctionLearningOriginalL1 = before.l1Category,
+            correctionLearningOriginalL2 = before.l2Category,
+            correctionLearningOriginalSource = before.source
+        )
+    } else {
+        after
+    }
+
+    private fun requiresCorrectionLearning(before: ExpenseEntity, after: ExpenseEntity): Boolean =
+        before.id > 0 && before.source.isAutomaticLearningSource() &&
+            (before.l1Category != after.l1Category || before.l2Category != after.l2Category)
+
+    /**
+     * 第二阶段独立原子写入学习事实。失败时 pending 快照保留，回填 Worker 会用它恢复正确的
+     * “原分类 → 用户分类”关系；不把失败、取消或 WorkManager 调度错误抛回编辑页。
+     */
+    private suspend fun recordCorrectionLearningAfterLedgerSave(
+        before: ExpenseEntity,
+        after: ExpenseEntity
+    ) = withContext(NonCancellable) {
+        if (!requiresCorrectionLearning(before, after)) return@withContext
+        var eventRecorded = false
+        var legacyRecorded = false
+        try {
+            transactionRunner.run {
+                eventRecorded = correctionLearningWriter.recordSavedAutomaticCorrection(before, after)
+                legacyRecorded = correctionLearningRecorder.recordFirstAutomaticCorrection(before, after)
+                if (eventRecorded) {
+                    expenseDao.clearCorrectionLearningRecovery(after.id)
+                }
+            }
+        } catch (_: Exception) {
+            // 第一阶段已经提交；保留 pending 快照并请求 Worker 恢复，不让 UI 把账单保存误报为失败。
+            requestCorrectionLearningRecoverySafely()
+            return@withContext
+        }
+        if (eventRecorded || legacyRecorded) {
+            notifyAutomaticCorrectionRecordedSafely()
+        }
+        if (!eventRecorded) {
+            // 写入器显式拒绝或暂时不可用时同样保持恢复快照，直到本地回填补齐事件。
+            requestCorrectionLearningRecoverySafely()
+        }
+    }
+
+    /** WorkManager 仅是唤醒器；它不可用时，账单上的 pending 快照仍会在下次启动时被扫描。 */
+    private fun requestCorrectionLearningRecoverySafely() {
+        runCatching(onAutomaticCorrectionRecoveryNeeded)
+    }
+
+    /** 学习事件已提交后，调度失败不能把成功的编辑反转成 UI 的“保存失败”。 */
+    private fun notifyAutomaticCorrectionRecordedSafely() {
+        runCatching(onAutomaticCorrectionRecorded)
+    }
+
+    /**
+     * 旧商户权重只作为兼容信号。它不再是账单保存的前置条件；真正供截图录入使用的是
+     * 上面的修正事件、本地记忆和 AI 规则。这里失败也不会影响已保存账单或新学习链路。
+     */
+    private suspend fun recordLegacyMerchantLearningAfterLedgerSave(
+        expense: ExpenseEntity,
+        category: L1Category,
+        now: Long
+    ) = withContext(NonCancellable) {
+        runCatching {
+            transactionRunner.run {
+                val currentWeights = merchantLearningDao.weightsForMerchant(expense.normalizedMerchant)
+                    .associate { it.l1Category to it.weight }
+                val updatedWeights = ClassificationEngine.applyCorrection(currentWeights, category)
+                val currentProfile = merchantLearningDao.profileForMerchant(expense.normalizedMerchant)
+                val consistentCorrections = if (currentProfile?.preferredCategory == category) {
+                    currentProfile.consistentCorrections + 1
+                } else {
+                    1
+                }
+                merchantLearningDao.upsertWeights(
+                    updatedWeights.map { (l1Category, weight) ->
+                        MerchantCategoryWeightEntity(
+                            normalizedMerchant = expense.normalizedMerchant,
+                            l1Category = l1Category,
+                            weight = weight,
+                            lastUpdated = now
+                        )
+                    }
+                )
+                merchantLearningDao.upsertProfile(
+                    MerchantProfileEntity(
+                        normalizedMerchant = expense.normalizedMerchant,
+                        merchant = expense.merchant,
+                        preferredCategory = category,
+                        lastUpdated = now,
+                        totalCorrections = (currentProfile?.totalCorrections ?: 0) + 1,
+                        consistentCorrections = consistentCorrections
+                    )
+                )
+            }
+        }
     }
 
     private suspend fun applyImportedRefundInsideGate(
@@ -536,21 +617,18 @@ class RoomLedgerMutationService(
     }
 
     private suspend fun applyPersonalCategoryIfEligible(event: ParsedExpenseEvent): PersonalCategoryApplication {
-        if (event.sourceType in PERSONAL_CATEGORY_INELIGIBLE_SOURCES || event.normalizedMerchant.isBlank()) {
+        if (!personalMemoryEnabled() || event.sourceType in PERSONAL_CATEGORY_INELIGIBLE_SOURCES || event.normalizedMerchant.isBlank()) {
             return PersonalCategoryApplication(event)
         }
         val fingerprint = event.ledgerNote.toExternalProductSemantic().toFingerprint()
-        if (fingerprint.isNotBlank() && !event.normalizedMerchant.isAggregateMerchant()) {
-            val memories = correctionLearningDao?.activeSpecificMemories(event.normalizedMerchant, fingerprint).orEmpty()
-            val choices = memories.map { memory -> CategoryCatalog.normalizeStoredChoice(memory.l1Category, memory.l2Category) }
-                .distinct()
-            if (choices.size == 1) {
-                val memory = memories.first { CategoryCatalog.normalizeStoredChoice(it.l1Category, it.l2Category) == choices.single() }
-                correctionLearningDao?.markMemoryApplied(memory.id, nowMillis())
+        if (fingerprint.hasEnoughLearningKeywords()) {
+            val memories = correctionLearningDao?.activeMemoriesForMerchant(event.normalizedMerchant).orEmpty()
+            resolvePersonalCategoryMemory(fingerprint, memories)?.let { match ->
+                correctionLearningDao?.markMemoryApplied(match.memory.id, nowMillis())
                 return PersonalCategoryApplication(
-                    event = event.copy(l1Category = choices.single().l1, l2Category = choices.single().l2),
+                    event = event.copy(l1Category = match.choice.l1, l2Category = match.choice.l2),
                     decisionSource = "PERSONAL_MEMORY",
-                    appliedMemoryId = memory.id
+                    appliedMemoryId = match.memory.id
                 )
             }
         }
@@ -565,7 +643,21 @@ class RoomLedgerMutationService(
     private suspend fun persistWithRateSnapshot(
         entity: ExpenseEntity,
         previous: ExpenseEntity? = null
-    ): Long = expenseDao.insert(rateSnapshots.prepare(entity, previous))
+    ): Long {
+        val prepared = rateSnapshots.prepare(entity, previous)
+        if (prepared.id <= 0L) return expenseDao.insert(prepared)
+        check(expenseDao.update(prepared) == 1) { "流水不存在或已删除" }
+        if (previous != null &&
+            (previous.l1Category != prepared.l1Category || previous.l2Category != prepared.l2Category)
+        ) {
+            val persisted = expenseDao.findById(prepared.id)
+            check(
+                persisted?.l1Category == prepared.l1Category &&
+                    persisted.l2Category == prepared.l2Category
+            ) { "分类保存校验失败，请重试" }
+        }
+        return prepared.id
+    }
 
     private fun ParsedExpenseEvent.toExpenseEntity(
         dedupDiscriminator: String? = null,
@@ -706,10 +798,12 @@ internal fun applyPersonalCategoryRuleHit(
     rules: List<PersonalCategoryRuleEntity>
 ): PersonalCategoryRuleHit? {
     if (event.sourceType in PERSONAL_CATEGORY_INELIGIBLE_SOURCES || event.normalizedMerchant.isBlank()) return null
-    val semanticText = "${event.merchant} ${event.ledgerNote}".lowercase()
+    val semanticKeywords = "${event.merchant} ${event.ledgerNote}".toLearningKeywords()
     val matching = rules.mapNotNull { rule ->
-        val keywords = rule.requiredKeywords.split('\u001F').filter(String::isNotBlank)
-        rule.takeIf { keywords.isNotEmpty() && keywords.all { keyword -> semanticText.contains(keyword.lowercase()) } }
+        val keywords = rule.requiredKeywords.split('\u001F').flatMap { it.toLearningKeywords() }.toSet()
+        // 旧版已生成的一关键词规则继续可用；有两个及以上关键词时，只要求任意两个重合，
+        // 不再要求整组关键词逐字完整命中。
+        rule.takeIf { keywords.isNotEmpty() && semanticKeywords.intersect(keywords).size >= minOf(2, keywords.size) }
             ?.let { matchingRule -> matchingRule to CategoryCatalog.normalizeStoredChoice(matchingRule.l1Category, matchingRule.l2Category) }
     }
     val matchingChoices = matching.map { (_, choice) -> choice }.distinct()

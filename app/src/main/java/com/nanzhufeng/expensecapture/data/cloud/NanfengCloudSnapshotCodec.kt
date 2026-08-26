@@ -61,6 +61,11 @@ object NanfengCloudSnapshotCodec {
         merchantProfiles = snapshot.merchantProfiles.sortedBy { it.normalizedMerchant },
         merchantCategoryWeights = snapshot.merchantCategoryWeights.sortedWith(compareBy({ it.normalizedMerchant }, { it.l1Category })),
         managedCategories = snapshot.managedCategories.sortedBy { it.key },
+        correctionLearningEvents = snapshot.correctionLearningEvents.sortedBy { it.id },
+        personalCategoryMemories = snapshot.personalCategoryMemories.sortedBy { it.id },
+        learningJobs = snapshot.learningJobs.sortedBy { it.id },
+        personalCategoryRules = snapshot.personalCategoryRules.sortedBy { it.id },
+        ledgerLearningCorrections = snapshot.ledgerLearningCorrections.sortedBy { it.id },
         assets = emptyList(),
         subscriptionDrafts = snapshot.subscriptionDrafts.sortedBy { it.key },
         missingAssets = emptyList(),
@@ -78,7 +83,12 @@ object NanfengCloudSnapshotCodec {
             snapshot.merchantProfiles.size +
             snapshot.merchantCategoryWeights.size +
             snapshot.managedCategories.count { !it.builtIn } +
-            snapshot.subscriptionDrafts.size
+            snapshot.subscriptionDrafts.size +
+            snapshot.correctionLearningEvents.size +
+            snapshot.personalCategoryMemories.size +
+            snapshot.learningJobs.size +
+            snapshot.personalCategoryRules.size +
+            snapshot.ledgerLearningCorrections.size
 
     private fun gzip(bytes: ByteArray): ByteArray = ByteArrayOutputStream().use { output ->
         GZIPOutputStream(output).use { it.write(bytes) }
