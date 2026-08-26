@@ -151,7 +151,6 @@ fun ExpenseEditScreen(
     val haptics = rememberAppHapticFeedback()
     val draftKey = draft.expenseId ?: -1L
     var amountText by rememberSaveable(draftKey) { mutableStateOf(ExpenseAmountInputPolicy.format(draft.amount)) }
-    var merchant by rememberSaveable(draftKey) { mutableStateOf(draft.merchant) }
     var note by rememberSaveable(draftKey, draft.userRemark) { mutableStateOf(draft.userRemark) }
     var category by rememberSaveable(draftKey) { mutableStateOf(draft.l1Category) }
     var l2Category by rememberSaveable(draftKey) {
@@ -216,13 +215,14 @@ fun ExpenseEditScreen(
     fun saveCurrentDraft() {
         val amount = ExpenseAmountInputPolicy.evaluate(amountText)
         val eventType = entryType.eventType
-        val cleanMerchant = merchant
-            .ifBlank { effectiveL2 }
-            .ifBlank { entryType.defaultMerchant }
+        // 商户来自原始自动识别；手动账单则以备注作为唯一可编辑项目文本，避免重复输入栏。
+        val savedMerchant = draft.merchant.trim()
+            .takeIf { draft.expenseId != null && it.isNotBlank() }
+            ?: note.trim().ifBlank { effectiveL2 }.ifBlank { entryType.defaultMerchant }
         val saveTimestamp = LedgerEditDateTime.parseEditedOrOriginal(selectedDate, draft.timestamp)
         val updatedDraft = draft.copy(
             amount = amount,
-            merchant = cleanMerchant,
+            merchant = savedMerchant,
             userRemark = note,
             l1Category = effectiveCategory,
             l2Category = effectiveL2,
@@ -543,9 +543,12 @@ fun ExpenseEditScreen(
                             l2Category = ExpenseEditInteractionPolicy.recommendedL2(
                                 l1 = it,
                                 availableOptions = availableOptions,
-                                merchant = merchant,
+                                merchant = draft.merchant,
                                 note = note
                             )
+                            // 一级分类已拥有可保存的默认二级分类；立即退出全屏弹层，不能继续
+                            // 拦截编辑页的“保存”按钮。需要更细分类时可再次打开后选二级项。
+                            closeSheet()
                         },
                         onL2 = {
                             haptics.perform(AppHapticEvent.CONFIRM)

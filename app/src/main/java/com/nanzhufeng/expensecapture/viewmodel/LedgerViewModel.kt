@@ -330,6 +330,7 @@ class LedgerViewModel(
         if (read is LedgerBaseRead.Success && read.filters != filters.value) return
         when (read) {
             is LedgerBaseRead.Success -> {
+                val hadSuccessfulRead = hasSuccessfulBaseRead
                 hasSuccessfulBaseRead = true
                 val mappedGroups = read.groups.map { it.toGroupSummary() }
                 _uiState.value = _uiState.value.copy(
@@ -339,7 +340,11 @@ class LedgerViewModel(
                     groups = mappedGroups,
                     errorMessage = null
                 )
-                loadInitialFlatWindow(read.filters)
+                if (hadSuccessfulRead) {
+                    reloadVisibleWindowAfterLedgerMutation(read.filters)
+                } else {
+                    loadInitialFlatWindow(read.filters)
+                }
             }
             is LedgerBaseRead.Failure -> if (read.filters == filters.value) {
                 _uiState.value = _uiState.value.copy(
@@ -366,6 +371,39 @@ class LedgerViewModel(
         )
         executePage(
             query = filter.toQuery(),
+            request = LedgerPageRequest(),
+            direction = LedgerPageDirection.OLDER,
+            initial = true,
+            generation = windowGeneration
+        )
+    }
+
+    /** Room 重新发射代表账本事实已变；展开中的行必须重新读取，不能继续拿旧快照再次打开编辑。 */
+    private fun reloadVisibleWindowAfterLedgerMutation(filter: LedgerFilterState) {
+        if (usesUngroupedWindow(filter)) {
+            flatInitialWindowGeneration = null
+            loadInitialFlatWindow(filter)
+            return
+        }
+        val key = _uiState.value.expandedGroupKey ?: return
+        val group = _uiState.value.groups.firstOrNull { it.key == key } ?: run {
+            clearExpandedWindow()
+            return
+        }
+        windowGeneration += 1
+        pageJob?.cancel()
+        windowJob?.cancel()
+        failedPageRequest = null
+        _uiState.value = _uiState.value.copy(
+            window = LedgerWindow.empty(),
+            loadingDirection = LedgerPageDirection.OLDER,
+            pageError = null
+        )
+        executePage(
+            query = filter.toQuery().copy(
+                startInclusive = group.startInclusive ?: filter.startInclusive,
+                endExclusive = group.endExclusive ?: filter.endExclusive
+            ),
             request = LedgerPageRequest(),
             direction = LedgerPageDirection.OLDER,
             initial = true,

@@ -17,7 +17,7 @@ class SettingsRootInteractionContractTest {
         val root = source.substringAfter("private fun SettingsRootScreen(")
             .substringBefore("private fun ImportReportCard(")
         val titles = listOf(
-            "皮肤",
+            "外观",
             "南枫云",
             "AI 服务",
             "记录",
@@ -43,6 +43,11 @@ class SettingsRootInteractionContractTest {
         assertTrue(root.contains("SettingsNanfengAccountSection("))
         assertTrue(root.contains("SettingsAiServiceSection("))
         assertTrue("顶部皮肤选择器必须保持原入口", root.contains("SkinPickerSettingRow("))
+        assertTrue("外观页必须在左上角提供字体大小标题", root.contains("title = \"字体大小\""))
+        assertTrue("字体大小入口必须显示当前选择", root.contains("title = \"当前：\${selectedFontSize.displayName}\""))
+        assertTrue("字体大小入口不得重复无价值说明", !root.contains("仅影响南枫记内文字"))
+        assertTrue("字体大小弹层不得附带辅助小字", !source.contains("option.description"))
+        assertTrue(root.contains("FontSizePickerDialog("))
         assertTrue("设置根页不得继续使用统计宫格", !root.contains("GroupedActionCard("))
         assertTrue("设置根页不得继续展示独立大卡", !root.contains("SourceEntryCard("))
     }

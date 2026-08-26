@@ -27,7 +27,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PersonalCategoryMemoryEntity::class,
         LearningJobEntity::class
     ],
-    version = 26,
+    version = 27,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -720,6 +720,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * 学习事件不允许再回滚人工账单保存。若独立学习事务异常，保留原分类快照，
+         * 由本地回填任务可靠补齐事件和记忆。
+         */
+        val MIGRATION_26_27 = object : Migration(26, 27) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE expenses ADD COLUMN correctionLearningPending INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE expenses ADD COLUMN correctionLearningOriginalL1 TEXT")
+                db.execSQL("ALTER TABLE expenses ADD COLUMN correctionLearningOriginalL2 TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE expenses ADD COLUMN correctionLearningOriginalSource TEXT")
+            }
+        }
+
         val MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -745,7 +758,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_22_23,
             MIGRATION_23_24,
             MIGRATION_24_25,
-            MIGRATION_25_26
+            MIGRATION_25_26,
+            MIGRATION_26_27
         )
     }
 }

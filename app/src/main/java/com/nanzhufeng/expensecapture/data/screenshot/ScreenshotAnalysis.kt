@@ -3,6 +3,7 @@ package com.nanzhufeng.expensecapture.data.screenshot
 import com.nanzhufeng.expensecapture.data.importexport.OcrTextCandidate
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
+import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
 
 /** 兼容现有调用方的纯分析状态；最终事实和动作来自 [orderDecision]. */
@@ -47,7 +48,8 @@ internal object ScreenshotAnalysisEngine {
         capturedAt: Long,
         historicalOrders: List<HistoricalOrderFacts> = emptyList(),
         aiCandidate: ScreenshotAiFieldCandidate? = null,
-        categoryCatalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults()
+        categoryCatalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults(),
+        personalPreference: CategoryChoice? = null
     ): ScreenshotAnalysisResult {
         val orderDecision = ScreenshotOrderDecisionCore.decide(
             ScreenshotOrderDecisionInput(
@@ -55,7 +57,8 @@ internal object ScreenshotAnalysisEngine {
                 candidates = candidates,
                 historicalOrders = historicalOrders,
                 aiCandidate = aiCandidate,
-                categoryCatalog = categoryCatalog
+                categoryCatalog = categoryCatalog,
+                personalPreference = personalPreference
             )
         )
         val orderEvidence = ScreenshotOrderPageEvidenceExtractor.extract(candidates, capturedAt)

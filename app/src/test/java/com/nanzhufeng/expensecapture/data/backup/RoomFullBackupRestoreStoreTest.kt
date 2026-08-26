@@ -58,6 +58,29 @@ class RoomFullBackupRestoreStoreTest {
     }
 
     @Test
+    fun `replace rebuilds learning references against restored local ids`() = runTest {
+        val recording = RecordingBundle()
+        val snapshot = snapshot().copy(
+            ledgerLearningCorrections = listOf(BackupLedgerLearningCorrection("legacy-correction:1", "e", "screenshot:1", "FOOD", "", "SHOPPING", "咖啡", "m", "m", "拿铁", "CATEGORY", "PENDING", 1)),
+            personalCategoryRules = listOf(BackupPersonalCategoryRule("personal-rule:1", "m", "拿铁,咖啡", "SHOPPING", "咖啡", "用户修正", listOf("legacy-correction:1"), true, "ACTIVE", 1, 0, 0, "", null, null, 1, 1, 1)),
+            learningJobs = listOf(BackupLearningJob("learning-job:1", "event:1", "QUEUED", attempt = 0, createdAt = 1, updatedAt = 1)),
+            correctionLearningEvents = listOf(BackupCorrectionLearningEvent("correction-event:1", "e", 1, "MANUAL", "FOOD", "", "SHOPPING", "咖啡", "AI_PERSONAL_RULE", "personal-rule:1", "m", "拿铁", "screenshot:1", "PRESENT", true, true, false, "QUEUED", jobId = "learning-job:1", createdAt = 1, updatedAt = 1)),
+            personalCategoryMemories = listOf(BackupPersonalCategoryMemory("personal-memory:1", "correction-event:1", "e", "m", "拿铁", "SHOPPING", "咖啡", "MERCHANT_PRODUCT", true, false, 1, 1)),
+            expenses = snapshot().expenses.map { it.copy(appliedRuleId = 1, appliedMemoryId = 1) }
+        )
+
+        restoreStore(recording).replace(snapshot, RestoreEvidenceGeneration("restore-learning"))
+
+        assertEquals(101L, recording.restoredLearningEventExpenseId)
+        assertEquals(701L, recording.restoredLearningEventRuleId)
+        assertEquals(801L, recording.restoredLearningEventJobId)
+        assertEquals(901L, recording.restoredMemoryEventId)
+        assertEquals(101L, recording.restoredMemoryExpenseId)
+        assertEquals(701L, recording.restoredExpenseRuleId)
+        assertEquals(1001L, recording.restoredExpenseMemoryId)
+    }
+
+    @Test
     fun `verification rejects an available asset that cannot be opened from active generation`() = runTest {
         val recording = RecordingBundle()
         val store = restoreStore(recording)
@@ -121,9 +144,12 @@ private class RecordingBundle : RoomRestoreDaoBundle {
     var screenshotMediaStoreId: Long? = -1; var screenshotContentUri = "x"
     var occurrencePlanId: Long? = null; var occurrenceExpenseId: Long? = null
     var restoredExpenseUserRemark: String? = null
+    var restoredLearningEventExpenseId: Long? = null; var restoredLearningEventRuleId: Long? = null; var restoredLearningEventJobId: Long? = null
+    var restoredMemoryEventId: Long? = null; var restoredMemoryExpenseId: Long? = null
+    var restoredExpenseRuleId: Long? = null; var restoredExpenseMemoryId: Long? = null
     var omitExpensesFromReadback = false
     private val expenses = mutableListOf<ExpenseEntity>(); private val notifications = mutableListOf<NotificationEvidenceEntity>(); private val screenshots = mutableListOf<ScreenshotEvidenceEntity>(); private val reviews = mutableListOf<com.nanzhufeng.expensecapture.data.db.CaptureReviewEntity>(); private val assets = mutableListOf<EvidenceAssetEntity>(); private val plans = mutableListOf<SubscriptionPlanEntity>(); private val occurrences = mutableListOf<SubscriptionOccurrenceEntity>(); private val profiles = mutableListOf<MerchantProfileEntity>(); private val weights = mutableListOf<MerchantCategoryWeightEntity>(); private val categories = mutableListOf<ManagedCategoryEntity>()
-    override val expenseDao = proxy<ExpenseDao> { name, args -> when (name) { "deleteAll" -> { calls += "expense.deleteAll"; expenses.clear(); 1 }; "insert" -> { calls += "expense.insert"; val row = args!![0] as ExpenseEntity; restoredExpenseUserRemark = row.userRemark; expenses += row.copy(id = 101L); 101L }; "listAll" -> if (omitExpensesFromReadback) emptyList<ExpenseEntity>() else expenses.toList(); else -> unexpected(name) } }
+    override val expenseDao = proxy<ExpenseDao> { name, args -> when (name) { "deleteAll" -> { calls += "expense.deleteAll"; expenses.clear(); 1 }; "insert" -> { calls += "expense.insert"; val row = args!![0] as ExpenseEntity; restoredExpenseUserRemark = row.userRemark; expenses += row.copy(id = 101L); 101L }; "updateAppliedLearningReferences" -> { restoredExpenseRuleId = args!![1] as Long?; restoredExpenseMemoryId = args[2] as Long?; 1 }; "listAll" -> if (omitExpensesFromReadback) emptyList<ExpenseEntity>() else expenses.toList(); else -> unexpected(name) } }
     override val notificationEvidenceDao = proxy<NotificationEvidenceDao> { name, args -> when (name) { "deleteAll" -> { calls += "notification.deleteAll"; notifications.clear(); 1 }; "insert" -> { calls += "notification.insert"; val row = args!![0] as NotificationEvidenceEntity; notificationExpenseId = row.linkedExpenseId; notifications += row; 1L }; "listAll" -> notifications.toList(); else -> unexpected(name) } }
     override val screenshotEvidenceDao = proxy<ScreenshotEvidenceDao> { name, args -> when (name) { "deleteAll" -> { calls += "screenshot.deleteAll"; screenshots.clear(); 1 }; "insert" -> { calls += "screenshot.insert"; val row=args!![0] as ScreenshotEvidenceEntity; screenshotExpenseId=row.linkedExpenseId; screenshotMediaStoreId=row.mediaStoreId; screenshotContentUri=row.contentUri; screenshots += row; 1L }; "listAll" -> screenshots.toList(); else -> unexpected(name) } }
     override val evidenceAssetDao = proxy<EvidenceAssetDao> { name, args -> when (name) { "deleteAll" -> { calls += "asset.deleteAll"; assets.clear(); 1 }; "insertIgnore" -> { calls += "asset.insert"; assets += args!![0] as EvidenceAssetEntity; 1L }; "listAll" -> assets.toList(); else -> unexpected(name) } }
@@ -131,6 +157,8 @@ private class RecordingBundle : RoomRestoreDaoBundle {
     override val merchantLearningDao = proxy<MerchantLearningDao> { name, args -> when (name) { "deleteProfiles" -> { calls += "learning.deleteProfiles"; profiles.clear(); 1 }; "deleteWeights" -> { calls += "learning.deleteWeights"; weights.clear(); 1 }; "upsertProfile" -> { calls += "profile.insert"; profiles += args!![0] as MerchantProfileEntity; Unit }; "upsertWeights" -> { calls += "weight.insert"; weights += (args!![0] as? List<*>)?.filterIsInstance<MerchantCategoryWeightEntity>().orEmpty(); Unit }; "listProfiles" -> profiles.toList(); "listWeights" -> weights.toList(); else -> unexpected(name) } }
     override val categoryDao = proxy<CategoryDao> { name, args -> when (name) { "deleteAll" -> { calls += "category.deleteAll"; categories.clear(); 1 }; "upsertAll" -> { calls += "category.insert"; categories += (args!![0] as? List<*>)?.filterIsInstance<ManagedCategoryEntity>().orEmpty(); Unit }; "listAll" -> categories.toList(); else -> unexpected(name) } }
     override val captureReviewDao = proxy<com.nanzhufeng.expensecapture.data.db.CaptureReviewDao> { name, args -> when (name) { "deleteAll" -> { calls += "review.deleteAll"; reviews.clear(); 1 }; "insertIgnore" -> { calls += "review.insert"; val row=args!![0] as com.nanzhufeng.expensecapture.data.db.CaptureReviewEntity; reviewTaskKey=row.taskKey; reviewSourceEvidenceId=row.sourceEvidenceId; reviews += row; 1L }; "listAll" -> reviews.toList(); else -> unexpected(name) } }
+    override val correctionLearningDao = proxy<com.nanzhufeng.expensecapture.data.db.CorrectionLearningDao> { name, args -> when (name) { "deleteMemories", "deleteEvents", "deleteJobs" -> 0; "insertJob" -> 801L; "insertEvent" -> { val row=args!![0] as CorrectionLearningEventEntity; restoredLearningEventExpenseId=row.expenseId; restoredLearningEventRuleId=row.correctedRuleId; restoredLearningEventJobId=row.jobId; 901L }; "insertMemory" -> { val row=args!![0] as PersonalCategoryMemoryEntity; restoredMemoryEventId=row.eventId; restoredMemoryExpenseId=row.expenseId; 1001L }; "listAllEvents", "listAllMemories", "listAllJobs" -> emptyList<Any>(); else -> unexpected(name) } }
+    override val ledgerLearningDao = proxy<com.nanzhufeng.expensecapture.data.db.LedgerLearningDao> { name, _ -> when (name) { "deleteCorrections", "deleteRules" -> 0; "insertCorrection" -> 601L; "insertRule" -> 701L; "listAllCorrections", "listAllRules" -> emptyList<Any>(); else -> unexpected(name) } }
     override suspend fun <T> runInTransaction(block: suspend () -> T): T { transactions++; return block() }
 }
 

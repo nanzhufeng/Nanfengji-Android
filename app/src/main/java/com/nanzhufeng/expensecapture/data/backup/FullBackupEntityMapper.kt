@@ -18,7 +18,11 @@ internal object FullBackupEntityMapper {
         rateReferenceEpochDay = entity.rateReferenceEpochDay,
         rateSource = entity.rateSource?.name, rateStatus = entity.rateStatus.name,
         decisionSource = entity.decisionSource, appliedRuleId = entity.appliedRuleId,
-        appliedMemoryId = entity.appliedMemoryId, decisionVersion = entity.decisionVersion
+        appliedMemoryId = entity.appliedMemoryId, decisionVersion = entity.decisionVersion,
+        correctionLearningPending = entity.correctionLearningPending,
+        correctionLearningOriginalL1 = entity.correctionLearningOriginalL1?.name,
+        correctionLearningOriginalL2 = entity.correctionLearningOriginalL2,
+        correctionLearningOriginalSource = entity.correctionLearningOriginalSource?.name
     )
 
     fun notification(entity: NotificationEvidenceEntity) = BackupNotificationEvidence(
@@ -81,6 +85,51 @@ internal object FullBackupEntityMapper {
         entity.updatedAt, relativePath = ""
     )
 
+    fun correctionEvent(entity: CorrectionLearningEventEntity) = BackupCorrectionLearningEvent(
+        id = correctionEventId(entity.id), expenseId = expenseId(entity.expenseId), revision = entity.revision,
+        sourceType = entity.sourceType.name, originalL1 = entity.originalL1.name, originalL2 = entity.originalL2,
+        correctedL1 = entity.correctedL1.name, correctedL2 = entity.correctedL2,
+        decisionSource = entity.decisionSource, correctedRuleId = entity.correctedRuleId?.let(::ruleId),
+        normalizedMerchant = entity.normalizedMerchant, safeProductSemantic = entity.safeProductSemantic,
+        evidenceId = entity.evidenceId?.let(::screenshotId), evidenceState = entity.evidenceState,
+        consentAtCreation = entity.consentAtCreation, localApplied = entity.localApplied,
+        excludedFromAi = entity.excludedFromAi, status = entity.status, statusReason = entity.statusReason,
+        jobId = entity.jobId?.let(::learningJobId), createdAt = entity.createdAt, updatedAt = entity.updatedAt
+    )
+
+    fun memory(entity: PersonalCategoryMemoryEntity) = BackupPersonalCategoryMemory(
+        id = memoryId(entity.id), eventId = correctionEventId(entity.eventId), expenseId = expenseId(entity.expenseId),
+        normalizedMerchant = entity.normalizedMerchant, productFingerprint = entity.productFingerprint,
+        l1Category = entity.l1Category.name, l2Category = entity.l2Category, specificity = entity.specificity,
+        enabled = entity.enabled, pinned = entity.pinned, createdAt = entity.createdAt, updatedAt = entity.updatedAt,
+        lastAppliedAt = entity.lastAppliedAt
+    )
+
+    fun job(entity: LearningJobEntity) = BackupLearningJob(
+        id = learningJobId(entity.id), idempotencyKey = entity.idempotencyKey, status = entity.status,
+        statusReason = entity.statusReason, attempt = entity.attempt, nextRunAt = entity.nextRunAt,
+        leaseUntil = entity.leaseUntil, errorCategory = entity.errorCategory, createdAt = entity.createdAt,
+        updatedAt = entity.updatedAt
+    )
+
+    fun rule(entity: PersonalCategoryRuleEntity) = BackupPersonalCategoryRule(
+        id = ruleId(entity.id), normalizedMerchant = entity.normalizedMerchant, requiredKeywords = entity.requiredKeywords,
+        l1Category = entity.l1Category.name, l2Category = entity.l2Category, rationale = entity.rationale,
+        sourceCorrectionIds = entity.sourceCorrectionIds.split(',').mapNotNull(String::toLongOrNull).map(::legacyCorrectionId),
+        enabled = entity.enabled, status = entity.status, evidenceCount = entity.evidenceCount,
+        appliedCount = entity.appliedCount, overriddenCount = entity.overriddenCount, disabledReason = entity.disabledReason,
+        lastAppliedAt = entity.lastAppliedAt, lastOverriddenAt = entity.lastOverriddenAt, version = entity.version,
+        createdAt = entity.createdAt, updatedAt = entity.updatedAt
+    )
+
+    fun legacyCorrection(entity: LedgerLearningCorrectionEntity) = BackupLedgerLearningCorrection(
+        id = legacyCorrectionId(entity.id), expenseId = expenseId(entity.expenseId), evidenceId = screenshotId(entity.evidenceId),
+        originalL1 = entity.originalL1.name, originalL2 = entity.originalL2, correctedL1 = entity.correctedL1.name,
+        correctedL2 = entity.correctedL2, normalizedMerchant = entity.normalizedMerchant,
+        merchantSemantic = entity.merchantSemantic, productSemantic = entity.productSemantic,
+        changedFields = entity.changedFields, state = entity.state, createdAt = entity.createdAt, processedAt = entity.processedAt
+    )
+
     fun draft(key: String, entity: SubscriptionEditorDraft, plan: SubscriptionPlanEntity?) = BackupSubscriptionDraft(
         key = key, merchant = entity.merchant, amountText = entity.amountText, l1Category = entity.l1Category.name,
         currencyCode = entity.currencyCode, l2Category = entity.l2Category, note = entity.note,
@@ -94,4 +143,9 @@ internal object FullBackupEntityMapper {
     fun screenshotId(id: Long) = "screenshot:$id"
     fun planId(id: Long) = "plan:$id"
     fun occurrenceId(id: Long) = "occurrence:$id"
+    fun correctionEventId(id: Long) = "correction-event:$id"
+    fun memoryId(id: Long) = "personal-memory:$id"
+    fun learningJobId(id: Long) = "learning-job:$id"
+    fun ruleId(id: Long) = "personal-rule:$id"
+    fun legacyCorrectionId(id: Long) = "legacy-correction:$id"
 }

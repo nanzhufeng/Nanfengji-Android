@@ -133,12 +133,13 @@ internal fun SourceSettingsScreen(
                                 SettingsActionItem(
                                     key = "screenshot-deletion",
                                     title = "自动删图",
-                                    valueText = if (screenshotAutoDeleteEnabled) "已授权" else "未授权",
+                                    supportingText = "为保护原截图，默认不自动删除",
+                                    valueText = "已关闭",
                                     accent = SuishoujiColors.WarmOrange,
                                     icon = {
                                         FlatIcon(FlatIconKind.BOX, SuishoujiColors.WarmOrange, Modifier.size(20.dp))
                                     },
-                                    onClick = onOpenScreenshotDeletionSettings
+                                    onClick = {}
                                 )
                             )
                             if (backgroundStartupGuidance.required) {

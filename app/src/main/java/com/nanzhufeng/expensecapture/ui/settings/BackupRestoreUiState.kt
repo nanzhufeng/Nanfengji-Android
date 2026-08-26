@@ -66,6 +66,7 @@ data class BackupRestoreUiState(
 
             BackupFormat.FULL_V1,
             BackupFormat.FULL_V2,
+            BackupFormat.FULL_V3,
             BackupFormat.PASSWORD_PROTECTED_FULL_BACKUP -> BackupRestoreUiState(
                 step = BackupRestoreStep.RESTORING,
                 busy = true,

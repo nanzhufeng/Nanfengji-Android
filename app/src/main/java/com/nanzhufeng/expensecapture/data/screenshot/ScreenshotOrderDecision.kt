@@ -12,6 +12,7 @@ import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate
 import com.nanzhufeng.expensecapture.domain.engine.MerchantNormalizer
 import com.nanzhufeng.expensecapture.domain.engine.LedgerRemarkComposer
 import com.nanzhufeng.expensecapture.domain.model.CategoryClassifier
+import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
 import com.nanzhufeng.expensecapture.domain.model.CategorySemanticCatalog
 import com.nanzhufeng.expensecapture.domain.model.AutomaticCategoryDecision
@@ -94,7 +95,9 @@ internal data class ScreenshotOrderDecisionInput(
     val candidates: List<OcrTextCandidate>,
     val historicalOrders: List<HistoricalOrderFacts>,
     val aiCandidate: ScreenshotAiFieldCandidate? = null,
-    val categoryCatalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults()
+    val categoryCatalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults(),
+    /** 由本地个人记忆预先解析，仍必须进入唯一分类核心裁决。 */
+    val personalPreference: CategoryChoice? = null
 )
 
 internal data class ScreenshotOrderDecisionResult(
@@ -497,7 +500,8 @@ internal object ScreenshotOrderDecisionCore {
                 primaryCategory = compatibilityCategory?.l1?.label.orEmpty(),
                 secondaryCategory = compatibilityCategory?.l2.orEmpty(),
                 amount = amount,
-                categoryCatalog = input.categoryCatalog
+                categoryCatalog = input.categoryCatalog,
+                personalPreference = input.personalPreference
             )
         )
         val categoryDecision = if (

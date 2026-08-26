@@ -60,6 +60,7 @@ class ExpenseRepositoryImplTest {
         override suspend fun countAll(): Int = existing.size
         override suspend fun deleteAll(): Int = error("read-only repository must not write")
         override suspend fun insert(expense: ExpenseEntity): Long = error("read-only repository must not write")
+        override suspend fun update(expense: ExpenseEntity): Int = error("read-only repository must not write")
         override suspend fun findById(id: Long): ExpenseEntity? {
             findId = id
             return existing.firstOrNull { it.id == id }
@@ -101,6 +102,11 @@ class ExpenseRepositoryImplTest {
             listedAll = true
             return existing
         }
+        override suspend fun listHistoricalAutomaticCorrectionsWithoutLearning(limit: Int): List<ExpenseEntity> = emptyList()
+        override suspend fun clearCorrectionLearningRecovery(expenseId: Long): Int =
+            error("read-only repository must not write")
+        override suspend fun updateAppliedLearningReferences(expenseId: Long, ruleId: Long?, memoryId: Long?): Int =
+            error("read-only repository must not write")
         override suspend fun findByDedupGroupId(dedupGroupId: String): ExpenseEntity? = null
         override suspend fun findSimilar(
             normalizedMerchant: String,

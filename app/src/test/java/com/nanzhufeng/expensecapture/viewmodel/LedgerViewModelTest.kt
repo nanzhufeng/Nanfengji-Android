@@ -172,6 +172,30 @@ class LedgerViewModelTest {
     }
 
     @Test
+    fun groupedWindowReloadsAfterLedgerDatabaseReemits() = runTest {
+        val repository = FakeLedgerRepository()
+        val viewModel = LedgerViewModel(repository, StandardTestDispatcher(testScheduler))
+        repository.emitBase()
+        advanceUntilIdle()
+        viewModel.expandGroup("2026-07")
+        advanceUntilIdle()
+        repository.pageFlows.single().emit(page(50 downTo 1))
+        advanceUntilIdle()
+
+        repository.emitBase()
+        advanceUntilIdle()
+
+        assertEquals(2, repository.pageFlows.size)
+        repository.pageFlows.last().emit(
+            page(50 downTo 1).copy(items = page(50 downTo 1).items.map { item ->
+                item.copy(l2Category = "零食水果")
+            })
+        )
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.window.items.all { it.l2Category == "零食水果" })
+    }
+
+    @Test
     fun pageFailureKeepsCurrentWindowAndRetryUsesTheSameDirection() = runTest {
         val repository = FakeLedgerRepository()
         val viewModel = LedgerViewModel(repository, StandardTestDispatcher(testScheduler))

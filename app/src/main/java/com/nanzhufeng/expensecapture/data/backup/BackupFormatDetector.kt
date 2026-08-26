@@ -22,6 +22,7 @@ import kotlinx.serialization.json.jsonPrimitive
 enum class BackupFormat {
     FULL_V1,
     FULL_V2,
+    FULL_V3,
     LEGACY_PORTABLE_V2,
     LEGACY_PORTABLE_V3,
     LEGACY_PORTABLE_V4,
@@ -160,7 +161,8 @@ class BackupFormatDetector(
         if (format != FullBackupManifest.FORMAT) return unsupported()
         val backupFormat = when (version) {
             FullBackupManifest.LEGACY_VERSION -> BackupFormat.FULL_V1
-            FullBackupManifest.VERSION -> BackupFormat.FULL_V2
+            FullBackupManifest.PREVIOUS_VERSION -> BackupFormat.FULL_V2
+            FullBackupManifest.VERSION -> BackupFormat.FULL_V3
             else -> return unsupported()
         }
         return BackupFormatInspection(backupFormat, isCompleteBackup = true, warning = "")

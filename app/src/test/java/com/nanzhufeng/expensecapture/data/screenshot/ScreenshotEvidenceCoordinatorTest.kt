@@ -14,6 +14,7 @@ import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewState
 import com.nanzhufeng.expensecapture.domain.finance.Money
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.L1Category
+import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
 import com.nanzhufeng.expensecapture.domain.model.Region
 import com.nanzhufeng.expensecapture.domain.model.SourceType
@@ -31,6 +32,26 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 class ScreenshotEvidenceCoordinatorTest {
+    @Test
+    fun `automatic screenshot passes learned preference into the central category decision`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(
+            persistence = store,
+            personalPreferenceFor = { CategoryChoice(L1Category.MEMBERSHIP, "AI") }
+        )
+        val aiCandidate = candidateText("支付成功\n商户：杭州深度求索\n实付：¥19.99\n分类建议：数字服务/网络服务")
+            .copy(origin = OcrRecognitionEvidence(
+                recognizerKind = OcrRecognizerKind.AI,
+                preprocessKind = OcrPreprocessKind.AI_STRUCTURED
+            ))
+
+        val feedback = coordinator.captureWithFeedback(candidate(9_998L), listOf(aiCandidate))
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, feedback.decision)
+        assertEquals(L1Category.MEMBERSHIP, store.savedEvents.single().l1Category)
+        assertEquals("AI", store.savedEvents.single().l2Category)
+    }
+
     @Test
     fun `complete AI draft commits immediately without opening a review task`() = runTest {
         val store = FakeScreenshotCapturePersistence()

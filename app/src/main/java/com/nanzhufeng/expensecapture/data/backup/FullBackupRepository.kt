@@ -22,7 +22,12 @@ data class FullBackupRoomSnapshot(
     val merchantProfiles: List<MerchantProfileEntity> = emptyList(),
     val merchantCategoryWeights: List<MerchantCategoryWeightEntity> = emptyList(),
     val managedCategories: List<ManagedCategoryEntity> = emptyList(),
-    val assets: List<EvidenceAssetEntity> = emptyList()
+    val assets: List<EvidenceAssetEntity> = emptyList(),
+    val correctionLearningEvents: List<CorrectionLearningEventEntity> = emptyList(),
+    val personalCategoryMemories: List<PersonalCategoryMemoryEntity> = emptyList(),
+    val learningJobs: List<LearningJobEntity> = emptyList(),
+    val personalCategoryRules: List<PersonalCategoryRuleEntity> = emptyList(),
+    val ledgerLearningCorrections: List<LedgerLearningCorrectionEntity> = emptyList()
 )
 
 fun interface FullBackupRoomSnapshotSource {
@@ -51,7 +56,12 @@ data class FullBackupRoomReaders(
     val merchantProfiles: suspend () -> List<MerchantProfileEntity>,
     val merchantCategoryWeights: suspend () -> List<MerchantCategoryWeightEntity>,
     val managedCategories: suspend () -> List<ManagedCategoryEntity>,
-    val assets: suspend () -> List<EvidenceAssetEntity>
+    val assets: suspend () -> List<EvidenceAssetEntity>,
+    val correctionLearningEvents: suspend () -> List<CorrectionLearningEventEntity> = { emptyList() },
+    val personalCategoryMemories: suspend () -> List<PersonalCategoryMemoryEntity> = { emptyList() },
+    val learningJobs: suspend () -> List<LearningJobEntity> = { emptyList() },
+    val personalCategoryRules: suspend () -> List<PersonalCategoryRuleEntity> = { emptyList() },
+    val ledgerLearningCorrections: suspend () -> List<LedgerLearningCorrectionEntity> = { emptyList() }
 )
 
 class RoomFullBackupDataSource(
@@ -69,7 +79,12 @@ class RoomFullBackupDataSource(
             merchantProfiles = readers.merchantProfiles(),
             merchantCategoryWeights = readers.merchantCategoryWeights(),
             managedCategories = readers.managedCategories(),
-            assets = readers.assets()
+            assets = readers.assets(),
+            correctionLearningEvents = readers.correctionLearningEvents(),
+            personalCategoryMemories = readers.personalCategoryMemories(),
+            learningJobs = readers.learningJobs(),
+            personalCategoryRules = readers.personalCategoryRules(),
+            ledgerLearningCorrections = readers.ledgerLearningCorrections()
         )
     }
 
@@ -88,7 +103,12 @@ class RoomFullBackupDataSource(
                 merchantProfiles = { database.merchantLearningDao().listProfiles() },
                 merchantCategoryWeights = { database.merchantLearningDao().listWeights() },
                 managedCategories = { database.categoryDao().listAll() },
-                assets = { database.evidenceAssetDao().listAll() }
+                assets = { database.evidenceAssetDao().listAll() },
+                correctionLearningEvents = { database.correctionLearningDao().listAllEvents() },
+                personalCategoryMemories = { database.correctionLearningDao().listAllMemories() },
+                learningJobs = { database.correctionLearningDao().listAllJobs() },
+                personalCategoryRules = { database.ledgerLearningDao().listAllRules() },
+                ledgerLearningCorrections = { database.ledgerLearningDao().listAllCorrections() }
             )
         )
     }
@@ -165,6 +185,13 @@ class FullBackupRepository(
             require(occurrence.planId in plansById) { "执行记录存在悬空计划关联: ${occurrence.planId}" }
             require(occurrence.expenseId in expenseIds) { "执行记录存在悬空流水关联: ${occurrence.expenseId}" }
         }
+        room.correctionLearningEvents.forEach { event ->
+            require(event.expenseId in expenseIds) { "修正学习事件存在悬空流水关联: ${event.id}" }
+        }
+        room.personalCategoryMemories.forEach { memory ->
+            require(memory.expenseId in expenseIds) { "个人分类记忆存在悬空流水关联: ${memory.id}" }
+            require(room.correctionLearningEvents.any { it.id == memory.eventId }) { "个人分类记忆存在悬空事件关联: ${memory.id}" }
+        }
 
         val drafts = draftStore.listAll().map { (key, draft) ->
             val plan = if (key == "new") null else {
@@ -209,6 +236,11 @@ class FullBackupRepository(
                 merchantCategoryWeights = room.merchantCategoryWeights.map(FullBackupEntityMapper::weight),
                 managedCategories = room.managedCategories.map(FullBackupEntityMapper::category),
                 assets = room.assets.map(FullBackupEntityMapper::asset), settings = settingsStore.read(),
+                correctionLearningEvents = room.correctionLearningEvents.map(FullBackupEntityMapper::correctionEvent),
+                personalCategoryMemories = room.personalCategoryMemories.map(FullBackupEntityMapper::memory),
+                learningJobs = room.learningJobs.map(FullBackupEntityMapper::job),
+                personalCategoryRules = room.personalCategoryRules.map(FullBackupEntityMapper::rule),
+                ledgerLearningCorrections = room.ledgerLearningCorrections.map(FullBackupEntityMapper::legacyCorrection),
                 subscriptionDrafts = drafts, missingAssets = missing, originals = originals
             )
         )
@@ -236,7 +268,11 @@ class FullBackupRepository(
             "screenshot_evidence" to screenshotEvidence.size.toLong(), "subscription_plans" to subscriptionPlans.size.toLong(),
             "subscription_occurrences" to subscriptionOccurrences.size.toLong(), "merchant_profiles" to merchantProfiles.size.toLong(),
             "merchant_category_weights" to merchantCategoryWeights.size.toLong(), "managed_categories" to managedCategories.size.toLong(),
-            "evidence_assets" to assets.size.toLong(), "subscription_drafts" to subscriptionDrafts.size.toLong()
+            "evidence_assets" to assets.size.toLong(), "subscription_drafts" to subscriptionDrafts.size.toLong(),
+            "correction_learning_events" to correctionLearningEvents.size.toLong(),
+            "personal_category_memories" to personalCategoryMemories.size.toLong(), "learning_jobs" to learningJobs.size.toLong(),
+            "personal_category_rules" to personalCategoryRules.size.toLong(),
+            "ledger_learning_corrections" to ledgerLearningCorrections.size.toLong()
         ),
         originalAssetCount = originals.size.toLong(), originalAssetBytes = originals.values.sumOf(File::length),
         missingAssetCount = missingAssets.size.toLong(), encrypted = false
