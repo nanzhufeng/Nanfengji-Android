@@ -1,0 +1,210 @@
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Properties
+import java.io.ByteArrayOutputStream
+import java.io.File
+
+val signingPropertiesFile = rootProject.file("signing.properties")
+val signingProperties = Properties().apply {
+    check(signingPropertiesFile.isFile) {
+        "Missing signing.properties. Copy signing.properties.example and configure the stable Nanfengji signing identity."
+    }
+    signingPropertiesFile.inputStream().use(::load)
+}
+
+val localPropertiesFile = rootProject.file("local.properties")
+val localProperties = Properties().apply {
+    if (localPropertiesFile.isFile) localPropertiesFile.inputStream().use(::load)
+}
+
+fun optionalLocalProperty(name: String): String = localProperties.getProperty(name)?.trim().orEmpty()
+
+fun quotedBuildConfig(value: String): String = "\"" +
+    value.replace("\\", "\\\\").replace("\"", "\\\"") +
+    "\""
+
+fun requiredSigningProperty(name: String): String =
+    signingProperties.getProperty(name)?.trim()?.takeIf(String::isNotEmpty)
+        ?: error("signing.properties is missing required property: $name")
+
+val nanfengjiSigningStore = file(requiredSigningProperty("storeFile")).also {
+    check(it.isFile) { "Nanfengji keystore does not exist: $it" }
+}
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
+    id("com.google.devtools.ksp")
+}
+
+android {
+    namespace = "com.nanzhufeng.expensecapture"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.nanzhufeng.expensecapture"
+        minSdk = 29
+        targetSdk = 35
+        versionCode = 6
+        versionName = "1.0.4"
+
+        buildConfigField(
+            "String",
+            "NANFENG_CLOUD_URL",
+            quotedBuildConfig(optionalLocalProperty("nanfeng.cloud.url"))
+        )
+        buildConfigField(
+            "String",
+            "NANFENG_CLOUD_PUBLISHABLE_KEY",
+            quotedBuildConfig(optionalLocalProperty("nanfeng.cloud.publishableKey"))
+        )
+        buildConfigField(
+            "String",
+            "NANFENG_CLOUD_GOOGLE_SERVER_CLIENT_ID",
+            quotedBuildConfig(optionalLocalProperty("nanfeng.cloud.googleServerClientId"))
+        )
+        buildConfigField(
+            "boolean",
+            "NANFENG_CLOUD_PHONE_AUTH_ENABLED",
+            optionalLocalProperty("nanfeng.cloud.phoneAuthEnabled").equals("true", ignoreCase = true).toString()
+        )
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        create("nanfengjiStable") {
+            storeFile = nanfengjiSigningStore
+            storePassword = requiredSigningProperty("storePassword")
+            keyAlias = requiredSigningProperty("keyAlias")
+            keyPassword = requiredSigningProperty("keyPassword")
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("nanfengjiStable")
+        }
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("nanfengjiStable")
+            isDebuggable = false
+            // The first formal build prioritizes byte-for-byte behavior parity with the
+            // already accepted package. Shrinking can be introduced as a separate task.
+            isMinifyEnabled = false
+        }
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    sourceSets {
+        getByName("androidTest").assets.srcDir("../verification/image_import_samples")
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+dependencies {
+    val roomVersion = "2.6.1"
+    val lifecycleVersion = "2.8.4"
+    val navVersion = "2.7.7"
+    val workVersion = "2.10.5"
+
+    implementation(platform("androidx.compose:compose-bom:2024.06.00"))
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.activity:activity-compose:1.9.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:$lifecycleVersion")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:$lifecycleVersion")
+    implementation("androidx.navigation:navigation-compose:$navVersion")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("dev.chrisbanes.haze:haze:0.7.3")
+
+    implementation("androidx.room:room-runtime:$roomVersion")
+    implementation("androidx.room:room-ktx:$roomVersion")
+    ksp("androidx.room:room-compiler:$roomVersion")
+
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    implementation("net.lingala.zip4j:zip4j:2.11.5")
+    implementation("androidx.work:work-runtime-ktx:$workVersion")
+    // 1.6.0 requires AGP 8.6+; this project deliberately remains on its accepted AGP 8.5.2 baseline.
+    implementation("androidx.credentials:credentials:1.5.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+    implementation("com.google.zxing:core:3.5.4")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+    testImplementation("androidx.work:work-testing:$workVersion")
+    // 用真实 Room/SQLite 验证“账单先保存、学习后补偿”的事务边界，不能只靠 Fake DAO。
+    testImplementation("org.robolectric:robolectric:4.16")
+
+    androidTestImplementation(platform("androidx.compose:compose-bom:2024.06.00"))
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-tooling")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+// AGP 8.5.2 does not expose a stable APK filename setter. Keep its internal
+// artifacts untouched, then publish user-facing packages with the final product name.
+val deliveryDate = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
+val verifyReleaseSigningIdentity = tasks.register("verifyReleaseSigningIdentity") {
+    group = "verification"
+    description = "拒绝使用 Android Debug 证书产出南枫记正式包。"
+    doLast {
+        val output = ByteArrayOutputStream()
+        val result = project.exec {
+            commandLine(
+                File(System.getProperty("java.home"), "bin/keytool").absolutePath,
+                "-list", "-v", "-keystore", nanfengjiSigningStore.absolutePath,
+                "-storepass", requiredSigningProperty("storePassword")
+            )
+            standardOutput = output
+            errorOutput = output
+            isIgnoreExitValue = true
+        }
+        check(result.exitValue == 0) { "无法验证南枫记正式签名身份" }
+        check(!output.toString(Charsets.UTF_8.name()).contains("CN=Android Debug")) {
+            "拒绝使用 Android Debug 证书构建正式 APK；请配置南枫记稳定签名身份。"
+        }
+    }
+}
+tasks.configureEach {
+    if (name == "assembleDebug") {
+        doLast {
+            project.copy {
+                from(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
+                into(layout.buildDirectory.dir("outputs/apk/nanfeng"))
+                rename { "${deliveryDate}_南枫记-Android_v1.0.4_验收版.apk" }
+            }
+        }
+    }
+    if (name == "assembleRelease") {
+        dependsOn(verifyReleaseSigningIdentity)
+        doLast {
+            project.copy {
+                from(layout.buildDirectory.file("outputs/apk/release/app-release.apk"))
+                into(layout.buildDirectory.dir("outputs/apk/nanfeng"))
+                rename { "${deliveryDate}_南枫记-Android_v1.0.4_正式版.apk" }
+            }
+        }
+    }
+}

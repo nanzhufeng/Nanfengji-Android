@@ -1,0 +1,81 @@
+# 南枫记-Android
+
+南枫记的 Android 独立源码仓库。核心能力包括手工记账、截图 OCR 自动收录、多图账单导入、流水搜索与统计、六套视觉皮肤、导出及完整备份。
+
+## 参考南枫记开发文档
+
+以后开发其他项目时，说“参考南枫记开发文档”即可从[南枫记开发参考母版](docs/development-reference/README.md)开始。母版会按任务继续路由到产品与架构、UI 设计、数据与自动化、质量与交付四个专题。
+
+参考时默认继承经过验证的产品原则、架构所有权、设计方法和验收标准；南枫记专属的信息架构、六皮肤名称、精确色值和业务规则只能作为样本，不能不加判断地复制到其他产品。
+
+## 当前界面
+
+以下截图来自同一份当前源码构建和同一份确定性合成演示账本，使用独立的 Find N5 外屏规格模拟器生成。商家、金额、备注、时间组合均为虚构，不包含或映射任何真实消费记录。
+
+| 首页 | 流水 |
+|---|---|
+| ![南枫记首页](docs/screenshots/home.png) | ![南枫记流水](docs/screenshots/ledger.png) |
+
+| 图表 | 设置 |
+|---|---|
+| ![南枫记图表](docs/screenshots/reports.png) | ![南枫记设置](docs/screenshots/settings.png) |
+
+## 技术栈
+
+- Kotlin、Jetpack Compose、Material 3
+- Room、WorkManager、Kotlin Coroutines
+- ML Kit 中文与拉丁文字识别
+- Android 10+（minSdk 29），targetSdk 35
+
+## 本地构建
+
+需要 Android Studio、JDK 17 与 Android SDK 35。
+
+1. 创建本机 `local.properties` 并配置 `sdk.dir`。
+2. 复制 `signing.properties.example` 为 `signing.properties`，填入本机稳定签名路径与凭据。签名文件和凭据不得提交。
+3. 执行正式门禁：
+
+```bash
+./gradlew :app:testDebugUnitTest \\
+  :app:compileDebugAndroidTestKotlin \\
+  :app:lintRelease \\
+  :app:assembleRelease
+```
+
+正式产物输出为：
+
+```text
+app/build/outputs/apk/nanfeng/日期_南枫记-Android_v1.0.3_正式版.apk
+```
+
+## GitHub 发布
+
+正式发布必须同时包含源码、README 当前界面截图和 GitHub Release APK。默认流程为“任务分支 → Draft PR → 合并 `main` → 重新构建和核验 → 新版本正式 Release”；已有同版本 Release 时必须升级版本，不覆盖旧标签或资产。仅在已合并且本地与远端 `main` 同一提交时执行：
+
+```bash
+./scripts/publish-github-release.sh
+```
+
+当前开发工作区与 GitHub 仓库的 Git 历史、根目录不同，提交 Draft PR 必须从 GitHub `main` 建立干净快照，不能直接 push 工作区分支：
+
+```bash
+./scripts/prepare-github-draft-pr.sh
+```
+
+该脚本只同步代码、脱敏截图与项目文档，保留本机 `verification/`、`artifacts/`、构建输出和私密配置；使用 HTTP/1.1 与可见进度上传。每个本地 checkpoint 默认生成唯一发布分支，避免 squash 合并后复用旧分支造成冲突。正式 Release 脚本会拒绝缺少截图、README 未引用截图或正式 APK 不存在的发布，并在上传与下载回读时强制 HTTP/1.1，避免本机代理将大文件 HTTP/2 传输限速；随后重新下载 APK 核对 SHA-256。正式安装包见 [GitHub Releases](https://github.com/nanzhufeng/Nanfengji-Android/releases/latest)。
+
+## 项目文档
+
+- [`docs/development-reference/README.md`](docs/development-reference/README.md)：跨项目复用南枫记开发经验的唯一入口。
+- [`docs/CURRENT_HANDOFF.md`](docs/CURRENT_HANDOFF.md)：当前实现、实际验证、风险与下一步。
+- [`docs/project-problem-retrospective/README.md`](docs/project-problem-retrospective/README.md)：项目问题复盘总览及五个专题。
+- [`docs/architecture-governance.md`](docs/architecture-governance.md)：业务概念、公开入口与架构所有权。
+- [`docs/decision-log.md`](docs/decision-log.md)：仍有长期影响的设计与工程决策。
+- [`docs/app-development-experience-audit.md`](docs/app-development-experience-audit.md)：可复用开发经验和证据边界。
+- [`design-qa.md`](design-qa.md)：当前视觉与交互验收记录。
+
+## 隐私与验证资产
+
+真实账单图片、包含真实消费数据的设备截图、验收数据库、签名密钥、本机配置、构建缓存和 APK 均不会进入源码提交。README 仅保留当前代码的脱敏界面截图；正式 APK 通过 GitHub Release 单独发布。
+
+`verification/` 与 `artifacts/` 只属于本机验收层，不进入 GitHub 源码快照；公开仓库中的回归依据以测试代码、脱敏夹具和项目文档为准。

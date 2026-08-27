@@ -1,0 +1,801 @@
+package com.nanzhufeng.expensecapture.ui.settings
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import com.nanzhufeng.expensecapture.R
+import com.nanzhufeng.expensecapture.data.ai.ScreenshotAiUsageController
+import com.nanzhufeng.expensecapture.data.ai.SecureScreenshotAiSettings
+import com.nanzhufeng.expensecapture.data.ai.LedgerLearningStatus
+import com.nanzhufeng.expensecapture.data.db.AiUsageEntity
+import com.nanzhufeng.expensecapture.data.db.CorrectionLearningEventEntity
+import com.nanzhufeng.expensecapture.ui.theme.AppIcon
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelPreset
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelPresets
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderId
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderRouting
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelSelection
+import com.nanzhufeng.expensecapture.ui.common.SuishoujiColors
+import com.nanzhufeng.expensecapture.ui.common.whiteCardShadow
+import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.flowOf
+
+/**
+ * 南枫 AI 同源的设置结构：服务菜单，以及模型设置、费用与用量两个二级页面。
+ * 截图识别和修正学习只复用其配置外观，仍保留南枫记自己的数据与隐私合同。
+ */
+@Composable
+internal fun NanfengAiSettingsScreen(
+    settings: SecureScreenshotAiSettings,
+    usageController: ScreenshotAiUsageController,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val configs by settings.configs.collectAsState()
+    val usageRows by usageController.usageHistory.collectAsState(initial = emptyList())
+    val learningEvents by (usageController.correctionLearningHistory ?: flowOf(emptyList())).collectAsState(initial = emptyList())
+    val learningStatus by settings.ledgerLearningStatus.collectAsState()
+    var destination by rememberSaveable { mutableStateOf(AiServiceDestination.MENU) }
+    BackHandler(enabled = destination != AiServiceDestination.MENU) {
+        destination = AiServiceDestination.MENU
+    }
+
+    when (destination) {
+        AiServiceDestination.MENU -> AiServiceMenu(
+            modifier = modifier.fillMaxSize(),
+            configs = configs,
+            usageCount = usageRows.size,
+            onBack = onBack,
+            onOpenSettings = { destination = AiServiceDestination.MODEL_SETTINGS },
+            onOpenHistory = { destination = AiServiceDestination.USAGE_HISTORY }
+        )
+        AiServiceDestination.MODEL_SETTINGS -> AiModelSettingsPage(
+            modifier = modifier.fillMaxSize(),
+            configs = configs,
+            apiKeyFor = settings::apiKey,
+            learningEnabled = settings.isLedgerLearningEnabled(),
+            personalMemoryEnabled = settings.isPersonalCategoryMemoryEnabled(),
+            learningStatus = learningStatus,
+            onBack = { destination = AiServiceDestination.MENU },
+            onSaveProvider = { config, apiKey ->
+                settings.update(config)
+                settings.saveApiKey(config.providerId, apiKey)
+            },
+            onModelSelectionChange = settings::setModelSelection,
+            onLearningEnabledChange = settings::setLedgerLearningEnabled,
+            onPersonalMemoryEnabledChange = settings::setPersonalCategoryMemoryEnabled
+        )
+        AiServiceDestination.USAGE_HISTORY -> AiUsageHistoryPage(
+            modifier = modifier.fillMaxSize(),
+            rows = usageRows,
+            learningEvents = learningEvents,
+            onBack = { destination = AiServiceDestination.MENU }
+        )
+    }
+}
+
+private enum class AiServiceDestination { MENU, MODEL_SETTINGS, USAGE_HISTORY }
+
+@Composable
+private fun AiServiceMenu(
+    modifier: Modifier = Modifier,
+    configs: Map<ScreenshotAiProviderId, ScreenshotAiProviderConfig>,
+    usageCount: Int,
+    onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenHistory: () -> Unit
+) {
+    Column(modifier = modifier) {
+        AiSettingsPageHeader(title = "AI 模型服务", onBack = onBack)
+        Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            SettingsActionGroup(
+                items = listOf(
+                    SettingsActionItem(
+                        key = "ai-model-settings",
+                        title = "模型设置",
+                        supportingText = "已配置 ${configs.values.count { it.enabled }} / ${ScreenshotAiModelPresets.configurableProviderIds.size} 个服务",
+                        accent = AiControlOrange,
+                        icon = {
+                            AppIcon(
+                                imageVector = Icons.Filled.Settings,
+                                contentDescription = null,
+                                tint = AiControlOrange,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        },
+                        onClick = onOpenSettings
+                    ),
+                    SettingsActionItem(
+                        key = "ai-usage-history",
+                        title = "调用记录",
+                        supportingText = if (usageCount == 0) "暂无记录" else "最近 $usageCount 条",
+                        accent = AiControlOrange,
+                        icon = {
+                            AppIcon(
+                                imageVector = Icons.Filled.FormatListBulleted,
+                                contentDescription = null,
+                                tint = AiControlOrange,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        },
+                        onClick = onOpenHistory
+                    )
+                ),
+                modifier = Modifier.widthIn(max = 720.dp).padding(horizontal = 28.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AiSettingsPageHeader(title: String, onBack: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onBack) {
+            AppIcon(
+                imageVector = Icons.Filled.ArrowBack,
+                contentDescription = "返回",
+                tint = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        Text(
+            title,
+            modifier = Modifier.padding(start = 10.dp),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun AiModelSettingsPage(
+    configs: Map<ScreenshotAiProviderId, ScreenshotAiProviderConfig>,
+    apiKeyFor: (ScreenshotAiProviderId) -> String?,
+    learningEnabled: Boolean,
+    personalMemoryEnabled: Boolean,
+    learningStatus: LedgerLearningStatus,
+    onBack: () -> Unit,
+    onSaveProvider: (ScreenshotAiProviderConfig, String) -> Unit,
+    onModelSelectionChange: (ScreenshotAiModelSelection) -> Unit,
+    onLearningEnabledChange: (Boolean) -> Unit,
+    onPersonalMemoryEnabledChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val providers = ScreenshotAiModelPresets.configurableProviderIds
+    var selectedProviderName by rememberSaveable { mutableStateOf(ScreenshotAiProviderId.OPEN_ROUTER.name) }
+    val selectedProvider = providers.firstOrNull { it.name == selectedProviderName } ?: ScreenshotAiProviderId.OPEN_ROUTER
+    val stored = configs.getValue(selectedProvider)
+    val providerPresets = ScreenshotAiModelPresets.forProvider(selectedProvider)
+    var selectedPresetId by remember(selectedProvider, stored.model) {
+        mutableStateOf(providerPresets.firstOrNull { it.model == stored.model }?.id ?: providerPresets.first().id)
+    }
+    val selectedPreset = providerPresets.first { it.id == selectedPresetId }
+    var modelPickerExpanded by rememberSaveable { mutableStateOf(false) }
+    var enabled by remember(selectedProvider, stored.enabled) { mutableStateOf(stored.enabled) }
+    var apiKey by remember(selectedProvider, apiKeyFor(selectedProvider)) { mutableStateOf(apiKeyFor(selectedProvider).orEmpty()) }
+    var revealApiKey by remember(selectedProvider) { mutableStateOf(false) }
+    var saveNotice by rememberSaveable { mutableStateOf<String?>(null) }
+    val colors = LocalAppSkinTokens.current
+
+    Column(modifier = modifier) {
+        AiSettingsPageHeader(title = "模型设置", onBack = onBack)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .widthIn(max = 720.dp)
+                .padding(start = 28.dp, top = 8.dp, end = 28.dp, bottom = SettingsBottomContentInset),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            AiProviderSegmentedControl(
+                providers = providers,
+                selected = selectedProvider,
+                onSelect = { provider -> selectedProviderName = provider.name }
+            )
+            AiSectionDivider()
+            Row(modifier = Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(selectedProvider.displayName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                AiAccentSwitch(checked = enabled, onCheckedChange = { enabled = it })
+            }
+            AiSectionDivider()
+            Box(Modifier.fillMaxWidth()) {
+                Surface(
+                    onClick = { modelPickerExpanded = true },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.Transparent
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(selectedPreset.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                            Text(selectedProvider.displayName, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        }
+                        AppIcon(
+                            imageVector = Icons.Filled.KeyboardArrowDown,
+                            contentDescription = "选择${selectedProvider.displayName}模型",
+                            tint = AiControlOrange
+                        )
+                    }
+                }
+                if (modelPickerExpanded) {
+                    AiProviderModelPickerPopup(
+                        presets = providerPresets,
+                        onDismiss = { modelPickerExpanded = false },
+                        onSelect = { preset ->
+                            selectedPresetId = preset.id
+                            modelPickerExpanded = false
+                        }
+                    )
+                }
+            }
+            AiSectionDivider()
+            Column(modifier = Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("API Key", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                OutlinedTextField(
+                    value = apiKey,
+                    onValueChange = { apiKey = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("输入 ${selectedProvider.displayName} API Key") },
+                    singleLine = true,
+                    visualTransformation = if (revealApiKey) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { revealApiKey = !revealApiKey }) {
+                            AppIcon(
+                                painter = painterResource(if (revealApiKey) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
+                                contentDescription = if (revealApiKey) "隐藏 API Key" else "显示 API Key"
+                            )
+                        }
+                    }
+                )
+                Button(
+                    onClick = {
+                        onSaveProvider(
+                            stored.copy(
+                                enabled = enabled,
+                                baseUrl = selectedPreset.baseUrl,
+                                model = selectedPreset.model,
+                                inputMode = selectedPreset.inputMode
+                            ),
+                            apiKey
+                        )
+                        onModelSelectionChange(ScreenshotAiModelSelection.Specific(selectedPreset.id))
+                        saveNotice = "${selectedProvider.displayName} 已保存"
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = AiControlOrange)
+                ) { Text("保存") }
+                saveNotice?.let { notice ->
+                    Text(notice, style = MaterialTheme.typography.bodySmall, color = BaziGreen)
+                }
+            }
+            AiSectionDivider()
+            AiLedgerLearningSection(
+                enabled = learningEnabled,
+                personalMemoryEnabled = personalMemoryEnabled,
+                status = learningStatus,
+                onEnabledChange = onLearningEnabledChange,
+                onPersonalMemoryEnabledChange = onPersonalMemoryEnabledChange
+            )
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun AiProviderSegmentedControl(
+    providers: List<ScreenshotAiProviderId>,
+    selected: ScreenshotAiProviderId,
+    onSelect: (ScreenshotAiProviderId) -> Unit
+) {
+    val colors = LocalAppSkinTokens.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(50.dp),
+        color = colors.calendarSurface,
+        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.50f))
+    ) {
+        Row(modifier = Modifier.padding(3.dp)) {
+            providers.forEach { provider ->
+                val selectedProvider = provider == selected
+                Surface(
+                    onClick = { onSelect(provider) },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(50.dp),
+                    color = if (selectedProvider) AiControlOrange else Color.Transparent
+                ) {
+                    Text(
+                        provider.displayName,
+                        modifier = Modifier.padding(vertical = 11.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (selectedProvider) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (selectedProvider) Color.White else colors.textPrimary,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiAccentSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = Color.White,
+            checkedTrackColor = AiControlOrange,
+            checkedBorderColor = AiControlOrange
+        )
+    )
+}
+
+@Composable
+private fun AiProviderModelPickerPopup(
+    presets: List<ScreenshotAiModelPreset>,
+    onDismiss: () -> Unit,
+    onSelect: (ScreenshotAiModelPreset) -> Unit
+) {
+    NanfengWhiteSelectionPopup(
+        onDismiss = onDismiss
+    ) {
+        presets.forEach { preset ->
+            val style = aiModelVendorStyle(preset)
+            AiModelSelectionItem(preset.label, style) {
+                onSelect(preset)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiModelSelectionItem(
+    title: String,
+    style: AiModelVendorStyle,
+    onClick: () -> Unit
+) {
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), color = style.container, shape = RoundedCornerShape(14.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.widthIn(min = 4.dp, max = 4.dp).height(36.dp).background(style.accent, RoundedCornerShape(4.dp)))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = style.title)
+            }
+        }
+    }
+}
+
+/** 南枫 AI 设置页所有选择列表的唯一弹层承载入口。 */
+@Composable
+private fun NanfengWhiteSelectionPopup(
+    alignment: Alignment = Alignment.Center,
+    offset: IntOffset = IntOffset.Zero,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    // 少量模型应按内容收紧；仅在 OpenRouter 这类长列表时才占用可滚动的屏幕高度。
+    val maxPopupHeight = LocalConfiguration.current.screenHeightDp.dp * 0.82f
+    Popup(
+        alignment = alignment,
+        offset = offset,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true)
+    ) {
+        // Popup 的窗口边界会裁切自身阴影；预留透明边距，让短列表底部阴影自然淡出。
+        Box(modifier = Modifier.padding(18.dp)) {
+            Surface(
+                modifier = Modifier.widthIn(min = 280.dp, max = 360.dp).heightIn(max = maxPopupHeight),
+                shape = RoundedCornerShape(20.dp),
+                color = Color.White,
+                shadowElevation = 18.dp,
+                border = BorderStroke(1.dp, Color.White)
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    content = content
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiLedgerLearningSection(
+    enabled: Boolean,
+    personalMemoryEnabled: Boolean,
+    status: LedgerLearningStatus,
+    onEnabledChange: (Boolean) -> Unit,
+    onPersonalMemoryEnabledChange: (Boolean) -> Unit
+) {
+    val colors = LocalAppSkinTokens.current
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("修正学习与记忆", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("个人分类记忆", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text("仅在本机记住分类选择，不会外发", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+            }
+            AiAccentSwitch(checked = personalMemoryEnabled, onCheckedChange = onPersonalMemoryEnabledChange)
+        }
+        AiSectionDivider()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("AI 归纳（外发）", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text("仅在你开启后，发送脱敏修正样本生成规则", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+            }
+            AiAccentSwitch(checked = enabled, onCheckedChange = onEnabledChange)
+        }
+        Text("运行状态 · ${status.userSummary()}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+    }
+}
+
+@Composable
+private fun AiUsageHistoryPage(
+    rows: List<AiUsageEntity>,
+    learningEvents: List<CorrectionLearningEventEntity>,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalAppSkinTokens.current
+    var selectedTab by rememberSaveable { mutableStateOf(AiRecordTab.AI_CALLS) }
+    val successfulRows = rows.count { it.status == "SUCCESS" }
+    val costs = rows.mapNotNull { row ->
+        row.costAmount?.let { amount -> (row.providerCurrency?.ifBlank { "USD" } ?: "USD") to amount }
+    }.groupBy({ it.first }, { it.second }).mapValues { (_, values) -> values.sum() }
+
+    Column(modifier = modifier) {
+        AiSettingsPageHeader(title = "费用与用量", onBack = onBack)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .widthIn(max = 720.dp)
+                .padding(start = 28.dp, top = 8.dp, end = 28.dp, bottom = SettingsBottomContentInset)
+        ) {
+            AiRecordSegmentedControl(selectedTab = selectedTab, onSelect = { selectedTab = it })
+            when (selectedTab) {
+                AiRecordTab.AI_CALLS -> {
+                    Spacer(Modifier.height(14.dp))
+                    Text("本机累计", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    if (costs.isEmpty()) {
+                        Text("尚无可用费用数据", color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        costs.forEach { (currency, amount) ->
+                            Text(
+                                "真实调用费用：${String.format(java.util.Locale.ROOT, "%.6f", amount)} $currency",
+                                color = BaziGold,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                    Text(
+                        "真实模型调用 $successfulRows 次 · 共 ${rows.size} 条审计记录",
+                        color = colors.textSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    AiSectionDivider(modifier = Modifier.padding(vertical = 14.dp))
+                    Text("AI 调用记录（真实外发）", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    if (rows.isEmpty()) {
+                        Text(
+                            "尚无真实模型调用",
+                            modifier = Modifier.padding(vertical = 14.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                    } else {
+                        rows.forEachIndexed { index, row ->
+                            AiUsageHistoryRow(row)
+                            if (index < rows.lastIndex) AiSectionDivider()
+                        }
+                    }
+                }
+                AiRecordTab.CORRECTION_LEARNING -> {
+                    Spacer(Modifier.height(14.dp))
+                    Text("修正学习记录（本地）", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "本地修正与真实模型调用分开记录；未外发不会伪装成调用。",
+                        modifier = Modifier.padding(top = 3.dp, bottom = 8.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                    if (learningEvents.isEmpty()) {
+                        Text("尚无自动录入分类修正", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    } else {
+                        learningEvents.forEachIndexed { index, event ->
+                            CorrectionLearningEventCard(event)
+                            if (index < learningEvents.lastIndex) AiSectionDivider()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private enum class AiRecordTab { AI_CALLS, CORRECTION_LEARNING }
+
+@Composable
+private fun AiRecordSegmentedControl(
+    selectedTab: AiRecordTab,
+    onSelect: (AiRecordTab) -> Unit
+) {
+    val colors = LocalAppSkinTokens.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(50.dp),
+        color = colors.calendarSurface,
+        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.50f))
+    ) {
+        Row(modifier = Modifier.padding(3.dp)) {
+            AiRecordSegment(
+                label = "AI 调用记录",
+                selected = selectedTab == AiRecordTab.AI_CALLS,
+                onClick = { onSelect(AiRecordTab.AI_CALLS) }
+            )
+            AiRecordSegment(
+                label = "修正学习记录",
+                selected = selectedTab == AiRecordTab.CORRECTION_LEARNING,
+                onClick = { onSelect(AiRecordTab.CORRECTION_LEARNING) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun RowScope.AiRecordSegment(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = LocalAppSkinTokens.current
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.weight(1f),
+        shape = RoundedCornerShape(50.dp),
+        color = if (selected) AiControlOrange else Color.Transparent
+    ) {
+        Text(
+            label,
+            modifier = Modifier.padding(vertical = 11.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected) Color.White else colors.textPrimary,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun CorrectionLearningEventCard(event: CorrectionLearningEventEntity) {
+    val time = remember(event.createdAt) {
+        Instant.ofEpochMilli(event.createdAt).atZone(ZoneId.systemDefault()).format(AI_USAGE_TIME_FORMATTER)
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(event.learningStatusLabel(), color = if (event.status == "ANALYZED") BaziGreen else BaziGold, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("${event.originalL1.label}/${event.originalL2} → ${event.correctedL1.label}/${event.correctedL2}", style = MaterialTheme.typography.bodyMedium)
+        Text(event.statusReason.ifBlank { "已保存本地修正" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun AiSectionDivider(modifier: Modifier = Modifier) {
+    val colors = LocalAppSkinTokens.current
+    HorizontalDivider(
+        modifier = modifier,
+        thickness = 1.dp,
+        color = colors.outline.copy(alpha = 0.78f)
+    )
+}
+
+private fun CorrectionLearningEventEntity.learningStatusLabel(): String = when (status) {
+    "ANALYZED" -> "已生成规则"
+    "QUEUED" -> "已本地记住 · 等待归纳"
+    "BLOCKED_LEARNING_OFF" -> "已本地记住 · 未外发"
+    "BLOCKED_NO_MODEL" -> "已本地记住 · 等待模型"
+    "LOCAL_MEMORY_DISABLED" -> "已保存 · 本地记忆关闭"
+    "BACKFILLED_LOCAL" -> "历史分类已建立本地记忆"
+    "BACKFILLED_NEEDS_SEMANTIC" -> "历史修正已登记 · 语义不足"
+    "RECOVERED_AFTER_SAVE" -> "修正学习已自动补回"
+    "RECOVERED_NEEDS_SEMANTIC" -> "修正已补回 · 等待更多商品语义"
+    "BLOCKED_NEEDS_SEMANTIC" -> "已保存 · 商品语义不足"
+    "RETAINED_FOR_MORE_EVIDENCE" -> "样本已保留"
+    "SUPERSEDED" -> "已被后续修正替代"
+    else -> "修正已保存"
+}
+
+@Composable
+private fun AiUsageHistoryRow(row: AiUsageEntity) {
+    val time = remember(row.createdAt) {
+        Instant.ofEpochMilli(row.createdAt).atZone(ZoneId.systemDefault()).format(AI_USAGE_TIME_FORMATTER)
+    }
+    val succeeded = row.status == "SUCCESS"
+    val noApplicableRule = row.status == "NO_APPLICABLE_RULE"
+    Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    row.model.ifBlank { "未选模型" },
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.weight(1f))
+                Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            row.costAmount?.let { amount ->
+                Text(
+                    "${String.format(java.util.Locale.ROOT, "%.6f", amount)} ${row.providerCurrency.orEmpty()}",
+                    color = BaziGold,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Text(
+                "${row.taskType.toUserFacingTask()} · 输入 ${row.inputTokens ?: "-"} · 输出 ${row.outputTokens ?: "-"} · ${row.providerId.displayName}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                "模型耗时 ${formatAiDuration(row.completedAt - row.createdAt)} · ${if (succeeded) "成功" else if (noApplicableRule) "未生成规则" else row.status.toAiUsageStatus()}",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (succeeded) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+            )
+            row.errorMessage.takeIf(String::isNotBlank)?.let { error ->
+                Text(
+                    error,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (noApplicableRule) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+    }
+}
+
+internal data class AiModelVendorStyle(
+    val container: Color,
+    val accent: Color,
+    val title: Color,
+    val summary: Color
+)
+
+internal fun aiModelVendorStyle(preset: ScreenshotAiModelPreset): AiModelVendorStyle {
+    // OpenRouter 的命名为 deepseek/...、qwen/...；直连服务则是 deepseek-...、qwen...。
+    // 颜色必须由服务商语义识别，不能依赖某一种 URL/模型命名格式。
+    val isOpenAi = preset.model.startsWith("openai/", ignoreCase = true)
+    val isClaude = preset.model.startsWith("anthropic/", ignoreCase = true)
+    val isDeepSeek = preset.model.startsWith("deepseek", ignoreCase = true)
+    val isQwen = preset.model.startsWith("qwen", ignoreCase = true)
+    val base = when {
+        isOpenAi -> SuishoujiColors.NanfengAiOpenAi
+        isClaude -> SuishoujiColors.NanfengAiClaude
+        isDeepSeek -> SuishoujiColors.NanfengAiDeepSeek
+        isQwen -> SuishoujiColors.NanfengAiQwen
+        else -> BaziGold
+    }
+    // 卡片底色使用固定的高明度、低饱和度色板，而不是从品牌深色计算半透明色。
+    // 这样无论弹窗主题或底层遮罩如何变化，底色都会明显浅于文字与左侧色条。
+    val container = when {
+        isOpenAi -> SuishoujiColors.NanfengAiOpenAiSurface
+        isClaude -> SuishoujiColors.NanfengAiClaudeSurface
+        isDeepSeek -> SuishoujiColors.NanfengAiDeepSeekSurface
+        isQwen -> SuishoujiColors.NanfengAiQwenSurface
+        else -> SuishoujiColors.NanfengAiFallbackSurface
+    }
+    // DeepSeek、千问的浅色卡需要更实的文字色，避免标题和说明在浅蓝/浅紫底上发灰。
+    val title = when {
+        isDeepSeek -> SuishoujiColors.NanfengAiDeepSeekText
+        isQwen -> SuishoujiColors.NanfengAiQwenText
+        else -> base.copy(alpha = 0.96f)
+    }
+    val summary = when {
+        isDeepSeek -> SuishoujiColors.NanfengAiDeepSeekSummary
+        isQwen -> SuishoujiColors.NanfengAiQwenSummary
+        else -> base.copy(alpha = 0.76f)
+    }
+    return AiModelVendorStyle(
+        container = container,
+        accent = base,
+        title = title,
+        summary = summary
+    )
+}
+
+private fun String.toAiUsageStatus(): String = when (this) {
+    "NOT_CONFIGURED" -> "未配置"
+    "UNSUPPORTED_INPUT" -> "输入不支持"
+    else -> "调用失败"
+}
+
+private fun String.toUserFacingTask(): String = when (this) {
+    "screenshot_order_enrichment", "screenshot_capture" -> "截图订单识别"
+    "ledger_correction_learning" -> "修正学习"
+    "balance_query" -> "余额查询"
+    else -> this
+}
+
+private fun formatAiDuration(durationMillis: Long): String {
+    val safeMillis = durationMillis.coerceAtLeast(0L)
+    return if (safeMillis < 1_000L) {
+        "${safeMillis}ms"
+    } else {
+        String.format(java.util.Locale.ROOT, "%.1f秒", safeMillis / 1_000.0)
+    }
+}
+
+private val BaziGreen = SuishoujiColors.NanfengAiGreen
+private val BaziGold = SuishoujiColors.NanfengAiGold
+private val AiControlOrange = SuishoujiColors.NanfengAiActionOrange
+private val AI_USAGE_TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")

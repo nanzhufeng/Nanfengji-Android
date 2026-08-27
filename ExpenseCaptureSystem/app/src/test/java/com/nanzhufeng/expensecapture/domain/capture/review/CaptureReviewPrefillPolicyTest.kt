@@ -1,0 +1,98 @@
+package com.nanzhufeng.expensecapture.domain.capture.review
+
+import com.nanzhufeng.expensecapture.domain.model.L1Category
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class CaptureReviewPrefillPolicyTest {
+    @Test
+    fun multipleCandidatesKeepAllChoicesAndPrefillTheRecommendedCompleteOrder() {
+        val seed = CaptureReviewPrefillPolicy.seed(
+            reviewCase(
+                draft = CaptureReviewDraft(timestamp = 123L),
+                issues = listOf(
+                    CaptureReviewIssue(
+                        CaptureReviewIssueCode.MERCHANT_CONFLICT,
+                        "商户冲突",
+                        listOf("闪购用户专享推荐查看全部", "商户：山野小馆", "城市网络科技有限公司")
+                    ),
+                    CaptureReviewIssue(
+                        CaptureReviewIssueCode.AMOUNT_CONFLICT,
+                        "金额冲突",
+                        listOf("合计 ¥32.93", "实付 29.90")
+                    ),
+                    CaptureReviewIssue(
+                        CaptureReviewIssueCode.CATEGORY_CONFLICT,
+                        "分类冲突",
+                        listOf("外卖聚餐", "正餐")
+                    )
+                )
+            )
+        )
+
+        assertEquals(listOf("山野小馆", "城市网络科技有限公司"), seed.merchantCandidates)
+        assertEquals(listOf(32.93, 29.90), seed.amountCandidates)
+        assertEquals(listOf("外卖聚餐", "正餐"), seed.categoryCandidates.map { it.l2 })
+        assertEquals("山野小馆", seed.draft.merchant)
+        assertEquals(32.93, seed.draft.amount)
+        assertEquals(L1Category.FOOD, seed.draft.l1Category)
+        assertEquals("外卖聚餐", seed.draft.l2Category)
+        assertEquals(123L, seed.draft.timestamp)
+    }
+
+    @Test
+    fun changingPrimaryCategoryAutomaticallySelectsAValidSecondaryCategory() {
+        val recommended = CaptureReviewPrefillPolicy.recommendedL2(
+            l1 = L1Category.FOOD,
+            merchant = "闪购喜茶（苏州北高铁站吾悦店）",
+            rawText = "鸭喜香轻柠茶 实付 ¥4.00",
+            amount = 4.0,
+            sourceType = com.nanzhufeng.expensecapture.domain.model.SourceType.TAOBAO
+        )
+
+        assertEquals("饮料咖啡", recommended)
+    }
+
+    @Test
+    fun singleCandidatePrefillsOnlyMissingFieldAndKeepsResolvedFacts() {
+        val seed = CaptureReviewPrefillPolicy.seed(
+            reviewCase(
+                draft = CaptureReviewDraft(
+                    amount = 27.25,
+                    timestamp = 456L,
+                    l1Category = L1Category.FOOD,
+                    l2Category = "正餐"
+                ),
+                issues = listOf(
+                    CaptureReviewIssue(
+                        CaptureReviewIssueCode.MISSING_MERCHANT,
+                        "商户待确认",
+                        listOf("山野小馆")
+                    )
+                )
+            )
+        )
+
+        assertEquals("山野小馆", seed.draft.merchant)
+        assertEquals(27.25, seed.draft.amount)
+        assertEquals(456L, seed.draft.timestamp)
+        assertEquals(L1Category.FOOD, seed.draft.l1Category)
+        assertEquals("正餐", seed.draft.l2Category)
+    }
+
+    private fun reviewCase(
+        draft: CaptureReviewDraft,
+        issues: List<CaptureReviewIssue>
+    ) = CaptureReviewCase(
+        taskKey = "screenshot:1",
+        sourceKind = CaptureReviewSourceKind.SCREENSHOT,
+        sourceEvidenceId = 1L,
+        state = CaptureReviewState.PENDING,
+        reasonCode = issues.first().code,
+        reasonMessage = issues.first().message,
+        draft = draft,
+        issues = issues,
+        createdAt = 1L,
+        updatedAt = 1L
+    )
+}

@@ -1,0 +1,123 @@
+package com.nanzhufeng.expensecapture.viewmodel
+
+import com.nanzhufeng.expensecapture.data.db.ExpenseEntity
+import com.nanzhufeng.expensecapture.data.repository.LedgerBucket
+import com.nanzhufeng.expensecapture.data.repository.LedgerBucketDimension
+import com.nanzhufeng.expensecapture.data.repository.LedgerPage
+import com.nanzhufeng.expensecapture.data.repository.LedgerQueryRepository
+import com.nanzhufeng.expensecapture.data.repository.LedgerSourceStatus
+import com.nanzhufeng.expensecapture.data.repository.LedgerSummary
+import com.nanzhufeng.expensecapture.data.repository.LedgerWindowRequest
+import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerCursor
+import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerPageDirection
+import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerPageRequest
+import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerQuery
+import com.nanzhufeng.expensecapture.domain.model.EventType
+import com.nanzhufeng.expensecapture.domain.model.L1Category
+import com.nanzhufeng.expensecapture.domain.model.Region
+import com.nanzhufeng.expensecapture.domain.model.SourceType
+import com.nanzhufeng.expensecapture.ui.analytics.ReportDrilldown
+import java.time.ZoneId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ReportDetailViewModelTest {
+    @Test
+    fun detailCountComesFromSummaryAndRowsStayWithinThreeHundred() = runTest {
+        val repository = FakeDetailRepository()
+        val detail = ReportDrilldown("餐饮明细", LedgerQuery(effectiveCategory = L1Category.FOOD))
+        val viewModel = ReportDetailViewModel(repository, detail, StandardTestDispatcher(testScheduler))
+        advanceUntilIdle()
+        repository.pageFlows.single().emit(page(600 downTo 551))
+        advanceUntilIdle()
+
+        repeat(6) { index ->
+            viewModel.loadMore(LedgerPageDirection.OLDER)
+            advanceUntilIdle()
+            val start = 550 - index * 50
+            repository.pageFlows.last().emit(page(start downTo start - 49))
+            advanceUntilIdle()
+        }
+
+        assertEquals(13_077, viewModel.uiState.value.totalCount)
+        assertEquals(300, viewModel.uiState.value.window.items.size)
+        assertEquals(L1Category.FOOD, repository.summaryQuery.effectiveCategory)
+        assertTrue(repository.pageRequests.all { it.limit == 50 })
+    }
+
+    @Test
+    fun detailWindowReflectsDeletionWithoutManualRetry() = runTest {
+        val repository = FakeDetailRepository()
+        val detail = ReportDrilldown("餐饮明细", LedgerQuery(effectiveCategory = L1Category.FOOD))
+        val viewModel = ReportDetailViewModel(repository, detail, StandardTestDispatcher(testScheduler))
+        advanceUntilIdle()
+        repository.pageFlows.single().emit(page(3 downTo 1))
+        advanceUntilIdle()
+
+        repository.windowFlows.single().emit(page(3 downTo 2))
+        advanceUntilIdle()
+
+        assertEquals(listOf(3L, 2L), viewModel.uiState.value.window.items.map(ExpenseEntity::id))
+    }
+
+    private class FakeDetailRepository : LedgerQueryRepository {
+        lateinit var summaryQuery: LedgerQuery
+        val pageRequests = mutableListOf<LedgerPageRequest>()
+        val pageFlows = mutableListOf<MutableSharedFlow<LedgerPage>>()
+        val windowFlows = mutableListOf<MutableSharedFlow<LedgerPage>>()
+
+        override fun observeSummary(query: LedgerQuery): Flow<LedgerSummary> {
+            summaryQuery = query
+            return flowOf(LedgerSummary(recordCount = 13_077, spendingCny = 99.0))
+        }
+
+        override fun observePage(query: LedgerQuery, pageRequest: LedgerPageRequest): Flow<LedgerPage> {
+            pageRequests += pageRequest
+            return MutableSharedFlow<LedgerPage>(extraBufferCapacity = 1).also(pageFlows::add)
+        }
+
+        override fun observeWindow(query: LedgerQuery, request: LedgerWindowRequest): Flow<LedgerPage> =
+            MutableSharedFlow<LedgerPage>(extraBufferCapacity = 1).also(windowFlows::add)
+
+        override fun observeBuckets(query: LedgerQuery, dimension: LedgerBucketDimension, zoneId: ZoneId): Flow<List<LedgerBucket>> =
+            flowOf(emptyList())
+
+        override fun observeSourceStatuses(): Flow<List<LedgerSourceStatus>> = flowOf(emptyList())
+        override suspend fun findExpense(id: Long): ExpenseEntity? = null
+    }
+
+    private fun page(ids: IntProgression): LedgerPage {
+        val rows = ids.map { expense(it.toLong()) }
+        return LedgerPage(
+            rows,
+            rows.firstOrNull()?.let { LedgerCursor(it.timestamp, it.id) },
+            rows.lastOrNull()?.let { LedgerCursor(it.timestamp, it.id) },
+            false
+        )
+    }
+
+    private fun expense(id: Long) = ExpenseEntity(
+        id = id,
+        amount = id.toDouble(),
+        merchant = "测试",
+        normalizedMerchant = "测试",
+        rawText = "测试",
+        l1Category = L1Category.FOOD,
+        region = Region.CN,
+        timestamp = id,
+        source = SourceType.MANUAL,
+        confidence = 1.0,
+        eventType = EventType.EXPENSE,
+        includedInSpending = true,
+        dedupGroupId = "row-$id"
+    )
+}

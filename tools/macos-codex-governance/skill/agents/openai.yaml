@@ -1,0 +1,4 @@
+interface:
+  display_name: "通用 App 开发治理"
+  short_description: "持续型 App 的架构、入口、状态、数据与验证治理"
+  default_prompt: "使用 $developing-apps-with-governance 为当前持续型 App 任务建立任务契约、唯一所有者、入口矩阵和最小验证。"

@@ -1,0 +1,7 @@
+# Copy this file to signing.properties and fill in the one stable signing identity.
+# Keep signing.properties and the keystore outside Git and share them only through
+# the team's approved encrypted secret-storage channel.
+storeFile=/absolute/path/to/nanfengji.keystore
+storePassword=CHANGE_ME
+keyAlias=CHANGE_ME
+keyPassword=CHANGE_ME
