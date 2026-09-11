@@ -322,7 +322,6 @@ class FullBackupRestoreCoordinator(
             add(RestorePermission.SCREENSHOT_MEDIA_ACCESS)
             add(RestorePermission.SCREENSHOT_OVERLAY)
         }
-        if (snapshot.notificationEvidence.isNotEmpty()) add(RestorePermission.NOTIFICATION_ACCESS)
     }
 
     private fun FullBackupSnapshot.counts(): Map<String, Long> = linkedMapOf(
@@ -330,7 +329,11 @@ class FullBackupRestoreCoordinator(
         "screenshot_evidence" to screenshotEvidence.size.toLong(), "subscription_plans" to subscriptionPlans.size.toLong(),
         "subscription_occurrences" to subscriptionOccurrences.size.toLong(), "merchant_profiles" to merchantProfiles.size.toLong(),
         "merchant_category_weights" to merchantCategoryWeights.size.toLong(), "managed_categories" to managedCategories.size.toLong(),
-        "evidence_assets" to assets.size.toLong(), "subscription_drafts" to subscriptionDrafts.size.toLong()
+        "evidence_assets" to assets.size.toLong(), "subscription_drafts" to subscriptionDrafts.size.toLong(),
+        "correction_learning_events" to correctionLearningEvents.size.toLong(),
+        "personal_category_memories" to personalCategoryMemories.size.toLong(), "learning_jobs" to learningJobs.size.toLong(),
+        "personal_category_rules" to personalCategoryRules.size.toLong(),
+        "ledger_learning_corrections" to ledgerLearningCorrections.size.toLong()
     )
 
     private fun File.sha256(): String = inputStream().use { input ->

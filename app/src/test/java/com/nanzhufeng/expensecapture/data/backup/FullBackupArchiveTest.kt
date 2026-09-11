@@ -19,6 +19,44 @@ import org.junit.Test
 
 class FullBackupArchiveTest {
     @Test
+    fun `v3 round trip preserves correction learning graph with stable archive references`() = runTest {
+        val base = FullBackupFixtures.complete(imageFile("learning-graph"))
+        val snapshot = base.copy(
+            ledgerLearningCorrections = listOf(BackupLedgerLearningCorrection(
+                "legacy-correction:1", "expense-1", "screenshot-1", "FOOD", "零食", "SHOPPING", "咖啡",
+                "商店", "商店", "拿铁咖啡", "CATEGORY", "PENDING", 10
+            )),
+            personalCategoryRules = listOf(BackupPersonalCategoryRule(
+                "personal-rule:1", "商店", "拿铁,咖啡", "SHOPPING", "咖啡", "用户修正",
+                listOf("legacy-correction:1"), true, "ACTIVE", 1, 2, 0, "", null, null, 1, 10, 11
+            )),
+            learningJobs = listOf(BackupLearningJob(
+                "learning-job:1", "correction-event:1:ledger-learning-v3", "QUEUED", attempt = 0,
+                createdAt = 10, updatedAt = 11
+            )),
+            correctionLearningEvents = listOf(BackupCorrectionLearningEvent(
+                "correction-event:1", "expense-1", 1, "IMAGE", "FOOD", "零食", "SHOPPING", "咖啡",
+                "AI_PERSONAL_RULE", "personal-rule:1", "商店", "拿铁咖啡", "screenshot-1", "PRESENT",
+                true, true, false, "QUEUED", jobId = "learning-job:1", createdAt = 10, updatedAt = 11
+            )),
+            personalCategoryMemories = listOf(BackupPersonalCategoryMemory(
+                "personal-memory:1", "correction-event:1", "expense-1", "商店", "拿铁咖啡",
+                "SHOPPING", "咖啡", "MERCHANT_PRODUCT", true, false, 10, 11
+            ))
+        )
+
+        val bytes = FullBackupArchive.writeToBytes(snapshot)
+        val restored = FullBackupArchive.readFromBytes(bytes)
+
+        assertEquals(snapshot.correctionLearningEvents, restored.correctionLearningEvents)
+        assertEquals(snapshot.personalCategoryMemories, restored.personalCategoryMemories)
+        assertEquals(snapshot.learningJobs, restored.learningJobs)
+        assertEquals(snapshot.personalCategoryRules, restored.personalCategoryRules)
+        assertEquals(snapshot.ledgerLearningCorrections, restored.ledgerLearningCorrections)
+        assertTrue(zipEntries(bytes).any { it.first == "data/correction-learning-events.jsonl" })
+    }
+
+    @Test
     fun `v2 round trip preserves every layer multiline OCR and explicitly blank remark`() = runTest {
         val original = File.createTempFile("full-backup-source", ".png").apply {
             writeBytes("small-image".toByteArray())

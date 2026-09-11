@@ -9,7 +9,7 @@ class ScreenshotAiModelPresetsTest {
     @Test
     fun publicProvidersOfferOnlyTheCuratedUsefulModelChoices() {
         assertEquals(
-            listOf("gpt-5-6-terra", "deepseek-v4-pro", "qwen-3-7-max", "qwen-3-7-plus"),
+            listOf("gpt-5-6-terra", "deepseek-v4-flash", "glm-5-3-flash", "glm-5-3"),
             ScreenshotAiModelPresets.selectableModels.map { it.id }
         )
         assertEquals(
@@ -19,13 +19,14 @@ class ScreenshotAiModelPresetsTest {
                 .model
         )
         assertEquals(
-            listOf("deepseek-v4-pro"),
+            listOf("deepseek-v4-flash"),
             ScreenshotAiModelPresets.forProvider(ScreenshotAiProviderId.DEEPSEEK).map { it.model }
         )
         assertEquals(
-            listOf("qwen3.7-max", "qwen3.7-plus"),
+            listOf("glm-5.3-flash", "glm-5.3"),
             ScreenshotAiModelPresets.forProvider(ScreenshotAiProviderId.QWEN).map { it.model }
         )
+        assertEquals("智谱", ScreenshotAiProviderId.QWEN.displayName)
         assertTrue(ScreenshotAiModelPresets.forProvider(ScreenshotAiProviderId.OPEN_ROUTER).isNotEmpty())
     }
 

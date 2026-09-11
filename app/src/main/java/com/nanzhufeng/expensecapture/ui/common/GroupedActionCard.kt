@@ -40,6 +40,7 @@ data class GroupedActionItem(
     val key: String,
     val title: String,
     val supportingText: String,
+    val compactSupportingText: String? = null,
     val valueText: String,
     val accent: Color,
     val icon: @Composable () -> Unit,
@@ -49,7 +50,7 @@ data class GroupedActionItem(
 internal fun groupedActionColumnCount(
     maxWidthDp: Float,
     fontScale: Float
-): Int = if (maxWidthDp >= 320f && fontScale <= 1.3f) 2 else 1
+): Int = if (maxWidthDp >= 300f && fontScale <= 1.5f) 2 else 1
 
 @Composable
 fun GroupedActionCard(
@@ -89,6 +90,7 @@ fun GroupedActionCard(
                             key(item.key) {
                                 GroupedActionCell(
                                     item = item,
+                                    useCompactSupportingText = columnCount == 2 || LocalDensity.current.fontScale > 1.2f,
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
@@ -124,6 +126,7 @@ fun GroupedActionCard(
 @Composable
 fun GroupedActionCell(
     item: GroupedActionItem,
+    useCompactSupportingText: Boolean,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppSkinTokens.current
@@ -157,7 +160,11 @@ fun GroupedActionCell(
             )
         }
         Text(
-            text = item.supportingText,
+            text = if (useCompactSupportingText) {
+                item.compactSupportingText ?: item.supportingText
+            } else {
+                item.supportingText
+            },
             style = MaterialTheme.typography.labelSmall,
             color = colors.textSecondary
         )

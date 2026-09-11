@@ -17,17 +17,17 @@ sealed interface ScreenshotAiModelSelection {
 
 /**
  * 南枫记的模型路由表。顺序是产品规则而不是界面排序：
- * - 截图录入先用国内中文交易 OCR 更合适的千问 Plus，再以 DeepSeek Pro、Terra 兜底；
- * - 修正学习没有图片，优先千问 Max 的中文长文本，再 DeepSeek Pro、Terra。
+ * - 截图录入和修正学习均优先 DeepSeek V4.1 Flash，再串行回退到原有已配置服务。
  */
 object ScreenshotAiProviderRouting {
     private val screenshotAutomaticOrder = listOf(
-        "qwen-3-7-plus",
+        "deepseek-v4-flash",
+        "glm-5-3-flash",
         "gpt-5-6-terra"
     )
     private val learningAutomaticOrder = listOf(
-        "qwen-3-7-max",
-        "deepseek-v4-pro",
+        "deepseek-v4-flash",
+        "glm-5-3-flash",
         "gpt-5-6-terra"
     )
 
@@ -40,7 +40,7 @@ object ScreenshotAiProviderRouting {
         is ScreenshotAiModelSelection.Specific -> ScreenshotAiModelPresets.byId(selection.presetId)?.let(::listOf).orEmpty()
     }
 
-    fun automaticSummary(): String = "截图：千问 Plus → Terra；修正学习：千问 Max → DeepSeek Pro → Terra"
+    fun automaticSummary(): String = "截图与修正学习：DeepSeek V4.1 Flash → 智谱 GLM-5.3 Flash → Terra"
 
     fun displayName(selection: ScreenshotAiModelSelection): String = when (selection) {
         ScreenshotAiModelSelection.Automatic -> "自动"

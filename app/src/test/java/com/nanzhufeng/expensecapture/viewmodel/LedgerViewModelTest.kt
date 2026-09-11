@@ -107,6 +107,35 @@ class LedgerViewModelTest {
     }
 
     @Test
+    fun flatWindowKeepsItsRowsWhenTheBaseReadReemits() = runTest {
+        val repository = FakeLedgerRepository()
+        val viewModel = LedgerViewModel(repository, StandardTestDispatcher(testScheduler), ZoneId.of("UTC"))
+
+        viewModel.applyEntry(
+            LedgerEntryFilters(
+                startInclusive = 100L,
+                endExclusive = 200L,
+                includedInSpending = true,
+                groupMode = LedgerGroupMode.DAY,
+                presentationMode = LedgerPresentationMode.FLAT_DAILY_SPENDING
+            )
+        )
+        repository.emitBase()
+        advanceUntilIdle()
+        repository.pageFlows.single().emit(page(3 downTo 1, endReached = true))
+        advanceUntilIdle()
+
+        repository.emitBase()
+        advanceUntilIdle()
+
+        assertEquals("汇总重发不能清空可见行", listOf(3L, 2L, 1L), viewModel.uiState.value.window.items.map(ExpenseEntity::id))
+        assertEquals("已有窗口不能再次创建分页流", 1, repository.pageFlows.size)
+        repository.windowFlows.single().emit(page(4 downTo 1, endReached = true))
+        advanceUntilIdle()
+        assertEquals(listOf(4L, 3L, 2L, 1L), viewModel.uiState.value.window.items.map(ExpenseEntity::id))
+    }
+
+    @Test
     fun keywordSearchLoadsOneFlatPaginatedResultSetAcrossAllDateGroups() = runTest {
         val repository = FakeLedgerRepository()
         val viewModel = LedgerViewModel(repository, StandardTestDispatcher(testScheduler), ZoneId.of("UTC"))
@@ -169,6 +198,31 @@ class LedgerViewModelTest {
         assertEquals(L1Category.TRANSPORT, latest.effectiveCategory)
         assertEquals("牛肉丸", latest.searchText)
         assertEquals(LedgerBucketDimension.DAY, repository.bucketDimensions.last())
+    }
+
+    @Test
+    fun groupedWindowKeepsItsRowsAfterLedgerDatabaseReemits() = runTest {
+        val repository = FakeLedgerRepository()
+        val viewModel = LedgerViewModel(repository, StandardTestDispatcher(testScheduler))
+        repository.emitBase()
+        advanceUntilIdle()
+        viewModel.expandGroup("2026-07")
+        advanceUntilIdle()
+        repository.pageFlows.single().emit(page(50 downTo 1))
+        advanceUntilIdle()
+
+        repository.emitBase()
+        advanceUntilIdle()
+
+        assertEquals(listOf(50L, 49L, 48L), viewModel.uiState.value.window.items.take(3).map(ExpenseEntity::id))
+        assertEquals("展开窗口不能被汇总重发清空", 1, repository.pageFlows.size)
+        repository.windowFlows.single().emit(
+            page(50 downTo 1).copy(items = page(50 downTo 1).items.map { item ->
+                item.copy(l2Category = "零食水果")
+            })
+        )
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.window.items.all { it.l2Category == "零食水果" })
     }
 
     @Test

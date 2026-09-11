@@ -16,7 +16,9 @@ import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewSuggesti
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate
 import com.nanzhufeng.expensecapture.domain.engine.MerchantNormalizer
 import com.nanzhufeng.expensecapture.domain.model.EventType
+import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
+import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
 import kotlin.math.abs
 
@@ -63,6 +65,7 @@ class ScreenshotEvidenceCoordinator(
     private val mutationGate: LedgerMutationGate = LedgerMutationGate(),
     private val reviewRepository: CaptureReviewRepository? = null,
     private val categoryCatalogProvider: suspend () -> CategoryRuntimeCatalog = { CategoryRuntimeCatalog.defaults() },
+    private val personalPreferenceFor: suspend (ParsedExpenseEvent) -> CategoryChoice? = { null },
     private val onDecisionDiagnostic: (ScreenshotDecisionDiagnostic) -> Unit = {}
 ) {
     internal fun analyze(
@@ -78,6 +81,53 @@ class ScreenshotEvidenceCoordinator(
         aiCandidate,
         categoryCatalog
     )
+
+    /**
+     * 第一遍只解析截图事实；若本地记忆给出近似关键词命中，再把该偏好作为证据重跑唯一分类核心。
+     * 不在持久化末端偷偷覆盖，截图录入的最终分类因此可追溯且与其他证据同一优先级。
+     */
+    private suspend fun analyzeAutomaticCapture(
+        candidates: List<OcrTextCandidate>,
+        capturedAt: Long,
+        historicalOrders: List<HistoricalOrderFacts>,
+        aiCandidate: ScreenshotAiFieldCandidate?,
+        categoryCatalog: CategoryRuntimeCatalog
+    ): ScreenshotAnalysisResult {
+        val firstPass = analyze(candidates, capturedAt, historicalOrders, aiCandidate, categoryCatalog)
+        // 分类缺失时首轮不会产生可写事件；如果这里直接返回，自我学习就永远没有
+        // 机会补齐它，待核对被错误地当成唯一出口。待核对草稿已经携带经过统一字段
+        // 裁决的商户、时间和商品语义，可仅用作学习规则查询探针，绝不直接持久化。
+        val preferenceProbe = firstPass.orderDecision.eventDecisions.singleOrNull()?.event
+            ?: firstPass.orderDecision.reviewSuggestion?.draft?.toPreferenceProbe(capturedAt)
+            ?: return firstPass
+        val preference = personalPreferenceFor(preferenceProbe) ?: return firstPass
+        return ScreenshotAnalysisEngine.analyze(
+            candidates = candidates,
+            capturedAt = capturedAt,
+            historicalOrders = historicalOrders,
+            aiCandidate = aiCandidate,
+            categoryCatalog = categoryCatalog,
+            personalPreference = preference
+        )
+    }
+
+    private fun CaptureReviewDraft.toPreferenceProbe(capturedAt: Long): ParsedExpenseEvent? {
+        val resolvedMerchant = merchant?.trim()?.takeIf(String::isNotBlank) ?: return null
+        return ParsedExpenseEvent(
+            amount = amount ?: 0.0,
+            merchant = resolvedMerchant,
+            normalizedMerchant = MerchantNormalizer.normalize(resolvedMerchant),
+            rawText = rawText,
+            l1Category = L1Category.OTHER_ABNORMAL,
+            l2Category = "其他消费",
+            region = region,
+            timestamp = timestamp ?: capturedAt,
+            sourceType = sourceType,
+            eventType = eventType,
+            confidence = 0.0,
+            ledgerNote = ledgerNote
+        )
+    }
 
     fun isLikelyTransaction(recognizedCandidates: List<OcrTextCandidate>): Boolean {
         val rawText = recognizedCandidates
@@ -165,13 +215,23 @@ class ScreenshotEvidenceCoordinator(
                     evidence.sourceKind == EvidenceAssetSource.AUTO_SCREENSHOT
             )
         }
-        val analysis = analyze(
-            recognizedCandidates,
-            candidate.createdAtMillis,
-            historicalOrders,
-            aiCandidate,
-            categoryCatalog
-        )
+        val analysis = if (sourceKind == EvidenceAssetSource.AUTO_SCREENSHOT) {
+            analyzeAutomaticCapture(
+                recognizedCandidates,
+                candidate.createdAtMillis,
+                historicalOrders,
+                aiCandidate,
+                categoryCatalog
+            )
+        } else {
+            analyze(
+                recognizedCandidates,
+                candidate.createdAtMillis,
+                historicalOrders,
+                aiCandidate,
+                categoryCatalog
+            )
+        }
         val hasAiStructuredFields = recognizedCandidates.any { recognized ->
             recognized.origin.recognizerKind == com.nanzhufeng.expensecapture.data.importexport.OcrRecognizerKind.AI &&
                 recognized.origin.preprocessKind == com.nanzhufeng.expensecapture.data.importexport.OcrPreprocessKind.AI_STRUCTURED

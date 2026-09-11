@@ -27,10 +27,10 @@ internal data class ScreenshotTransactionRoleEvidence(
 
 internal object ScreenshotTransactionRoleClassifier {
     val settlementLabels = listOf(
-        "实际支付", "实际付款", "实付款", "实付总计", "实付金额", "支付金额", "付款金额", "交易金额", "实付",
+        "实际支付", "实际付款", "实付款", "实付总计", "实付金额", "支付金额", "付款金额", "交易金额", "支出金额", "实付",
         "订单总额", "订单合计", "合计", "总计"
     )
-    val paymentMethodLabels = listOf("支付方式", "付款方式", "付款渠道", "支付渠道", "退款方式")
+    val paymentMethodLabels = listOf("支付方式", "付款方式", "付款渠道", "支付渠道", "交易渠道", "退款方式")
 
     fun classify(rawText: String): ScreenshotTransactionRoleEvidence {
         val lines = rawText.normalizeRoleText()
@@ -95,7 +95,7 @@ internal object ScreenshotTransactionRoleClassifier {
         "订单详情", "订单信息", "账单详情", "支付详情", "付款详情", "订单编号", "订单号", "交易单号", "商户单号"
     )
     private val orderIdentityPatterns = listOf(Regex("(?:订单|交易|商户)(?:编号|单号|号)"))
-    private val merchantLabelPattern = Regex("(?:商家|商户|收款方|付款给)(?:全称)?\\s*[:：]?")
+    private val merchantLabelPattern = Regex("(?:商家|商户|收款方|付款给|对方账户|名称/账号)(?:全称)?\\s*[:：]?")
     private val merchantHeaderPattern = Regex("^[^>＞〉|｜]{2,48}[>＞〉]")
     private val signedAmountPattern = Regex("[-−–—]\\s*[¥￥]?\\d+(?:[.．]\\d{1,2})")
     private val directCurrencyAmountPattern = Regex("[¥￥]\\s*\\d+(?:[.．]\\d{1,2})")
@@ -112,6 +112,6 @@ internal object ScreenshotTransactionRoleClassifier {
     )
     private val platformSignals = listOf(
         "美团外卖", "美团", "淘宝闪购", "淘宝", "饿了么", "京东", "拼多多", "抖音商城", "高德打车", "滴滴出行",
-        "支付宝", "微信支付"
+        "支付宝", "微信支付", "中国银行"
     )
 }

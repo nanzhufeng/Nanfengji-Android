@@ -209,6 +209,7 @@ internal object ScreenshotPlatformEvidenceClassifier {
         PlatformRule(ScreenshotPlatform.ALIPAY, setOf("账单详情", "付款方式", "支付时间")),
         PlatformRule(ScreenshotPlatform.ALIPAY, setOf("全部账单", "付款方式", "支付时间")),
         PlatformRule(ScreenshotPlatform.WECHAT_PAY, setOf("商户全称", "账单服务")),
+        PlatformRule(ScreenshotPlatform.BANK_CARD, setOf("对方账户", "交易后余额", "交易渠道")),
         PlatformRule(ScreenshotPlatform.TAOBAO, setOf("闪购", "改订单信息")),
         PlatformRule(ScreenshotPlatform.TAOBAO, setOf("闪购", "蜂鸟准时达")),
         PlatformRule(ScreenshotPlatform.TAOBAO, setOf("闪购", "集点返红包")),

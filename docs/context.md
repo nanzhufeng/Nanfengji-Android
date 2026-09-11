@@ -8,16 +8,16 @@
 | 项目路径 | `/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem` |
 | 目标平台 | Android 手机与折叠屏 |
 | 应用包名 | `com.nanzhufeng.expensecapture` |
-| 当前分支 | `codex/nanfengji-import-ui-anr-six-skin-checkpoint-20260719` |
-| 当前本地源码基准 | 本轮本地 checkpoint（当前分支 tip；精确提交号由最终报告提供） |
+| 当前分支 | `codex/nanfengji-v1-0-2-release-20260821` |
+| 当前本地源码基准 | 2026-08-27 本地 checkpoint；最终候选 `1.0.4 / 6` 的 SHA-256 为 `47f33370f72fb1c0950fbdf2f8d760978ad81bd8b5f2fa134733c591f8f462ac`，精确提交号由 checkpoint 报告提供 |
 | GitHub 正式源码 | `nanzhufeng/Nanfengji-Android` 的 `main` 当前脱敏快照；精确提交以远端 `main` ref 为准 |
 | 正式产物 | `app/build/outputs/apk/nanfeng/20260810_南枫记-Android_v1.0.0_正式版.apk`（`95,117,622` 字节） |
 | 当前本地正式 APK SHA-256 | `0279185e6cfcccce57b532556f19b87817cd6a7df8266b82ef88efd0ecf18f93`（2026-08-10 本轮冻结） |
 | GitHub Release | `v1.0.0`：`20260810_Nanfengji-Android_v1.0.0_Release.apk` 与 `SHA256SUMS.txt` |
 | GitHub Release APK SHA-256 | `0279185e6cfcccce57b532556f19b87817cd6a7df8266b82ef88efd0ecf18f93`（2026-08-10 已从 GitHub 反向下载核验） |
-| OPPO 当前安装 APK SHA-256 | `0279185e6cfcccce57b532556f19b87817cd6a7df8266b82ef88efd0ecf18f93`（同签名保留数据覆盖，`ceDataInode=1663076` 未变） |
+| OPPO 当前安装 APK SHA-256 | `e42449d5443d63888152ba1886147951183f298864cc2d565f7656f310d01064`（2026-08-27 上一视觉候选；同签名覆盖后 `firstInstallTime=2026-07-09 00:49:35`、数据目录未变） |
 
-本文件描述当前正式基准，不承担历史流水账。跨项目复用从 [开发参考母版](development-reference/README.md) 开始；历史决策看 [decision-log.md](decision-log.md)，当前交接看 [CURRENT_HANDOFF.md](CURRENT_HANDOFF.md)，完整经验与证据分类看 [app-development-experience-audit.md](app-development-experience-audit.md)，通俗的问题时间线看 [项目问题复盘](project-problem-retrospective/README.md)。
+本文件描述当前正式基准与最新本地开发 checkpoint，不承担历史流水账。2026-08-27 的 `47f333…` 已完成全量 JVM/Release 门禁但尚未安装 OPPO，不能替代上表设备事实或 GitHub Release。跨项目复用从 [开发参考母版](development-reference/README.md) 开始；历史决策看 [decision-log.md](decision-log.md)，当前交接看 [CURRENT_HANDOFF.md](CURRENT_HANDOFF.md)，完整经验与证据分类看 [app-development-experience-audit.md](app-development-experience-audit.md)，通俗的问题时间线看 [项目问题复盘](project-problem-retrospective/README.md)。
 
 ## 2. 第一用户任务与完成定义
 

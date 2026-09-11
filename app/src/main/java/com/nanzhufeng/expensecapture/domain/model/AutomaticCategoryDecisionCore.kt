@@ -89,8 +89,7 @@ internal object AutomaticCategoryDecisionCore {
             return AutomaticCategoryDecision.ReviewRequired(semanticChoices, semanticEvidence)
         }
 
-        // 个人偏好只由受约束的本地记忆/规则提供。它可修正普通 OCR 或模型猜测，
-        // 但必须服从明确分类、已验证履约和组织/商品等强语义事实。
+        // 一条同商户的个人历史已足够；不再要求商品词、平台或模型也同时成立。
         input.categoryCatalog.canonicalAutomaticChoice(input.personalPreference)?.let { choice ->
             return AutomaticCategoryDecision.Resolved(
                 choice,
@@ -131,6 +130,16 @@ internal object AutomaticCategoryDecisionCore {
                 listOf(CategoryEvidence(currentChoice, CategoryEvidenceKind.LEGACY_SEMANTIC, input.merchant))
             )
         }
+
+        // 没有更具体的事实时，商户是超市这一条就足以自动归入日常食品；不把商品 OCR、
+        // 平台或模型字段叠加为门槛。
+        CategorySemanticCatalog.fallbackEvidenceForMerchant(input.merchant)
+            ?.let { evidence -> input.categoryCatalog.canonicalAutomaticChoice(evidence.choice)?.let { choice ->
+                return AutomaticCategoryDecision.Resolved(
+                    choice,
+                    listOf(evidence.copy(choice = choice))
+                )
+            } }
 
         if (input.sourceType == SourceType.MEITUAN_MONTHLY_PAY) {
             val choice = input.categoryCatalog.canonicalAutomaticChoice(

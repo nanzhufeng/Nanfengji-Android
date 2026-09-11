@@ -8,7 +8,7 @@ class ScreenshotAiProviderRoutingTest {
     @Test
     fun automaticScreenshotRoutePrioritizesDomesticChineseTransactionModel() {
         assertEquals(
-            listOf("qwen-3-7-plus", "gpt-5-6-terra"),
+            listOf("deepseek-v4-flash", "glm-5-3-flash", "gpt-5-6-terra"),
             ScreenshotAiProviderRouting.modelsFor(
                 ScreenshotAiTask.SCREENSHOT_IMPORT,
                 ScreenshotAiModelSelection.Automatic
@@ -19,7 +19,7 @@ class ScreenshotAiProviderRoutingTest {
     @Test
     fun automaticLearningRoutePrioritizesLongChineseAnalysis() {
         assertEquals(
-            listOf("qwen-3-7-max", "deepseek-v4-pro", "gpt-5-6-terra"),
+            listOf("deepseek-v4-flash", "glm-5-3-flash", "gpt-5-6-terra"),
             ScreenshotAiProviderRouting.modelsFor(
                 ScreenshotAiTask.LEDGER_LEARNING,
                 ScreenshotAiModelSelection.Automatic
@@ -30,12 +30,12 @@ class ScreenshotAiProviderRoutingTest {
     @Test
     fun manualModelOverridesBothAutomaticRoutesWithoutHiddenFallback() {
         assertEquals(
-            listOf("deepseek-v4-pro"),
+            listOf("deepseek-v4-flash"),
             ScreenshotAiProviderRouting.modelsFor(
                 ScreenshotAiTask.SCREENSHOT_IMPORT,
-                ScreenshotAiModelSelection.Specific("deepseek-v4-pro")
+                ScreenshotAiModelSelection.Specific("deepseek-v4-flash")
             ).map { it.id }
         )
-        assertTrue(ScreenshotAiProviderRouting.automaticSummary().contains("千问 Plus"))
+        assertTrue(ScreenshotAiProviderRouting.automaticSummary().contains("GLM-5.3 Flash"))
     }
 }

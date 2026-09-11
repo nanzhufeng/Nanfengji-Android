@@ -1,6 +1,6 @@
 # 南枫记：ChatGPT 项目开发上下文
 
-> 更新：2026-08-21。面向需要理解南枫记现状、给出实现、排错或产品建议的 ChatGPT、Codex 与协作代理。
+> 更新：2026-08-25。面向需要理解南枫记现状、给出实现、排错或产品建议的 ChatGPT、Codex 与协作代理。
 >
 > 本文是项目理解入口，不是动态交接，也不替代源码。任何会变化的事实均以当前代码、`AGENTS.md` 和 [CURRENT_HANDOFF.md](CURRENT_HANDOFF.md) 顶部为准；本文与它们冲突时，本文失效。
 
@@ -29,13 +29,13 @@
 |---|---|
 | 仓库 | `/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem`（Git 根在其父目录） |
 | 包名 | `com.nanzhufeng.expensecapture` |
-| 当前发布候选 | `1.0.2` / `versionCode 4`（GitHub Draft PR 候选；已安装 OPPO 仍为此前的 `1.0.1`） |
+| 当前发布候选 | 设备当前为 `1.0.3` / `versionCode 5`；本轮事务解耦修复仅完成本地 Release 构建，尚未覆盖安装或发布。 |
 | 本地 checkpoint | `a49c4e3d4f3a319308bd5b8e4463d8620b490cf4`，修正学习闭环增量 |
 | 技术栈 | Kotlin 2.0.20、Jetpack Compose / Material 3、Room 2.6.1、Coroutines、WorkManager、ML Kit OCR、Kotlin Serialization |
 | Android 基线 | compile/target SDK 35，min SDK 29，Android Studio JBR（Java 17） |
 | 构建形态 | 单模块 `:app`；正式签名由仓库外受控配置提供，密钥不得进入源码、文档、日志或对话 |
 
-当前正式增量已实际重跑 1198 项 JVM 测试（0 failures、0 errors）及 Release lint，并复核 `assembleRelease`。正式 APK 已同签名覆盖 OPPO，设备数据目录 inode 保持不变、应用已启动、设备 APK 与本地产物哈希一致。该安装证据不代表截图业务或外部模型服务已完成真实验收。
+历史正式增量曾完成 OPPO 同签名覆盖并核验数据 inode、启动状态和 APK 哈希；这不代表截图业务或外部模型服务已完成真实验收。本轮针对“编辑分类保存会被学习失败回滚”的修复已全量跑过 JVM 测试并组装 Release，但尚未覆盖 OPPO；任何真机保存验证都必须由南烛枫另行授权，且不得用真实账单做测试。
 
 ## 4. 核心架构与不可分叉的职责
 
@@ -73,9 +73,10 @@
 
 - AI 只补充结构化字段证据，不能直接写数据库。密钥仅存 Android Keystore；调用历史不保存账单正文、原图、模型原文或密钥。
 - `SecureScreenshotAiSettings` 管理模型与非敏感状态；截图模型按用户选择和配置串行路由，修正学习使用独立的用户明确模型边界。
-- 修正学习只接受“自动截图流水首次保存后的分类修正”。`RoomLedgerCorrectionLearningRecorder` 记录最小事实，`LedgerLearningCoordinator` 负责编排，`AiUsageDao` 只记录真实模型请求。
-- 未启用、未配置模型或没有合格分类修正时，只显示本地状态，绝不伪造调用记录。模型无有效规则时样本保留 `PENDING`；只有被接受规则引用的修正才标为已分析。
-- 个人规则只影响后续自动录入，且必须同时唯一匹配规范商户与全部商品语义关键词；手工、CSV、XLSX、商户单独命中或规则冲突不得静默改分类。
+- 编辑自动录入流水保存后的分类变化由 `RoomCorrectionLearningWriter` 在同一账本事务内写为 durable event；缺截图证据、未配模型或第二次修正都不能静默丢失。`AiUsageDao` 仍只记录真实模型请求。
+- L0 本地个人记忆不再要求商户与整段 OCR 完全相等：同一规范商户下，脱敏商品语义至少两个关键词重合即可成为候选；分类唯一胜出才自动应用。聚合支付商户也可凭商品语义命中，不能用商户名一刀切排除。
+- 自动截图先完成订单事实解析，再把 L0 偏好作为 `AutomaticCategoryDecisionCore` 的 `PERSONAL_PREFERENCE` 证据重跑唯一分类裁决；不得在数据库写入末端偷偷覆盖。手工、CSV、XLSX 不自动改写；已有 AI 规则有两词以上时只需任意两词重合，历史单词规则保持兼容。
+- `CorrectionLearningHistoricalBackfill` 与 WorkManager 分批把旧版已人工修正的自动流水建成本地记忆，并明确标记为历史回填、绝不自动外发 AI。AI 批处理完成后有独立续接链，避免运行中的 `KEEP` 吞掉下一批；真实模型调用、失败与无规则结果继续分开可见。
 
 ## 5. 产品与交互原则
 
@@ -100,7 +101,7 @@
 
 尚未达成，不能替代或省略：
 
-1. 用一张允许外发的非敏感交易截图完成“首次自动录入 → 人工改分类 → 修正学习真实请求 → 规则生成 → 同类再次自动录入”的真实外部模型闭环。
+1. 用一张允许外发的非敏感交易截图完成“自动录入 → 编辑保存分类修正 → 本地学习事件 → 同类截图近似关键词命中 →（可选）真实模型归纳”的真实外部闭环；JVM 测试和构建不能替代此验收。
 2. 真实模型服务的费用、账号权限、限流和模型输出质量验收；调用记录结构存在不等于服务可用。
 3. 本增量设置 UI 的隔离模拟器/真机交互验收；APK 可启动不等于页面和业务链已验收。
 4. 其他 OEM、系统升级、后台调度、图形栈和触觉体验不能从 OPPO 或单一模拟器外推。

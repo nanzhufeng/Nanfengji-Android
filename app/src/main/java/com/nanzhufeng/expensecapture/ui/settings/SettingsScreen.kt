@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.semantics.contentDescription
@@ -77,6 +79,7 @@ import com.nanzhufeng.expensecapture.ui.capture.FlatIconKind
 import com.nanzhufeng.expensecapture.ui.presentation.MoneyText
 import com.nanzhufeng.expensecapture.ui.navigation.MainBottomNavigationContentInset
 import com.nanzhufeng.expensecapture.ui.theme.AppSkin
+import com.nanzhufeng.expensecapture.ui.theme.AppFontSize
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 import com.nanzhufeng.expensecapture.viewmodel.SourceStatus
 import com.nanzhufeng.expensecapture.domain.model.SourceType
@@ -103,6 +106,8 @@ fun SettingsScreen(
     selectedSkin: AppSkin,
     onSkinPreview: (AppSkin) -> Unit,
     onSkinCommitted: (AppSkin) -> Unit,
+    selectedFontSize: AppFontSize,
+    onFontSizeCommitted: (AppFontSize) -> Unit,
     notificationEnabled: Boolean,
     notificationSourceSetups: List<NotificationSourceSetup>,
     sourceStatuses: List<SourceStatus>,
@@ -110,6 +115,7 @@ fun SettingsScreen(
     importProgressMessage: String?,
     screenshotCaptureEnabled: Boolean,
     screenshotAutoDeleteEnabled: Boolean,
+    screenshotAutoDeletePermissionGranted: Boolean,
     latestScreenshotEvidence: ScreenshotEvidenceEntity?,
     automaticLedgerRemarkCleanup: AutomaticLedgerRemarkCleanup,
     subscriptionPlanCount: Int,
@@ -182,6 +188,8 @@ fun SettingsScreen(
             selectedSkin = selectedSkin,
             onSkinPreview = onSkinPreview,
             onSkinCommitted = onSkinCommitted,
+            selectedFontSize = selectedFontSize,
+            onFontSizeCommitted = onFontSizeCommitted,
             latestImportReport = latestImportReport,
             operationProgressMessage = importProgressMessage,
             onExportCsv = onExportCsv,
@@ -208,6 +216,7 @@ fun SettingsScreen(
             importProgressMessage = importProgressMessage,
             screenshotCaptureEnabled = screenshotCaptureEnabled,
             screenshotAutoDeleteEnabled = screenshotAutoDeleteEnabled,
+            screenshotAutoDeletePermissionGranted = screenshotAutoDeletePermissionGranted,
             latestScreenshotEvidence = latestScreenshotEvidence,
             latestImportReport = latestImportReport,
             onImportData = onImportData,
@@ -355,6 +364,8 @@ private fun SettingsRootScreen(
     selectedSkin: AppSkin,
     onSkinPreview: (AppSkin) -> Unit,
     onSkinCommitted: (AppSkin) -> Unit,
+    selectedFontSize: AppFontSize,
+    onFontSizeCommitted: (AppFontSize) -> Unit,
     latestImportReport: ImportReport?,
     operationProgressMessage: String?,
     onExportCsv: (ExportDateRange) -> Unit,
@@ -378,6 +389,7 @@ private fun SettingsRootScreen(
 ) {
     val colors = LocalAppSkinTokens.current
     var showSkinPicker by rememberSaveable { mutableStateOf(false) }
+    var showFontSizePicker by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val readingMaxWidth = readingMaxWidthFor(maxWidth)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -406,7 +418,7 @@ private fun SettingsRootScreen(
 
                 item {
                     SectionHeader(
-                        title = "皮肤",
+                        title = "外观",
                         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
                     )
                 }
@@ -417,6 +429,27 @@ private fun SettingsRootScreen(
                         modifier = Modifier.semantics {
                             contentDescription = "当前皮肤：${selectedSkin.displayName}，点击选择视觉皮肤"
                         }
+                    )
+                }
+                item {
+                    SectionHeader(
+                        title = "字体大小",
+                        modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)
+                    )
+                }
+                item {
+                    SettingsActionGroup(
+                        items = listOf(
+                            SettingsActionItem(
+                                key = "font-size",
+                                title = "当前：${selectedFontSize.displayName}",
+                                accent = colors.primaryAccent,
+                                icon = {
+                                    FlatIcon(FlatIconKind.TOOL, colors.primaryAccent, Modifier.size(20.dp))
+                                },
+                                onClick = { showFontSizePicker = true }
+                            )
+                        )
                     )
                 }
 
@@ -501,6 +534,54 @@ private fun SettingsRootScreen(
             onDismissRequest = { showSkinPicker = false }
         )
     }
+    if (showFontSizePicker) {
+        FontSizePickerDialog(
+            selectedFontSize = selectedFontSize,
+            onFontSizeSelected = onFontSizeCommitted,
+            onDismissRequest = { showFontSizePicker = false }
+        )
+    }
+}
+
+@Composable
+private fun FontSizePickerDialog(
+    selectedFontSize: AppFontSize,
+    onFontSizeSelected: (AppFontSize) -> Unit,
+    onDismissRequest: () -> Unit
+) {
+    val colors = LocalAppSkinTokens.current
+    AppAlertDialog(
+        onDismissRequest = onDismissRequest,
+        containerColor = colors.modalSurface,
+        title = { Text("字体大小") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                AppFontSize.entries.forEach { option ->
+                    val selected = option == selectedFontSize
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) colors.primaryAccent.copy(alpha = 0.10f) else Color.Transparent)
+                            .clickable {
+                                onFontSizeSelected(option)
+                                onDismissRequest()
+                            }
+                            .padding(horizontal = 4.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = selected, onClick = null)
+                        Column(Modifier.padding(start = 6.dp)) {
+                            Text(option.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismissRequest) { Text("完成") }
+        }
+    )
 }
 
 @Composable

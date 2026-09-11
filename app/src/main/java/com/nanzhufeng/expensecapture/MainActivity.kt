@@ -173,7 +173,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var restoreFullBackupLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var screenshotImagePermissionLauncher: ActivityResultLauncher<String>
     private var screenshotOverlaySettingsRequested = false
-    private var screenshotDeletionSettingsRequested = false
     private var pendingExportRows: List<ExpenseEntity> = emptyList()
     private var onImportReportUpdated: ((ImportReport) -> Unit)? = null
     private var onPendingImageEventsUpdated: ((List<ParsedExpenseEvent>) -> Unit)? = null
@@ -183,6 +182,8 @@ class MainActivity : ComponentActivity() {
     private var onNotificationSourceSettingsReturned: ((NotificationSourcePlatform) -> Unit)? = null
     private var pendingNotificationSourcePlatform: NotificationSourcePlatform? = null
     private var onScreenshotCaptureEnabledUpdated: ((Boolean) -> Unit)? = null
+    private var onScreenshotAutoDeleteEnabledUpdated: ((Boolean) -> Unit)? = null
+    private var onScreenshotAutoDeletePermissionUpdated: ((Boolean) -> Unit)? = null
     private var pendingManualImageEvidence: List<PendingManualImageEvidence> = emptyList()
     private var onBackupRestoreStateUpdated: ((BackupRestoreUiState) -> Unit)? = null
     private var onBackupPasswordClearRequested: (() -> Unit)? = null
@@ -210,7 +211,8 @@ class MainActivity : ComponentActivity() {
             val privateLedgerVisibility by app.privateLedgerAccess.visibility.collectAsState()
             var privateLedgerAuthenticatorConfigured by remember { mutableStateOf(app.privateLedgerTotp.configured) }
             var selectedSkin by remember { mutableStateOf(app.appSkinPreferenceStore.read()) }
-            ExpenseCaptureTheme(skin = selectedSkin) {
+            var selectedFontSize by remember { mutableStateOf(app.appFontSizePreferenceStore.read()) }
+            ExpenseCaptureTheme(skin = selectedSkin, fontSize = selectedFontSize) {
                 AppSurfaceBackground {
                     val navigationViewModel: AppNavigationViewModel = viewModel()
                     val navigationState by navigationViewModel.state.collectAsState()
@@ -244,6 +246,12 @@ class MainActivity : ComponentActivity() {
                     var backupPasswordProtectionEnabled by remember { mutableStateOf(false) }
                     var notificationEnabled by remember { mutableStateOf(isNotificationListenerEnabled()) }
                     var screenshotCaptureEnabled by remember { mutableStateOf(app.screenshotAutoCaptureManager.enabled) }
+                    var screenshotAutoDeleteEnabled by remember {
+                        mutableStateOf(app.screenshotAutoCaptureManager.autoDeleteEnabled)
+                    }
+                    var screenshotAutoDeletePermissionGranted by remember {
+                        mutableStateOf(app.screenshotAutoCaptureManager.canDeleteExternalScreenshots)
+                    }
                     val ledgerInteractionState = rememberLedgerInteractionState()
                     val calendarState = rememberSpendingCalendarUiState()
                     val viewModel = remember {
@@ -351,6 +359,10 @@ class MainActivity : ComponentActivity() {
                         onNotificationPermissionUpdated = { notificationEnabled = it }
                         onNotificationSourceSettingsReturned = viewModel::markNotificationSourceSettingsReturned
                         onScreenshotCaptureEnabledUpdated = { screenshotCaptureEnabled = it }
+                        onScreenshotAutoDeleteEnabledUpdated = { screenshotAutoDeleteEnabled = it }
+                        onScreenshotAutoDeletePermissionUpdated = { granted ->
+                            screenshotAutoDeletePermissionGranted = granted
+                        }
                         onBackupRestoreStateUpdated = { backupRestoreState = it }
                         onBackupPasswordClearRequested = {
                             backupPassword = ""
@@ -669,13 +681,19 @@ class MainActivity : ComponentActivity() {
                                         app.appSkinPreferenceStore.write(skin)
                                         selectedSkin = skin
                                     },
+                                    selectedFontSize = selectedFontSize,
+                                    onFontSizeCommitted = { fontSize ->
+                                        app.appFontSizePreferenceStore.write(fontSize)
+                                        selectedFontSize = fontSize
+                                    },
                                     notificationEnabled = notificationEnabled,
                                     notificationSourceSetups = captureState.notificationSourceSetups,
                                     sourceStatuses = captureState.sourceStatuses,
                                     latestImportReport = latestImportReport,
                                     importProgressMessage = importProgressMessage,
                                     screenshotCaptureEnabled = screenshotCaptureEnabled,
-                                    screenshotAutoDeleteEnabled = hasAllFilesAccess(),
+                                    screenshotAutoDeleteEnabled = screenshotAutoDeleteEnabled,
+                                    screenshotAutoDeletePermissionGranted = screenshotAutoDeletePermissionGranted,
                                     latestScreenshotEvidence = latestScreenshotEvidence,
                                     automaticLedgerRemarkCleanup = app.automaticLedgerRemarkCleanup,
                                     subscriptionPlanCount = subscriptionState.active.size,
@@ -708,7 +726,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                                     onEnableScreenshotCapture = {
-                                        screenshotImagePermissionLauncher.launch(Manifest.permission.READ_MEDIA_IMAGES)
+                                        screenshotImagePermissionLauncher.launch(screenshotImagePermissionForCurrentSdk())
                                     },
                                     onDisableScreenshotCapture = {
                                         app.screenshotAutoCaptureManager.disable()
@@ -716,7 +734,18 @@ class MainActivity : ComponentActivity() {
                                         ScreenshotCaptureForegroundService.stop(this@MainActivity)
                                         screenshotCaptureEnabled = false
                                     },
-                                    onOpenScreenshotDeletionSettings = ::openScreenshotDeletionSettings,
+                                    onOpenScreenshotDeletionSettings = {
+                                        val manager = app.screenshotAutoCaptureManager
+                                        if (manager.autoDeleteEnabled && manager.canDeleteExternalScreenshots) {
+                                            manager.setAutoDeleteEnabled(false)
+                                            screenshotAutoDeleteEnabled = false
+                                            showCenteredToast("已关闭自动删图，之后会保留原截图")
+                                        } else {
+                                            manager.setAutoDeleteEnabled(true)
+                                            screenshotAutoDeleteEnabled = true
+                                            openScreenshotExternalDeletionSettings()
+                                        }
+                                    },
                                     onOpenScreenshotBackgroundSettings = {
                                         when (ScreenshotBackgroundStartupSupport.openSystemSettings(this@MainActivity)) {
                                             ScreenshotBackgroundStartupSupport.SettingsDestination.VENDOR_AUTOSTART ->
@@ -894,6 +923,9 @@ class MainActivity : ComponentActivity() {
         (application as ExpenseCaptureApplication).captureReviewPromptPresenter.setAppForeground(true)
         onNotificationPermissionUpdated?.invoke(isNotificationListenerEnabled())
         val app = application as ExpenseCaptureApplication
+        onScreenshotAutoDeletePermissionUpdated?.invoke(
+            app.screenshotAutoCaptureManager.canDeleteExternalScreenshots
+        )
         lifecycleScope.launch {
             try {
                 app.subscriptionCoordinator.reconcile()
@@ -904,10 +936,6 @@ class MainActivity : ComponentActivity() {
         if (app.screenshotAutoCaptureManager.enabled && !screenshotOverlaySettingsRequested) {
             screenshotOverlaySettingsRequested = true
             openScreenshotOverlaySettingsIfNeeded()
-        }
-        if (app.screenshotAutoCaptureManager.enabled && !screenshotDeletionSettingsRequested) {
-            screenshotDeletionSettingsRequested = true
-            openScreenshotDeletionSettingsIfNeeded()
         }
         pendingNotificationSourcePlatform?.let { platform ->
             pendingNotificationSourcePlatform = null
@@ -946,19 +974,27 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
     }
 
-    private fun openScreenshotDeletionSettingsIfNeeded() {
-        if (hasAllFilesAccess()) return
-        openScreenshotDeletionSettings()
+    private fun openScreenshotExternalDeletionSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            showCenteredToast("当前系统不支持自动删图授权")
+            return
+        }
+        val intent = Intent(
+            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+            Uri.parse("package:$packageName")
+        )
+        runCatching { startActivity(intent) }
+            .onFailure {
+                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            }
     }
 
-    private fun hasAllFilesAccess(): Boolean =
-        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R &&
-            android.os.Environment.isExternalStorageManager()
-
-    private fun openScreenshotDeletionSettings() {
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return
-        startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
-    }
+    private fun screenshotImagePermissionForCurrentSdk(): String =
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_IMAGES
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
 
     private fun registerDataLaunchers(app: ExpenseCaptureApplication) {
         screenshotImagePermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->

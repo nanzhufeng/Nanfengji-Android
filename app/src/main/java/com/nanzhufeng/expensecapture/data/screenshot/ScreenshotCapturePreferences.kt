@@ -7,7 +7,8 @@ import kotlinx.coroutines.flow.StateFlow
 
 data class ScreenshotCaptureSettings(
     val enabled: Boolean = false,
-    val watermarkMillis: Long = 0L
+    val watermarkMillis: Long = 0L,
+    val autoDeleteEnabled: Boolean = true
 )
 
 class SharedPreferencesScreenshotCapturePreferences internal constructor(
@@ -27,7 +28,7 @@ class SharedPreferencesScreenshotCapturePreferences internal constructor(
     val settings: StateFlow<ScreenshotCaptureSettings> = mutableSettings
 
     fun enable(nowMillis: Long) {
-        val settings = ScreenshotCaptureSettings(enabled = true, watermarkMillis = nowMillis)
+        val settings = mutableSettings.value.copy(enabled = true, watermarkMillis = nowMillis)
         synchronized(seenLock) { seenOrder = emptyList() }
         preferences.edit().putBoolean(ENABLED, true).putBoolean(DESIRED_ENABLED, true)
             .putLong(WATERMARK, nowMillis).putLong(DISCOVERY_CURSOR, nowMillis)
@@ -43,6 +44,12 @@ class SharedPreferencesScreenshotCapturePreferences internal constructor(
             .putLong(DISCOVERY_CURSOR, 0L)
             .putStringSet(SEEN_IDS, emptySet()).putString(SEEN_ID_ORDER, "").apply()
         mutableSettings.value = mutableSettings.value.copy(enabled = false)
+        onCloudDataChanged()
+    }
+
+    fun setAutoDeleteEnabled(enabled: Boolean) {
+        preferences.edit().putBoolean(AUTO_DELETE_ENABLED, enabled).apply()
+        mutableSettings.value = mutableSettings.value.copy(autoDeleteEnabled = enabled)
         onCloudDataChanged()
     }
 
@@ -118,13 +125,19 @@ class SharedPreferencesScreenshotCapturePreferences internal constructor(
             .commit()
         if (committed) {
             synchronized(seenLock) { seenOrder = emptyList() }
-            mutableSettings.value = ScreenshotCaptureSettings(enabled = false, watermarkMillis = 0L)
+            mutableSettings.value = mutableSettings.value.copy(enabled = false, watermarkMillis = 0L)
             onCloudDataChanged()
         }
         return committed
     }
 
-    private fun readSettings() = ScreenshotCaptureSettings(preferences.getBoolean(ENABLED, false), preferences.getLong(WATERMARK, 0L))
+    private fun readSettings() = ScreenshotCaptureSettings(
+        enabled = preferences.getBoolean(ENABLED, false),
+        watermarkMillis = preferences.getLong(WATERMARK, 0L),
+        // Missing value is the explicit restoration migration: existing users resume the
+        // historical terminal-only deletion policy and only need to grant system access.
+        autoDeleteEnabled = preferences.getBoolean(AUTO_DELETE_ENABLED, true)
+    )
 
     private fun readLegacySeenIds(): Set<Long> = preferences.getStringSet(SEEN_IDS, emptySet())
         .orEmpty()
@@ -134,6 +147,7 @@ class SharedPreferencesScreenshotCapturePreferences internal constructor(
     private companion object {
         const val NAME = "screenshot_capture"
         const val ENABLED = "enabled"
+        const val AUTO_DELETE_ENABLED = "auto_delete_enabled"
         const val DESIRED_ENABLED = "desired_enabled"
         const val WATERMARK = "watermark"
         const val DISCOVERY_CURSOR = "discovery_cursor"

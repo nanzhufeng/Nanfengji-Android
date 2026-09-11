@@ -442,6 +442,40 @@ class ImageTextExpenseParserTest {
     }
 
     @Test
+    fun bankTransactionDetailUsesDebitAmountRatherThanPostTransactionBalance() {
+        val event = ImageTextExpenseParser.parseRecognizedText(
+            text = """
+                明细
+                支出金额(人民币元)
+                628.00
+                对方账户
+                名称/账号
+                程支付-去哪儿网 Z200******015N
+                交易时间
+                2026/08/31 17:34:37
+                记账时间
+                2026/08/31 17:34:37
+                交易类型
+                网上快捷支付
+                交易后余额
+                人民币元 26,925.00
+                交易渠道/场所
+                在线交易网关
+            """.trimIndent(),
+            importedAt = importedAt,
+            zoneId = zone
+        )
+
+        assertNotNull(event)
+        assertEquals(628.0, event!!.amount, 0.001)
+        assertEquals("程支付-去哪儿网", event.merchant)
+        assertEquals(
+            LocalDateTime.of(2026, 8, 31, 17, 34, 37).atZone(zone).toInstant().toEpochMilli(),
+            event.timestamp
+        )
+    }
+
+    @Test
     fun rejectsSettingsScreenshotTextEvenWhenItContainsCounts() {
         val event = ImageTextExpenseParser.parseRecognizedText(
             text = """

@@ -21,6 +21,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,12 +29,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewCase
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewDraft
+import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewEditingPolicy
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewPrefillPolicy
 import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
 import com.nanzhufeng.expensecapture.ui.presentation.MoneyText
@@ -76,7 +79,15 @@ fun CaptureReviewScreen(
             }
             val hasMultipleCandidates = seed.merchantCandidates.size > 1 ||
                 seed.amountCandidates.size > 1 || seed.categoryCandidates.size > 1
-            val editing = !seed.draft.canConfirmDirectly || hasMultipleCandidates
+            var editing by rememberSaveable(item.taskKey, item.updatedAt) {
+                mutableStateOf(
+                    CaptureReviewEditingPolicy.shouldShowEditor(
+                        storedDraft = item.draft,
+                        prefilledDraft = seed.draft,
+                        hasMultipleCandidates = hasMultipleCandidates
+                    )
+                )
+            }
             var merchant by remember(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.merchant.orEmpty()) }
             var amount by remember(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.amount?.toString().orEmpty()) }
             var l1 by remember(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.l1Category) }
@@ -165,13 +176,19 @@ fun CaptureReviewScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else {
-                        Text("商户：${item.draft.merchant ?: "待补充"}  金额：${item.draft.amount?.let(MoneyText::cny) ?: "待补充"}")
+                        Text("商户：${seed.draft.merchant ?: "待补充"}  金额：${seed.draft.amount?.let(MoneyText::cny) ?: "待补充"}")
                         Text(
-                            "分类：${item.draft.l1Category?.label ?: "待补充"} · ${item.draft.l2Category ?: "待补充"}",
+                            "分类：${seed.draft.l1Category?.label ?: "待补充"} · ${seed.draft.l2Category ?: "待补充"}",
                             style = MaterialTheme.typography.bodySmall
                         )
                         seed.draft.ledgerNote.takeIf(String::isNotBlank)?.let { note ->
                             Text("备注：$note", style = MaterialTheme.typography.bodySmall)
+                        }
+                        OutlinedButton(
+                            onClick = { editing = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("编辑这笔记录")
                         }
                     }
                     val editedDraft = seed.draft.copy(
@@ -186,7 +203,13 @@ fun CaptureReviewScreen(
                         tone = ReviewActionTone.CONFIRM,
                         enabled = !editing || editedDraft.canConfirmDirectly,
                         onClick = {
-                            val edited = if (!editing) null else editedDraft
+                            val edited = if (
+                                CaptureReviewEditingPolicy.shouldSubmitEditedDraft(
+                                    storedDraft = item.draft,
+                                    prefilledDraft = seed.draft,
+                                    editing = editing
+                                )
+                            ) editedDraft else null
                             onConfirm(item.taskKey, edited)
                         }
                     )

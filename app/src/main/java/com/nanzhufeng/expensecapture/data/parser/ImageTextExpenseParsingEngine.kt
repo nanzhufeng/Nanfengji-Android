@@ -119,6 +119,7 @@ internal object ImageTextExpenseParsingEngine {
         if (normalizedText.isBlank()) return null
         if (isNonExpense(normalizedText)) return null
         if (isOwnAppUiScreenshot(normalizedText)) return null
+        parseBankTransactionDetail(normalizedText, importedAt, zoneId)?.let { return it }
         if (!hasExpenseContext(normalizedText) && !hasLedgerHistoryContext(normalizedText)) return null
         val ledgerRows = extractLedgerDetailRows(normalizedText, importedAt, zoneId)
         if (
@@ -1665,6 +1666,85 @@ internal object ImageTextExpenseParsingEngine {
         val hasLedgerCount = Regex("""\d+\s*条\s*记账""").containsMatchIn(text)
         return hasTime && (hasLedgerCount || hasCategory || hasDate)
     }
+
+    /**
+     * 银行交易详情会同时给出支出金额和交易后余额。仅在交易详情字段完整时取
+     * “支出金额”，绝不能以更大的余额数字兜底成一笔消费。
+     */
+    private fun parseBankTransactionDetail(
+        text: String,
+        importedAt: Long,
+        zoneId: ZoneId
+    ): ParsedExpenseEvent? {
+        if (!text.hasBankTransactionDetailStructure()) return null
+        val amount = text.extractBankDetailDebitAmount() ?: return null
+        val merchant = text.extractBankDetailMerchant() ?: return null
+        val category = CategoryClassifier.classifyExpense(merchant = merchant, note = text, amount = amount)
+        return ParsedExpenseEvent(
+            amount = amount,
+            merchant = merchant,
+            normalizedMerchant = MerchantNormalizer.normalize(merchant),
+            rawText = text,
+            l1Category = category.l1,
+            l2Category = category.l2,
+            region = Region.CN,
+            timestamp = extractTimestamp(text, importedAt, zoneId),
+            sourceType = SourceType.IMAGE,
+            eventType = EventType.EXPENSE,
+            confidence = 0.76
+        ).withImageLedgerNote()
+    }
+
+    private fun String.hasBankTransactionDetailStructure(): Boolean {
+        val required = listOf("支出金额", "对方账户", "交易时间", "交易后余额")
+        return required.all(::contains) && (contains("交易渠道") || contains("交易类型"))
+    }
+
+    private fun String.extractBankDetailDebitAmount(): Double? {
+        val lines = lines().map(String::trim).filter(String::isNotBlank)
+        val labelIndex = lines.indexOfFirst { it.contains("支出金额") }
+        if (labelIndex < 0) return null
+        val amountLines = listOfNotNull(
+            lines[labelIndex].substringAfter("支出金额", "").takeIf(String::isNotBlank),
+            lines.getOrNull(labelIndex + 1)
+        )
+        return amountLines.firstNotNullOfOrNull { amountLine ->
+            bankDetailDecimalPattern.find(amountLine)
+                ?.groupValues
+                ?.getOrNull(1)
+                ?.parseOcrAmount()
+                ?.takeIf { it > 0.0 }
+        }
+    }
+
+    private fun String.extractBankDetailMerchant(): String? {
+        val lines = lines().map(String::trim).filter(String::isNotBlank)
+        val counterpartyIndex = lines.indexOfFirst { line ->
+            line.contains("对方账户") || line.contains("名称/账号")
+        }
+        if (counterpartyIndex < 0) return null
+        val inlineValue = lines[counterpartyIndex]
+            .substringAfter("名称/账号", "")
+            .trim()
+            .takeIf(String::isNotBlank)
+        val value = inlineValue ?: lines
+            .drop(counterpartyIndex + 1)
+            .dropWhile { it == "名称/账号" || it.contains("对方账户") }
+            .firstOrNull()
+            ?: return null
+        return value
+            .replace(Regex("""\s+[A-Za-z0-9]*\*{3,}[A-Za-z0-9*]*$"""), "")
+            .trim()
+            .takeIf { candidate ->
+                candidate.length >= 2 &&
+                    !candidate.containsAmountLike() &&
+                    !candidate.isDateLike() &&
+                    !candidate.isOnlyCategoryOrStatus()
+            }
+    }
+
+    private val bankDetailDecimalPattern =
+        Regex("""(?<!\d)(\d{1,3}(?:,\d{3})*(?:[.．]\d{1,2})|\d+(?:[.．]\d{1,2}))(?!\d)""")
 
     private fun extractAmount(text: String): Double? {
         return amountPatterns.firstNotNullOfOrNull { pattern ->
