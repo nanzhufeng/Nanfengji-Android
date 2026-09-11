@@ -226,6 +226,7 @@ class ImageEvidenceIngestion private constructor(
 
     suspend fun runAutomatic(
         input: EvidenceInput,
+        autoDeleteEnabled: Boolean = true,
         hasAllFilesAccess: Boolean,
         onProcessingStarted: () -> Unit = {},
         isLikelyTransaction: (List<OcrTextCandidate>) -> Boolean,
@@ -267,6 +268,7 @@ class ImageEvidenceIngestion private constructor(
             val reopenVerified = runCatching { store.open(stored).use { } }.isSuccess
             val shouldDelete = reopenVerified && ScreenshotCaptureStoragePolicy.shouldDelete(
                 decision = decision,
+                autoDeleteEnabled = autoDeleteEnabled,
                 hasAllFilesAccess = hasAllFilesAccess
             )
             val deleted = shouldDelete && deleteExternal()

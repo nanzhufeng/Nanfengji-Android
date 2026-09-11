@@ -1,6 +1,8 @@
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Properties
+import java.io.ByteArrayOutputStream
+import java.io.File
 
 val signingPropertiesFile = rootProject.file("signing.properties")
 val signingProperties = Properties().apply {
@@ -45,8 +47,8 @@ android {
         applicationId = "com.nanzhufeng.expensecapture"
         minSdk = 29
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.0.3"
+        versionCode = 7
+        versionName = "1.0.5"
 
         buildConfigField(
             "String",
@@ -150,6 +152,8 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
     testImplementation("androidx.work:work-testing:$workVersion")
+    // 用真实 Room/SQLite 验证“账单先保存、学习后补偿”的事务边界，不能只靠 Fake DAO。
+    testImplementation("org.robolectric:robolectric:4.16")
 
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.06.00"))
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
@@ -162,22 +166,44 @@ dependencies {
 // AGP 8.5.2 does not expose a stable APK filename setter. Keep its internal
 // artifacts untouched, then publish user-facing packages with the final product name.
 val deliveryDate = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
+val verifyReleaseSigningIdentity = tasks.register("verifyReleaseSigningIdentity") {
+    group = "verification"
+    description = "拒绝使用 Android Debug 证书产出南枫记正式包。"
+    doLast {
+        val output = ByteArrayOutputStream()
+        val result = project.exec {
+            commandLine(
+                File(System.getProperty("java.home"), "bin/keytool").absolutePath,
+                "-list", "-v", "-keystore", nanfengjiSigningStore.absolutePath,
+                "-storepass", requiredSigningProperty("storePassword")
+            )
+            standardOutput = output
+            errorOutput = output
+            isIgnoreExitValue = true
+        }
+        check(result.exitValue == 0) { "无法验证南枫记正式签名身份" }
+        check(!output.toString(Charsets.UTF_8.name()).contains("CN=Android Debug")) {
+            "拒绝使用 Android Debug 证书构建正式 APK；请配置南枫记稳定签名身份。"
+        }
+    }
+}
 tasks.configureEach {
     if (name == "assembleDebug") {
         doLast {
             project.copy {
                 from(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
                 into(layout.buildDirectory.dir("outputs/apk/nanfeng"))
-                rename { "${deliveryDate}_南枫记-Android_v1.0.3_验收版.apk" }
+                rename { "${deliveryDate}_南枫记-Android_v1.0.4_验收版.apk" }
             }
         }
     }
     if (name == "assembleRelease") {
+        dependsOn(verifyReleaseSigningIdentity)
         doLast {
             project.copy {
                 from(layout.buildDirectory.file("outputs/apk/release/app-release.apk"))
                 into(layout.buildDirectory.dir("outputs/apk/nanfeng"))
-                rename { "${deliveryDate}_南枫记-Android_v1.0.3_正式版.apk" }
+                rename { "${deliveryDate}_南枫记-Android_v1.0.4_正式版.apk" }
             }
         }
     }

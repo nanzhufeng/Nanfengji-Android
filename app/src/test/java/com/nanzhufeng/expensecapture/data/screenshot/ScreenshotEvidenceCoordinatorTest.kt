@@ -14,6 +14,7 @@ import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewState
 import com.nanzhufeng.expensecapture.domain.finance.Money
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.L1Category
+import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
 import com.nanzhufeng.expensecapture.domain.model.Region
 import com.nanzhufeng.expensecapture.domain.model.SourceType
@@ -31,6 +32,90 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 class ScreenshotEvidenceCoordinatorTest {
+    @Test
+    fun `category-missing first pass still applies learned preference before creating review`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        var lookupMerchant = ""
+        val coordinator = ScreenshotEvidenceCoordinator(
+            persistence = store,
+            personalPreferenceFor = { event ->
+                lookupMerchant = event.normalizedMerchant
+                CategoryChoice(L1Category.SHOPPING, "日用百货")
+            }
+        )
+
+        val feedback = coordinator.captureWithFeedback(
+            candidate(9_997L),
+            listOf(
+                candidateText(
+                    "订单信息\n" +
+                        "示例杂货铺（相城店）>\n" +
+                        "家庭补给套装\n" +
+                        "实付款 ¥20.00\n" +
+                        "淘宝订单"
+                )
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, feedback.decision)
+        assertEquals("示例杂货铺", lookupMerchant)
+        assertEquals(CategoryChoice(L1Category.SHOPPING, "日用百货"), store.savedEvents.single().let {
+            CategoryChoice(it.l1Category, it.l2Category)
+        })
+    }
+
+    @Test
+    fun `automatic screenshot passes learned preference into the central category decision`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(
+            persistence = store,
+            personalPreferenceFor = { CategoryChoice(L1Category.MEMBERSHIP, "AI") }
+        )
+        val aiCandidate = candidateText("支付成功\n商户：杭州深度求索\n实付：¥19.99\n分类建议：数字服务/网络服务")
+            .copy(origin = OcrRecognitionEvidence(
+                recognizerKind = OcrRecognizerKind.AI,
+                preprocessKind = OcrPreprocessKind.AI_STRUCTURED
+            ))
+
+        val feedback = coordinator.captureWithFeedback(candidate(9_998L), listOf(aiCandidate))
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, feedback.decision)
+        assertEquals(L1Category.MEMBERSHIP, store.savedEvents.single().l1Category)
+        assertEquals("AI", store.savedEvents.single().l2Category)
+    }
+
+    @Test
+    fun `repeated grocery screenshot passes learned preference into final category decision`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        var preferenceLookups = 0
+        val coordinator = ScreenshotEvidenceCoordinator(
+            persistence = store,
+            personalPreferenceFor = {
+                preferenceLookups += 1
+                CategoryChoice(L1Category.FOOD, "零食水果")
+            }
+        )
+
+        val feedback = coordinator.captureWithFeedback(
+            candidate(10_000L),
+            listOf(
+                candidateText(
+                    "订单已完成\n" +
+                        "闪购星马快送超市（相城店）>\n" +
+                        "新鲜金黄大香蕉等12件商品\n" +
+                        "实付款 ¥22.94\n" +
+                        "淘宝闪购\n" +
+                        "订单信息"
+                )
+            )
+        )
+
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, feedback.decision)
+        assertEquals(1, preferenceLookups)
+        assertEquals(L1Category.FOOD, store.savedEvents.single().l1Category)
+        assertEquals("零食水果", store.savedEvents.single().l2Category)
+    }
+
     @Test
     fun `complete AI draft commits immediately without opening a review task`() = runTest {
         val store = FakeScreenshotCapturePersistence()

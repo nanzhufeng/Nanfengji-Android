@@ -7,7 +7,8 @@ enum class ScreenshotAiProviderId(
     val displayName: String,
     val supportsImage: Boolean
 ) {
-    QWEN("千问", true),
+    /** 历史存储槽位保留 QWEN 名称，用户可见服务已迁移为智谱。 */
+    QWEN("智谱", true),
     DEEPSEEK("DeepSeek", false),
     OPEN_ROUTER("OpenRouter", true),
     /** 历史调用账本兼容标识；不是可配置模型服务，也不可进入调用调度。 */
@@ -52,6 +53,15 @@ data class LedgerLearningAiProposal(
     val requiredKeywords: List<String>,
     val categoryHint: String,
     val rationale: String
+)
+
+/**
+ * 修正学习调用的安全返回元数据。规则内容与 Token/金额元数据分开保存，
+ * 以便调用台账可以如实显示本地金额估算，而不持久化提示词或响应正文。
+ */
+data class LedgerLearningAiResult(
+    val proposals: List<LedgerLearningAiProposal>,
+    val usage: ScreenshotAiUsage = ScreenshotAiUsage()
 )
 
 @Serializable
@@ -106,7 +116,7 @@ interface ScreenshotAiProvider {
         config: ScreenshotAiProviderConfig,
         apiKey: String?,
         request: LedgerLearningAiRequest
-    ): Result<List<LedgerLearningAiProposal>> = Result.failure(
+    ): Result<LedgerLearningAiResult> = Result.failure(
         UnsupportedOperationException("当前模型服务不支持账本修正学习")
     )
 

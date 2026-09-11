@@ -2,6 +2,7 @@ package com.nanzhufeng.expensecapture.data.ai
 
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate
 import com.nanzhufeng.expensecapture.domain.ai.LedgerLearningAiProposal
+import com.nanzhufeng.expensecapture.domain.ai.LedgerLearningAiResult
 import com.nanzhufeng.expensecapture.domain.ai.LedgerLearningAiRequest
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiInputMode
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelPresets
@@ -115,7 +116,7 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         config: ScreenshotAiProviderConfig,
         apiKey: String?,
         request: LedgerLearningAiRequest
-    ): Result<List<LedgerLearningAiProposal>> = withContext(Dispatchers.IO) {
+    ): Result<LedgerLearningAiResult> = withContext(Dispatchers.IO) {
         if (apiKey.isNullOrBlank()) return@withContext Result.failure(IllegalStateException("未配置 ${providerId.displayName} API Key"))
         if (config.baseUrl.isBlank() || config.model.isBlank()) {
             return@withContext Result.failure(IllegalStateException("请先配置 ${providerId.displayName} 的模型"))
@@ -141,8 +142,11 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         val response = request(endpoint, apiKey, body.toString())
         if (response is HttpResponse.Failure) return@withContext Result.failure(IllegalStateException(response.message))
         response as HttpResponse.Success
+        val root = runCatching { json.parseToJsonElement(response.body).jsonObject }.getOrElse {
+            return@withContext Result.failure(IllegalStateException("${providerId.displayName} 未返回学习 JSON"))
+        }
         val content = runCatching {
-            json.parseToJsonElement(response.body).jsonObject["choices"]!!.jsonArray.first().jsonObject
+            root["choices"]!!.jsonArray.first().jsonObject
                 .getValue("message").jsonObject.getValue("content").jsonPrimitive.contentOrNull.orEmpty()
         }.getOrElse { return@withContext Result.failure(IllegalStateException("${providerId.displayName} 未返回学习 JSON")) }
         val rules = parseObjectContent(content)?.get("rules")?.jsonArray.orEmpty().mapNotNull { element ->
@@ -155,7 +159,22 @@ internal class OpenAiCompatibleScreenshotAiProvider(
             LedgerLearningAiProposal(ids, merchant, keywords, category, rationale)
                 .takeIf { ids.isNotEmpty() && merchant.isNotBlank() && keywords.isNotEmpty() && category.isNotBlank() }
         }
-        Result.success(rules)
+        val usageRoot = root["usage"]?.jsonObject
+        val currency = when (providerId) {
+            ScreenshotAiProviderId.OPEN_ROUTER -> "USD"
+            else -> "CNY"
+        }
+        Result.success(
+            LedgerLearningAiResult(
+                proposals = rules,
+                usage = ScreenshotAiUsage(
+                    inputTokens = usageRoot?.numberAt("prompt_tokens")?.toLong(),
+                    outputTokens = usageRoot?.numberAt("completion_tokens")?.toLong(),
+                    costAmount = usageRoot?.numberAt("cost"),
+                    currency = currency
+                )
+            )
+        )
     }
 
     private fun call(

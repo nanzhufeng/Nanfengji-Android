@@ -78,7 +78,7 @@ class BottomNavigationGlassContractTest {
             .substringAfter("null -> run {")
             .substringBefore("fileOperationState?.let")
 
-        assertTrue(source.contains("ExpenseCaptureTheme(skin = selectedSkin) {\n                AppSurfaceBackground"))
+        assertTrue(source.contains("ExpenseCaptureTheme(skin = selectedSkin, fontSize = selectedFontSize) {\n                AppSurfaceBackground"))
         assertTrue(mainSurface.contains("HazeState"))
         assertTrue(mainSurface.contains(".haze("))
         assertTrue(mainSurface.contains(".align(Alignment.BottomCenter)"))

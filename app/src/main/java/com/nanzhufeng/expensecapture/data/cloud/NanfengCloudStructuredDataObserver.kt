@@ -23,7 +23,12 @@ class NanfengCloudStructuredDataObserver(
             "subscription_occurrences",
             "merchant_profiles",
             "merchant_category_weights",
-            "managed_categories"
+            "managed_categories",
+            "correction_learning_events",
+            "personal_category_memories",
+            "learning_jobs",
+            "personal_category_rules",
+            "ledger_learning_corrections"
         )
     }
 }

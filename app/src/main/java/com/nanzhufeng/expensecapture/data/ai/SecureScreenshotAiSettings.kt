@@ -29,6 +29,13 @@ class SecureScreenshotAiSettings(context: Context) : LedgerLearningSettings {
     private val mutableConfigs = MutableStateFlow(readConfigs())
     private val mutableLedgerLearningStatus = MutableStateFlow(readLedgerLearningStatus())
 
+    init {
+        migrateSoftwarePreferredDeepSeekFlash()
+        migrateQwenSlotToZhipuGlmFlash()
+        migrateThreeModelAutomaticFallback()
+        mutableConfigs.value = readConfigs()
+    }
+
     override val configs: StateFlow<Map<ScreenshotAiProviderId, ScreenshotAiProviderConfig>> = mutableConfigs
     val ledgerLearningStatus: StateFlow<LedgerLearningStatus> = mutableLedgerLearningStatus
 
@@ -108,6 +115,7 @@ class SecureScreenshotAiSettings(context: Context) : LedgerLearningSettings {
         val normalized = apiKey.trim()
         preferences.edit()
             .putString(key(providerId, "secret"), normalized.takeIf(String::isNotBlank)?.let(::encrypt))
+            .putString(key(providerId, "credential_service"), credentialService(providerId))
             .apply()
         if (isLedgerLearningEnabled() && config(providerId).enabled && normalized.isNotBlank()) {
             LedgerLearningScheduler.enqueue(applicationContext)
@@ -115,7 +123,10 @@ class SecureScreenshotAiSettings(context: Context) : LedgerLearningSettings {
     }
 
     override fun apiKey(providerId: ScreenshotAiProviderId): String? =
-        preferences.getString(key(providerId, "secret"), null)?.let(::decrypt)
+        preferences
+            .takeIf { preferences.getString(key(providerId, "credential_service"), credentialService(providerId)) == credentialService(providerId) }
+            ?.getString(key(providerId, "secret"), null)
+            ?.let(::decrypt)
 
     override fun hasApiKey(providerId: ScreenshotAiProviderId): Boolean = !apiKey(providerId).isNullOrBlank()
 
@@ -174,6 +185,54 @@ class SecureScreenshotAiSettings(context: Context) : LedgerLearningSettings {
                     ?.takeIf(String::isNotBlank)
             )
         }
+
+    /** 用户明确将 Flash 设为软件优先后，一次性替换旧 Pro 选择，保留原有本机密钥和启用状态。 */
+    private fun migrateSoftwarePreferredDeepSeekFlash() {
+        if (preferences.getInt(MODEL_CATALOG_VERSION, 0) >= DEEPSEEK_FLASH_PRIORITY_VERSION) return
+        val flash = requireNotNull(ScreenshotAiModelPresets.byId("deepseek-v4-flash"))
+        preferences.edit()
+            .putString(MODEL_SELECTION, "preset:${flash.id}")
+            .putString(key(ScreenshotAiProviderId.DEEPSEEK, "base"), flash.baseUrl)
+            .putString(key(ScreenshotAiProviderId.DEEPSEEK, "model"), flash.model)
+            .putString(key(ScreenshotAiProviderId.DEEPSEEK, "input"), flash.inputMode.name)
+            .putInt(MODEL_CATALOG_VERSION, DEEPSEEK_FLASH_PRIORITY_VERSION)
+            .apply()
+    }
+
+    /**
+     * 用户将旧“千问”入口改为智谱 GLM。两家 API Key 不可互用；旧密文保留在设备，
+     * 但绝不再发送给智谱，用户保存新的智谱 Key 后才会重新启用该服务。
+     */
+    private fun migrateQwenSlotToZhipuGlmFlash() {
+        if (preferences.getInt(MODEL_CATALOG_VERSION, 0) >= ZHIPU_GLM_FLASH_VERSION) return
+        val glm = requireNotNull(ScreenshotAiModelPresets.byId("glm-5-3-flash"))
+        val oldSelection = preferences.getString(MODEL_SELECTION, null)
+        preferences.edit()
+            .putBoolean(key(ScreenshotAiProviderId.QWEN, "enabled"), false)
+            .putString(key(ScreenshotAiProviderId.QWEN, "base"), glm.baseUrl)
+            .putString(key(ScreenshotAiProviderId.QWEN, "model"), glm.model)
+            .putString(key(ScreenshotAiProviderId.QWEN, "input"), glm.inputMode.name)
+            .putString(key(ScreenshotAiProviderId.QWEN, "credential_service"), LEGACY_QWEN_CREDENTIAL_SERVICE)
+            .putString(
+                MODEL_SELECTION,
+                if (oldSelection == "preset:qwen-3-7-max" || oldSelection == "preset:qwen-3-7-plus") {
+                    "preset:${glm.id}"
+                } else {
+                    oldSelection ?: MODEL_SELECTION_AUTOMATIC
+                }
+            )
+            .putInt(MODEL_CATALOG_VERSION, ZHIPU_GLM_FLASH_VERSION)
+            .apply()
+    }
+
+    /** 软件默认必须实际走三段串行兜底，而不是把用户永久锁在第一项。 */
+    private fun migrateThreeModelAutomaticFallback() {
+        if (preferences.getInt(MODEL_CATALOG_VERSION, 0) >= THREE_MODEL_FALLBACK_VERSION) return
+        preferences.edit()
+            .putString(MODEL_SELECTION, MODEL_SELECTION_AUTOMATIC)
+            .putInt(MODEL_CATALOG_VERSION, THREE_MODEL_FALLBACK_VERSION)
+            .apply()
+    }
 
     private fun readLedgerLearningStatus(): LedgerLearningStatus {
         val kind = preferences.getString(LEDGER_LEARNING_STATUS_KIND, null)
@@ -270,6 +329,11 @@ class SecureScreenshotAiSettings(context: Context) : LedgerLearningSettings {
     private fun key(providerId: ScreenshotAiProviderId, suffix: String): String =
         "${providerId.name.lowercase()}_$suffix"
 
+    private fun credentialService(providerId: ScreenshotAiProviderId): String = when (providerId) {
+        ScreenshotAiProviderId.QWEN -> ZHIPU_CREDENTIAL_SERVICE
+        else -> providerId.name.lowercase()
+    }
+
     private companion object {
         const val PREFERENCES = "screenshot_ai_settings"
         const val LEDGER_LEARNING_ENABLED = "ledger_learning_enabled"
@@ -279,6 +343,12 @@ class SecureScreenshotAiSettings(context: Context) : LedgerLearningSettings {
         const val LEDGER_LEARNING_STATUS_UPDATED_AT = "ledger_learning_status_updated_at"
         const val LEDGER_LEARNING_STATUS_RULE_COUNT = "ledger_learning_status_rule_count"
         const val LEDGER_LEARNING_STATUS_DETAIL = "ledger_learning_status_detail"
+        const val MODEL_CATALOG_VERSION = "model_catalog_version"
+        const val DEEPSEEK_FLASH_PRIORITY_VERSION = 2
+        const val ZHIPU_GLM_FLASH_VERSION = 3
+        const val THREE_MODEL_FALLBACK_VERSION = 4
+        const val ZHIPU_CREDENTIAL_SERVICE = "zhipu"
+        const val LEGACY_QWEN_CREDENTIAL_SERVICE = "legacy-qwen"
         const val MODEL_SELECTION = "model_selection_v2"
         const val MODEL_SELECTION_AUTOMATIC = "automatic"
         const val SCREENSHOT_PROVIDER_ORDER = "screenshot_provider_order"

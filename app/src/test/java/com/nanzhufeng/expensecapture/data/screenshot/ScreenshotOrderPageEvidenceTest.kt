@@ -3,6 +3,7 @@ package com.nanzhufeng.expensecapture.data.screenshot
 import com.nanzhufeng.expensecapture.data.importexport.OcrTextCandidate
 import com.nanzhufeng.expensecapture.data.importexport.OcrLineBox
 import com.nanzhufeng.expensecapture.domain.model.EventType
+import com.nanzhufeng.expensecapture.domain.model.SourceType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -463,6 +464,41 @@ class ScreenshotOrderPageEvidenceTest {
         assertEquals(ScreenshotAnalysisDecision.READY_TO_WRITE, result.decision)
         assertEquals(10.0, result.event?.amount ?: 0.0, 0.001)
         assertEquals("苏州供电公司", result.event?.merchant)
+    }
+
+    @Test
+    fun bankTransactionDetailUsesCounterpartyAndDebitInsteadOfBalance() {
+        val result = ScreenshotAnalysisEngine.analyze(
+            candidates = listOf(
+                candidate(
+                    """
+                    明细
+                    支出金额(人民币元)
+                    628.00
+                    对方账户
+                    名称/账号
+                    程支付-去哪儿网 Z200******015N
+                    交易时间
+                    2026/08/31 17:34:37
+                    记账时间
+                    2026/08/31 17:34:37
+                    交易类型
+                    网上快捷支付
+                    交易后余额
+                    人民币元 26,925.00
+                    交易渠道/场所
+                    在线交易网关
+                    """
+                )
+            ),
+            capturedAt = CAPTURED_AT
+        )
+
+        assertEquals(ScreenshotAnalysisDecision.REQUIRES_REVIEW, result.decision)
+        assertEquals(628.0, result.orderDecision.reviewSuggestion?.draft?.amount ?: 0.0, 0.001)
+        assertEquals("程支付-去哪儿网", result.orderDecision.reviewSuggestion?.draft?.merchant)
+        assertEquals(SourceType.BANK_CARD, result.orderDecision.reviewSuggestion?.draft?.sourceType)
+        assertEquals(ScreenshotPlatform.BANK_CARD, result.orderEvidence.platform?.value)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.nanzhufeng.expensecapture.ui.capture
 
+import android.util.Log
 import android.content.Context
 import android.text.Editable
 import android.text.InputType
@@ -113,6 +114,7 @@ import com.nanzhufeng.expensecapture.ui.common.accessibleContentColor
 import com.nanzhufeng.expensecapture.ui.common.AppDatePickerHost
 import com.nanzhufeng.expensecapture.ui.common.appDatePickerColors
 import com.nanzhufeng.expensecapture.ui.common.rememberAppDatePickerState
+import com.nanzhufeng.expensecapture.ui.theme.LocalAppIconScale
 import com.nanzhufeng.expensecapture.ui.common.rememberAppHapticFeedback
 import com.nanzhufeng.expensecapture.ui.common.showAppDatePicker
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
@@ -151,7 +153,6 @@ fun ExpenseEditScreen(
     val haptics = rememberAppHapticFeedback()
     val draftKey = draft.expenseId ?: -1L
     var amountText by rememberSaveable(draftKey) { mutableStateOf(ExpenseAmountInputPolicy.format(draft.amount)) }
-    var merchant by rememberSaveable(draftKey) { mutableStateOf(draft.merchant) }
     var note by rememberSaveable(draftKey, draft.userRemark) { mutableStateOf(draft.userRemark) }
     var category by rememberSaveable(draftKey) { mutableStateOf(draft.l1Category) }
     var l2Category by rememberSaveable(draftKey) {
@@ -214,24 +215,42 @@ fun ExpenseEditScreen(
     val canSave = ExpenseEditInteractionPolicy.canSave(amountText)
 
     fun saveCurrentDraft() {
+        // 保存按钮可能来自仍持有上一轮组合闭包的节点；这里必须在点击瞬间读取可保存状态，
+        // 不能复用上方仅供展示的 effectiveCategory / effectiveL2 快照。
+        val saveEntryType = entryType
+        val saveCategory = if (saveEntryType == EditEntryType.INCOME) L1Category.INCOME else category
+        val saveL2Category = l2Category.ifBlank {
+            if (saveEntryType == EditEntryType.INCOME) {
+                CategoryCatalog.incomeGroups[incomeGroup]?.firstOrNull().orEmpty()
+            } else {
+                defaultL2For(saveCategory)
+            }
+        }
         val amount = ExpenseAmountInputPolicy.evaluate(amountText)
-        val eventType = entryType.eventType
-        val cleanMerchant = merchant
-            .ifBlank { effectiveL2 }
-            .ifBlank { entryType.defaultMerchant }
+        val eventType = saveEntryType.eventType
+        // 商户来自原始自动识别；手动账单则以备注作为唯一可编辑项目文本，避免重复输入栏。
+        val savedMerchant = draft.merchant.trim()
+            .takeIf { draft.expenseId != null && it.isNotBlank() }
+            ?: note.trim().ifBlank { saveL2Category }.ifBlank { saveEntryType.defaultMerchant }
         val saveTimestamp = LedgerEditDateTime.parseEditedOrOriginal(selectedDate, draft.timestamp)
         val updatedDraft = draft.copy(
             amount = amount,
-            merchant = cleanMerchant,
+            merchant = savedMerchant,
             userRemark = note,
-            l1Category = effectiveCategory,
-            l2Category = effectiveL2,
+            l1Category = saveCategory,
+            l2Category = saveL2Category,
             region = region,
             source = source,
             eventType = eventType,
             hiddenFromDefaultViews = hiddenFromDefaultViews,
             timestamp = saveTimestamp
         )
+        runCatching {
+            Log.i(
+                "NZF_SAVE",
+                "B draft id=${updatedDraft.expenseId} l1=${updatedDraft.l1Category} l2=${updatedDraft.l2Category}"
+            )
+        }
         sheetScope.launch {
             saveInProgress = true
             saveError = null
@@ -521,6 +540,12 @@ fun ExpenseEditScreen(
                             l2Category = CategoryCatalog.incomeGroups[it]?.firstOrNull().orEmpty()
                         },
                         onL2 = {
+                            runCatching {
+                                Log.i(
+                                    "NZF_SAVE",
+                                    "A pick id=${draft.expenseId} l1=$category l2=$it"
+                                )
+                            }
                             haptics.perform(AppHapticEvent.CONFIRM)
                             l2Category = it
                             closeSheet()
@@ -532,6 +557,9 @@ fun ExpenseEditScreen(
                         selectedL2 = effectiveL2,
                         categoryGroups = managedGroups,
                         onCategory = {
+                            runCatching {
+                                Log.i("NZF_SAVE", "A l1 id=${draft.expenseId} l1=$it")
+                            }
                             if (category != it) haptics.perform(AppHapticEvent.SELECTION)
                             category = it
                             val availableOptions = managedGroups
@@ -543,9 +571,10 @@ fun ExpenseEditScreen(
                             l2Category = ExpenseEditInteractionPolicy.recommendedL2(
                                 l1 = it,
                                 availableOptions = availableOptions,
-                                merchant = merchant,
+                                merchant = draft.merchant,
                                 note = note
                             )
+                            // 切换一级分类后保留当前弹层，让用户直接选择对应的二级分类。
                         },
                         onL2 = {
                             haptics.perform(AppHapticEvent.CONFIRM)
@@ -1852,7 +1881,13 @@ fun FlatIcon(
     modifier: Modifier = Modifier,
     useIntrinsicPalette: Boolean = true
 ) {
-    Canvas(modifier = modifier) {
+    val iconScale = LocalAppIconScale.current
+    Canvas(
+        modifier = modifier.graphicsLayer {
+            scaleX = iconScale
+            scaleY = iconScale
+        }
+    ) {
         val unit = size.minDimension
         val sw = (unit * 0.085f).coerceAtLeast(1.3f)
         val thin = (unit * 0.055f).coerceAtLeast(1f)

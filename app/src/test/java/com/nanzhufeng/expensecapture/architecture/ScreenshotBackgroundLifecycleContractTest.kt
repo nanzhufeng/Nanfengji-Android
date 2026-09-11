@@ -246,13 +246,17 @@ class ScreenshotBackgroundLifecycleContractTest {
     }
 
     @Test
-    fun `android ten never calls android eleven storage API without version guard`() {
+    fun `automatic deletion requests broad all files access only after the user enables it`() {
         val activity = sourceRoot.resolve("MainActivity.kt").readText()
         val manager = sourceRoot.resolve(
             "data/screenshot/ScreenshotAutoCaptureManager.kt"
         ).readText()
+        val manifest = File("src/main/AndroidManifest.xml").readText()
 
-        assertTrue(activity.contains("hasAllFilesAccess()"))
+        assertTrue(activity.contains("screenshotImagePermissionForCurrentSdk"))
+        assertTrue(activity.contains("READ_EXTERNAL_STORAGE"))
+        assertTrue(manifest.contains("MANAGE_EXTERNAL_STORAGE"))
+        assertTrue(activity.contains("ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION"))
         assertTrue(manager.contains("hasAllFilesAccess()"))
         assertTrue(manager.contains("Build.VERSION.SDK_INT >= Build.VERSION_CODES.R"))
     }

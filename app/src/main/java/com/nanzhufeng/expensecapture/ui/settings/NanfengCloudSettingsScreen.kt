@@ -42,7 +42,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.SwitchAccount
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -63,6 +62,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import com.nanzhufeng.expensecapture.ui.theme.AppIcon
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
@@ -1178,7 +1178,7 @@ private fun ReadyCard(
                         supportingText = "从此设备上的账号中重新选择",
                         enabled = !googlePickerBusy,
                         accent = SuishoujiColors.MistBlue,
-                        icon = { Icon(Icons.Outlined.SwitchAccount, null, tint = SuishoujiColors.MistBlue, modifier = Modifier.size(20.dp)) },
+                        icon = { AppIcon(Icons.Outlined.SwitchAccount, null, tint = SuishoujiColors.MistBlue, modifier = Modifier.size(20.dp)) },
                         onClick = onSwitchGoogleAccount
                     )
                 ) else add(
@@ -1188,7 +1188,7 @@ private fun ReadyCard(
                         supportingText = "绑定后可任选 Google 或当前方式登录",
                         enabled = !googlePickerBusy,
                         accent = SuishoujiColors.MistBlue,
-                        icon = { Icon(Icons.Outlined.SwitchAccount, null, tint = SuishoujiColors.MistBlue, modifier = Modifier.size(20.dp)) },
+                        icon = { AppIcon(Icons.Outlined.SwitchAccount, null, tint = SuishoujiColors.MistBlue, modifier = Modifier.size(20.dp)) },
                         onClick = onBindGoogle
                     )
                 )
@@ -1198,7 +1198,7 @@ private fun ReadyCard(
                         title = "绑定手机号",
                         supportingText = "增加手机号密码和短信验证码登录",
                         accent = SuishoujiColors.MossGreen,
-                        icon = { Icon(Icons.Outlined.SwitchAccount, null, tint = SuishoujiColors.MossGreen, modifier = Modifier.size(20.dp)) },
+                        icon = { AppIcon(Icons.Outlined.SwitchAccount, null, tint = SuishoujiColors.MossGreen, modifier = Modifier.size(20.dp)) },
                         onClick = onBindPhone
                     )
                 )
@@ -1209,7 +1209,7 @@ private fun ReadyCard(
                         supportingText = "保留本机账本并停止自动同步",
                         showsDisclosure = false,
                         accent = SuishoujiColors.DustyRed,
-                        icon = { Icon(Icons.AutoMirrored.Outlined.Logout, null, tint = SuishoujiColors.DustyRed, modifier = Modifier.size(20.dp)) },
+                        icon = { AppIcon(Icons.AutoMirrored.Outlined.Logout, null, tint = SuishoujiColors.DustyRed, modifier = Modifier.size(20.dp)) },
                         onClick = onSignOut
                     )
                 )

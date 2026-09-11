@@ -1,5 +1,6 @@
 package com.nanzhufeng.expensecapture.viewmodel
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nanzhufeng.expensecapture.data.repository.LedgerBucket
@@ -255,6 +256,12 @@ class LedgerViewModel(
                     if (generation != windowGeneration) return@collect
                     result.fold(
                         onSuccess = { page ->
+                            runCatching {
+                                Log.i(
+                                    "NZF_SAVE",
+                                    "D gen=$generation src=page items=${page.items.joinToString { "${it.id}/${it.l2Category}" }}"
+                                )
+                            }
                             val next = runCatching {
                                 if (initial) LedgerWindow.fromPage(page) else _uiState.value.window.merge(page, direction)
                             }
@@ -330,6 +337,7 @@ class LedgerViewModel(
         if (read is LedgerBaseRead.Success && read.filters != filters.value) return
         when (read) {
             is LedgerBaseRead.Success -> {
+                val hadSuccessfulRead = hasSuccessfulBaseRead
                 hasSuccessfulBaseRead = true
                 val mappedGroups = read.groups.map { it.toGroupSummary() }
                 _uiState.value = _uiState.value.copy(
@@ -339,7 +347,11 @@ class LedgerViewModel(
                     groups = mappedGroups,
                     errorMessage = null
                 )
-                loadInitialFlatWindow(read.filters)
+                if (hadSuccessfulRead) {
+                    reloadVisibleWindowAfterLedgerMutation(read.filters)
+                } else {
+                    loadInitialFlatWindow(read.filters)
+                }
             }
             is LedgerBaseRead.Failure -> if (read.filters == filters.value) {
                 _uiState.value = _uiState.value.copy(
@@ -373,6 +385,46 @@ class LedgerViewModel(
         )
     }
 
+    /**
+     * Room 汇总重发时，已建立的可见窗口本身也会随同一事务自动更新。不能清空并重分页，
+     * 否则编辑页返回后展开行会短暂消失，LazyColumn 只能按索引重锚到更早的月份。
+     */
+    private fun reloadVisibleWindowAfterLedgerMutation(filter: LedgerFilterState) {
+        if (usesUngroupedWindow(filter)) {
+            if (_uiState.value.window.items.isNotEmpty() || pageJob?.isActive == true) return
+            flatInitialWindowGeneration = null
+            loadInitialFlatWindow(filter)
+            return
+        }
+        val key = _uiState.value.expandedGroupKey ?: return
+        val group = _uiState.value.groups.firstOrNull { it.key == key } ?: run {
+            clearExpandedWindow()
+            return
+        }
+        if (_uiState.value.window.items.isNotEmpty() || pageJob?.isActive == true) return
+
+        // 仅在首次分页尚未建立（例如上一次读取失败）时补发初始读取。
+        windowGeneration += 1
+        pageJob?.cancel()
+        windowJob?.cancel()
+        failedPageRequest = null
+        _uiState.value = _uiState.value.copy(
+            window = LedgerWindow.empty(),
+            loadingDirection = LedgerPageDirection.OLDER,
+            pageError = null
+        )
+        executePage(
+            query = filter.toQuery().copy(
+                startInclusive = group.startInclusive ?: filter.startInclusive,
+                endExclusive = group.endExclusive ?: filter.endExclusive
+            ),
+            request = LedgerPageRequest(),
+            direction = LedgerPageDirection.OLDER,
+            initial = true,
+            generation = windowGeneration
+        )
+    }
+
     private fun usesUngroupedWindow(filter: LedgerFilterState = filters.value): Boolean =
         _uiState.value.presentationMode == LedgerPresentationMode.FLAT_DAILY_SPENDING ||
             filter.searchText.isNotBlank()
@@ -398,6 +450,12 @@ class LedgerViewModel(
                 }
                 .collect { page ->
                     if (generation != windowGeneration) return@collect
+                    runCatching {
+                        Log.i(
+                            "NZF_SAVE",
+                            "D gen=$generation src=window items=${page.items.joinToString { "${it.id}/${it.l2Category}" }}"
+                        )
+                    }
                     _uiState.value = _uiState.value.copy(
                         window = LedgerWindow.fromPage(
                             page = page,

@@ -11,6 +11,7 @@ import com.nanzhufeng.expensecapture.data.db.LedgerLearningDao
 import com.nanzhufeng.expensecapture.data.db.PersonalCategoryRuleEntity
 import com.nanzhufeng.expensecapture.data.repository.applyPersonalCategoryRules
 import com.nanzhufeng.expensecapture.domain.ai.LedgerLearningAiProposal
+import com.nanzhufeng.expensecapture.domain.ai.LedgerLearningAiResult
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiInputMode
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelSelection
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProvider
@@ -18,6 +19,7 @@ import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderId
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiRequest
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiUsage
 import com.nanzhufeng.expensecapture.domain.ai.LedgerLearningAiRequest
 import com.nanzhufeng.expensecapture.domain.engine.MerchantNormalizer
 import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
@@ -127,12 +129,167 @@ class LedgerLearningCoordinatorTest {
         assertEquals(1, legacy.rules.size)
     }
 
+    @Test
+    fun `learning response token metadata is preserved in the usage ledger`() = runBlocking {
+        val usage = FakeUsageDao()
+        val coordinator = coordinator(
+            settings = FakeSettings(),
+            corrections = FakeLearningDao(listOf(correction())),
+            usage = usage,
+            proposals = emptyList(),
+            tokenUsage = ScreenshotAiUsage(inputTokens = 1_200, outputTokens = 80)
+        )
+
+        assertEquals(LedgerLearningRunResult.RetainedForMoreEvidence, coordinator.processPending())
+        assertEquals(1_200L, usage.records.single().inputTokens)
+        assertEquals(80L, usage.records.single().outputTokens)
+    }
+
+    @Test
+    fun `two matching durable corrections become an active local rule when the model returns no proposal`() = runBlocking {
+        val legacy = FakeLearningDao(emptyList())
+        val durable = FakeDurableLearningDao(
+            mutableListOf(
+                durableEvent(),
+                durableEvent().copy(id = 72, expenseId = 11, revision = 1, createdAt = 200, updatedAt = 200)
+            )
+        )
+        val coordinator = coordinator(
+            settings = FakeSettings(),
+            corrections = legacy,
+            usage = FakeUsageDao(),
+            proposals = emptyList(),
+            durable = durable
+        )
+
+        assertEquals(LedgerLearningRunResult.Applied(1), coordinator.processPending())
+        assertEquals(1, legacy.rules.size)
+        assertEquals("ACTIVE", legacy.rules.single().status)
+        assertEquals(2, legacy.rules.single().evidenceCount)
+        assertEquals(listOf("ANALYZED", "ANALYZED"), durable.events.map { it.status })
+        assertTrue(durable.events.all { it.statusReason == "两条同商户同目标分类已生成本地规则" })
+    }
+
+    @Test
+    fun `two matching corrections are not starved by twelve retained historical samples`() = runBlocking {
+        val historicalSamples = (1L..12L).map { index ->
+            durableEvent().copy(
+                id = index,
+                expenseId = 100 + index,
+                normalizedMerchant = "历史商户$index",
+                safeProductSemantic = "历史商品$index",
+                status = "RETAINED_FOR_MORE_EVIDENCE",
+                createdAt = index,
+                updatedAt = index
+            )
+        }
+        val matchingSamples = listOf(
+            durableEvent().copy(
+                id = 71,
+                expenseId = 171,
+                normalizedMerchant = "闪购",
+                safeProductSemantic = "闪购星马快送超市(相城店 超市商品共 件",
+                correctedL2 = "零食水果",
+                excludedFromAi = true,
+                createdAt = 71,
+                updatedAt = 71
+            ),
+            durableEvent().copy(
+                id = 72,
+                expenseId = 172,
+                normalizedMerchant = "闪购相城店",
+                safeProductSemantic = "闪购星马块送超市(相城店 金黄大香蕉等 件商品",
+                correctedL2 = "零食水果",
+                createdAt = 72,
+                updatedAt = 72
+            )
+        )
+        val durable = FakeDurableLearningDao((historicalSamples + matchingSamples).toMutableList())
+        val usage = FakeUsageDao()
+        val legacy = FakeLearningDao(emptyList())
+        val coordinator = coordinator(
+            settings = FakeSettings(),
+            corrections = legacy,
+            usage = usage,
+            proposals = emptyList(),
+            durable = durable
+        )
+
+        assertEquals(LedgerLearningRunResult.Applied(1), coordinator.processPending())
+        assertEquals("星马快送超市", legacy.rules.single().normalizedMerchant)
+        assertEquals(listOf("ANALYZED", "ANALYZED"), durable.events.takeLast(2).map { it.status })
+        assertTrue(usage.records.isEmpty())
+    }
+
+    @Test
+    fun `automatic learning falls through all three models in order after failures`() = runBlocking {
+        val attempts = mutableListOf<ScreenshotAiProviderId>()
+        val usage = FakeUsageDao()
+        val settings = object : LedgerLearningSettings {
+            override val configs = MutableStateFlow(
+                ScreenshotAiProviderId.entries
+                    .filter { it != ScreenshotAiProviderId.NANFENG_AI }
+                    .associateWith { providerId ->
+                        ScreenshotAiProviderConfig(providerId, true, "https://example.invalid", providerId.name)
+                    }
+            )
+            override fun isLedgerLearningEnabled() = true
+            override fun isPersonalCategoryMemoryEnabled() = true
+            override fun ledgerLearningConsentSince() = 0L
+            override fun modelSelection() = ScreenshotAiModelSelection.Automatic
+            override fun hasApiKey(providerId: ScreenshotAiProviderId) = true
+            override fun apiKey(providerId: ScreenshotAiProviderId) = "test-key"
+            override fun updateLedgerLearningStatus(status: LedgerLearningStatus) = Unit
+        }
+        val coordinator = LedgerLearningCoordinator(
+            settings = settings,
+            registry = ScreenshotAiProviderRegistry(),
+            dao = FakeLearningDao(listOf(correction())),
+            categoryCatalog = { CategoryRuntimeCatalog.defaults() },
+            usageDao = usage,
+            providerFor = { routedProviderId ->
+                object : ScreenshotAiProvider {
+                    override val providerId = routedProviderId
+                    override suspend fun analyze(config: ScreenshotAiProviderConfig, apiKey: String?, request: ScreenshotAiRequest) =
+                        ScreenshotAiProviderResult.Failure("不应调用截图分析", retryable = false)
+                    override suspend fun queryBalance(config: ScreenshotAiProviderConfig, apiKey: String?) =
+                        ScreenshotAiProviderResult.Failure("不应查询余额", retryable = false)
+                    override suspend fun summarizeLedgerCorrections(
+                        config: ScreenshotAiProviderConfig,
+                        apiKey: String?,
+                        request: LedgerLearningAiRequest
+                    ): Result<LedgerLearningAiResult> {
+                        attempts += routedProviderId
+                        return if (routedProviderId == ScreenshotAiProviderId.OPEN_ROUTER) {
+                            Result.success(
+                                LedgerLearningAiResult(
+                                    listOf(LedgerLearningAiProposal(listOf(1), "测试外卖", listOf("牛肉"), "饮食消费/正餐", "兜底成功"))
+                                )
+                            )
+                        } else {
+                            Result.failure(IllegalStateException("服务暂不可用"))
+                        }
+                    }
+                }
+            },
+            nowMillis = { 1_000L }
+        )
+
+        assertEquals(LedgerLearningRunResult.Applied(1), coordinator.processPending())
+        assertEquals(
+            listOf(ScreenshotAiProviderId.DEEPSEEK, ScreenshotAiProviderId.QWEN, ScreenshotAiProviderId.OPEN_ROUTER),
+            attempts
+        )
+        assertEquals(listOf("FAILURE", "FAILURE", "SUCCESS"), usage.records.map(AiUsageEntity::status))
+    }
+
     private fun coordinator(
         settings: FakeSettings,
         corrections: FakeLearningDao,
         usage: FakeUsageDao,
         proposals: List<LedgerLearningAiProposal>,
-        durable: CorrectionLearningDao? = null
+        durable: CorrectionLearningDao? = null,
+        tokenUsage: ScreenshotAiUsage = ScreenshotAiUsage()
     ): LedgerLearningCoordinator = LedgerLearningCoordinator(
         settings = settings,
         registry = ScreenshotAiProviderRegistry(),
@@ -140,7 +297,7 @@ class LedgerLearningCoordinatorTest {
         categoryCatalog = { CategoryRuntimeCatalog.defaults() },
         usageDao = usage,
         correctionLearningDao = durable,
-        providerFor = { FakeProvider(proposals) },
+        providerFor = { FakeProvider(proposals, tokenUsage) },
         nowMillis = { 1_000L }
     )
 
@@ -173,7 +330,7 @@ class LedgerLearningCoordinatorTest {
             providerId = ScreenshotAiProviderId.QWEN,
             enabled = hasModel,
             baseUrl = "https://example.invalid",
-            model = "qwen3.7-max",
+            model = "glm-5.3-flash",
             inputMode = ScreenshotAiInputMode.OCR_TEXT_ONLY
         )
         override val configs = MutableStateFlow(mapOf(ScreenshotAiProviderId.QWEN to config))
@@ -182,7 +339,7 @@ class LedgerLearningCoordinatorTest {
         override fun isLedgerLearningEnabled() = true
         override fun isPersonalCategoryMemoryEnabled() = true
         override fun ledgerLearningConsentSince() = 0L
-        override fun modelSelection() = ScreenshotAiModelSelection.Specific("qwen-3-7-max")
+        override fun modelSelection() = ScreenshotAiModelSelection.Specific("glm-5-3-flash")
         override fun hasApiKey(providerId: ScreenshotAiProviderId) = providerId == ScreenshotAiProviderId.QWEN
         override fun apiKey(providerId: ScreenshotAiProviderId) = "test-key"
         override fun updateLedgerLearningStatus(status: LedgerLearningStatus) {
@@ -195,6 +352,8 @@ class LedgerLearningCoordinatorTest {
         val rules = mutableListOf<PersonalCategoryRuleEntity>()
         val states: List<String> get() = corrections.map(LedgerLearningCorrectionEntity::state)
 
+        override suspend fun listAllCorrections(): List<LedgerLearningCorrectionEntity> = corrections
+        override suspend fun listAllRules(): List<PersonalCategoryRuleEntity> = rules
         override suspend fun insertCorrection(correction: LedgerLearningCorrectionEntity): Long = 0
         override suspend fun listPendingSince(consentSince: Long, limit: Int) = corrections.filter {
             it.state == "PENDING" && it.createdAt >= consentSince
@@ -235,8 +394,12 @@ class LedgerLearningCoordinatorTest {
     }
 
     private class FakeDurableLearningDao(val events: MutableList<CorrectionLearningEventEntity>) : CorrectionLearningDao {
+        override suspend fun listAllEvents(): List<CorrectionLearningEventEntity> = events
+        override suspend fun listAllMemories(): List<PersonalCategoryMemoryEntity> = emptyList()
+        override suspend fun listAllJobs(): List<LearningJobEntity> = emptyList()
         override fun observeRecentEvents(limit: Int): Flow<List<CorrectionLearningEventEntity>> = flowOf(events.take(limit))
         override suspend fun latestRevision(expenseId: Long): Int = 0
+        override suspend fun hasEventForExpense(expenseId: Long): Boolean = events.any { it.expenseId == expenseId }
         override suspend fun insertEvent(event: CorrectionLearningEventEntity): Long = 0L
         override suspend fun supersedeUnconsumedEvents(expenseId: Long, reason: String, now: Long): Int = 0
         override suspend fun insertMemory(memory: PersonalCategoryMemoryEntity): Long = 0L
@@ -244,7 +407,11 @@ class LedgerLearningCoordinatorTest {
         override suspend fun activeSpecificMemories(merchant: String, fingerprint: String): List<PersonalCategoryMemoryEntity> = emptyList()
         override suspend fun markMemoryApplied(id: Long, now: Long): Int = 0
         override suspend fun countActiveEvents(): Int = events.count { it.status != "SUPERSEDED" }
-        override suspend fun listAiRunnableEvents(limit: Int): List<CorrectionLearningEventEntity> = events.filter { it.status in setOf("QUEUED", "RETAINED_FOR_MORE_EVIDENCE") }.take(limit)
+        override suspend fun listAiRunnableEvents(limit: Int): List<CorrectionLearningEventEntity> =
+            events.filter { it.status == "QUEUED" }.take(limit)
+        override suspend fun listAllAiRuleEvidence(): List<CorrectionLearningEventEntity> =
+            events.filter { it.status in setOf("QUEUED", "RETAINED_FOR_MORE_EVIDENCE") }
+        override suspend fun countQueuedAiEvents(): Int = events.count { it.status == "QUEUED" }
         override suspend fun updateEventsForRun(ids: List<Long>, status: String, reason: String, usageId: Long?, now: Long): Int {
             events.replaceAll { event -> if (event.id in ids) event.copy(status = status, statusReason = reason, usageId = usageId, updatedAt = now) else event }
             return ids.size
@@ -256,8 +423,11 @@ class LedgerLearningCoordinatorTest {
         override suspend fun insertJob(job: LearningJobEntity): Long = 0L
         override suspend fun linkEventJob(eventId: Long, jobId: Long, now: Long): Int = 0
         override suspend fun eventById(id: Long): CorrectionLearningEventEntity? = events.firstOrNull { it.id == id }
+        override suspend fun eventByExpenseAndRevision(expenseId: Long, revision: Int): CorrectionLearningEventEntity? =
+            events.firstOrNull { it.expenseId == expenseId && it.revision == revision }
         override suspend fun updateEventStatus(id: Long, status: String, reason: String, now: Long): Int = 0
         override suspend fun memoryById(id: Long): PersonalCategoryMemoryEntity? = null
+        override suspend fun memoryByEventId(eventId: Long): PersonalCategoryMemoryEntity? = null
         override suspend fun activeCategoryCountForMerchant(merchant: String): Int = 0
         override suspend fun activeMemoriesForMerchant(merchant: String): List<PersonalCategoryMemoryEntity> = emptyList()
         override suspend fun updateEventCategory(id: Long, l1: L1Category, l2: String): Int = 0
@@ -266,7 +436,10 @@ class LedgerLearningCoordinatorTest {
         override suspend fun deleteJobs(): Int = 0
     }
 
-    private class FakeProvider(private val proposals: List<LedgerLearningAiProposal>) : ScreenshotAiProvider {
+    private class FakeProvider(
+        private val proposals: List<LedgerLearningAiProposal>,
+        private val usage: ScreenshotAiUsage
+    ) : ScreenshotAiProvider {
         override val providerId = ScreenshotAiProviderId.QWEN
         override suspend fun analyze(config: ScreenshotAiProviderConfig, apiKey: String?, request: ScreenshotAiRequest): ScreenshotAiProviderResult =
             ScreenshotAiProviderResult.Failure("不应调用截图分析", retryable = false)
@@ -276,6 +449,6 @@ class LedgerLearningCoordinatorTest {
             config: ScreenshotAiProviderConfig,
             apiKey: String?,
             request: LedgerLearningAiRequest
-        ): Result<List<LedgerLearningAiProposal>> = Result.success(proposals)
+        ): Result<LedgerLearningAiResult> = Result.success(LedgerLearningAiResult(proposals, usage))
     }
 }

@@ -170,6 +170,7 @@ class ScreenshotCaptureReliabilityTest {
         assertFalse(
             ScreenshotCaptureCommitPolicy.shouldDeleteExternal(
                 ScreenshotCaptureDecision.IMPORTED,
+                autoDeleteEnabled = true,
                 hasAllFilesAccess = true,
                 terminalAttached = false
             )
@@ -183,6 +184,15 @@ class ScreenshotCaptureReliabilityTest {
         assertTrue(
             ScreenshotCaptureCommitPolicy.shouldDeleteExternal(
                 ScreenshotCaptureDecision.IMPORTED,
+                autoDeleteEnabled = true,
+                hasAllFilesAccess = true,
+                terminalAttached = true
+            )
+        )
+        assertFalse(
+            ScreenshotCaptureCommitPolicy.shouldDeleteExternal(
+                ScreenshotCaptureDecision.IMPORTED,
+                autoDeleteEnabled = false,
                 hasAllFilesAccess = true,
                 terminalAttached = true
             )

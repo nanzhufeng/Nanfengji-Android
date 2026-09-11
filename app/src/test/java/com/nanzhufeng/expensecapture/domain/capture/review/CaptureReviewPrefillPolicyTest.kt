@@ -1,10 +1,34 @@
 package com.nanzhufeng.expensecapture.domain.capture.review
 
 import com.nanzhufeng.expensecapture.domain.model.L1Category
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class CaptureReviewPrefillPolicyTest {
+    @Test
+    fun incompleteStoredDraftOpensEditorEvenWhenPrefillCanSuggestItsMissingCategory() {
+        val stored = CaptureReviewDraft(
+            merchant = "星马快送超市（相城店）",
+            amount = 22.94,
+            timestamp = 123L,
+            ledgerNote = "新鲜金黄大香蕉等12件商品"
+        )
+        val prefilled = stored.copy(
+            l1Category = L1Category.FOOD,
+            l2Category = "零食水果"
+        )
+
+        assertTrue(
+            CaptureReviewEditingPolicy.shouldShowEditor(
+                storedDraft = stored,
+                prefilledDraft = prefilled,
+                hasMultipleCandidates = false
+            )
+        )
+        assertTrue(CaptureReviewEditingPolicy.shouldSubmitEditedDraft(stored, prefilled, editing = false))
+    }
+
     @Test
     fun multipleCandidatesKeepAllChoicesAndPrefillTheRecommendedCompleteOrder() {
         val seed = CaptureReviewPrefillPolicy.seed(

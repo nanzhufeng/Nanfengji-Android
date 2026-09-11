@@ -53,6 +53,33 @@ class AutomaticCategoryDecisionCoreTest {
     }
 
     @Test
+    fun supermarketOrderUsesSnackFruitWithoutWaitingForModelOrManualReview() {
+        val result = AutomaticCategoryDecisionCore.decide(
+            AutomaticCategoryDecisionInput(
+                merchant = "星马快送超市",
+                productTexts = emptyList(),
+                sourceType = SourceType.TAOBAO
+            )
+        )
+
+        assertEquals(CategoryChoice(L1Category.FOOD, "零食水果"), result.requireChoice())
+    }
+
+    @Test
+    fun personalHistoryOverridesTheGenericSupermarketFallback() {
+        val result = AutomaticCategoryDecisionCore.decide(
+            AutomaticCategoryDecisionInput(
+                merchant = "星马快送超市",
+                productTexts = emptyList(),
+                sourceType = SourceType.TAOBAO,
+                personalPreference = CategoryChoice(L1Category.SHOPPING, "日用百货")
+            )
+        )
+
+        assertEquals(CategoryChoice(L1Category.SHOPPING, "日用百货"), result.requireChoice())
+    }
+
+    @Test
     fun conflictingSpecificProductsRequireReviewInsteadOfUsingOneKeywordAsTheStandard() {
         val result = AutomaticCategoryDecisionCore.decide(
             AutomaticCategoryDecisionInput(
@@ -66,7 +93,7 @@ class AutomaticCategoryDecisionCoreTest {
     }
 
     @Test
-    fun jdAndTaobaoDoNotInheritMeituanFallback() {
+    fun supermarketMerchantClassifiesWithoutDependingOnThePlatform() {
         val jd = AutomaticCategoryDecisionCore.decide(
             AutomaticCategoryDecisionInput("满佳喜超市", emptyList(), SourceType.JD_BAITIAO)
         )
@@ -74,8 +101,8 @@ class AutomaticCategoryDecisionCoreTest {
             AutomaticCategoryDecisionInput("满佳喜超市", emptyList(), SourceType.TAOBAO)
         )
 
-        assertTrue(jd is AutomaticCategoryDecision.ReviewRequired)
-        assertTrue(taobao is AutomaticCategoryDecision.ReviewRequired)
+        assertEquals(CategoryChoice(L1Category.FOOD, "零食水果"), jd.requireChoice())
+        assertEquals(CategoryChoice(L1Category.FOOD, "零食水果"), taobao.requireChoice())
     }
 
     @Test

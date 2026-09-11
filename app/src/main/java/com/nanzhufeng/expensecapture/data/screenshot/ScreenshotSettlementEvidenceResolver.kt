@@ -41,6 +41,7 @@ internal object ScreenshotSettlementEvidenceResolver {
                     )
                 }
             addAll(primarySignedBillAmounts(scopedCandidates))
+            addAll(bankTransactionDebitRows(scopedCandidates))
             addAll(explicitPaidRows(scopedCandidates))
             addAll(adjacentExplicitPaidRows(scopedCandidates))
             addAll(directTotalRows(scopedCandidates, normalizedLines))
@@ -173,6 +174,42 @@ internal object ScreenshotSettlementEvidenceResolver {
                 }
             }
             .distinctBy { it.amount.toCents() to it.snippets }
+
+    /** 银行交易详情的“支出金额”与“交易后余额”必须按字段名区分，不能取页面最大数。 */
+    private fun bankTransactionDebitRows(candidates: List<OcrTextCandidate>): List<RankedSettlementEvidence> = candidates
+        .flatMap(OcrTextCandidate::textVariants)
+        .flatMap { text ->
+            val lines = text.lineSequence().map(::normalizeLine).filter(String::isNotBlank).toList()
+            if (!lines.hasBankTransactionDetailStructure()) return@flatMap emptyList()
+            val index = lines.indexOfFirst { it.contains("支出金额") }
+            val amountLines = listOfNotNull(
+                lines.getOrNull(index)?.substringAfter("支出金额", "")?.takeIf(String::isNotBlank),
+                lines.getOrNull(index + 1)
+            )
+            val amountText = amountLines.firstOrNull { value -> bankDebitAmountPattern.containsMatchIn(value) }
+            val amount = amountText
+                ?.let { bankDebitAmountPattern.find(it)?.groupValues?.getOrNull(1) }
+                ?.standardDecimal()
+                ?.toDoubleOrNull()
+                ?.takeIf { it > 0.0 }
+                ?: return@flatMap emptyList()
+            listOf(
+                ranked(
+                    amount = amount,
+                    tier = SettlementEvidenceTier.EXPLICIT_PAID,
+                    dimensions = setOf(
+                        SettlementEvidenceDimension.TOTAL_SEMANTIC,
+                        SettlementEvidenceDimension.ORDER_STRUCTURE
+                    ),
+                    snippet = "${lines[index]} $amountText"
+                )
+            )
+        }
+        .distinctBy { it.amount.toCents() to it.snippets }
+
+    private fun List<String>.hasBankTransactionDetailStructure(): Boolean =
+        listOf("支出金额", "对方账户", "交易时间", "交易后余额").all { label -> any { line -> line.contains(label) } } &&
+            any { line -> line.contains("交易渠道") || line.contains("交易类型") }
 
     private fun directTotalRows(
         candidates: List<OcrTextCandidate>,
@@ -592,7 +629,7 @@ internal object ScreenshotSettlementEvidenceResolver {
     private val discountedSettlementPattern =
         Regex("已优惠\\s*\\d+(?:[.．]\\d{1,2})?\\s*元\\s*[|｜]?\\s*[¥￥]\\s*(\\d+(?:[.．]\\d{1,2})?)")
     private val explicitPaidPattern = Regex(
-        "(?:实际支付|实际付款|实付款|实付总计|实付金额|支付金额|付款金额|交易金额|实付)\\s*[|｜:：]?\\s*[¥￥y]?\\s*(\\d+(?:[.．，,]\\d{1,2})?)"
+        "(?:实际支付|实际付款|实付款|实付总计|实付金额|支付金额|付款金额|交易金额|支出金额|实付)\\s*[|｜:：]?\\s*[¥￥y]?\\s*(\\d+(?:[.．，,]\\d{1,2})?)"
     )
     private val orderTotalAmountPattern = Regex(
         "(?:实际支付|实际付款|实付款|实付总计|实付金额|订单总额|订单合计|总计|合计|台计|合計|台計|" +
@@ -605,7 +642,7 @@ internal object ScreenshotSettlementEvidenceResolver {
         "(?:支付方式|付款方式).{0,32}?实付\\s*[|｜:：]?\\s*[¥￥y]?\\s*(\\d+[.．，,]\\d{1,2})"
     )
     private val settlementPattern = Regex(
-        "(?:实际支付|实际付款|实付款|合计|台计|合計|台計|支付金额|付款金额|交易金额)\\s*[|｜:：]?\\s*[¥￥y]?\\s*(\\d+(?:[.．，,]\\d{1,2}))"
+        "(?:实际支付|实际付款|实付款|合计|台计|合計|台計|支付金额|付款金额|交易金额|支出金额)\\s*[|｜:：]?\\s*[¥￥y]?\\s*(\\d+(?:[.．，,]\\d{1,2}))"
     )
     private val itemPaidPattern =
         Regex("(?:商品|规格|数量).{0,48}实付\\s*[¥￥y]?\\s*\\d+(?:[.．]\\d{1,2})")
@@ -625,6 +662,8 @@ internal object ScreenshotSettlementEvidenceResolver {
     private val primarySignedPaymentAmountPattern = Regex(
         """^[-−–—][¥￥]?((?:\d{1,3}(?:[,，]\d{3})+|\d+)(?:[.．]\d{1,2}))$"""
     )
+    private val bankDebitAmountPattern =
+        Regex("""(?<!\d)(\d{1,3}(?:[,，]\d{3})*(?:[.．]\d{1,2})|\d+(?:[.．]\d{1,2}))(?!\d)""")
     private val supplementaryOrderLabels = listOf("随单购买", "神券包", "附加购", "加购")
     private val standalonePaidLabels = setOf(
         "实际支付", "实际付款", "实付", "实付款", "实付金额", "支付金额", "付款金额", "交易金额"

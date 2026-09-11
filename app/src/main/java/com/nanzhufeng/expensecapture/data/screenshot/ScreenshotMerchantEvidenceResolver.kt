@@ -110,6 +110,7 @@ internal object ScreenshotMerchantEvidenceResolver {
             lines.any { line -> paymentBillDetailHeaders.any(line::contains) } &&
                 lines.any { line -> paymentSuccessLabels.any(line::contains) } &&
                 lines.any { line -> line.isPrimarySignedPaymentAmount() }
+        val hasBankTransactionDetailContext = lines.hasBankTransactionDetailStructure()
         val firstSettlementTop = candidate.lines
             .filter { line -> line.text.isSettlementAnchor() }
             .minOfOrNull(OcrLineBox::top)
@@ -187,6 +188,28 @@ internal object ScreenshotMerchantEvidenceResolver {
                     } else {
                         Unit
                     }
+                }
+
+            // 银行交易明细把对方名称/账号独立排在标签下方；该字段与交易时间、
+            // 支出金额、交易后余额一起出现时，是直接的付款对象证据。
+            if (hasBankTransactionDetailContext) {
+                lines.bankCounterparty()?.toMerchantValue()?.let { merchant ->
+                    add(
+                        MerchantObservation(
+                            value = merchant,
+                            snippet = "对方账户 $merchant",
+                            candidateIndex = candidateIndex,
+                            dimensions = setOf(
+                                MerchantSupportDimension.EXPLICIT_LABEL,
+                                MerchantSupportDimension.ORDER_SETTLEMENT_CONTEXT,
+                                MerchantSupportDimension.ORDER_DETAIL_REGION
+                            ),
+                            role = MerchantRole.PAYMENT_PAYEE,
+                            sourcePriority = sourcePriority,
+                            region = null
+                        )
+                    )
+                }
             }
 
             // Payment bill details put the transaction subject directly above the signed
@@ -618,6 +641,27 @@ internal object ScreenshotMerchantEvidenceResolver {
         return value.takeIf {
             ScreenshotMerchantTextRoleClassifier.canBecomeMerchant(it) && it.isMeaningfulMerchantName()
         }
+    }
+
+    private fun List<String>.hasBankTransactionDetailStructure(): Boolean =
+        listOf("支出金额", "对方账户", "交易时间", "交易后余额").all { label -> any { line -> line.contains(label) } } &&
+            any { line -> line.contains("交易渠道") || line.contains("交易类型") }
+
+    private fun List<String>.bankCounterparty(): String? {
+        val counterpartyIndex = indexOfFirst { line -> line.contains("对方账户") || line.contains("名称/账号") }
+        if (counterpartyIndex < 0) return null
+        val inline = this[counterpartyIndex]
+            .substringAfter("名称/账号", "")
+            .trim()
+            .takeIf(String::isNotBlank)
+        val rawValue = inline ?: drop(counterpartyIndex + 1)
+            .dropWhile { line -> line == "名称/账号" || line.contains("对方账户") }
+            .firstOrNull()
+            ?: return null
+        return rawValue
+            .replace(Regex("""\s+[A-Za-z0-9]*\*{3,}[A-Za-z0-9*]*$"""), "")
+            .trim()
+            .takeIf(String::isNotBlank)
     }
 
     private fun String.isMeaningfulMerchantName(): Boolean {

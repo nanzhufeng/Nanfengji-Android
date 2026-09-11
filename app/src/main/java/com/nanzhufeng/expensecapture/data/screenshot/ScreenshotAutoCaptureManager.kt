@@ -95,8 +95,11 @@ internal object ScreenshotFileCompletionSignal {
 }
 
 internal object ScreenshotCaptureStoragePolicy {
-    fun shouldDelete(decision: ScreenshotCaptureDecision, hasAllFilesAccess: Boolean): Boolean =
-        hasAllFilesAccess && decision in setOf(
+    fun shouldDelete(
+        decision: ScreenshotCaptureDecision,
+        autoDeleteEnabled: Boolean,
+        hasAllFilesAccess: Boolean
+    ): Boolean = autoDeleteEnabled && hasAllFilesAccess && decision in setOf(
             ScreenshotCaptureDecision.IMPORTED,
             ScreenshotCaptureDecision.DUPLICATE
         )
@@ -110,10 +113,15 @@ internal object ScreenshotCaptureCommitPolicy {
 
     fun shouldDeleteExternal(
         decision: ScreenshotCaptureDecision,
+        autoDeleteEnabled: Boolean,
         hasAllFilesAccess: Boolean,
         terminalAttached: Boolean
     ): Boolean = terminalAttached &&
-        ScreenshotCaptureStoragePolicy.shouldDelete(decision, hasAllFilesAccess)
+        ScreenshotCaptureStoragePolicy.shouldDelete(
+            decision = decision,
+            autoDeleteEnabled = autoDeleteEnabled,
+            hasAllFilesAccess = hasAllFilesAccess
+        )
 }
 
 /**
@@ -225,6 +233,12 @@ class ScreenshotAutoCaptureManager(
     val enabled: Boolean
         get() = preferences.settings.value.enabled
 
+    val autoDeleteEnabled: Boolean
+        get() = preferences.settings.value.autoDeleteEnabled
+
+    val canDeleteExternalScreenshots: Boolean
+        get() = hasAllFilesAccess()
+
     fun enable() {
         preferences.enable(System.currentTimeMillis())
     }
@@ -232,6 +246,10 @@ class ScreenshotAutoCaptureManager(
     fun disable() {
         preferences.disable()
         stopObserving()
+    }
+
+    fun setAutoDeleteEnabled(enabled: Boolean) {
+        preferences.setAutoDeleteEnabled(enabled)
     }
 
     fun stopObserving() {
@@ -661,6 +679,7 @@ class ScreenshotAutoCaptureManager(
                     ),
                     // 外部截图只能在用户真正看见终态后删除；否则提示挂载失败会把
                     // 同一截图永久吞掉，后续扫描也无法恢复。
+                    autoDeleteEnabled = preferences.settings.value.autoDeleteEnabled,
                     hasAllFilesAccess = false,
                     isLikelyTransaction = coordinator::isLikelyTransaction,
                     capture = { asset, ocr ->
@@ -679,7 +698,7 @@ class ScreenshotAutoCaptureManager(
                         ).also { captureFeedback = it }.decision
                     },
                     deleteExternal = {
-                        uri.scheme != "file" && context.contentResolver.delete(uri, null, null) > 0
+                        deleteExternalScreenshot(uri)
                     }
                 )
                 latencyTrace.mark(ScreenshotCaptureLatencyStage.FULL_OCR_COMPLETED)
@@ -720,11 +739,12 @@ class ScreenshotAutoCaptureManager(
                             val externalDeleted = if (
                                 ScreenshotCaptureCommitPolicy.shouldDeleteExternal(
                                     decision = result.decision,
+                                    autoDeleteEnabled = preferences.settings.value.autoDeleteEnabled,
                                     hasAllFilesAccess = hasAllFilesAccess(),
                                     terminalAttached = terminalAttached
                                 )
                             ) {
-                                context.contentResolver.delete(uri, null, null) > 0
+                                deleteExternalScreenshot(uri)
                             } else {
                                 false
                             }
@@ -906,6 +926,15 @@ class ScreenshotAutoCaptureManager(
             add(MediaStore.Images.Media.IS_PENDING)
         }
     }.toTypedArray()
+
+    private fun deleteExternalScreenshot(uri: Uri): Boolean {
+        if (uri.scheme == "file") return false
+        return runCatching {
+            context.contentResolver.delete(uri, null, null) > 0
+        }.onFailure { error ->
+            Log.w(TAG, "截图外部删除失败，已保留原图：$uri", error)
+        }.getOrDefault(false)
+    }
 
     private fun hasFullImageAccess(): Boolean = if (Build.VERSION.SDK_INT >= 33) {
         ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED

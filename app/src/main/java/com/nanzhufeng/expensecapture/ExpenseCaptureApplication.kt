@@ -74,6 +74,7 @@ import com.nanzhufeng.expensecapture.data.ai.ScreenshotAiProviderRegistry
 import com.nanzhufeng.expensecapture.data.ai.SecureScreenshotAiSettings
 import com.nanzhufeng.expensecapture.data.ai.LedgerLearningCoordinator
 import com.nanzhufeng.expensecapture.data.ai.LedgerLearningScheduler
+import com.nanzhufeng.expensecapture.data.ai.CorrectionLearningBackfillScheduler
 import com.nanzhufeng.expensecapture.data.review.RoomCaptureReviewRepository
 import com.nanzhufeng.expensecapture.data.subscription.SubscriptionCoordinator
 import com.nanzhufeng.expensecapture.data.subscription.SharedPreferencesSubscriptionEditorDraftStore
@@ -96,6 +97,11 @@ import com.nanzhufeng.expensecapture.data.repository.RoomLedgerMutationService
 import com.nanzhufeng.expensecapture.data.repository.RoomLedgerCorrectionLearningRecorder
 import com.nanzhufeng.expensecapture.data.repository.NoopLedgerCorrectionLearningRecorder
 import com.nanzhufeng.expensecapture.data.repository.RoomCorrectionLearningWriter
+import com.nanzhufeng.expensecapture.data.repository.CorrectionLearningHistoricalBackfill
+import com.nanzhufeng.expensecapture.data.repository.resolvePersonalCategoryMemory
+import com.nanzhufeng.expensecapture.data.repository.applyPersonalCategoryRuleHit
+import com.nanzhufeng.expensecapture.data.repository.toExternalProductSemantic
+import com.nanzhufeng.expensecapture.data.repository.toFingerprint
 import com.nanzhufeng.expensecapture.data.repository.DataClearSelection
 import com.nanzhufeng.expensecapture.data.repository.DataClearSummary
 import com.nanzhufeng.expensecapture.data.maintenance.DataClearCoordinator
@@ -103,11 +109,13 @@ import com.nanzhufeng.expensecapture.data.maintenance.AppTemporaryFileStore
 import com.nanzhufeng.expensecapture.data.maintenance.AppTemporaryFileMaintenanceScheduler
 import com.nanzhufeng.expensecapture.data.importexport.AppPortableArchiveTemporaryOperations
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.LedgerMutationService
+import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewRepository
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewCoordinator
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewWriteGate
 import com.nanzhufeng.expensecapture.ui.capture.review.CaptureReviewPromptPresenter
 import com.nanzhufeng.expensecapture.ui.theme.AppSkinPreferenceStore
+import com.nanzhufeng.expensecapture.ui.theme.AppFontSizePreferenceStore
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -115,6 +123,8 @@ import kotlinx.coroutines.flow.map
 
 class ExpenseCaptureApplication : Application() {
     lateinit var appSkinPreferenceStore: AppSkinPreferenceStore
+        private set
+    lateinit var appFontSizePreferenceStore: AppFontSizePreferenceStore
         private set
     lateinit var temporaryFileStore: AppTemporaryFileStore
         private set
@@ -125,6 +135,8 @@ class ExpenseCaptureApplication : Application() {
     lateinit var portableArchiveTemporaryOperations: AppPortableArchiveTemporaryOperations
         private set
     lateinit var database: AppDatabase
+        private set
+    lateinit var correctionLearningHistoricalBackfill: CorrectionLearningHistoricalBackfill
         private set
 
     lateinit var repository: ExpenseRepository
@@ -212,6 +224,7 @@ class ExpenseCaptureApplication : Application() {
             MlKit.initialize(applicationContext)
         }
         appSkinPreferenceStore = AppSkinPreferenceStore(applicationContext)
+        appFontSizePreferenceStore = AppFontSizePreferenceStore(applicationContext)
         ledgerMutationGate = LedgerMutationGate()
         database = Room.databaseBuilder(
             applicationContext,
@@ -255,6 +268,7 @@ class ExpenseCaptureApplication : Application() {
             rateSnapshots = exchangeRateSnapshots,
             ledgerLearningDao = database.ledgerLearningDao(),
             correctionLearningDao = database.correctionLearningDao(),
+            personalMemoryEnabled = { screenshotAiSettings.isPersonalCategoryMemoryEnabled() },
             correctionLearningWriter = RoomCorrectionLearningWriter(
                 dao = database.correctionLearningDao(),
                 importedEvidenceForExpense = database.screenshotEvidenceDao()::importedForExpense,
@@ -264,6 +278,9 @@ class ExpenseCaptureApplication : Application() {
             ),
             correctionLearningRecorder = NoopLedgerCorrectionLearningRecorder,
             onAutomaticCorrectionRecorded = { LedgerLearningScheduler.enqueue(applicationContext) },
+            onAutomaticCorrectionRecoveryNeeded = {
+                CorrectionLearningBackfillScheduler.enqueue(applicationContext)
+            },
             mutationGate = ledgerMutationGate
         )
         dataClearCoordinator = DataClearCoordinator(
@@ -362,6 +379,22 @@ class ExpenseCaptureApplication : Application() {
             mutationGate = ledgerMutationGate,
             reviewRepository = captureReviewRepository,
             categoryCatalogProvider = categoryRepository::currentRuntimeCatalog,
+            personalPreferenceFor = { event ->
+                if (!screenshotAiSettings.isPersonalCategoryMemoryEnabled()) {
+                    null
+                } else {
+                    val semantic = event.ledgerNote.toExternalProductSemantic().toFingerprint()
+                    resolvePersonalCategoryMemory(
+                        semantic = semantic,
+                        memories = database.correctionLearningDao().activeMemoriesForMerchant(event.normalizedMerchant)
+                    )?.choice ?: applyPersonalCategoryRuleHit(
+                        event = event,
+                        rules = database.ledgerLearningDao().enabledRulesForMerchant(event.normalizedMerchant)
+                    )?.event?.let { resolved ->
+                        CategoryChoice(resolved.l1Category, resolved.l2Category)
+                    }
+                }
+            },
             onDecisionDiagnostic = { diagnostic ->
                 Log.i(
                     "NanfengScreenshotDecision",
@@ -404,6 +437,13 @@ class ExpenseCaptureApplication : Application() {
             categoryCatalog = categoryRepository::currentRuntimeCatalog,
             usageDao = database.aiUsageDao(),
             correctionLearningDao = database.correctionLearningDao()
+        )
+        correctionLearningHistoricalBackfill = CorrectionLearningHistoricalBackfill(
+            expenseDao = database.expenseDao(),
+            correctionDao = database.correctionLearningDao(),
+            transactionRunner = object : LedgerTransactionRunner {
+                override suspend fun <T> run(block: suspend () -> T): T = database.withTransaction { block() }
+            }
         )
         screenshotAutoCaptureManager = ScreenshotAutoCaptureManager(
             applicationContext,
@@ -527,6 +567,10 @@ class ExpenseCaptureApplication : Application() {
         }
         if (runtimeResumeStillPending) return
         HistoricalEvidenceBackfillScheduler.ensureScheduled(applicationContext)
+        CorrectionLearningBackfillScheduler.enqueue(applicationContext)
+        // 已保留的修正会在版本更新后获得新的本地归纳能力；冷启动必须重新检查，不能要求用户
+        // 再做一笔无关修正才唤醒学习链路。
+        LedgerLearningScheduler.enqueue(applicationContext)
         SubscriptionScheduler.ensureScheduled(applicationContext)
         AppTemporaryFileMaintenanceScheduler.ensureScheduled(applicationContext)
         // 内容 Job 自己负责处理后重挂；Application 冷启动可能正由该 Job 拉起，

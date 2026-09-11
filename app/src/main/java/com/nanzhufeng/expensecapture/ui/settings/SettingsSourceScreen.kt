@@ -49,6 +49,7 @@ internal fun SourceSettingsScreen(
     importProgressMessage: String?,
     screenshotCaptureEnabled: Boolean,
     screenshotAutoDeleteEnabled: Boolean,
+    screenshotAutoDeletePermissionGranted: Boolean,
     latestScreenshotEvidence: ScreenshotEvidenceEntity?,
     latestImportReport: ImportReport?,
     onImportData: () -> Unit,
@@ -133,7 +134,16 @@ internal fun SourceSettingsScreen(
                                 SettingsActionItem(
                                     key = "screenshot-deletion",
                                     title = "自动删图",
-                                    valueText = if (screenshotAutoDeleteEnabled) "已授权" else "未授权",
+                                    supportingText = when {
+                                        !screenshotAutoDeleteEnabled -> "仅保留原截图，不会自动删除"
+                                        !screenshotAutoDeletePermissionGranted -> "仅删成功入账或确认重复；仍需系统授权"
+                                        else -> "成功入账或确认重复后自动删除原截图"
+                                    },
+                                    valueText = when {
+                                        !screenshotAutoDeleteEnabled -> "已关闭"
+                                        !screenshotAutoDeletePermissionGranted -> "待授权"
+                                        else -> "已开启"
+                                    },
                                     accent = SuishoujiColors.WarmOrange,
                                     icon = {
                                         FlatIcon(FlatIconKind.BOX, SuishoujiColors.WarmOrange, Modifier.size(20.dp))

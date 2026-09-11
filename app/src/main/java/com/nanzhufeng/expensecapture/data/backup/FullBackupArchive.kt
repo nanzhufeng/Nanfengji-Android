@@ -386,7 +386,7 @@ object FullBackupArchive {
 
             val snapshot = readSnapshot(stage, manifest)
             validateSnapshot(snapshot)
-            require(counts(snapshot) == manifest.counts) { "清单记录数与内容不一致" }
+            require(countsForVersion(snapshot, manifest.version) == manifest.counts) { "清单记录数与内容不一致" }
             require(snapshot.missingAssets.size.toLong() == manifest.missingAssetCount) { "缺失资源数量不一致" }
             require(manifest.complete == (manifest.missingAssetCount == 0L)) { "清单完整状态与缺失资源不一致" }
             val originals = manifest.entries.filter { it.path.startsWith("evidence/originals/") }
@@ -429,6 +429,11 @@ object FullBackupArchive {
             merchantCategoryWeights = readLines(stage, "data/merchant-category-weights.jsonl", BackupMerchantCategoryWeight.serializer()),
             managedCategories = readLines(stage, "data/managed-categories.jsonl", BackupManagedCategory.serializer()),
             assets = assets,
+            correctionLearningEvents = readLinesIfPresent(stage, "data/correction-learning-events.jsonl", BackupCorrectionLearningEvent.serializer()),
+            personalCategoryMemories = readLinesIfPresent(stage, "data/personal-category-memories.jsonl", BackupPersonalCategoryMemory.serializer()),
+            learningJobs = readLinesIfPresent(stage, "data/learning-jobs.jsonl", BackupLearningJob.serializer()),
+            personalCategoryRules = readLinesIfPresent(stage, "data/personal-category-rules.jsonl", BackupPersonalCategoryRule.serializer()),
+            ledgerLearningCorrections = readLinesIfPresent(stage, "data/ledger-learning-corrections.jsonl", BackupLedgerLearningCorrection.serializer()),
             settings = File(stage, "settings/app-settings.json").reader(Charsets.UTF_8).use {
                 json.decodeFromString(AppSettingsSnapshot.serializer(), it.readText())
             },
@@ -460,6 +465,11 @@ object FullBackupArchive {
         Table("data/merchant-profiles.jsonl", snapshot.merchantProfiles, BackupMerchantProfile.serializer()),
         Table("data/merchant-category-weights.jsonl", snapshot.merchantCategoryWeights, BackupMerchantCategoryWeight.serializer()),
         Table("data/managed-categories.jsonl", snapshot.managedCategories, BackupManagedCategory.serializer()),
+        Table("data/correction-learning-events.jsonl", snapshot.correctionLearningEvents, BackupCorrectionLearningEvent.serializer()),
+        Table("data/personal-category-memories.jsonl", snapshot.personalCategoryMemories, BackupPersonalCategoryMemory.serializer()),
+        Table("data/learning-jobs.jsonl", snapshot.learningJobs, BackupLearningJob.serializer()),
+        Table("data/personal-category-rules.jsonl", snapshot.personalCategoryRules, BackupPersonalCategoryRule.serializer()),
+        Table("data/ledger-learning-corrections.jsonl", snapshot.ledgerLearningCorrections, BackupLedgerLearningCorrection.serializer()),
         Table("evidence/assets.jsonl", snapshot.assets, BackupEvidenceAsset.serializer()),
         Table("settings/subscription-drafts.jsonl", snapshot.subscriptionDrafts, BackupSubscriptionDraft.serializer()),
         Table("diagnostics/missing-assets.jsonl", snapshot.missingAssets, MissingAssetDiagnostic.serializer())
@@ -475,9 +485,19 @@ object FullBackupArchive {
         "merchant_profiles" to snapshot.merchantProfiles.size.toLong(),
         "merchant_category_weights" to snapshot.merchantCategoryWeights.size.toLong(),
         "managed_categories" to snapshot.managedCategories.size.toLong(),
+        "correction_learning_events" to snapshot.correctionLearningEvents.size.toLong(),
+        "personal_category_memories" to snapshot.personalCategoryMemories.size.toLong(),
+        "learning_jobs" to snapshot.learningJobs.size.toLong(),
+        "personal_category_rules" to snapshot.personalCategoryRules.size.toLong(),
+        "ledger_learning_corrections" to snapshot.ledgerLearningCorrections.size.toLong(),
         "evidence_assets" to snapshot.assets.size.toLong(),
         "subscription_drafts" to snapshot.subscriptionDrafts.size.toLong()
     )
+
+    private fun countsForVersion(snapshot: FullBackupSnapshot, version: Int): Map<String, Long> =
+        counts(snapshot).let { all ->
+            if (version >= FullBackupManifest.VERSION) all else all.filterKeys { it !in LEARNING_COUNT_KEYS }
+        }
 
     private fun validateSnapshot(snapshot: FullBackupSnapshot) {
         require(snapshot.appVersion.isNotBlank()) { "App 版本不能为空" }
@@ -488,6 +508,11 @@ object FullBackupArchive {
         uniqueIds("notification", snapshot.notificationEvidence.map { it.id })
         uniqueIds("screenshot", snapshot.screenshotEvidence.map { it.id })
         val assetIds = uniqueIds("asset", snapshot.assets.map { it.assetId })
+        val eventIds = uniqueIds("correction learning event", snapshot.correctionLearningEvents.map { it.id })
+        uniqueIds("personal category memory", snapshot.personalCategoryMemories.map { it.id })
+        val jobIds = uniqueIds("learning job", snapshot.learningJobs.map { it.id })
+        val ruleIds = uniqueIds("personal category rule", snapshot.personalCategoryRules.map { it.id })
+        val legacyCorrectionIds = uniqueIds("legacy learning correction", snapshot.ledgerLearningCorrections.map { it.id })
         uniqueIds("planKey", snapshot.subscriptionPlans.map { it.planKey })
         uniqueIds("merchant profile", snapshot.merchantProfiles.map { it.normalizedMerchant })
         uniqueIds("managed category", snapshot.managedCategories.map { it.key })
@@ -526,6 +551,38 @@ object FullBackupArchive {
             it.linkedExpenseId?.let { id -> require(id in expenseIds) { "截图存在悬空流水引用：$id" } }
             it.assetId?.let { id -> require(id in assetIds) { "截图存在悬空资源引用：$id" } }
             require(it.capturedAt >= 0 && it.observedAt >= 0) { "截图日期非法" }
+        }
+        val screenshotIds = snapshot.screenshotEvidence.map { it.id }.toSet()
+        snapshot.correctionLearningEvents.forEach {
+            require(it.expenseId in expenseIds) { "修正学习事件存在悬空流水引用：${it.id}" }
+            requireEnum("修正学习来源", it.sourceType, SOURCES)
+            requireEnum("修正前分类", it.originalL1, L1_CATEGORIES)
+            requireEnum("修正后分类", it.correctedL1, L1_CATEGORIES)
+            it.correctedRuleId?.let { ruleId -> require(ruleId in ruleIds) { "修正学习事件存在悬空规则引用：${it.id}" } }
+            it.jobId?.let { jobId -> require(jobId in jobIds) { "修正学习事件存在悬空任务引用：${it.id}" } }
+            it.evidenceId?.let { evidenceId -> require(evidenceId in screenshotIds) { "修正学习事件存在悬空截图引用：${it.id}" } }
+            require(it.revision > 0 && it.createdAt >= 0 && it.updatedAt >= 0) { "修正学习事件版本或时间非法" }
+        }
+        snapshot.personalCategoryMemories.forEach {
+            require(it.eventId in eventIds && it.expenseId in expenseIds) { "个人分类记忆关联不完整：${it.id}" }
+            requireEnum("个人记忆分类", it.l1Category, L1_CATEGORIES)
+            require(it.createdAt >= 0 && it.updatedAt >= 0) { "个人分类记忆时间非法" }
+        }
+        snapshot.learningJobs.forEach {
+            require(it.idempotencyKey.isNotBlank() && it.attempt >= 0 && it.createdAt >= 0 && it.updatedAt >= 0) { "学习任务字段非法" }
+        }
+        snapshot.personalCategoryRules.forEach {
+            require(it.normalizedMerchant.isNotBlank() && it.requiredKeywords.isNotBlank()) { "个人分类规则字段非法：${it.id}" }
+            requireEnum("个人规则分类", it.l1Category, L1_CATEGORIES)
+            require(it.sourceCorrectionIds.all { source -> source in legacyCorrectionIds }) { "个人分类规则存在悬空来源修正：${it.id}" }
+            require(it.evidenceCount >= 0 && it.appliedCount >= 0 && it.overriddenCount >= 0 && it.version > 0) { "个人分类规则统计非法" }
+        }
+        snapshot.ledgerLearningCorrections.forEach {
+            require(it.expenseId in expenseIds) { "旧修正学习记录存在悬空流水引用：${it.id}" }
+            it.evidenceId?.let { evidenceId -> require(evidenceId in screenshotIds) { "旧修正学习记录存在悬空截图引用：${it.id}" } }
+            requireEnum("旧修正前分类", it.originalL1, L1_CATEGORIES)
+            requireEnum("旧修正后分类", it.correctedL1, L1_CATEGORIES)
+            require(it.createdAt >= 0 && (it.processedAt ?: 0) >= 0) { "旧修正学习时间非法" }
         }
         val planKeys = snapshot.subscriptionPlans.associate { it.id to it.planKey }
         snapshot.subscriptionPlans.forEach {
@@ -709,4 +766,8 @@ object FullBackupArchive {
     private val SCREENSHOT_DECISIONS = NOTIFICATION_DECISIONS + "IGNORED"
     private val ASSET_SOURCES = setOf("AUTO_SCREENSHOT", "MANUAL_IMPORT", "BACKUP_RESTORE")
     private val ASSET_STATUSES = setOf("AVAILABLE", "ORIGINAL_MISSING", "USER_CLEARED", "WRITE_FAILED")
+    private val LEARNING_COUNT_KEYS = setOf(
+        "correction_learning_events", "personal_category_memories", "learning_jobs",
+        "personal_category_rules", "ledger_learning_corrections"
+    )
 }

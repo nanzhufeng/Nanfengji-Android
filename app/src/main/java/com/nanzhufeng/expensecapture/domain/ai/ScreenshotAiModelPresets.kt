@@ -27,9 +27,9 @@ object ScreenshotAiModelPresets {
      */
     val selectableModels: List<ScreenshotAiModelPreset> = listOf(
         preset("gpt-5-6-terra", "OpenAI · GPT-5.6 Terra", "复杂截图核对、疑难交易字段整理", "openai/gpt-5.6-terra", OPEN_ROUTER_BASE_URL, ScreenshotAiInputMode.OCR_TEXT_ONLY),
-        preset("deepseek-v4-pro", "DeepSeek · V4 Pro", "修正学习、OCR 文本后的复杂分类与结构化分析", "deepseek-v4-pro", DEEPSEEK_BASE_URL, ScreenshotAiInputMode.OCR_TEXT_ONLY),
-        preset("qwen-3-7-max", "千问 · Qwen 3.7 Max", "中文长文本、修正学习与分类建议", "qwen3.7-max", QWEN_BASE_URL, ScreenshotAiInputMode.OCR_TEXT_ONLY),
-        preset("qwen-3-7-plus", "千问 · Qwen 3.7 Plus", "中文交易 OCR 整理、日常截图录入", "qwen3.7-plus", QWEN_BASE_URL, ScreenshotAiInputMode.OCR_TEXT_ONLY)
+        preset("deepseek-v4-flash", "DeepSeek · V4.1 Flash", "软件默认优先：快速截图录入、修正学习与结构化分类", "deepseek-v4-flash", DEEPSEEK_BASE_URL, ScreenshotAiInputMode.OCR_TEXT_ONLY),
+        preset("glm-5-3-flash", "智谱 · GLM-5.3 Flash", "快速、多模态截图理解与结构化分类", "glm-5.3-flash", ZHIPU_BASE_URL, ScreenshotAiInputMode.OCR_TEXT_ONLY),
+        preset("glm-5-3", "智谱 · GLM-5.3", "更强的复杂分类、疑难修正学习与长文本推理", "glm-5.3", ZHIPU_BASE_URL, ScreenshotAiInputMode.OCR_TEXT_ONLY)
     )
 
     fun forProvider(providerId: ScreenshotAiProviderId): List<ScreenshotAiModelPreset> =
@@ -40,7 +40,7 @@ object ScreenshotAiModelPresets {
     fun providerIdFor(preset: ScreenshotAiModelPreset): ScreenshotAiProviderId = when (preset.baseUrl) {
         OPEN_ROUTER_BASE_URL -> ScreenshotAiProviderId.OPEN_ROUTER
         DEEPSEEK_BASE_URL -> ScreenshotAiProviderId.DEEPSEEK
-        QWEN_BASE_URL -> ScreenshotAiProviderId.QWEN
+        ZHIPU_BASE_URL -> ScreenshotAiProviderId.QWEN
         else -> error("未注册的模型服务地址")
     }
 
@@ -65,7 +65,7 @@ object ScreenshotAiModelPresets {
         inputMode: ScreenshotAiInputMode
     ) = ScreenshotAiModelPreset(id, label, summary, model, baseUrl, inputMode)
 
-    const val QWEN_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    const val ZHIPU_BASE_URL = "https://open.bigmodel.cn/api/paas/v4"
     const val DEEPSEEK_BASE_URL = "https://api.deepseek.com"
     const val OPEN_ROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 }

@@ -57,6 +57,7 @@ object SuishoujiColors {
     val SoftPurple = Color(0xFF776BE4)
     val NanfengAiGreen = Color(0xFF3D7052)
     val NanfengAiGold = Color(0xFFB99A58)
+    val NanfengAiActionOrange = Color(0xFFF47A20)
     val NanfengAiOpenAi = Color(0xFF167A57)
     val NanfengAiClaude = Color(0xFFB55325)
     val NanfengAiDeepSeek = Color(0xFF3568C8)

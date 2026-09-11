@@ -34,9 +34,28 @@ class UnifiedFormBoundaryContractTest {
     }
 
     @Test
-    fun merchantCorrectionStaysInPrefilledReviewInsteadOfOrdinaryEditor() {
-        assertFalse(editor.contains("label = \"商户\""))
+    fun ordinaryEditorUsesOneRemarkFieldInsteadOfDuplicateMerchantInput() {
+        assertFalse(editor.contains("label = \"商户 / 项目\""))
+        assertTrue(editor.contains("merchant = savedMerchant"))
+        assertTrue(editor.contains("value = note"))
         assertTrue(review.contains("label = \"商户\""))
         assertTrue(review.contains("placeholder = \"识别到的商户或商品\""))
+    }
+
+    @Test
+    fun primaryCategorySelectionKeepsTheFullscreenPickerOpenUntilL2IsChosen() {
+        val primaryCategoryCallback = editor.substringAfter("onCategory = {")
+            .substringBefore("onL2 = {")
+        assertFalse(primaryCategoryCallback.contains("closeSheet()"))
+        assertTrue(editor.contains("onL2 = {\n                            haptics.perform(AppHapticEvent.CONFIRM)"))
+        assertTrue(editor.contains("l2Category = it\n                            closeSheet()"))
+    }
+
+    @Test
+    fun editorSaveReadsCurrentCategoryStateInsteadOfDisplaySnapshot() {
+        assertTrue(editor.contains("val saveCategory = if (saveEntryType == EditEntryType.INCOME) L1Category.INCOME else category"))
+        assertTrue(editor.contains("val saveL2Category = l2Category.ifBlank"))
+        assertTrue(editor.contains("l1Category = saveCategory"))
+        assertTrue(editor.contains("l2Category = saveL2Category"))
     }
 }

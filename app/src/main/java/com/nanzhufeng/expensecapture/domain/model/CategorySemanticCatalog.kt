@@ -68,6 +68,19 @@ internal object CategorySemanticCatalog {
         SemanticRule(CategoryChoice(L1Category.HEALTH, "药品"), setOf("药店", "药房"))
     )
 
+    /**
+     * 超市是足够的商户经营类型信号。最终裁决仅在没有同商户个人历史时使用它，
+     * 不把商品 OCR、平台或模型字段叠加为进入自动归类的门槛。
+     */
+    fun fallbackEvidenceForMerchant(merchant: String): CategoryEvidence? =
+        merchant.takeIf { value -> value.contains("超市") }?.let { value ->
+            CategoryEvidence(
+                choice = CategoryChoice(L1Category.FOOD, "零食水果"),
+                kind = CategoryEvidenceKind.MERCHANT_TYPE,
+                snippet = value
+            )
+        }
+
     private fun containsAny(text: String, vararg keywords: String): Boolean =
         keywords.any { text.contains(it, ignoreCase = true) }
 }

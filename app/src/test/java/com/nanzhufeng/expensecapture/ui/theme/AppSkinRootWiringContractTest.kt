@@ -19,6 +19,10 @@ class AppSkinRootWiringContractTest {
         assertTrue(themeSource.contains("skin: AppSkin"))
         assertTrue(themeSource.contains("LocalAppSkin provides skin"))
         assertTrue(themeSource.contains("LocalAppSkinTokens provides tokens"))
+        assertTrue(themeSource.contains("fontSize: AppFontSize"))
+        assertTrue(themeSource.contains("LocalDensity provides appDensity"))
+        assertTrue(themeSource.contains("val LocalAppIconScale = staticCompositionLocalOf"))
+        assertTrue(themeSource.contains("LocalAppIconScale provides appIconScale(fontSize)"))
     }
 
     @Test
@@ -26,13 +30,15 @@ class AppSkinRootWiringContractTest {
         assertTrue(applicationSource.contains("lateinit var appSkinPreferenceStore: AppSkinPreferenceStore"))
         assertEquals(1, applicationSource.occurrencesOf("AppSkinPreferenceStore(applicationContext)"))
         assertFalse(applicationSource.contains("appSkinPreferenceStore = SharedPreferencesAppSettingsSnapshotStore"))
+        assertTrue(applicationSource.contains("lateinit var appFontSizePreferenceStore: AppFontSizePreferenceStore"))
+        assertEquals(1, applicationSource.occurrencesOf("AppFontSizePreferenceStore(applicationContext)"))
     }
 
     @Test
     fun activityPreviewsInMemoryAndOnlyPersistsTheCommittedSkin() {
         assertEquals(1, activitySource.occurrencesOf("app.appSkinPreferenceStore.read()"))
         assertTrue(activitySource.contains("var selectedSkin by remember"))
-        assertTrue(activitySource.contains("ExpenseCaptureTheme(skin = selectedSkin)"))
+        assertTrue(activitySource.contains("ExpenseCaptureTheme(skin = selectedSkin, fontSize = selectedFontSize)"))
         assertTrue(activitySource.contains("selectedSkin = selectedSkin"))
 
         val previewStart = activitySource.indexOf("onSkinPreview = { skin ->")
@@ -58,7 +64,10 @@ class AppSkinRootWiringContractTest {
         assertTrue(settingsSource.contains("selectedSkin: AppSkin"))
         assertTrue(settingsSource.contains("onSkinPreview: (AppSkin) -> Unit"))
         assertTrue(settingsSource.contains("onSkinCommitted: (AppSkin) -> Unit"))
+        assertTrue(settingsSource.contains("selectedFontSize: AppFontSize"))
+        assertTrue(settingsSource.contains("onFontSizeCommitted: (AppFontSize) -> Unit"))
         assertFalse(settingsSource.contains("AppSkinPreferenceStore("))
+        assertFalse(settingsSource.contains("AppFontSizePreferenceStore("))
         assertFalse(settingsSource.contains("SharedPreferences"))
     }
 

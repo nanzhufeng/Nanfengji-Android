@@ -55,7 +55,7 @@ class AppSurfaceBackgroundContractTest {
         assertTrue(AppSurfaceStyle.transitionEndStop <= 0.46f)
         assertFalse(background.contains("R.mipmap.ic_launcher"))
         assertFalse(background.contains("showWatermark"))
-        assertTrue(activity.contains("ExpenseCaptureTheme(skin = selectedSkin) {\n                AppSurfaceBackground"))
+        assertTrue(activity.contains("ExpenseCaptureTheme(skin = selectedSkin, fontSize = selectedFontSize) {\n                AppSurfaceBackground"))
         assertFalse(activity.contains("navigationState.selectedTab == MainTab.HOME ||"))
     }
 
