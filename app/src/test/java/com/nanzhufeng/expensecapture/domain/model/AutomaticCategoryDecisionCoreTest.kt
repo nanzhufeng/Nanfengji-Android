@@ -6,6 +6,15 @@ import org.junit.Test
 
 class AutomaticCategoryDecisionCoreTest {
     @Test
+    fun personalChoiceWinsOverAutomaticBreakfastSemantics() {
+        val result = AutomaticCategoryDecisionCore.decide(AutomaticCategoryDecisionInput(
+            merchant = "用户常买餐馆", productTexts = listOf("早餐"), sourceType = SourceType.TAOBAO,
+            personalPreference = CategoryChoice(L1Category.FOOD, "外卖聚餐"),
+            modelSuggestion = CategoryChoice(L1Category.FOOD, "早餐"))) as AutomaticCategoryDecision.Resolved
+        assertEquals("外卖聚餐", result.choice.l2)
+    }
+
+    @Test
     fun meituanWithoutSpecificEvidenceDefaultsToSnackFruit() {
         val result = AutomaticCategoryDecisionCore.decide(
             AutomaticCategoryDecisionInput(

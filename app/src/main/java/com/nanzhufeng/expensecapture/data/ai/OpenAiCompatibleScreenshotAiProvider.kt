@@ -6,6 +6,7 @@ import com.nanzhufeng.expensecapture.domain.ai.LedgerLearningAiResult
 import com.nanzhufeng.expensecapture.domain.ai.LedgerLearningAiRequest
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiInputMode
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelPresets
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelCatalogResult
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProvider
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderId
@@ -37,7 +38,8 @@ import kotlinx.serialization.json.put
 
 /** 三个默认服务均使用固定官方 OpenAI 兼容 chat/completions 接口与预设模型。 */
 internal class OpenAiCompatibleScreenshotAiProvider(
-    override val providerId: ScreenshotAiProviderId
+    override val providerId: ScreenshotAiProviderId,
+    private val openConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }
 ) : ScreenshotAiProvider {
     override suspend fun analyze(
         config: ScreenshotAiProviderConfig,
@@ -54,7 +56,7 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         val userContent = buildJsonArray {
             add(buildJsonObject {
                 put("type", "text")
-                put("text", promptFor(request.ocrText, request.categorySchema))
+                put("text", promptFor(request.categorySchema, request.personalClassificationContext))
             })
             request.imageDataUrl?.let { image ->
                 add(buildJsonObject {
@@ -66,9 +68,9 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         val body = buildJsonObject {
             put("model", config.model)
             put("stream", false)
-            put("temperature", 0.1)
+            if (!config.model.startsWith("glm-5.3")) put("temperature", 0.1)
             put("response_format", buildJsonObject { put("type", "json_object") })
-            structuredExtractionOptions(providerId).forEach { (key, value) -> put(key, value) }
+            structuredExtractionOptions(providerId, config.model).forEach { (key, value) -> put(key, value) }
             put("messages", buildJsonArray {
                 add(buildJsonObject {
                     put("role", "system")
@@ -79,11 +81,20 @@ internal class OpenAiCompatibleScreenshotAiProvider(
                 })
                 add(buildJsonObject {
                     put("role", "user")
-                    put("content", userContent)
+                    if (request.imageDataUrl == null) put("content", promptFor(request.categorySchema, request.personalClassificationContext))
+                    else put("content", userContent)
                 })
             })
         }
-        call(config, apiKey, body)
+        when (val result = call(config, apiKey, body)) {
+            is ScreenshotAiProviderResult.Success -> result.copy(candidate = result.candidate.copy(
+                merchant = result.candidate.merchant?.takeIf {
+                    com.nanzhufeng.expensecapture.data.screenshot.ScreenshotMerchantTextRoleClassifier.canBecomeMerchant(it) &&
+                        (request.imageDataUrl != null || com.nanzhufeng.expensecapture.domain.engine.LedgerRemarkComposer.groundedInEvidence(it, request.ocrText).isNotBlank())
+                }
+            ))
+            else -> result
+        }
     }
 
     override suspend fun queryBalance(
@@ -112,6 +123,44 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         }
     }
 
+    override suspend fun listModels(
+        config: ScreenshotAiProviderConfig,
+        apiKey: String?
+    ): ScreenshotAiModelCatalogResult = withContext(Dispatchers.IO) {
+        if (apiKey.isNullOrBlank()) {
+            return@withContext ScreenshotAiModelCatalogResult(failureReason = "未配置 ${providerId.displayName} API Key")
+        }
+        if (config.baseUrl.isBlank()) {
+            return@withContext ScreenshotAiModelCatalogResult(failureReason = "未配置 ${providerId.displayName} 服务地址")
+        }
+        val endpoint = config.baseUrl.trimEnd('/') + "/models"
+        when (val response = request(endpoint, apiKey, null)) {
+            is HttpResponse.Failure -> ScreenshotAiModelCatalogResult(failureReason = response.message)
+            is HttpResponse.Success -> {
+                val models = runCatching {
+                    json.parseToJsonElement(response.body).jsonObject["data"]
+                        ?.jsonArray
+                        ?.mapNotNull { item ->
+                            val model = item as? JsonObject ?: return@mapNotNull null
+                            model.get("id")?.jsonPrimitive?.contentOrNull
+                                ?.trim()
+                                ?.takeIf { id ->
+                                    id.isNotEmpty() && id.length <= 200 &&
+                                        (providerId != ScreenshotAiProviderId.OPEN_ROUTER || model.acceptsImageInput())
+                                }
+                        }
+                        ?.distinct()
+                        .orEmpty()
+                }.getOrDefault(emptyList())
+                if (models.isEmpty()) {
+                    ScreenshotAiModelCatalogResult(failureReason = "${providerId.displayName} 未返回可用模型清单")
+                } else {
+                    ScreenshotAiModelCatalogResult(modelIds = models)
+                }
+            }
+        }
+    }
+
     override suspend fun summarizeLedgerCorrections(
         config: ScreenshotAiProviderConfig,
         apiKey: String?,
@@ -124,9 +173,9 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         val body = buildJsonObject {
             put("model", config.model)
             put("stream", false)
-            put("temperature", 0.0)
+            if (!config.model.startsWith("glm-5.3")) put("temperature", 0.0)
             put("response_format", buildJsonObject { put("type", "json_object") })
-            structuredExtractionOptions(providerId).forEach { (key, value) -> put(key, value) }
+            structuredExtractionOptions(providerId, config.model).forEach { (key, value) -> put(key, value) }
             put("messages", buildJsonArray {
                 add(buildJsonObject {
                     put("role", "system")
@@ -149,17 +198,24 @@ internal class OpenAiCompatibleScreenshotAiProvider(
             root["choices"]!!.jsonArray.first().jsonObject
                 .getValue("message").jsonObject.getValue("content").jsonPrimitive.contentOrNull.orEmpty()
         }.getOrElse { return@withContext Result.failure(IllegalStateException("${providerId.displayName} 未返回学习 JSON")) }
-        val rules = parseObjectContent(content)?.get("rules")?.jsonArray.orEmpty().mapNotNull { element ->
-            val rule = element.jsonObject
-            val ids = rule["sourceCorrectionIds"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull?.toLongOrNull() }.orEmpty()
-            val merchant = rule["merchant"]?.jsonPrimitive?.contentOrNull.orEmpty()
-            val keywords = rule["requiredKeywords"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty()
-            val category = rule["categoryHint"]?.jsonPrimitive?.contentOrNull.orEmpty()
-            val rationale = rule["rationale"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val ruleArray = parseObjectContent(content)?.get("rules") as? kotlinx.serialization.json.JsonArray
+            ?: return@withContext Result.failure(IllegalStateException("${providerId.displayName} 学习结果格式错误，未更新学习记录"))
+        val rules = ruleArray.map { element ->
+            val rule = element as? JsonObject
+                ?: return@withContext Result.failure(IllegalStateException("${providerId.displayName} 学习规则格式错误"))
+            val ids = (rule["sourceCorrectionIds"] as? kotlinx.serialization.json.JsonArray)
+                ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.toLongOrNull() }.orEmpty()
+            val merchant = rule.stringAt("merchant").orEmpty()
+            val keywords = (rule["requiredKeywords"] as? kotlinx.serialization.json.JsonArray)
+                ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank) }.orEmpty()
+            val category = rule.stringAt("categoryHint").orEmpty()
+            val rationale = rule.stringAt("rationale").orEmpty()
+            if (ids.isEmpty() || merchant.isBlank() || keywords.isEmpty() || category.isBlank()) {
+                return@withContext Result.failure(IllegalStateException("${providerId.displayName} 学习规则字段不完整"))
+            }
             LedgerLearningAiProposal(ids, merchant, keywords, category, rationale)
-                .takeIf { ids.isNotEmpty() && merchant.isNotBlank() && keywords.isNotEmpty() && category.isNotBlank() }
         }
-        val usageRoot = root["usage"]?.jsonObject
+        val usageRoot = (root["usage"] as? JsonObject)
         val currency = when (providerId) {
             ScreenshotAiProviderId.OPEN_ROUTER -> "USD"
             else -> "CNY"
@@ -189,35 +245,32 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         val root = runCatching { json.parseToJsonElement(response.body).jsonObject }.getOrElse {
             return ScreenshotAiProviderResult.Failure("${providerId.displayName} 返回了无法读取的 JSON", false)
         }
-        val content = root["choices"]?.jsonArray
-            ?.firstOrNull()
-            ?.jsonObject
-            ?.get("message")
-            ?.jsonObject
-            ?.get("content")
-            ?.jsonPrimitive
-            ?.contentOrNull
-            ?.trim()
-            .orEmpty()
+        val choice = (root["choices"] as? kotlinx.serialization.json.JsonArray)?.firstOrNull() as? JsonObject
+        if (choice?.stringAt("finish_reason") in setOf("length", "content_filter")) {
+            return ScreenshotAiProviderResult.Failure("${providerId.displayName} 输出未完整生成，请重试或切换模型", false)
+        }
+        val content = (choice?.get("message") as? JsonObject)?.stringAt("content").orEmpty()
         val candidateRoot = parseObjectContent(content)
             ?: return ScreenshotAiProviderResult.Failure("${providerId.displayName} 未返回可用字段 JSON", false)
         val candidate = ScreenshotAiFieldCandidate(
             merchant = candidateRoot.stringAt("merchant"),
+            merchantAliases = candidateRoot.stringListAt("merchantAliases"),
             amount = candidateRoot.numberAt("amount"),
             transactionTimeText = candidateRoot.stringAt("transactionTime"),
             platform = candidateRoot.stringAt("platform"),
             categoryHint = candidateRoot.stringAt("categoryHint"),
-            remark = candidateRoot.stringAt("remark"),
+            productName = candidateRoot.stringAt("productName") ?: candidateRoot.stringAt("remark"),
             paymentMethod = candidateRoot.stringAt("paymentMethod"),
-            rationale = candidateRoot.stringAt("rationale")
+            rationale = candidateRoot.stringAt("rationale"),
+            eventType = candidateRoot.stringAt("eventType")?.trim()?.uppercase()
         )
         if (
             candidate.merchant.isNullOrBlank() && candidate.amount == null &&
-            candidate.categoryHint.isNullOrBlank() && candidate.remark.isNullOrBlank()
+            candidate.categoryHint.isNullOrBlank() && candidate.productName.isNullOrBlank() && candidate.eventType != "NOT_TRANSACTION"
         ) {
             return ScreenshotAiProviderResult.Failure("${providerId.displayName} 未返回可用交易字段", false)
         }
-        val usageRoot = root["usage"]?.jsonObject
+        val usageRoot = (root["usage"] as? JsonObject)
         val currency = when (providerId) {
             ScreenshotAiProviderId.OPEN_ROUTER -> "USD"
             else -> "CNY"
@@ -240,7 +293,7 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         }
         var connection: HttpURLConnection? = null
         return try {
-            connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            connection = openConnection(URL(endpoint)).apply {
                 requestMethod = if (body == null) "GET" else "POST"
                 connectTimeout = AI_CONNECT_TIMEOUT_MILLIS
                 readTimeout = AI_READ_TIMEOUT_MILLIS
@@ -282,18 +335,24 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         }
     }
 
-    private fun promptFor(ocrText: String, categorySchema: String): String = """
-        从下列支付/账单截图 OCR 文本与可选图片中提取一笔实际交易，输出唯一草稿。
-        把页面结构、状态、主金额、商品/收款方和交易时间综合判断；不要把任何单行 OCR 当作绝对结论。
-        merchant 是实际交易主体或收款方，不得使用广告、优惠、积分、按钮、支付方式、订单号、"收起"等 UI 文案。
+    private fun promptFor(categorySchema: String, personalContext: String): String = """
+        从所附支付/账单原图中提取一笔实际交易，输出唯一草稿。
+        根据整页页面结构、状态、主金额、商品/收款方和交易时间综合判断。
+        merchant 是实际交易主体或收款方，不得使用广告、优惠、积分、按钮、支付方式、订单号、"收起"等 UI 文案。merchantAliases 填原图里与 merchant 指向同一商户的品牌名、门店名或并列名称；没有就返回空数组，绝不填平台或商品名。
+        platform 填订单所属平台（淘宝、京东、美团、拼多多、滴滴、高德、支付宝、微信、银行卡之一），不是付款方式；淘宝闪购属于淘宝。无法确认填 null。
         amount 必须是实际扣款/实付金额；订单金额、折扣、立减、原价、外币面额都不是实付金额。
         categoryHint 必须从南枫记当前设备实际启用的分类目录中选择，并使用“一级分类/二级分类”：$categorySchema。
-        merchant 或商品/服务语义足以判断时不得输出“其他消费”；确实无法判断时 categoryHint 填 null。remark 只写简洁商品/服务语义，不复制广告或订单号。
-        当 OCR 字段冲突时，根据整页上下文选择一组字段，不要输出候选列表。确实无法确认的字段才填 null。
+        merchant 和 productName 必须有原图中的明确来源；正常订单优先填写原图可见的 productName：商品订单填商品名，服务、转账、缴费、出行等填原图明确展示的服务名称。原图未展示时填 null，禁止编造或填无关文案。
+        merchant 或商品/服务语义足以判断时不得输出“其他消费”；确实无法判断时 categoryHint 填 null。productName 只写简洁商品/服务语义，不复制广告或订单号。
+        分类只能依据原图明确展示的商户、商品、服务或订单履约事实，以及下方用户修正学习；交易时间、页面时段、优惠文案和金额永远不是分类依据。
+        下方“用户修正学习规则”是分类最高优先级：先识别原图的商户和商品/服务，再匹配强制规则；匹配时 categoryHint 必须采用用户选择。
+        未命中强制规则时，必须从修正样本归纳商品/服务语义与分类之间的规律，选取与原图最相近的用户分类直接填入 categoryHint；不能因为没有完全相同的商户或商品就要求用户重新选择。只有原图无法识别任何交易商品/服务语义时才可填 null；不匹配时不得生搬硬套。
+        不要输出候选列表。确实无法确认的字段才填 null。
+        用户修正学习规则：
+        $personalContext
+        eventType 必须为 EXPENSE、INCOME、REFUND、TRANSFER、REPAYMENT 之一，无法确认填 null。非交易截图返回 NOT_TRANSACTION，其他字段填 null。
         只返回 JSON：
-        {"merchant":string|null,"amount":number|null,"transactionTime":string|null,"platform":string|null,"categoryHint":string|null,"remark":string|null,"paymentMethod":string|null,"rationale":string|null}
-        OCR 文本：
-        $ocrText
+        {"eventType":string|null,"merchant":string|null,"merchantAliases":array,"amount":number|null,"transactionTime":string|null,"platform":string|null,"categoryHint":string|null,"productName":string|null,"paymentMethod":string|null,"rationale":string|null}
     """.trimIndent()
 
     private fun learningPromptFor(request: LedgerLearningAiRequest): String = """
@@ -320,10 +379,23 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         path.split('.').forEach { key ->
             current = (current as? JsonObject)?.get(key) ?: return null
         }
-        return current.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotBlank)
+        return (current as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotBlank)
     }
 
-    private fun JsonObject.numberAt(path: String): Double? = stringAt(path)?.toDoubleOrNull()
+    private fun JsonObject.numberAt(path: String): Double? = stringAt(path)?.toDoubleOrNull()?.takeIf(Double::isFinite)
+
+    private fun JsonObject.stringListAt(key: String): List<String> =
+        (this[key] as? JsonArray)
+            ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotBlank) }
+            ?.distinct()
+            .orEmpty()
+
+    /** OpenRouter 模型清单带模态元数据；截图路径不能选择文本模型。 */
+    private fun JsonObject.acceptsImageInput(): Boolean = (
+        ((this["architecture"] as? JsonObject)?.get("input_modalities") as? JsonArray
+            ?: this["input_modalities"] as? JsonArray)
+            ?.any { modality -> modality.jsonPrimitive.contentOrNull.equals("image", ignoreCase = true) } == true
+        )
 
     private sealed interface HttpResponse {
         data class Success(val body: String) : HttpResponse
@@ -340,10 +412,13 @@ internal class OpenAiCompatibleScreenshotAiProvider(
  * 截图结构化只需要短 JSON，不需要默认开启的长思考链。三家接口的关闭参数不同，必须在
  * 唯一适配器中显式发送，避免同一个业务请求在不同服务上出现不可控的延迟和费用。
  */
-internal fun structuredExtractionOptions(providerId: ScreenshotAiProviderId): JsonObject = buildJsonObject {
+internal fun structuredExtractionOptions(providerId: ScreenshotAiProviderId, model: String = ""): JsonObject = buildJsonObject {
+    if (providerId == ScreenshotAiProviderId.QWEN && model.startsWith("glm-5.3")) {
+        put("reasoning_effort", "low")
+        return@buildJsonObject
+    }
     when (providerId) {
-        ScreenshotAiProviderId.QWEN -> put("enable_thinking", false)
-        ScreenshotAiProviderId.DEEPSEEK -> put(
+        ScreenshotAiProviderId.QWEN, ScreenshotAiProviderId.DEEPSEEK -> put(
             "thinking",
             buildJsonObject { put("type", "disabled") }
         )
@@ -365,6 +440,26 @@ internal fun classifyAiHttpFailure(
 ): AiRequestFailure {
     val signal = safeAiErrorSignal(responseBody)
     val provider = providerId.displayName
+    if (providerId == ScreenshotAiProviderId.QWEN) {
+        val code = runCatching {
+            val root = Json.parseToJsonElement(responseBody).jsonObject
+            ((root["error"] as? JsonObject)?.get("code") ?: root["code"])?.jsonPrimitive?.contentOrNull
+        }.getOrNull()
+        val detail = when (code) {
+            "1211" -> "当前接口找不到所选模型，请检查该接口的模型可用性"
+            "1113" -> "账户余额不足，请充值后重试"
+            "1210", "1213", "1214", "1215" -> "请求参数不兼容，请更新应用后重试"
+            "1212" -> "所选模型不支持当前调用方式，请切换模型"
+            "1220", "1311" -> "当前账号没有所选模型的访问权限"
+            "1221", "1222" -> "所用 API 已下线或不存在，请更新应用"
+            "1261" -> "输入内容超过模型长度限制"
+            "1301" -> "请求被内容安全规则拦截"
+            "1309", "1314" -> "模型套餐已到期，请检查服务套餐"
+            "1315" -> "该密钥仅限编程套餐，不能用于当前识别接口"
+            else -> null
+        }
+        if (detail != null) return AiRequestFailure("$provider $detail（错误码 $code）", false)
+    }
     return when {
         statusCode == 401 -> AiRequestFailure("$provider API Key 无效或已失效，请重新保存密钥", false)
         statusCode == 402 -> AiRequestFailure("$provider 余额或额度不足，请充值后重试", false)
@@ -379,7 +474,7 @@ internal fun classifyAiHttpFailure(
         statusCode == 408 -> AiRequestFailure("$provider 服务端处理超时，可稍后重试或切换模型", true)
         statusCode == 429 -> AiRequestFailure("$provider 当前请求过多或触发限流，可稍后重试", true)
         statusCode == 400 || statusCode == 422 ->
-            AiRequestFailure("$provider 不接受当前结构化请求，请更新兼容参数或切换模型", false)
+            AiRequestFailure("$provider 请求被拒绝（HTTP $statusCode），请检查模型可用性与请求参数", false)
         statusCode >= 500 -> AiRequestFailure("$provider 服务暂时不可用，可稍后重试或切换模型", true)
         else -> AiRequestFailure("$provider 请求失败（HTTP $statusCode），请稍后重试", false)
     }
@@ -407,17 +502,17 @@ private fun safeAiErrorSignal(responseBody: String): String {
     val root = runCatching { Json.parseToJsonElement(responseBody).jsonObject }.getOrNull() ?: return ""
     val error = root["error"] as? JsonObject
     return listOfNotNull(
-        error?.get("code")?.jsonPrimitive?.contentOrNull,
-        error?.get("message")?.jsonPrimitive?.contentOrNull,
-        root["code"]?.jsonPrimitive?.contentOrNull,
-        root["message"]?.jsonPrimitive?.contentOrNull
+        (error?.get("code") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull,
+        (error?.get("message") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull,
+        (root["code"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull,
+        (root["message"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
     ).joinToString(" ").lowercase()
 }
 
 private fun String.containsAny(vararg needles: String): Boolean = needles.any(::contains)
 
 internal const val AI_CONNECT_TIMEOUT_MILLIS = 8_000
-internal const val AI_READ_TIMEOUT_MILLIS = 30_000
+internal const val AI_READ_TIMEOUT_MILLIS = 90_000
 
 private fun InputStream.readAtMost(limit: Int): ByteArray {
     val buffer = ByteArray(8 * 1024)

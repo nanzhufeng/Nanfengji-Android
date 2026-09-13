@@ -25,9 +25,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PersonalCategoryRuleEntity::class,
         CorrectionLearningEventEntity::class,
         PersonalCategoryMemoryEntity::class,
-        LearningJobEntity::class
+        LearningJobEntity::class,
+        ScreenshotPipelineStageEntity::class
     ],
-    version = 27,
+    version = 28,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -45,6 +46,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun aiAnalysisDao(): AiAnalysisDao
     abstract fun ledgerLearningDao(): LedgerLearningDao
     abstract fun correctionLearningDao(): CorrectionLearningDao
+    abstract fun screenshotPipelineStageDao(): ScreenshotPipelineStageDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -733,6 +735,29 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** 截图自动录入的跨进程阶段审计，保留有限状态而非 OCR 或图片内容。 */
+        val MIGRATION_27_28 = object : Migration(27, 28) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS screenshot_pipeline_stage (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "mediaStoreId INTEGER NOT NULL, capturedAtMillis INTEGER NOT NULL, " +
+                        "capturedAtClockSource TEXT NOT NULL, stage TEXT NOT NULL, outcome TEXT NOT NULL, " +
+                        "reasonCode TEXT NOT NULL, detail TEXT NOT NULL, processName TEXT NOT NULL, " +
+                        "appVersionCode INTEGER NOT NULL, wallClockMillis INTEGER NOT NULL, " +
+                        "elapsedRealtimeMillis INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_screenshot_pipeline_stage_mediaStoreId_wallClockMillis " +
+                        "ON screenshot_pipeline_stage (mediaStoreId, wallClockMillis)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_screenshot_pipeline_stage_stage_wallClockMillis " +
+                        "ON screenshot_pipeline_stage (stage, wallClockMillis)"
+                )
+            }
+        }
+
         val MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -759,7 +784,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_23_24,
             MIGRATION_24_25,
             MIGRATION_25_26,
-            MIGRATION_26_27
+            MIGRATION_26_27,
+            MIGRATION_27_28
         )
     }
 }

@@ -33,6 +33,38 @@ import org.junit.Test
 
 class FullBackupRepositoryTest {
     @Test
+    fun `deleted expense does not discard learning history or block cloud and archive`() = runTest {
+        val event = com.nanzhufeng.expensecapture.data.db.CorrectionLearningEventEntity(
+            id = 92, expenseId = 777, revision = 1, sourceType = SourceType.MANUAL,
+            originalL1 = L1Category.FOOD, originalL2 = "", correctedL1 = L1Category.SHOPPING,
+            correctedL2 = "日用品", decisionSource = "MANUAL", normalizedMerchant = "shop",
+            safeProductSemantic = "纸巾", evidenceState = "MISSING", consentAtCreation = true,
+            localApplied = true, status = "QUEUED", createdAt = 1, updatedAt = 2
+        )
+        val memory = com.nanzhufeng.expensecapture.data.db.PersonalCategoryMemoryEntity(
+            id = 12, eventId = 92, expenseId = 777, normalizedMerchant = "shop",
+            productFingerprint = "纸巾", l1Category = L1Category.SHOPPING, l2Category = "日用品",
+            specificity = "MERCHANT_PRODUCT", createdAt = 1, updatedAt = 2
+        )
+        val source = FullBackupRoomSnapshot(correctionLearningEvents = listOf(event), personalCategoryMemories = listOf(memory))
+        val repo = repository(FakeSnapshotSource(source))
+        val result = repo.captureSnapshot()
+        assertTrue("$result", result is FullBackupCaptureResult.Ready)
+        val snapshot = (result as FullBackupCaptureResult.Ready).snapshot
+        assertEquals(1, snapshot.correctionLearningEvents.size)
+        assertEquals(1, snapshot.personalCategoryMemories.size)
+        assertTrue(snapshot.expenses.isEmpty())
+        val cloud = com.nanzhufeng.expensecapture.data.cloud.NanfengCloudSnapshotCodec
+        val decoded = cloud.decode(cloud.encode(snapshot).payload)
+        assertEquals(snapshot.correctionLearningEvents, decoded.correctionLearningEvents)
+        val output = ByteArrayOutputStream()
+        assertTrue(repo.export(output, null) is FullBackupWriteResult.Success)
+        val restored = FullBackupArchive.readFromBytes(output.toByteArray())
+        assertEquals(snapshot.correctionLearningEvents, restored.correctionLearningEvents)
+        assertEquals(snapshot.personalCategoryMemories, restored.personalCategoryMemories)
+    }
+
+    @Test
     fun `room data source reads all nine tables inside one transaction callback`() = runTest {
         var transactionCount = 0
         var insideTransaction = false

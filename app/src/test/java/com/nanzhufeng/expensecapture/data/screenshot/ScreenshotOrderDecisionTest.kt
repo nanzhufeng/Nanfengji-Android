@@ -20,6 +20,83 @@ import org.junit.Test
 
 class ScreenshotOrderDecisionTest {
     @Test
+    fun `user flash meal order keeps store name and never saves page buttons`() {
+        val raw = """
+            18:27
+            订单已送达
+            客服
+            多单挑战 剩3天03时51分
+            完成挑战，恭喜获得3张1对1急送券
+            实付满15即可计入任务进度
+            去领奖
+            闪购 湘当有饭·湖南下饭菜(高铁吾悦… >
+            蜂鸟准时达
+            共5件
+            价格明细 总优惠 ¥30.8 实付 ¥35.6
+            收货信息
+            测试园区1号楼
+            订购人电话
+            13800000000
+            备注 放门口就行了，不用打电话 / 依据餐量提供餐具
+            发票 该店支持外卖小票扫码开票 >
+            配送骑士 测试骑士 >
+            订单号 809940000000000001 复制
+            送达时间 尽快送达
+            下单时间 2026-09-12 12:19:40.738
+            支付方式 支付宝免密支付
+            我的评价 查看评价 >
+            订单信息
+            安心权益 2项服务保障中 查看全部 >
+            食无忧 去申请 >
+            号码保护
+        """.trimIndent()
+        val result = decide(listOf(OcrTextCandidate(raw, raw, emptyList())), CAPTURE_213)
+        assertEquals("$result", ScreenshotLedgerAction.NEW_ORDER, result.overallAction)
+        val event = result.eventDecisions.single().event
+        assertTrue(event.merchant, event.merchant.contains("湘当有饭"))
+        assertEquals(35.6, event.amount, 0.001)
+        assertEquals("外卖聚餐", event.l2Category)
+        assertEquals("", event.ledgerNote)
+        listOf("客服", "去申请", "去领奖", "号码保护", "食无忧").forEach {
+            assertTrue(it, !ScreenshotMerchantTextRoleClassifier.canBecomeMerchant(it))
+            assertEquals(it, "", com.nanzhufeng.expensecapture.domain.engine.LedgerRemarkComposer.compose(it))
+        }
+    }
+
+    @Test
+    fun `jd product skips seller actions and shipping metadata`() {
+        val raw = """
+            京东
+            订单详情
+            维达官方旗舰店 >
+            联系卖家
+            查看物流
+            维达抽纸 3层100抽
+            数量 2
+            实付款 ¥19.90
+            订单编号 123456789012
+        """.trimIndent()
+        assertEquals("维达抽纸 3层100抽", ScreenshotCommerceOrderEvidenceExtractor.jdProduct(raw))
+    }
+
+    @Test
+    fun `unrelated model remark cannot overwrite local structured product`() {
+        val raw = """
+            账单详情
+            OpenRouter, Inc
+            -20.00
+            交易成功
+            支付时间 2026-08-07 22:15:28
+            商品说明 OPENROUTER, INC
+            收款方全称 OpenRouter, Inc
+        """.trimIndent()
+        val model = OcrTextCandidate("商户：OpenRouter, Inc\n实付金额：20.00\n分类建议：数字服务/网络服务\n备注：火星香蕉量子旅游", "", emptyList(),
+            origin = OcrRecognitionEvidence(recognizerKind = OcrRecognizerKind.AI, preprocessKind = OcrPreprocessKind.AI_STRUCTURED))
+        val result = decide(listOf(OcrTextCandidate(raw, raw, emptyList()), model), CAPTURE_213)
+        assertEquals("OPENROUTER, INC", result.eventDecisions.single().event.ledgerNote)
+    }
+
+    @Test
     fun `configured model fields resolve an otherwise ambiguous payment page as one automatic draft`() {
         val localOcr = """
             账单详情
@@ -161,7 +238,7 @@ class ScreenshotOrderDecisionTest {
 
         assertEquals(ScreenshotLedgerAction.REVIEW_REQUIRED, result.overallAction)
         assertNull(result.facts)
-        assertEquals("组织会费", result.reviewSuggestion?.draft?.ledgerNote)
+        assertEquals("", result.reviewSuggestion?.draft?.ledgerNote)
     }
 
     @Test
@@ -191,7 +268,7 @@ class ScreenshotOrderDecisionTest {
         val result = ScreenshotOrderDecisionCore.decide(
             ScreenshotOrderDecisionInput(
                 capturedAt = CAPTURE_213,
-                candidates = listOf(OcrTextCandidate("支付成功", "支付成功", emptyList())),
+                candidates = listOf(OcrTextCandidate("支付成功\n商品说明 云服务购买", "支付成功\n商品说明 云服务购买", emptyList())),
                 historicalOrders = emptyList(),
                 aiCandidate = ScreenshotAiFieldCandidate(
                     merchant = "合成技术服务",
@@ -214,7 +291,7 @@ class ScreenshotOrderDecisionTest {
         val result = ScreenshotOrderDecisionCore.decide(
             ScreenshotOrderDecisionInput(
                 capturedAt = CAPTURE_213,
-                candidates = listOf(OcrTextCandidate("支付成功", "支付成功", emptyList())),
+                candidates = listOf(OcrTextCandidate("支付成功\n商品说明 云服务购买", "支付成功\n商品说明 云服务购买", emptyList())),
                 historicalOrders = emptyList(),
                 aiCandidate = ScreenshotAiFieldCandidate(
                     merchant = "合成服务商户",
@@ -819,7 +896,8 @@ class ScreenshotOrderDecisionTest {
 
         val result = decide(listOf(candidate), CAPTURE_213)
 
-        assertEquals(ScreenshotLedgerAction.REVIEW_REQUIRED, result.overallAction)
+        assertEquals(ScreenshotLedgerAction.NEW_ORDER, result.overallAction)
+        assertEquals("零食水果", result.eventDecisions.single().event.l2Category)
         assertEquals(27.25, result.facts?.settlementAmount ?: 0.0, 0.001)
     }
 
@@ -861,18 +939,17 @@ class ScreenshotOrderDecisionTest {
     }
 
     @Test
-    fun `multi event ledger screenshot with an unresolved category never writes other consumption`() {
+    fun `multi event ledger uses explicit supermarket category without other consumption`() {
         val rawText = """
             07/13 13:15 | 测试奶茶店 | - 18.00
             07/13 14:20 | 测试生活超市 | - 25.00
         """.trimIndent()
         val candidates = listOf(OcrTextCandidate(rawText, rawText, emptyList()))
         val firstAnalysis = ScreenshotAnalysisEngine.analyze(candidates, CAPTURE_213)
-        assertEquals(ScreenshotLedgerAction.REVIEW_REQUIRED, firstAnalysis.orderDecision.overallAction)
-        assertTrue(firstAnalysis.orderDecision.eventDecisions.isEmpty())
-        assertTrue(firstAnalysis.orderDecision.reviewSuggestion?.issues.orEmpty().any {
-            it.code == com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewIssueCode.CATEGORY_CONFLICT
-        })
+        assertEquals(ScreenshotLedgerAction.NEW_ORDER, firstAnalysis.orderDecision.overallAction)
+        assertEquals(2, firstAnalysis.orderDecision.eventDecisions.size)
+        assertTrue(firstAnalysis.orderDecision.eventDecisions.none { it.event.l2Category == "其他消费" })
+        assertEquals("零食水果", firstAnalysis.orderDecision.eventDecisions.first { it.event.merchant.contains("超市") }.event.l2Category)
     }
 
     @Test

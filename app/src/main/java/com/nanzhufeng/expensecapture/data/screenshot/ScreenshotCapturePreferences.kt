@@ -2,6 +2,7 @@ package com.nanzhufeng.expensecapture.data.screenshot
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.app.Application
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -13,11 +14,22 @@ data class ScreenshotCaptureSettings(
 
 class SharedPreferencesScreenshotCapturePreferences internal constructor(
     private val preferences: SharedPreferences,
-    private val onCloudDataChanged: () -> Unit = {}
+    private val onCloudDataChanged: () -> Unit,
+    private val remoteSnapshot: (() -> ScreenshotCaptureSettings?)?
 ) {
+    internal constructor(
+        preferences: SharedPreferences,
+        onCloudDataChanged: () -> Unit = {}
+    ) : this(preferences, onCloudDataChanged, null)
+
     constructor(context: Context, onCloudDataChanged: () -> Unit = {}) : this(
         context.getSharedPreferences(NAME, Context.MODE_PRIVATE),
-        onCloudDataChanged
+        onCloudDataChanged,
+        if (Application.getProcessName() == "${context.packageName}:screenshot_capture") {
+            { ScreenshotCaptureSettingsProvider.requestSnapshot(context.applicationContext) }
+        } else {
+            null
+        }
     )
     private val mutableSettings = MutableStateFlow(readSettings())
     private val seenLock = Any()
@@ -25,30 +37,36 @@ class SharedPreferencesScreenshotCapturePreferences internal constructor(
         encodedOrder = preferences.getString(SEEN_ID_ORDER, null),
         legacyIds = readLegacySeenIds()
     )
-    val settings: StateFlow<ScreenshotCaptureSettings> = mutableSettings
+    val settings: StateFlow<ScreenshotCaptureSettings>
+        get() {
+            refreshRemoteSettings()
+            return mutableSettings
+        }
 
     fun enable(nowMillis: Long) {
         val settings = mutableSettings.value.copy(enabled = true, watermarkMillis = nowMillis)
-        synchronized(seenLock) { seenOrder = emptyList() }
-        preferences.edit().putBoolean(ENABLED, true).putBoolean(DESIRED_ENABLED, true)
+        val committed = preferences.edit().putBoolean(ENABLED, true).putBoolean(DESIRED_ENABLED, true)
             .putLong(WATERMARK, nowMillis).putLong(DISCOVERY_CURSOR, nowMillis)
             .putStringSet(SEEN_IDS, emptySet())
-            .putString(SEEN_ID_ORDER, "").apply()
+            .putString(SEEN_ID_ORDER, "").commit()
+        if (!committed) return
+        synchronized(seenLock) { seenOrder = emptyList() }
         mutableSettings.value = settings
         onCloudDataChanged()
     }
 
     fun disable() {
-        synchronized(seenLock) { seenOrder = emptyList() }
-        preferences.edit().putBoolean(ENABLED, false).putBoolean(DESIRED_ENABLED, false)
+        val committed = preferences.edit().putBoolean(ENABLED, false).putBoolean(DESIRED_ENABLED, false)
             .putLong(DISCOVERY_CURSOR, 0L)
-            .putStringSet(SEEN_IDS, emptySet()).putString(SEEN_ID_ORDER, "").apply()
+            .putStringSet(SEEN_IDS, emptySet()).putString(SEEN_ID_ORDER, "").commit()
+        if (!committed) return
+        synchronized(seenLock) { seenOrder = emptyList() }
         mutableSettings.value = mutableSettings.value.copy(enabled = false)
         onCloudDataChanged()
     }
 
     fun setAutoDeleteEnabled(enabled: Boolean) {
-        preferences.edit().putBoolean(AUTO_DELETE_ENABLED, enabled).apply()
+        if (!preferences.edit().putBoolean(AUTO_DELETE_ENABLED, enabled).commit()) return
         mutableSettings.value = mutableSettings.value.copy(autoDeleteEnabled = enabled)
         onCloudDataChanged()
     }
@@ -91,20 +109,23 @@ class SharedPreferencesScreenshotCapturePreferences internal constructor(
                 latestPublishedAtMillis = latestPublishedAtMillis
             )
             if (next != current) {
-                preferences.edit().putLong(DISCOVERY_CURSOR, next).apply()
+                preferences.edit().putLong(DISCOVERY_CURSOR, next).commit()
             }
         }
     }
 
     fun markSeen(id: Long) {
         synchronized(seenLock) {
-            seenOrder = ScreenshotSeenHistory.append(seenOrder, id, MAX_SEEN)
+            val next = ScreenshotSeenHistory.append(seenOrder, id, MAX_SEEN)
             // StringSet has no ordering contract. The ordered string is the source of truth;
             // the legacy set is retained for downgrade/migration compatibility only.
-            preferences.edit()
-                .putString(SEEN_ID_ORDER, ScreenshotSeenHistory.encode(seenOrder))
-                .putStringSet(SEEN_IDS, seenOrder.map(Long::toString).toSet())
-                .commit()
+            if (preferences.edit()
+                    .putString(SEEN_ID_ORDER, ScreenshotSeenHistory.encode(next))
+                    .putStringSet(SEEN_IDS, next.map(Long::toString).toSet())
+                    .commit()
+            ) {
+                seenOrder = next
+            }
         }
     }
 
@@ -143,6 +164,13 @@ class SharedPreferencesScreenshotCapturePreferences internal constructor(
         .orEmpty()
         .mapNotNull(String::toLongOrNull)
         .toSet()
+
+    private fun refreshRemoteSettings() {
+        val ownerSettings = remoteSnapshot?.invoke() ?: return
+        if (mutableSettings.value != ownerSettings) {
+            mutableSettings.value = ownerSettings
+        }
+    }
 
     private companion object {
         const val NAME = "screenshot_capture"

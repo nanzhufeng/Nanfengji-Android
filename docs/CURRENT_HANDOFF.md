@@ -1,78 +1,75 @@
 # 当前交接：南枫记
 
-## 2026-09-11 v1.0.5 发布候选
+> 截图录入长期规则的唯一正文已固化为 [截图模型录入规则合同](screenshot-model-recording-contract.md)。本文件只记录当轮事实、验证和未完成项。
 
-- 发布版本为 `1.0.5 / 7`；本轮只递增版本元数据、更新 README 实机预览及过期的千问色板测试断言，功能代码沿用上一已覆盖验收版本。
-- 定向 JVM 回归 23 项通过，Release 构建通过。未重跑完整回归或外部真实模型调用。
-- APK SHA-256：`6a0853e08a14c6d62c58de01640eb6c684969c70c3a291a5c10294a43d6f7af0`。Release 构建不可调试，沿用 Android Debug 证书 `0f89bc92…e12fdf3`；不能称为独立正式签名。
-- 本次仅发布 GitHub；手机仍为上一已验收 `1.0.4 / 6`，不重复覆盖安装。智谱仍需用户在软件内保存该服务 API Key 并启用。
+## 2026-09-13 自动截图双重筛选与动态模型配置
 
-## 2026-09-11 智谱 GLM-5.3 双模型与三段自动兜底（代码/定向 JVM/Release/OPPO 覆盖已验证）
+- 用户明确允许自动截图录入的 13 个应用：支付宝、淘宝、美团、京东、抖音、微信、中国银行、中国工商银行、招商银行、滴滴、高德地图、去哪儿旅行、携程。包名唯一正文 `ScreenshotSourceAppPolicy.applications`；13 个包已在 OPPO 安装清单中逐一核验。招商银行为 cmb.pb，不是建设银行 com.chinamworld.main；不扩展到同品牌其他应用、浏览器或分身包。
+- 用户追加：名单内也只处理账单、订单详情、支付结果等交易页面；首页、推荐、聊天、广告不应随意弹提示。
+- 已确认两个根因：自动监听缺少来源应用门禁；modelRequired 分支曾在 isLikelyTransaction 直接 return true，无条件提示。已修正为先系统来源应用、再页面结构筛选；筛选只决定是否进入自动链，字段仍由模型生成。
+- `ScreenshotSourceAppAccess` 查询截图时间点的 UsageEvents，在本机判断来源；不持久化/上传使用历史。只有已确认的名单外来源才会永久拒绝；缺少足够窗口证据时写为待重扫，使用情况访问未授权时也显式暂缓，不写入已处理游标。文件、MediaStore、冷启动补扫都只会在允许来源启动预判；完整 OCR/私有复制前再次校验。被拒或待定图片不删除、不调用模型、不生成待核对。
+- Android 新增 PACKAGE_USAGE_STATS 声明，设置“授权与导入 → 截图自动收录”显示“待授权”并可进入系统授权页；用户已在系统 UI 授予使用情况访问，未使用 shell AppOps 绕过。
+- 用户追加模型规则：所有调用默认 DeepSeek，只有失败/无效才回退智谱、OpenRouter；每个平台都读取用户当前保存的模型，不能写死预设。已将路由改为 providersFor，移除截图和学习两个 forRoutedPreset 覆盖；保留接口地址/输入模式/型号的当前配置，模型变化参与缓存身份。已覆盖主备按当前配置调用、更新型号与旧缓存失效测试。
+- 1.0.10 补漏：历史“指定单模型”选择曾能跳过 DeepSeek 与后备；截图独立进程曾额外依赖该选择桥，桥读取失败会阻止全部模型调用；设置页与升级迁移会把自定义新型号写回旧预设。现在真实调用始终按三段回退，独立进程只读取各平台即时快照，设置页可直接编辑模型标识，已有 DeepSeek/智谱配置在迁移中保留。
 
-- **模型目录：** 原“千问”服务槽位的用户可见名称、固定端点和预设已迁移为“智谱”；可选 `GLM-5.3 Flash`（快速、多模态截图理解）与 `GLM-5.3`（复杂分类／修正学习）。模型名、GLM-5.3 系列和 Flash 的多模态属性按 Z.ai 官方模型页核验。
-- **安全迁移：** 千问 API Key 的加密密文仍留在本机，但被明确标记为旧服务凭据，绝不发送给智谱；智谱开关默认关闭，须保存智谱 API Key 后方可参与外发。此举避免跨服务商误用或泄露 Key。
-- **路由：** 自动模式固定串行：`DeepSeek V4.1 Flash → 智谱 GLM-5.3 Flash → OpenRouter GPT-5.6 Terra`。前一项不可用、超时或请求失败时才进入下一项；成功响应即停止，避免同一批脱敏样本重复外发。`GLM-5.3` 保留为智谱页的手动高能力选项，不改变自动顺序。
-- **自动验证：** 模型目录、路由、费用与用量、模型设置 UI、修正学习定向 JVM 用例通过；其中新增回退用例确认前两项失败后严格按 DeepSeek → 智谱 → OpenRouter 依次尝试，审计记录为 `FAILURE`、`FAILURE`、`SUCCESS`。`:app:assembleRelease -x :app:verifyReleaseSigningIdentity` 通过。未以真实 Key 调用外部服务。
-- **OPPO 覆盖：** 同签名 `pm install -r --user 0` 成功。候选与设备 `base.apk` SHA-256 均为 `3073ade8bdcffe76141ea62beb5924848ee4cacbe01ea87a9faf72c342de2a54`；`firstInstallTime=2026-07-09 00:49:35`、`ceDataInode=1663076`、`deDataInode=1153036` 均未变，未卸载、未清数据、未运行仪器测试。实机已查看智谱页，确认两项模型均可见、旧千问 Key 未显示。
+## 已执行验证与安装
 
-## 2026-09-11 本地修正规则不再等待网络（代码/定向 JVM/Release/OPPO 实机结果已验证）
+- 来源门禁回归先红：未启用门禁时名单外信号仍进入 OCR/提示；页面回归先红：模型模式普通页面无条件放行；修复后均绿。
+- 来源政策、Android UsageStats / AppOps Robolectric、延迟扫描按截图时刻判定、分屏/自身/名单外排除、首页聊天推荐拒绝、订单银行支付页面放行均通过定向测试。
+- 最终强制回归：`JAVA_HOME=Android Studio JBR ./gradlew :app:testDebugUnitTest :app:assembleRelease --rerun-tasks -Pnanfengji.compatibilityUpdateCertificateSha256=…`，1288 tests / 0 failures / 0 errors / 1 skipped；Release 签名校验和 lintVital 通过。模型补漏先红：旧指定智谱路由跳过 DeepSeek、已有 DeepSeek/智谱新型号在升级中被旧预设覆写；修复后绿。更新旧 UI 文案合同以匹配待授权和 13 应用交易页状态。
+- OPPO 3B157F009E800000 已从 1.0.8 / 10 同签名保数据覆盖为 1.0.9 / 11。候选不可调试；历史兼容签名证书 SHA-256=0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3，证书 DN 是 Android Debug，仍仅称兼容更新包，不称独立正式签名。
+- 候选与已安装 base.apk SHA-256 一致：41de926c2b96868b4bb2327062c41e9429a4b86458b963b5bf5f8734f6c89721。firstInstallTime=2026-07-09 00:49:35、ceDataInode=1663076、deDataInode=1153036 保持一致，已启动 stopped=false。无卸载/清数据/仪器测试/connectedAndroidTest/force-stop。
+- APK /tmp/nfj-0913-install/Nanfengji-1.0.9-compatible.apk；安装证据同目录，手机设置页已实看“待授权”。手机当前显示当日 36.50 元，未在本轮修改流水。
+- OPPO 已从 1.0.9 / 11 同签名保数据覆盖为 1.0.10 / 12；Release APK SHA-256=2ef01a272eb9acb70c6051115cfc5177dc95a53721f40e6f8270a1b94fa8a579，证书 SHA-256 与 1.0.9 相同。firstInstallTime=2026-07-09 00:49:35、ceDataInode=1663076、deDataInode=1153036 仍保持一致，stopped=false。临时设备 APK 已删除。
+- 1.0.11 回归先红：UsageStats 未授权时旧代码把截图直接标为已处理；新 `ScreenshotSourceAdmission.DEFER_UNTIL_ACCESS_GRANTED` 保留待处理状态，只有确认名单外/来源不明才推进游标。定向回归加 3 项；全量 `:app:testDebugUnitTest` 实测 1291 tests / 0 failures / 0 errors / 1 skipped，Release 签名门禁通过。
+- OPPO 已从 1.0.10 / 12 同签名保数据覆盖为 1.0.11 / 13；APK SHA-256=184512c9e93c8a92d61d2e8e6fb50d7c51c9127ee1aefbd16272674f5c22fa89，证书 SHA-256=0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3。firstInstallTime=2026-07-09 00:49:35、ceDataInode=1663076、deDataInode=1153036 保持一致，stopped=false；截图前台采集服务在覆盖后已重启。
+- 本轮已建立本地 Git checkpoint：`2e9217b`，标签 `checkpoint/nanfengji-1.0.10-20260913`；其范围是 `ExpenseCaptureSystem` 的已验证增量。仓库根目录的独立 `AGENTS.md` 和 `.DS_Store` 不进入该 checkpoint。
+- 开始时已有 99 项工作区变化，全部保留；未提交/推送/发布。模拟器 emulator-5592 非本任务拥有，未使用。
 
-- **根因与修复：** 本地“两条同商户 + 同目标分类”的归纳任务被错误附加了 `NetworkType.CONNECTED`，因此即使无需模型、两条证据也齐全，系统未判定联网时 Worker 根本不会执行。现已移除初始本地学习任务的网络约束；只有生成本地规则之后、仍有待交给模型兜底的队列才使用联网续跑。
-- **规则口径：** 同一归一化商户与同一目标分类达到两条，立即生成个人本地规则；商品备注只用于提取商户身份和后续更窄命中，不要求两笔商品文字完全相同，也不要求原分类一致。
-- **实机结果：** OPPO 的 `闪购星马快送超市(相城店)` 与 `闪购星马块送超市(相城店)` 两条不同商品备注、不同原分类、相同目标“饮食消费/零食水果”的修正，现均在“费用与用量 → 修正学习记录”显示“规则已生成”。Worker 日志记录本轮 `LedgerLearningWorker` 已成功执行，并已完成实机截图核验。
-- **自动验证：** `:app:testDebugUnitTest --tests LedgerLearningCoordinatorTest --tests ScreenshotAiModelPresetsTest --tests ScreenshotAiProviderRoutingTest --tests NanfengAiSettingsPresentationContractTest` 通过；`:app:assembleRelease -x :app:verifyReleaseSigningIdentity` 通过。未执行仪器测试。
-- **OPPO 覆盖：** 同签名 `pm install -r --user 0` 成功。候选与设备 `base.apk` SHA-256 均为 `3b0cd2cfd4a518d459bf5c4b7b704fa57d79b03f730f2b2217ca21e385b3bf95`；`firstInstallTime=2026-07-09 00:49:35`、`ceDataInode=1663076`、`deDataInode=1153036` 均未变，未卸载、未清数据、未运行仪器测试。
+## 2026-09-13 冷态审计增量：当前事实与后续验收
 
-## 2026-09-11 修正学习记录信息层级收敛（代码/定向 JVM/Release/OPPO 覆盖已验证）
+- 新的可恢复根因证据：16:10:57 淘宝订单截图已经进入 MediaStore（ID `1000161562`，非回收站）；当时南枫记截图进程没有运行。用户之后打开南枫记后，16:12:16 补扫才发现该截图，但日志没有后续来源、预判、OCR、模型或终态记录。因此必须区分“冷态没有接收到系统唤醒”和“收到候选后在管线中丢失”，不能再把用户之后手动移入回收站当成原因。
+- 当前分支 `fix/screenshot-cold-start-audit` 已提交 `9bc0c0e`、`c330344`。Room 已升到 v28，新增仅存状态码与时间的 `screenshot_pipeline_stage`；不存截图、OCR 全文、商户、账号或 API Key。所有候选会记录发现、来源、预判、浮层、OCR、模型、终态；五分钟无终态会写 `TERMINAL_DEADLINE_EXCEEDED`。Release 可只读查询 `content://com.nanzhufeng.expensecapture.audit/stage`。
+- 独立截图进程不再把本地 SharedPreferences 缓存当作开关真值；它每次读设置时会向默认进程私有 Provider 取得最新启用/水位线快照，启用、关闭和游标写入使用同步提交。AI 配置和 Keystore 密钥原本已通过另一私有 Provider 从默认进程读取。
+- 全量本地单测：`JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' ./gradlew :app:testDebugUnitTest` 已通过（1294 项，1 项跳过）。未执行 connectedAndroidTest、未在模拟器或主设备部署 Debug 包。
+- OPPO `3B157F009E800000` 当前未出现在 adb 设备列表，所以尚未基于本增量做同签名覆盖，也不能声称冷态问题已修复。候选 Release 必须用现装证书 `0f89bc92…fdf3` 做 `adb install -r --user 0` 覆盖；不卸载、清数据、强启应用或修改 AppOps。覆盖后清空 logcat、只在淘宝订单页截图且不打开南枫记，再读取 Provider、Job/Service/进程和日志，才能判断恢复广播、Content Job、FGS 或候选管线实际卡点。
+- 旧的 `is_trashed=1` 归因与“已确认冷态监听正常”的表述已经过时，不能再据此关闭本问题。名单内真实订单页的端到端模型和字段质量也仍须在此次冷态链路恢复后实测；模型失败必须停在待核对，不能由本地规则补写。
 
-- **展示：** “修正学习记录（本地）”每条改为“学习结果／时间 → 商品：脱敏备注语义 → 分类：原分类 → 修正后分类”。商品语义直接来自已有的 `safeProductSemantic`，因此能看出这次学习针对什么商品，不展示原始敏感文本。
-- **去重：** 去除状态标题与 `statusReason` 中“样本已保留”的重复说明；`RETAINED_FOR_MORE_EVIDENCE` 仅显示“未形成规则”。分类前后完全相同的历史回填事件不再占用“修正学习记录”，但数据库审计和本地记忆均未删除、未改写。
-- **顶部切换条：** 模型设置与费用／用量的白色胶囊外层内边距统一由 `3dp` 压为 `2dp`，外层仅比橙色选中胶囊多 `4dp`，不再显得厚重；文字高度、圆角、点击范围和切换逻辑不变。
-- **自动验证：** 先新增商品展示／去重／历史未变分类过滤契约并确认其在实现前编译失败；实现后 `:app:testDebugUnitTest --tests CorrectionLearningRecordPresentationTest --tests NanfengAiSettingsPresentationContractTest` 通过（8 tests, 0 failures）。`:app:assembleRelease -x :app:verifyReleaseSigningIdentity` 产出候选包；未运行仪器测试。
-- **OPPO 覆盖：** 候选与现装包均为 `com.nanzhufeng.expensecapture 1.0.4 / 6`，候选未声明 `debuggable`，签名证书 SHA-256 均为 `0f89bc92…e12fdf3`。使用 `pm install -r --user 0` 同签名覆盖；候选与安装后实际 `base.apk` SHA-256 均为 `e5f62c27a268a0d6935153fa4aa3ec9bfc8b3671ac9abd13d390788a8b593416`。覆盖前后 `firstInstallTime=2026-07-09 00:49:35`、`ceDataInode=1663076`、`deDataInode=1153036` 不变，已显式启动且 `stopped=false`；未清数据、未运行仪器测试。尚待南烛枫在设备实看列表密度与长商品备注截断效果。
+## 2026-09-13 模型直送与修正学习优先级闭环
 
-## 2026-09-10 闪购超市、自我学习与模型兜底入账恢复（代码/定向 JVM/Release/OPPO 覆盖已验证）
+- 自动截图仅以截图时刻的前台应用判断 13 个已允许应用；来源判断不再读取截图文字交叉猜测。名单内也必须是交易页才进入链路。
+- 自动截图已移除本地 OCR 预检和本地字段补写：原图直接发送到当前 DeepSeek 配置；无有效结果才依次回退智谱、OpenRouter。失败保留待核对，不自动入账。
+- 用户修正学习分两层：匹配“商户＋商品/服务语义”的已生效规则直接覆盖模型分类；未精确命中时，模型接收修正样本和规则，按用户分类思路结合原图完成分类。交易时间、页面时段、优惠文案、金额均不得作为分类依据；特别不再用时间猜“早餐”。
+- 模型响应仍只负责交易事实（商户、商品/服务、金额、时间等）；自动截图最终分类会再次进入同一分类核心，并记录 `personal-category-learning` 审计证据。模型提示身份升级为 `screenshot-transaction-v11-learning-authoritative`，旧缓存不会作为新规则结果复用。
+- 模型设置仅显示当前可接收图片的模型；DeepSeek 当前选择为 `deepseek-flash`，按已保存配置动态刷新。原有白底供应商选择面已保留，未再暴露任意模型标识文本输入。
+- 验证：`JAVA_HOME=Android Studio JBR ./gradlew :app:testDebugUnitTest :app:assembleRelease -Pnanfengji.compatibilityUpdateCertificateSha256=…` 实测 1300 tests / 0 failures / 0 errors / 1 skipped；Release 签名校验通过。
+- OPPO `3B157F009E800000` 已同签名保数据覆盖当前 Release：证书 SHA-256 `0f89bc92…fdf3`，`ceDataInode=1663076`、`deDataInode=1153036` 未变，未卸载、清数据、启动应用或运行仪器测试。真实外部模型响应会在用户正常使用截图录入时进入现有调用审计；构建与安装不替代该服务验证。
 
-- **裁决标准：** 不再把商品 OCR、平台与模型字段交叉叠加为超市截图的入账门槛。缺少更具体分类事实时，商户名称含“超市”这一条即归入“食品消费／零食水果”；已有同商户个人历史时，一条历史选择即可采用。只有明确商品语义彼此冲突时仍进入待核对，避免把已知矛盾静默写错。
-- **同商户归一：** “闪购”被视为履约入口而非商户身份，`闪购星马快送超市（相城店）` 会归一为 `星马快送超市`，从而可以命中既有个人学习记录。
-- **学习与模型链：** 首轮虽缺分类、但已裁决出商户/金额时，待核对草稿仅作为学习查询探针，继续查同商户个人记忆及已启用的 AI 学习规则；命中后回到唯一裁决核心并直接入账，探针绝不直接写库。未命中时，已配置模型的整页结构化结果也回到该核心参与补齐；仅模型不可用、关键字段仍缺失、明确分类冲突或流水去重不唯一时才保留人工核对。
-- **人工处理：** 原始草稿缺分类但预填能推导分类时，现在强制打开可编辑表单，并将预填结果显示/提交；完整草稿也提供“编辑这笔记录”。可直接修改商户、金额、一级/二级分类和备注，不再只有确认／稍后／不录入三种终结动作。
-- **自动验证：** 新增“首轮缺分类仍命中学习规则并直接入账”的红绿用例；`:app:testDebugUnitTest` 的截图裁决、模型兜底策略、截图写入学习规则、超市兜底、个人历史、冲突保留、商户归一、预填/确认与人工核对定向用例通过；`:app:assembleRelease -x :app:verifyReleaseSigningIdentity` 通过。未运行仪器测试。
-- **OPPO 覆盖：** 候选与现装包均为 `com.nanzhufeng.expensecapture 1.0.4 / 6`，`DEBUGGABLE=false`，证书 SHA-256 均为 `0f89bc92…e12fdf3`。使用 `pm install -r --user 0` 同签名覆盖；候选与安装后实际 `base.apk` SHA-256 均为 `60ba07700e78578888679b1d7d89ae565eb717692e809eba117ff780a8b4c196`。覆盖前后 `firstInstallTime=2026-07-09 00:49:35` 不变，应用已显式启动；未清数据、未运行仪器测试。尚待南烛枫用一张新的正常截图确认真实模型/学习/入账端到端行为。
+## 2026-09-13 截图处理提示提前
 
-## 2026-09-09 截图终态自动删图恢复（代码/定向 JVM/Release/OPPO 覆盖已验证）
+- OPPO 会在原图完全可读前发布 MediaStore 行；自动截图现在先用该行的截图时刻与允许前台应用完成来源判定。判定为允许应用后，立即挂“正在识别”，随后仍等待原图可读才私有保存并发送模型，不恢复 OCR。
+- 只有来源允许的截图会提前显示；未完成落盘、目录不符或不再合格时会撤销该提示并释放处理权。模型判定为非交易页时照常静默收起。
+- 验证：`JAVA_HOME=Android Studio JBR ./gradlew :app:testDebugUnitTest :app:assembleRelease -Pnanfengji.compatibilityUpdateCertificateSha256=…` 实测 1300 tests / 0 failures / 0 errors；Release 同签名覆盖 OPPO，`ceDataInode=1663076`、`deDataInode=1153036` 未变。
 
-- **根因与恢复：** `MainActivity` 把设置固定传为关闭，自动处理又固定 `hasAllFilesAccess=false`，而后置删除依赖已被移除的 `MANAGE_EXTERNAL_STORAGE`，因此截图永远不会删。现已恢复真实持久化开关和 Android“管理所有文件”授权入口；升级用户缺少旧字段时默认恢复开启，但界面会如实显示“待授权”。
-- **删除边界：** 仅自动截图、私有证据可重新打开、终态提示确已挂载且裁决为“成功入账”或“确认重复”时才删除；待核对、识别失败、普通截图、提示未挂载、未授权或用户关闭时保留原图。手动选择的图片与既有历史图片不进入本轮自动删图范围。
-- **自动验证：** 先以新增 `autoDeleteEnabled` 门禁测试得到编译失败，再补实现；` :app:testDebugUnitTest --tests ScreenshotCaptureStoragePolicyTest --tests ScreenshotCaptureReliabilityTest --tests ScreenshotBackgroundLifecycleContractTest --tests ScreenshotPrivateEvidenceFlowTest` 通过。完整 `:app:testDebugUnitTest :app:assembleRelease -x :app:verifyReleaseSigningIdentity` 通过（Release lint 通过）。未执行仪器测试。
-- **OPPO 覆盖：** 使用 `pm install -r --user 0` 同签名保数据覆盖；候选与设备回读 `base.apk` 均为 SHA-256 `12165ffb17c0a8dc3209878cac912cd87552b71c21990daf139e01d90baf3439`，版本 `1.0.4 / 6`、证书 `0f89bc92…fdf3`。覆盖前后 `firstInstallTime=2026-07-09 00:49:35`、`ceDataInode=1663076`、`deDataInode=1153036` 不变，已显式启动且 `stopped=false`；设备临时 APK 已删除。当前系统“管理所有文件”仍为 `default`（未授权），因此尚待南烛枫在“授权与导入 → 自动删图”授权后，用一张新的成功或重复截图确认真实删除回读。
+## 2026-09-13 截图录入收口：商户组学习与提示时延
 
-## 2026-09-02 中国银行交易明细截图录入（代码/定向 JVM/Release/OPPO 覆盖已验证）
+- 已从 OPPO 的只读分类审计确认历史错误根因：模型原图调用已完成、个人学习开关开启、21 条有效修正存在；模型返回的商户带有门店/描述附加文本，旧代码仍在一个入口要求规范商户完全一致，导致零条命中并回落到模型的“饮料咖啡”。
+- 修正学习所有实际入口现在共享 `resolveLearningMerchantIdentity`：先按规范商户匹配，再只接受唯一、明确的商户主名称匹配；不再按原始整段文字或商品名完全一致。商户组只有一个人工分类时直接应用；同组存在多个分类时才用商品/服务词区分，无法唯一分开时不自动覆盖。交易时间、金额、页面时段不参与分类。
+- 模型结构化协议新增 `merchantAliases`：原图同时出现的品牌、门店或并列名称会作为同一商户组别名传递到学习匹配。`湘当有饭` 与 `湖南下饭菜` 任一作为主商户、另一作为别名时，都会命中同一组学习记录；不是二选一，也不写死该商户。
+- 自动截图模型路径仍为 `modelFirst`：本地 OCR 不执行，原图直接按 DeepSeek → 智谱 → OpenRouter 的当前配置调用；无有效模型结果保留待核对。
+- 提示延迟根因是 `ScreenshotSourceAppAccess` 过去每张图扫描 24 小时 UsageEvents 才允许挂“正在识别”。现改为只读取截图前后 10 秒的前台切换，来源仍限定白名单应用；允许来源在模型请求前立刻显示“正在识别”，模型结束后原位更新终态。
+- 验证：全量 `JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' ./gradlew :app:testDebugUnitTest` 通过，1307 项、0 失败、1 跳过；Release 签名门禁通过，APK 证书 SHA-256 为 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`。
+- OPPO `3B157F009E800000` 已同签名保数据覆盖该 Release，安装后版本仍为 `1.0.13` / code 15，`ceDataInode=1663076`、`deDataInode=1153036` 保持不变；未启动、卸载、清数据或运行 connectedAndroidTest。实际模型服务和提示时延须在用户正常完成下一张允许应用的交易页截图时由现有无前端只读审计确认，不能用构建或覆盖安装冒充真实外部调用验收。
 
-- **实现：** 已识别中国银行“明细”页的结构化字段：只采纳“支出金额”，忽略“交易后余额”；从“对方账户／名称账号”提取付款对象并去除末尾掩码账号；交易时间保持到秒。截图裁决同步标记为“银行卡”来源。
-- **安全边界：** 银行页没有商品或服务明细时不猜测消费类别，按既有行为带入金额、商户、时间和来源后进入人工核对，不会把余额写入账本。
-- **自动验证：** `:app:testDebugUnitTest --tests ImageTextExpenseParserTest --tests ScreenshotOrderPageEvidenceTest --tests ScreenshotPlatformEvidenceClassifierTest` 通过（68 tests, 0 failures）；`:app:assembleRelease -x :app:verifyReleaseSigningIdentity` 通过。未执行仪器测试。
-- **OPPO 覆盖：** 候选与现装包均为 `com.nanzhufeng.expensecapture 1.0.4 / 6`、`DEBUGGABLE=false`，且签名证书 SHA-256 均为 `0f89bc92…fdf3`。使用 `pm install -r --user 0` 同签名覆盖；候选和安装后回读的 `base.apk` SHA-256 均为 `f14daf2b6f18d3b92b087f272e1c44a6b06e0c120345315524a0526c85d13cb4`。覆盖前后 `firstInstallTime=2026-07-09 00:49:35`、`ceDataInode=1663076`、`deDataInode=1153036` 不变，`stopped=false`。设备及本机临时 APK 已清理；尚待南烛枫以真实中国银行截图确认界面端的预填与人工分类核对。
+## 2026-09-13 历史错误分类安全回填
 
-## 2026-08-29 费用与用量增加逐条及累计金额估算（代码/定向 JVM/Release Kotlin/OPPO 覆盖已验证）
+- 只读设备审计已证明历史错误记录在当前 21 条有效修正中已有唯一商户组命中（`matchingCorrectionCount=1`、`matchingCategoryCount=1`），旧账仍为模型分类仅因其在修复前已写入。
+- 已增加后台分类回填：仅自动截图、且未被用户编辑的流水，命中当前个人学习后只更新一级/二级分类及决策来源 `PERSONAL_LEARNING_RECONCILED`。金额、商户、时间、原始证据、来源、备注和去重身份均不变；用户编辑记录在持久层被拒绝。
+- 任意后续系统截图信号会并行安排该回填，不等待用户打开 App，也不阻塞本张截图的“正在识别”、原图模型调用或终态提示。审计 Provider 只返回状态码 `HISTORICAL_PERSONAL_LEARNING_RECONCILED`，不暴露交易内容。
 
-- **实现：** “AI 调用记录”保留服务商返回的真实金额，并新增与南枫 AI 同口径的版本化本地 Token 价目表兜底。服务商没有返回实际金额、且调用记录同时具备输入／输出 Token 时，每条记录显示“金额估算：≈ $… USD”，顶部“本机累计”同步显示所有此类调用的估算总额。真实金额与估算金额始终分开，不跨币种混加。按南烛枫后续要求，已删除“尚无可用费用数据”和“本地修正与真实模型调用分开记录；未外发不会伪装成调用。”两段提示文案。
-- **覆盖范围：** 当前价目表仅覆盖南枫记可选模型中已有南枫 AI 价目依据的 `openai/gpt-5.6-terra`、`deepseek-v4-pro`、`qwen3.7-plus`。无 Token 或无已登记价目的历史调用保持无金额，不伪造估算；例如旧 `qwen3.7-max` 仍只在服务商返回实际金额时显示金额。
-- **调用审计：** 修正学习新调用现将服务端返回的 Token／费用元数据写入既有 `ai_usage_records`，因此后续同样可逐条估算；未保存提示词、响应正文或 API Key，旧历史记录不迁移、不修改。
-- **人民币显示：** 费用页的服务商实际金额与本地 Token 估算现均只显示人民币。CNY 原额直接使用；USD 统一按 `1 USD = ¥6.72494`（2026-08-29 本地显示汇率版本）折算后再做累计，原币种审计字段不被改写。未知币种仍不伪造折算金额。
-- **自动验证：** `:app:testDebugUnitTest --tests ScreenshotAiCostEstimatorTest --tests NanfengAiSettingsPresentationContractTest --tests LedgerLearningCoordinatorTest` 通过；`:app:compileReleaseKotlin` 与 `:app:assembleRelease -x :app:verifyReleaseSigningIdentity` 通过。未执行仪器测试。
-- **OPPO 覆盖：** 候选和已装包均为 `com.nanzhufeng.expensecapture 1.0.4 / 6`、`DEBUGGABLE=false`，证书 SHA-256 均为 `0f89bc92…fdf3`；使用 `pm install -r --user 0` 覆盖。最终候选与设备实际 `base.apk` SHA-256 均为 `b9e5425b25d427cdbb619244d535cef355f17ef73c9427d424ae4d37b223ce21`，大小 `119,015,226` bytes。覆盖前后 `firstInstallTime=2026-07-09 00:49:35`、`ceDataInode=1663076`、`deDataInode=1153036` 不变，`stopped=false`；不把南枫记前台状态作为本次已验证事实。设备临时 APK 已删除。尚待南烛枫在“费用与用量”实看逐条／累计人民币金额估算与两段提示文案均已消失。
+## 2026-09-13 截图模型录入最终固化与 checkpoint
 
-## 2026-08-27 最终回归与本地 checkpoint（未再次安装）
-
-- **范围：** 本 checkpoint 收口本轮 AI 服务二级页/分段记录、两条一致修正的本地窄规则、编辑分类保存即时状态、窗口订阅稳定性、图标随字号缩放及相应契约。已完成的历史模块不重新声明或重测。
-- **最终回归：** `env JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' ./gradlew :app:testDebugUnitTest :app:assembleRelease -x :app:verifyReleaseSigningIdentity` 通过；JVM `1,237` 完成、`0` 失败、`1` 跳过，Release lint 通过。此前 4 项全局契约失败已修正为当前 `ExpenseCaptureTheme(..., fontSize = selectedFontSize)` 签名，并将 AI 橙色迁入共享 `SuishoujiColors`，避免页面结构色旁路。
-- **产物边界：** 最终候选为 `app/build/outputs/apk/release/app-release.apk`，`1.0.4 / 6`、`118,998,842` 字节、SHA-256 `47f33370f72fb1c0950fbdf2f8d760978ad81bd8b5f2fa134733c591f8f462ac`、证书 `0f89bc92…e12fdf3`、`DEBUGGABLE=false`。本轮仅构建与校验，未再次安装；OPPO 当前仍是上一已回读候选 `e42449d5443d63888152ba1886147951183f298864cc2d565f7656f310d01064`，其 `firstInstallTime=2026-07-09 00:49:35` 与数据目录保持不变。
-- **正式沉淀：** 已增量更新 `docs/app-development-experience-audit.md`、`docs/context.md` 和 `docs/decision-log.md`；只记录本轮已验证事实与待验风险，未写入密钥、账号或真账本数据。
-
-
-## 历史归档
-
-本文件只保留当前任务与最近有效证据。完整历史已原样保存在 [历史交接归档](archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md)；仅在追溯旧决策或旧证据时按关键词读取，不作为当前状态全文加载。
-
-归档 SHA-256：`14118611955ac247e9dab7c350916adf0a001f169031c43a047d75f715fbbe11`
+- 长期规则唯一正文：[截图模型录入规则合同](screenshot-model-recording-contract.md)。开发参考、项目 Context 与本交接只链接该合同；后续涉及来源、页面筛选、原图模型、修正学习、费用或审计的变更必须同时更新合同和对应回归。
+- 实机只读回读：最新截图模型调用为 `DEEPSEEK/deepseek-flash`，状态成功，输入与输出 token 均存在，服务端未返回实际费用但本地估算可用；最新自动截图的学习分类与保存分类均为 `FOOD/零食水果`。截图前台服务处于运行状态。
+- 最终回归已执行：`JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' ./gradlew :app:testDebugUnitTest :app:packageRelease :app:verifyReleaseSigningIdentity -Pnanfengji.compatibilityUpdateCertificateSha256=0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`，通过。当前候选 Release SHA-256：`0fd3d0cb03436bcc6c5847ec19e6b0c7cda6f7db1e527407e1b56b1d161764a6`；签名证书 SHA-256 与已安装版本一致。
+- 本轮 checkpoints：`fe8ffb8`（学习保存与费用估算）、`e44a218`（调用金额诊断）、`92fbfb9`（规则合同）；本条交接更新与其后 checkpoint 共同构成最终可回滚状态。

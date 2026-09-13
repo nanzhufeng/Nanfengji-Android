@@ -13,11 +13,85 @@ import org.junit.Test
 
 class OpenAiCompatibleScreenshotAiProviderTest {
     @Test
+    fun textOnlyProviderDoesNotAcceptUnrelatedMerchant() = kotlinx.coroutines.runBlocking {
+        val provider = OpenAiCompatibleScreenshotAiProvider(ScreenshotAiProviderId.QWEN) { url ->
+            FakeAiConnection(url) { 200 to """{"choices":[{"message":{"content":"{\"merchant\":\"火星旅行社\",\"amount\":12.5}"}}]}""" }
+        }
+        val config = com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig(
+            ScreenshotAiProviderId.QWEN, true, "https://fixture.invalid", "glm-5.3-flash")
+        val result = provider.analyze(config, "test", com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiRequest("fixture", "test", "test", "维达商店 抽纸 实付12.5", "日用品"))
+        assertTrue(result is com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult.Success)
+        org.junit.Assert.assertNull((result as com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult.Success).candidate.merchant)
+    }
+
+    @Test
+    fun malformedScreenshotFieldsReturnFailureWithoutThrowing() = kotlinx.coroutines.runBlocking {
+        val provider = OpenAiCompatibleScreenshotAiProvider(ScreenshotAiProviderId.QWEN) { url ->
+            FakeAiConnection(url) { 200 to """{"choices":{"unexpected":"private-secret"}}""" }
+        }
+        val config = com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig(
+            ScreenshotAiProviderId.QWEN, true, "https://fixture.invalid", "glm-5.3-flash")
+        val result = provider.analyze(config, "test", com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiRequest("fixture", "test", "test", "抽纸 12.5", "日用品"))
+        assertTrue(result is com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult.Failure)
+        assertFalse(result.toString().contains("private-secret"))
+    }
+
+    @Test
+    fun malformedLearningJsonIsFailureInsteadOfSuccessfulEmptyLearning() = kotlinx.coroutines.runBlocking {
+        val provider = OpenAiCompatibleScreenshotAiProvider(ScreenshotAiProviderId.QWEN) { url ->
+            FakeAiConnection(url) { 200 to """{"choices":[{"message":{"content":"not json"}}]}""" }
+        }
+        val config = com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig(
+            ScreenshotAiProviderId.QWEN, true, "https://fixture.invalid", "glm-5.3-flash")
+        assertTrue(provider.summarizeLedgerCorrections(config, "test", com.nanzhufeng.expensecapture.domain.ai.LedgerLearningAiRequest("日用品", "[]")).isFailure)
+    }
+
+    @Test
+    fun bothPublicProviderRequestsUseZhipuWireContract() = kotlinx.coroutines.runBlocking {
+        val bodies = java.util.Collections.synchronizedList(mutableListOf<kotlinx.serialization.json.JsonObject>())
+        val provider = OpenAiCompatibleScreenshotAiProvider(ScreenshotAiProviderId.QWEN) { url ->
+            FakeAiConnection(url) { request ->
+                val body = kotlinx.serialization.json.Json.parseToJsonElement(request).jsonObject
+                bodies.add(body)
+                val correct = "enable_thinking" !in body && "thinking" !in body && "temperature" !in body
+                if (correct) 200 to """{"choices":[{"message":{"content":"{\"merchant\":\"测试商店\",\"amount\":12.5,\"productName\":\"抽纸\",\"rules\":[]}"}}],"usage":{"prompt_tokens":10,"completion_tokens":5}}"""
+                else 400 to """{"error":{"code":"1214","message":"invalid parameter"}}"""
+            }
+        }
+            val config = com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig(
+                providerId = ScreenshotAiProviderId.QWEN, enabled = true, baseUrl = "https://fixture.invalid", model = "glm-5.3-flash")
+            val screenshot = provider.analyze(config, "synthetic-test-key", com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiRequest("fixture", "test", "test", "测试商店 抽纸 12.5", "日用品", personalClassificationContext = "历史选择：外卖聚餐"))
+            assertTrue("$screenshot", screenshot is com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult.Success)
+            assertEquals("抽纸", (screenshot as com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult.Success).candidate.productName)
+            val learning = provider.summarizeLedgerCorrections(config, "synthetic-test-key", com.nanzhufeng.expensecapture.domain.ai.LedgerLearningAiRequest("日用品", "[]"))
+            assertTrue("$learning", learning.isSuccess)
+            assertTrue(bodies.first().toString().contains("历史选择：外卖聚餐"))
+            assertEquals(2, bodies.size)
+            bodies.forEach { assertEquals("json_object", it.getValue("response_format").jsonObject.getValue("type").jsonPrimitive.content) }
+    }
+
+    @Test
+    fun zhipuBusinessErrorsDoNotMasqueradeAsStructuredOutputOrRateLimit() {
+        val missing = classifyAiHttpFailure(ScreenshotAiProviderId.QWEN, 400,
+            """{"error":{"code":"1211","message":"模型不存在 private-secret"}}""")
+        assertTrue(missing.message.contains("模型"))
+        assertTrue(missing.message.contains("1211"))
+        assertFalse(missing.message.contains("结构化"))
+        assertFalse(missing.message.contains("private-secret"))
+        val balance = classifyAiHttpFailure(ScreenshotAiProviderId.QWEN, 429,
+            """{"error":{"code":"1113","message":"欠费"}}""")
+        assertTrue(balance.message.contains("余额"))
+        assertFalse(balance.retryable)
+    }
+
+    @Test
     fun structuredExtractionDisablesProviderDefaultThinking() {
-        assertFalse(
+        assertEquals(
+            "disabled",
             structuredExtractionOptions(ScreenshotAiProviderId.QWEN)
-                .getValue("enable_thinking").jsonPrimitive.boolean
+                .getValue("thinking").jsonObject.getValue("type").jsonPrimitive.content
         )
+        assertFalse("enable_thinking" in structuredExtractionOptions(ScreenshotAiProviderId.QWEN))
         assertEquals(
             "disabled",
             structuredExtractionOptions(ScreenshotAiProviderId.DEEPSEEK)
@@ -38,7 +112,7 @@ class OpenAiCompatibleScreenshotAiProviderTest {
 
         assertEquals(
             2,
-            Regex(Regex.escape("structuredExtractionOptions(providerId)")).findAll(source).count()
+            Regex(Regex.escape("structuredExtractionOptions(providerId, config.model)")).findAll(source).count()
         )
     }
 
@@ -85,7 +159,19 @@ class OpenAiCompatibleScreenshotAiProviderTest {
         assertTrue(rateLimit.retryable)
         assertTrue(rateLimit.message.contains("限流"))
         assertTrue(timeout.retryable)
-        assertTrue(timeout.message.contains("30 秒"))
+        assertTrue(timeout.message.contains("90 秒"))
         assertFalse(timeout.message.endsWith("timeout"))
     }
+}
+
+private class FakeAiConnection(url: java.net.URL, private val respond: (String) -> Pair<Int, String>) : java.net.HttpURLConnection(url) {
+    private val output = java.io.ByteArrayOutputStream()
+    private val reply by lazy { respond(output.toString("UTF-8")) }
+    override fun getOutputStream() = output
+    override fun getResponseCode() = reply.first
+    override fun getInputStream() = reply.second.byteInputStream()
+    override fun getErrorStream() = reply.second.byteInputStream()
+    override fun connect() = Unit
+    override fun disconnect() = Unit
+    override fun usingProxy() = false
 }

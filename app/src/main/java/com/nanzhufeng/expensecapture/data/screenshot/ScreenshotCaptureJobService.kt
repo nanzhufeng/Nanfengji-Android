@@ -9,6 +9,10 @@ import com.nanzhufeng.expensecapture.ExpenseCaptureApplication
 class ScreenshotCaptureJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val manager = (application as ExpenseCaptureApplication).screenshotAutoCaptureManager
+        Log.i(
+            TAG,
+            "MediaStore 截图 Job 到达：jobId=${params.jobId}，uris=${params.triggeredContentUris?.size ?: 0}"
+        )
         if (!manager.enabled) {
             ScreenshotCaptureTriggerScheduler.cancel(this)
             return false

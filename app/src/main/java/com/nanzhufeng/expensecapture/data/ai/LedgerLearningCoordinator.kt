@@ -212,16 +212,12 @@ class LedgerLearningCoordinator(
         return LedgerLearningRunResult.Applied(totalRuleCount)
     }
 
-    /** 自动模式按路由表顺序筛选已启用、已保存对应服务密钥的模型。 */
+    /** 按统一回退顺序筛选已启用、已保存对应服务密钥的模型。 */
     private fun configuredRoutedModels(task: ScreenshotAiTask): List<ScreenshotAiProviderConfig> =
-        ScreenshotAiProviderRouting
-            .modelsFor(task, settings.modelSelection())
-            .mapNotNull { preset ->
-                val providerId = ScreenshotAiModelPresets.providerIdFor(preset)
-                settings.configs.value[providerId]
-                    ?.takeIf { config -> config.enabled && settings.hasApiKey(providerId) }
-                    ?.forRoutedPreset(preset)
-            }
+        ScreenshotAiProviderRouting.providersFor(task).mapNotNull { providerId ->
+            settings.configs.value[providerId]
+                ?.takeIf { config -> config.enabled && settings.hasApiKey(providerId) }
+        }
 
     /**
      * 一次学习请求只在前一个服务不可用、超时或返回错误时才进入下一项；成功响应（包括“没有
@@ -306,14 +302,6 @@ class LedgerLearningCoordinator(
         "id=${row.id}; 商户=${row.merchantSemantic}; 商品语义=${row.productSemantic}; " +
             "自动分类=${row.originalL1.name}/${row.originalL2}; 人工分类=${row.correctedL1.name}/${row.correctedL2}"
     }
-
-    private fun ScreenshotAiProviderConfig.forRoutedPreset(
-        preset: com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelPreset
-    ): ScreenshotAiProviderConfig = copy(
-        model = preset.model,
-        baseUrl = preset.baseUrl,
-        inputMode = preset.inputMode
-    )
 
     private fun LedgerLearningAiProposal.toRuleOrNull(
         corrections: List<LedgerLearningCorrectionEntity>,

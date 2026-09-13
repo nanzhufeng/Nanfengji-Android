@@ -34,6 +34,7 @@ import com.nanzhufeng.expensecapture.domain.ledger.mutation.ImportedExpenseDraft
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.LedgerMutationResult
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
+import com.nanzhufeng.expensecapture.data.repository.currentRuntimeCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -258,7 +259,7 @@ internal class MainActivityDataTransfer(
                 replayInputs.map { (imageIndex, evidence, candidates) ->
                     async(Dispatchers.Default) {
                         semaphore.withPermit {
-                            val analyzedReport = imageImportAnalyzer.analyzeCandidates(imageIndex, candidates).report
+                            val analyzedReport = analyzeImageWithModel(imageIndex, evidence, candidates)
                             val report = analyzedReport.copy(
                                 imageOutcomes = analyzedReport.imageOutcomes.map { outcome ->
                                     outcome.copy(evidenceId = evidence.id)
@@ -311,6 +312,20 @@ internal class MainActivityDataTransfer(
         output.use { ImageLedgerExporter.writeZip(it, rows, onProgress = onProgress) }
     }
 
+    private suspend fun analyzeImageWithModel(
+        index: Int,
+        evidence: ScreenshotEvidenceEntity,
+        candidates: List<com.nanzhufeng.expensecapture.data.importexport.OcrTextCandidate>
+    ): ImportReport {
+        val asset = evidence.assetId?.let { app.database.evidenceAssetDao().findById(it) }
+        val result = app.screenshotAiEnrichment.enrichScreenshot(
+            captureKey = "manual-image:${evidence.id}", assetId = evidence.assetId, candidates = candidates,
+            openImage = asset?.let { stored -> { app.privateEvidenceStore.open(stored) } }
+        )
+        return imageImportAnalyzer.analyzeCandidates(index, result.candidates, result.modelCandidate,
+            modelRequired = true, modelFailureReason = result.failureReason, categoryCatalog = app.categoryRepository.currentRuntimeCatalog()).report
+    }
+
     private suspend fun previewImageImport(
         uri: Uri,
         index: Int
@@ -331,7 +346,7 @@ internal class MainActivityDataTransfer(
                 ).also { initialEvidence = it }.id
             },
             buildPreview = { _, _, ocrCandidates ->
-                val report = imageImportAnalyzer.analyzeCandidates(index, ocrCandidates).report
+                val report = analyzeImageWithModel(index, checkNotNull(initialEvidence), ocrCandidates)
                 val updatedEvidence = app.screenshotEvidenceCoordinator.updateManualRecognition(
                     evidence = checkNotNull(initialEvidence),
                     recognizedCandidates = ocrCandidates

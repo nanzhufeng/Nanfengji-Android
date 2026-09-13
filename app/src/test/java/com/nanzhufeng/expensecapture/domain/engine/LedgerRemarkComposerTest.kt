@@ -5,6 +5,14 @@ import org.junit.Test
 
 class LedgerRemarkComposerTest {
     @Test
+    fun `page actions tracking fields and corrupt text are not product names`() {
+        listOf("联系卖家", "查看物流", "订单编号 123456789012", "�锟斤拷�", "|||@@@###", "商品费用").forEach {
+            assertEquals(it, "", LedgerRemarkComposer.compose(it))
+        }
+        assertEquals("维达抽纸 3层100抽", LedgerRemarkComposer.compose("维达抽纸 3层100抽"))
+    }
+
+    @Test
     fun directProductIsKeptWithoutPlatformMerchantOrFieldLabels() {
         assertEquals("牛肉汉堡", LedgerRemarkComposer.compose("牛肉汉堡"))
     }

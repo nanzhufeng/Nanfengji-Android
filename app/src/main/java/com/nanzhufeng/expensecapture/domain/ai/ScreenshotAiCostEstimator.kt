@@ -35,6 +35,9 @@ object ScreenshotAiCostEstimator {
     /** 只列出南枫记当前可选模型中，南枫 AI 已有本地价目表依据的型号。 */
     private val prices = mapOf(
         "openai/gpt-5.6-terra" to price(OPENROUTER_PRICE_VERSION, "2", "12"),
+        // 当前 DeepSeek V4.1 Flash 的 API 请求标识。未返回实际扣费时按官方 cache-miss
+        // 单价保守估算；响应没有缓存明细，不能冒充 cache-hit 价格。
+        "deepseek-flash" to price(DEEPSEEK_PRICE_VERSION, "0.14", "0.28"),
         "deepseek-v4-flash" to price(DEEPSEEK_PRICE_VERSION, "0.14", "0.28"),
         // 保留旧调用记录的金额估算依据；该型号已不再出现在可选模型或自动路由中。
         "deepseek-v4-pro" to price(DEEPSEEK_PRICE_VERSION, "0.435", "0.87"),

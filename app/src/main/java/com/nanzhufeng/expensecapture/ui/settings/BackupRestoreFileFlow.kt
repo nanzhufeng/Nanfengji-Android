@@ -26,6 +26,7 @@ internal fun backupInputRoute(format: BackupFormat): BackupInputRoute = when (fo
     BackupFormat.FULL_V1,
     BackupFormat.FULL_V2,
     BackupFormat.FULL_V3,
+    BackupFormat.FULL_V4,
     BackupFormat.PASSWORD_PROTECTED_FULL_BACKUP -> BackupInputRoute.FULL
     BackupFormat.LEGACY_PORTABLE_V2,
     BackupFormat.LEGACY_PORTABLE_V3,

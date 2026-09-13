@@ -12,7 +12,8 @@ class SettingsImportPresentationContractTest {
         val summary = File("src/main/java/com/nanzhufeng/expensecapture/data/screenshot/ScreenshotAnalysisSummary.kt").readText()
 
         assertFalse(settings.contains("检测到新截图后自动读取；普通截图静默跳过，交易截图才显示处理结果。"))
-        assertTrue(settings.contains("仅在交易截图出现时提示"))
+        assertTrue(settings.contains("仅指定 13 个应用的账单、订单或支付页面"))
+        assertTrue(settings.contains("待授权"))
         assertTrue(settings.contains("latestScreenshotDialogVisible"))
         assertTrue(settings.contains("title = \"最近结果\""))
         assertFalse(settings.contains("latestAnalysisExpanded"))

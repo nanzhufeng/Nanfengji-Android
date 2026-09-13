@@ -8,34 +8,38 @@ class ScreenshotAiProviderRoutingTest {
     @Test
     fun automaticScreenshotRoutePrioritizesDomesticChineseTransactionModel() {
         assertEquals(
-            listOf("deepseek-v4-flash", "glm-5-3-flash", "gpt-5-6-terra"),
-            ScreenshotAiProviderRouting.modelsFor(
+            listOf(ScreenshotAiProviderId.DEEPSEEK, ScreenshotAiProviderId.QWEN, ScreenshotAiProviderId.OPEN_ROUTER),
+            ScreenshotAiProviderRouting.providersFor(
                 ScreenshotAiTask.SCREENSHOT_IMPORT,
                 ScreenshotAiModelSelection.Automatic
-            ).map { it.id }
+            )
         )
     }
 
     @Test
     fun automaticLearningRoutePrioritizesLongChineseAnalysis() {
         assertEquals(
-            listOf("deepseek-v4-flash", "glm-5-3-flash", "gpt-5-6-terra"),
-            ScreenshotAiProviderRouting.modelsFor(
+            listOf(ScreenshotAiProviderId.DEEPSEEK, ScreenshotAiProviderId.QWEN, ScreenshotAiProviderId.OPEN_ROUTER),
+            ScreenshotAiProviderRouting.providersFor(
                 ScreenshotAiTask.LEDGER_LEARNING,
                 ScreenshotAiModelSelection.Automatic
-            ).map { it.id }
+            )
         )
     }
 
     @Test
-    fun manualModelOverridesBothAutomaticRoutesWithoutHiddenFallback() {
+    fun legacyManualModelSelectionCannotBypassTheSharedFallbackRoute() {
         assertEquals(
-            listOf("deepseek-v4-flash"),
-            ScreenshotAiProviderRouting.modelsFor(
+            listOf(
+                ScreenshotAiProviderId.DEEPSEEK,
+                ScreenshotAiProviderId.QWEN,
+                ScreenshotAiProviderId.OPEN_ROUTER
+            ),
+            ScreenshotAiProviderRouting.providersFor(
                 ScreenshotAiTask.SCREENSHOT_IMPORT,
                 ScreenshotAiModelSelection.Specific("deepseek-v4-flash")
-            ).map { it.id }
+            )
         )
-        assertTrue(ScreenshotAiProviderRouting.automaticSummary().contains("GLM-5.3 Flash"))
+        assertTrue(ScreenshotAiProviderRouting.automaticSummary().contains("当前保存的模型"))
     }
 }

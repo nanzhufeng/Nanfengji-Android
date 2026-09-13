@@ -12,6 +12,9 @@ interface CorrectionLearningDao {
     @Query("SELECT * FROM correction_learning_events ORDER BY id")
     suspend fun listAllEvents(): List<CorrectionLearningEventEntity>
 
+    @Query("SELECT * FROM correction_learning_events WHERE normalizedMerchant = :merchant AND status NOT IN ('SUPERSEDED', 'LOCAL_MEMORY_DISABLED') ORDER BY createdAt DESC, id DESC")
+    suspend fun eventsForMerchant(merchant: String): List<CorrectionLearningEventEntity>
+
     @Query("SELECT * FROM personal_category_memories ORDER BY id")
     suspend fun listAllMemories(): List<PersonalCategoryMemoryEntity>
 

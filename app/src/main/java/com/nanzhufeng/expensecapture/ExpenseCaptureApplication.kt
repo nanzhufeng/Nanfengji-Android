@@ -1,5 +1,7 @@
 package com.nanzhufeng.expensecapture
 
+import com.nanzhufeng.expensecapture.data.screenshot.toOcrTextCandidate
+import kotlinx.coroutines.flow.first
 import android.app.Application
 import android.content.pm.PackageManager
 import android.os.Build
@@ -59,16 +61,17 @@ import com.nanzhufeng.expensecapture.data.exchangerate.ExchangeRateSnapshotServi
 import com.nanzhufeng.expensecapture.data.exchangerate.FrankfurterExchangeRateClient
 import com.nanzhufeng.expensecapture.data.exchangerate.RoomExchangeRateStore
 import com.nanzhufeng.expensecapture.data.screenshot.RoomScreenshotCapturePersistence
+import com.nanzhufeng.expensecapture.data.screenshot.RoomScreenshotPipelineAudit
 import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotAutoCaptureManager
 import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureForegroundService
 import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureTriggerScheduler
 import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotEvidenceCoordinator
-import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotPendingReviewReadPolicy
 import com.nanzhufeng.expensecapture.data.screenshot.AutomaticLedgerRemarkCleanup
 import com.nanzhufeng.expensecapture.data.screenshot.RoomAutomaticLedgerRemarkCleanupStore
 import com.nanzhufeng.expensecapture.data.screenshot.SharedPreferencesScreenshotCapturePreferences
 import com.nanzhufeng.expensecapture.data.ai.RoomScreenshotAiAuditStore
 import com.nanzhufeng.expensecapture.data.ai.ScreenshotAiEnrichmentCoordinator
+import com.nanzhufeng.expensecapture.data.ai.ScreenshotAiPersonalLearningContext
 import com.nanzhufeng.expensecapture.data.ai.ScreenshotAiUsageController
 import com.nanzhufeng.expensecapture.data.ai.ScreenshotAiProviderRegistry
 import com.nanzhufeng.expensecapture.data.ai.SecureScreenshotAiSettings
@@ -98,8 +101,9 @@ import com.nanzhufeng.expensecapture.data.repository.RoomLedgerCorrectionLearnin
 import com.nanzhufeng.expensecapture.data.repository.NoopLedgerCorrectionLearningRecorder
 import com.nanzhufeng.expensecapture.data.repository.RoomCorrectionLearningWriter
 import com.nanzhufeng.expensecapture.data.repository.CorrectionLearningHistoricalBackfill
-import com.nanzhufeng.expensecapture.data.repository.resolvePersonalCategoryMemory
+import com.nanzhufeng.expensecapture.data.repository.resolvePersonalCategoryPreference
 import com.nanzhufeng.expensecapture.data.repository.applyPersonalCategoryRuleHit
+import com.nanzhufeng.expensecapture.data.repository.matchingLearningRules
 import com.nanzhufeng.expensecapture.data.repository.toExternalProductSemantic
 import com.nanzhufeng.expensecapture.data.repository.toFingerprint
 import com.nanzhufeng.expensecapture.data.repository.DataClearSelection
@@ -176,6 +180,8 @@ class ExpenseCaptureApplication : Application() {
 
     lateinit var notificationSourceSetupRepository: NotificationSourceSetupRepository
         private set
+    lateinit var screenshotAiEnrichment: ScreenshotAiEnrichmentCoordinator
+        private set
     lateinit var screenshotAutoCaptureManager: ScreenshotAutoCaptureManager
         private set
     lateinit var screenshotEvidenceCoordinator: ScreenshotEvidenceCoordinator
@@ -214,6 +220,55 @@ class ExpenseCaptureApplication : Application() {
     lateinit var dataClearCoordinator: DataClearCoordinator
         private set
     private var nanfengCloudStructuredDataObserver: NanfengCloudStructuredDataObserver? = null
+
+    /** 仅通过应用保存的证据重试；成功结果仍走现有去重和写入入口。 */
+    suspend fun retryScreenshotModel(taskKey: String): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val review = captureReviewRepository.get(taskKey) ?: return@withContext "待处理记录不存在"
+        if (review.state != com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewState.PENDING)
+            return@withContext "这条记录已经处理"
+        val evidence = database.screenshotEvidenceDao().findById(review.sourceEvidenceId)
+            ?: return@withContext "原图证据记录不存在"
+        val mediaId = evidence.mediaStoreId ?: return@withContext "请在图片导入页面重新分析这张图片"
+        val asset = evidence.assetId?.let { database.evidenceAssetDao().findById(it) }
+        val summary = com.nanzhufeng.expensecapture.data.screenshot.ScreenshotAnalysisSummaryCodec.decode(evidence.analysisSummary)
+        val candidates = summary?.ocrCandidates?.map { it.toOcrTextCandidate() }?.takeIf { it.isNotEmpty() }
+            ?: listOf(com.nanzhufeng.expensecapture.data.importexport.OcrTextCandidate(evidence.rawText, evidence.rawText, emptyList()))
+        val enrichment = screenshotAiEnrichment.enrichScreenshot(
+            captureKey = "review-retry:${evidence.id}", assetId = evidence.assetId, candidates = candidates,
+            openImage = asset?.let { stored -> { privateEvidenceStore.open(stored) } }
+        )
+        if (captureReviewRepository.get(taskKey)?.state != com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewState.PENDING)
+            return@withContext "这条记录已在识别期间处理，未重复写入"
+        val feedback = screenshotEvidenceCoordinator.captureWithFeedback(
+            candidate = com.nanzhufeng.expensecapture.data.screenshot.ScreenshotMediaCandidate(
+                mediaId, evidence.contentUri, "", evidence.capturedAt),
+            recognizedCandidates = enrichment.candidates, assetId = evidence.assetId, sourceKind = evidence.sourceKind,
+            aiCandidate = enrichment.modelCandidate, modelFailureReason = enrichment.failureReason,
+            retryEvidenceId = evidence.id
+        )
+        val saved = database.screenshotEvidenceDao().findByMediaStoreId(mediaId)
+        if (feedback.decision in setOf(
+                com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureDecision.IMPORTED,
+                com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureDecision.DUPLICATE)) {
+            saved?.linkedExpenseId?.let { expenseId ->
+                captureReviewRepository.completeImported(taskKey, false, expenseId,
+                    feedback.decision == com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureDecision.DUPLICATE,
+                    "模型重新识别完成", System.currentTimeMillis())
+            }
+        }
+        if (feedback.decision == com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureDecision.IGNORED) {
+            val reason = "模型判断该图片不是交易截图，未写入账本"
+            val code = com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewIssueCode.MODEL_NOT_TRANSACTION
+            captureReviewRepository.createPending(review.copy(
+                reasonCode = code, reasonMessage = reason,
+                draft = com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewDraft(rawText = evidence.rawText),
+                issues = listOf(com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewIssue(code, reason)),
+                updatedAt = System.currentTimeMillis()
+            ))
+            return@withContext reason
+        }
+        feedback.userFacingReason.ifBlank { "模型判断这不是可录入的交易截图" }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -327,8 +382,7 @@ class ExpenseCaptureApplication : Application() {
             runInTransaction = { block -> database.withTransaction { block() } },
             categoryCatalogs = categoryRepository.observeEnabledGroups()
                 .map { groups -> groups.toRuntimeCategoryCatalog() },
-            categoryCatalogSnapshot = categoryRepository::currentRuntimeCatalog,
-            pendingReadPolicy = ScreenshotPendingReviewReadPolicy::apply
+            categoryCatalogSnapshot = categoryRepository::currentRuntimeCatalog
         )
         notificationCaptureCoordinator = NotificationCaptureCoordinator(
             RoomNotificationCapturePersistence(
@@ -379,17 +433,17 @@ class ExpenseCaptureApplication : Application() {
             mutationGate = ledgerMutationGate,
             reviewRepository = captureReviewRepository,
             categoryCatalogProvider = categoryRepository::currentRuntimeCatalog,
+            modelRequired = true,
             personalPreferenceFor = { event ->
                 if (!screenshotAiSettings.isPersonalCategoryMemoryEnabled()) {
                     null
                 } else {
-                    val semantic = event.ledgerNote.toExternalProductSemantic().toFingerprint()
-                    resolvePersonalCategoryMemory(
-                        semantic = semantic,
-                        memories = database.correctionLearningDao().activeMemoriesForMerchant(event.normalizedMerchant)
-                    )?.choice ?: applyPersonalCategoryRuleHit(
+                    resolvePersonalCategoryPreference(event, database.correctionLearningDao())?.choice ?: applyPersonalCategoryRuleHit(
                         event = event,
-                        rules = database.ledgerLearningDao().enabledRulesForMerchant(event.normalizedMerchant)
+                        rules = matchingLearningRules(
+                            event.normalizedMerchant,
+                            database.ledgerLearningDao().listAllRules()
+                        )
                     )?.event?.let { resolved ->
                         CategoryChoice(resolved.l1Category, resolved.l2Category)
                     }
@@ -445,22 +499,35 @@ class ExpenseCaptureApplication : Application() {
                 override suspend fun <T> run(block: suspend () -> T): T = database.withTransaction { block() }
             }
         )
-        screenshotAutoCaptureManager = ScreenshotAutoCaptureManager(
-            applicationContext,
-            screenshotPreferences,
-            screenshotEvidenceCoordinator,
-            imageEvidenceIngestion,
-            captureReviewPromptPresenter,
-            aiEnrichment = ScreenshotAiEnrichmentCoordinator(
+        screenshotAiEnrichment = ScreenshotAiEnrichmentCoordinator(
                 settings = screenshotAiSettings,
                 registry = ScreenshotAiProviderRegistry(),
                 audit = RoomScreenshotAiAuditStore(
                     usageDao = database.aiUsageDao(),
                     analysisDao = database.aiAnalysisDao()
                 ),
-                categoryCatalogProvider = categoryRepository::currentRuntimeCatalog
-            ),
-            openPrivateEvidence = privateEvidenceStore::open
+                categoryCatalogProvider = categoryRepository::currentRuntimeCatalog,
+                personalContextProvider = {
+                    if (!screenshotAiSettings.isPersonalCategoryMemoryEnabled()) "" else {
+                        ScreenshotAiPersonalLearningContext.build(
+                            correctionEvents = database.correctionLearningDao().observeRecentEvents(100).first(),
+                            rules = database.ledgerLearningDao().listAllRules()
+                        )
+                    }
+                }
+            )
+        screenshotAutoCaptureManager = ScreenshotAutoCaptureManager(
+            applicationContext,
+            screenshotPreferences,
+            screenshotEvidenceCoordinator,
+            imageEvidenceIngestion,
+            captureReviewPromptPresenter,
+            aiEnrichment = screenshotAiEnrichment,
+            openPrivateEvidence = privateEvidenceStore::open,
+            pipelineAudit = RoomScreenshotPipelineAudit(
+                applicationContext,
+                database.screenshotPipelineStageDao()
+            )
         )
         // 截图前台服务与内容 Job 位于独立进程。到这里，截图识别、裁决、提示及写入所需
         // 依赖已经完整；不得继续启动订阅、备份恢复和通用维护任务，避免双进程重复调度。

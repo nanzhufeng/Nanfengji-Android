@@ -18,7 +18,7 @@
 |---|---|---|
 | 新 App、功能规划、架构治理 | [产品与架构参考](01-product-and-architecture-reference.md) | [产品简述](../product-brief.md)、[架构所有权](../architecture-governance.md) |
 | 页面设计、主题、玻璃、导航、折叠屏 | [UI 设计参考](02-ui-design-reference.md) | [Design QA](../../design-qa.md)、[六皮肤与 UI 问题复盘](../project-problem-retrospective/02-skins-and-ui-timeline.md) |
-| OCR、自动采集、导入、分类、备份 | [数据与自动化参考](03-data-automation-reference.md) | [截图录入问题复盘](../project-problem-retrospective/01-screenshot-capture-ocr-timeline.md)、[分类体系](../category-system.md) |
+| OCR、自动采集、导入、分类、备份 | [数据与自动化参考](03-data-automation-reference.md) | 自动截图模型录入必须另读[截图模型录入规则合同](../screenshot-model-recording-contract.md)；再读[截图录入问题复盘](../project-problem-retrospective/01-screenshot-capture-ocr-timeline.md)、[分类体系](../category-system.md) |
 | 测试、模拟器、真机、APK、GitHub | [质量与交付参考](04-quality-and-delivery-reference.md) | [本地构建与设备检查](../local-build-and-device-check.md)、[当前交接](../CURRENT_HANDOFF.md) |
 | 反复出错、需要复盘根因 | [问题复盘总览](../project-problem-retrospective/README.md) | [开发经验正式审计](../app-development-experience-audit.md)、[决策日志](../decision-log.md) |
 

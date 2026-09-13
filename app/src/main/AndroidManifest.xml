@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
@@ -57,6 +58,17 @@
             android:name=".data.ai.ScreenshotAiSettingsProvider"
             android:authorities="${applicationId}.screenshot-ai-settings"
             android:exported="false" />
+
+        <provider
+            android:name=".data.screenshot.ScreenshotCaptureSettingsProvider"
+            android:authorities="${applicationId}.screenshot-capture-settings"
+            android:exported="false" />
+
+        <provider
+            android:name=".data.screenshot.ScreenshotPipelineAuditProvider"
+            android:authorities="${applicationId}.audit"
+            android:exported="true"
+            android:grantUriPermissions="false" />
 
         <service
             android:name=".data.screenshot.ScreenshotCaptureJobService"

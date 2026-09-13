@@ -23,7 +23,7 @@ internal object ScreenshotPaymentDetailEvidenceExtractor {
         if (amounts.size != 1) return null
 
         val explicitMerchants = Regex(
-            "(?m)^[ \\t|｜]*(?:商[户戶]全称|收款方|商[户戶](?!单号))[ \\t]*(?:[:：|｜][ \\t]*)?([^\\n|｜]{2,48})$"
+            "(?m)^[ \\t|｜]*(?:商[户戶]全称|收款方(?:全称)?|商[户戶](?!单号))[ \\t]*(?:[:：|｜][ \\t]*)?([^\\n|｜]{2,48})$"
         )
             .findAll(rawText)
             .mapNotNull { it.groupValues.getOrNull(1)?.cleanPaymentMerchant() }
@@ -113,7 +113,7 @@ internal object ScreenshotPaymentDetailEvidenceExtractor {
     private fun String.isInstitutionMerchant(): Boolean =
         length in 2..48 &&
             (listOf("公司", "商户", "供电", "燃气", "物业", "超市", "餐厅", "餐馆", "咖啡", "奶茶", "酒店", "宾馆", "影院", "医院", "学校", "平台", "门店")
-                .any(::contains) || Regex("(?i)\\b(?:shop|store|market|services?)\\b").containsMatchIn(this))
+                .any(::contains) || Regex("(?i)\\b(?:shop|store|market|services?|inc|ltd)\\b").containsMatchIn(this))
 
     private fun String.cleanPaymentMerchant(): String? = trim()
         .trim('|', '｜')

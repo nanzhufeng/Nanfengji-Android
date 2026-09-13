@@ -27,6 +27,7 @@ import com.nanzhufeng.expensecapture.domain.ledger.mutation.LedgerMutationServic
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.SubscriptionOccurrenceDraft
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.imageImportMutationEventKey
 import com.nanzhufeng.expensecapture.domain.model.CategoryCatalog
+import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
@@ -241,6 +242,30 @@ class RoomLedgerMutationService(
                 timestamp = event.timestamp,
                 dedupGroupId = buildDedupGroupId(event),
                 updatedAt = now
+            ),
+            previous = current
+        )
+        LedgerMutationResult.Updated(expenseId)
+    }
+
+    override suspend fun reconcileAutomaticCategory(
+        expenseId: Long,
+        category: CategoryChoice
+    ): LedgerMutationResult = mutationGate.withWritePermit {
+        val current = expenseDao.findById(expenseId)
+            ?: return@withWritePermit LedgerMutationResult.Rejected("关联流水不存在或已删除")
+        if (current.userCorrected) {
+            return@withWritePermit LedgerMutationResult.Rejected("流水已由用户修改，不能自动覆盖")
+        }
+        if (current.l1Category == category.l1 && current.l2Category == category.l2) {
+            return@withWritePermit LedgerMutationResult.Rejected("分类已经一致")
+        }
+        persistWithRateSnapshot(
+            current.copy(
+                l1Category = category.l1,
+                l2Category = category.l2,
+                decisionSource = "PERSONAL_LEARNING_RECONCILED",
+                updatedAt = nowMillis()
             ),
             previous = current
         )
@@ -621,19 +646,19 @@ class RoomLedgerMutationService(
         if (!personalMemoryEnabled() || event.sourceType in PERSONAL_CATEGORY_INELIGIBLE_SOURCES || event.normalizedMerchant.isBlank()) {
             return PersonalCategoryApplication(event)
         }
-        val fingerprint = event.ledgerNote.toExternalProductSemantic().toFingerprint()
-        if (fingerprint.hasEnoughLearningKeywords()) {
-            val memories = correctionLearningDao?.activeMemoriesForMerchant(event.normalizedMerchant).orEmpty()
-            resolvePersonalCategoryMemory(fingerprint, memories)?.let { match ->
-                correctionLearningDao?.markMemoryApplied(match.memory.id, nowMillis())
+        correctionLearningDao?.let { dao ->
+            resolvePersonalCategoryPreference(event, dao)?.let { match ->
+                match.memoryId?.let { dao.markMemoryApplied(it, nowMillis()) }
                 return PersonalCategoryApplication(
                     event = event.copy(l1Category = match.choice.l1, l2Category = match.choice.l2),
-                    decisionSource = "PERSONAL_MEMORY",
-                    appliedMemoryId = match.memory.id
+                    decisionSource = if (match.memoryId == null) "PERSONAL_HISTORY" else "PERSONAL_MEMORY",
+                    appliedMemoryId = match.memoryId
                 )
             }
         }
-        val rules = ledgerLearningDao?.enabledRulesForMerchant(event.normalizedMerchant).orEmpty()
+        val rules = ledgerLearningDao?.let { dao ->
+            matchingLearningRules(event.normalizedMerchant, dao.listAllRules())
+        }.orEmpty()
         val ruleHit = applyPersonalCategoryRuleHit(event, rules)
         return ruleHit?.let { hit ->
             ledgerLearningDao?.markRuleApplied(hit.rule.id, nowMillis())
@@ -807,8 +832,20 @@ internal fun applyPersonalCategoryRuleHit(
     rules: List<PersonalCategoryRuleEntity>
 ): PersonalCategoryRuleHit? {
     if (event.sourceType in PERSONAL_CATEGORY_INELIGIBLE_SOURCES || event.normalizedMerchant.isBlank()) return null
+    // 与直接修正记忆一致：商户是第一锚点。只有该商户已有互相冲突的分类时，
+    // 才以商品/服务词区分；不能再把商品词当成商户学习生效的前置条件。
+    val merchantRules = matchingLearningRules(event.normalizedMerchant, rules, event.merchantAliases)
+    if (merchantRules.isEmpty()) return null
+    val merchantChoices = merchantRules
+        .map { CategoryCatalog.normalizeStoredChoice(it.l1Category, it.l2Category) }
+        .distinct()
+    if (merchantChoices.size == 1) {
+        val rule = merchantRules.maxByOrNull(PersonalCategoryRuleEntity::updatedAt) ?: return null
+        val choice = merchantChoices.single()
+        return PersonalCategoryRuleHit(event.copy(l1Category = choice.l1, l2Category = choice.l2), rule)
+    }
     val semanticKeywords = "${event.merchant} ${event.ledgerNote}".toLearningKeywords()
-    val matching = rules.mapNotNull { rule ->
+    val matching = merchantRules.mapNotNull { rule ->
         val keywords = rule.requiredKeywords.split('\u001F').flatMap { it.toLearningKeywords() }.toSet()
         // 旧版已生成的一关键词规则继续可用；有两个及以上关键词时，只要求任意两个重合，
         // 不再要求整组关键词逐字完整命中。
@@ -816,7 +853,7 @@ internal fun applyPersonalCategoryRuleHit(
             ?.let { matchingRule -> matchingRule to CategoryCatalog.normalizeStoredChoice(matchingRule.l1Category, matchingRule.l2Category) }
     }
     val matchingChoices = matching.map { (_, choice) -> choice }.distinct()
-    // 商户本身不能再作为自动覆盖规则。多个个人规则相撞时宁可保持原裁决并进入既有可编辑链。
+    // 同一商户存在不同分类时，商品词无法唯一分开就不自动覆盖。
     val choice = matchingChoices.singleOrNull() ?: return null
     val rule = matching.firstOrNull { (_, current) -> current == choice }?.first ?: return null
     return PersonalCategoryRuleHit(event.copy(l1Category = choice.l1, l2Category = choice.l2), rule)

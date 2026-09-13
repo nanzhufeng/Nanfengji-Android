@@ -38,7 +38,18 @@ import org.junit.Test
 
 class LedgerLearningCoordinatorTest {
     @Test
-    fun `valid proposal records a real call and only consumes its accepted correction`() = runBlocking {
+    fun `learning follows updated model in saved provider configuration`() = runBlocking {
+        val settings = FakeSettings()
+        for (model in listOf("chosen-model-v1", "chosen-model-v2")) {
+            settings.configs.value = settings.configs.value.mapValues { (_, config) -> config.copy(model = model) }
+            val usage = FakeUsageDao()
+            coordinator(settings, FakeLearningDao(listOf(correction())), usage, emptyList()).processPending()
+            assertEquals(model, usage.records.single().model)
+        }
+    }
+
+    @Test
+    fun `one source proposal records a real call but remains a non-applying shadow rule`() = runBlocking {
         val corrections = FakeLearningDao(listOf(correction()))
         val usage = FakeUsageDao()
         val settings = FakeSettings()
@@ -79,8 +90,10 @@ class LedgerLearningCoordinatorTest {
             ),
             corrections.rules
         )
-        assertEquals(L1Category.FOOD, recategorized.l1Category)
-        assertEquals("正餐", recategorized.l2Category)
+        // 一条 AI 归纳样本只可作为 SHADOW 记录；截图路径仍由已保存的直接修正学习
+        // 决定分类，不能让单条模型归纳越过该门槛。
+        assertEquals(L1Category.OTHER_ABNORMAL, recategorized.l1Category)
+        assertEquals("其他消费", recategorized.l2Category)
     }
 
     @Test
@@ -281,6 +294,7 @@ class LedgerLearningCoordinatorTest {
             attempts
         )
         assertEquals(listOf("FAILURE", "FAILURE", "SUCCESS"), usage.records.map(AiUsageEntity::status))
+        assertEquals(listOf("DEEPSEEK", "QWEN", "OPEN_ROUTER"), usage.records.map(AiUsageEntity::model))
     }
 
     private fun coordinator(
@@ -395,6 +409,7 @@ class LedgerLearningCoordinatorTest {
 
     private class FakeDurableLearningDao(val events: MutableList<CorrectionLearningEventEntity>) : CorrectionLearningDao {
         override suspend fun listAllEvents(): List<CorrectionLearningEventEntity> = events
+        override suspend fun eventsForMerchant(merchant: String) = events.filter { it.normalizedMerchant == merchant && it.status !in setOf("SUPERSEDED", "LOCAL_MEMORY_DISABLED") }
         override suspend fun listAllMemories(): List<PersonalCategoryMemoryEntity> = emptyList()
         override suspend fun listAllJobs(): List<LearningJobEntity> = emptyList()
         override fun observeRecentEvents(limit: Int): Flow<List<CorrectionLearningEventEntity>> = flowOf(events.take(limit))

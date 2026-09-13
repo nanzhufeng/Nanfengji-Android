@@ -230,6 +230,8 @@ class ImageEvidenceIngestion private constructor(
         hasAllFilesAccess: Boolean,
         onProcessingStarted: () -> Unit = {},
         isLikelyTransaction: (List<OcrTextCandidate>) -> Boolean,
+        /** 自动截图模型优先时不打开本地 OCR；模型直接读取已保存的原图。 */
+        modelFirst: Boolean = false,
         capture: suspend (EvidenceAssetEntity, List<OcrTextCandidate>) -> ScreenshotCaptureDecision,
         deleteExternal: suspend () -> Boolean
     ): AutomaticImageIngestionResult = withContext(workDispatcher) {
@@ -240,7 +242,9 @@ class ImageEvidenceIngestion private constructor(
                 is EvidenceImportResult.Stored -> imported.asset
             }
             var preliminaryTransactionReported = false
-            val candidates = try {
+            val candidates = if (modelFirst) {
+                emptyList()
+            } else try {
                 val openPrivateCopy = { store.open(stored) }
                 recognizeWithPreliminary?.invoke(openPrivateCopy, true) { preliminaryCandidates ->
                     if (!preliminaryTransactionReported && isLikelyTransaction(preliminaryCandidates)) {
@@ -256,13 +260,13 @@ class ImageEvidenceIngestion private constructor(
                     error.message ?: error::class.java.simpleName
                 )
             }
-            if (!isLikelyTransaction(candidates)) {
+            if (!modelFirst && !isLikelyTransaction(candidates)) {
                 return@withLock AutomaticImageIngestionResult.Ignored(
                     assetId = stored.assetId,
                     discarded = store.discardIfUnreferenced(stored.assetId)
                 )
             }
-            if (!preliminaryTransactionReported) onProcessingStarted()
+            if (!modelFirst && !preliminaryTransactionReported) onProcessingStarted()
 
             val decision = capture(stored, candidates)
             val reopenVerified = runCatching { store.open(stored).use { } }.isSuccess

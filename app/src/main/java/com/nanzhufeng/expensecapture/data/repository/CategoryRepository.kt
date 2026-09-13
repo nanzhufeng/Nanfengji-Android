@@ -16,7 +16,11 @@ data class ManagedCategoryGroup(
     val label: String,
     val l2Options: List<ManagedL2Category>
 ) {
-    fun defaultL2Name(): String = l2Options.firstOrNull { it.enabled }?.name.orEmpty()
+    fun defaultL2Name(): String {
+        val preferred = com.nanzhufeng.expensecapture.domain.model.CategoryCatalog.defaultL2(l1)
+        return l2Options.firstOrNull { it.enabled && it.name == preferred }?.name
+            ?: l2Options.firstOrNull { it.enabled }?.name.orEmpty()
+    }
 }
 
 interface CategoryRepository {

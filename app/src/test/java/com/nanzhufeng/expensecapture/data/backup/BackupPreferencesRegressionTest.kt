@@ -56,6 +56,21 @@ class BackupPreferencesRegressionTest {
     }
 
     @Test
+    fun `failed screenshot setting writes do not advance in memory state`() {
+        val store = SharedPreferencesScreenshotCapturePreferences(
+            MemoryPreferences(mutableMapOf("enabled" to false), commitSucceeds = false)
+        )
+
+        store.enable(123L)
+        store.setAutoDeleteEnabled(false)
+        store.markSeen(9L)
+
+        assertFalse(store.settings.value.enabled)
+        assertTrue(store.settings.value.autoDeleteEnabled)
+        assertTrue(store.seenIds().isEmpty())
+    }
+
+    @Test
     fun `draft replace is one complete set and enumerates only present groups`() {
         val preferences = MemoryPreferences()
         val store = SharedPreferencesSubscriptionEditorDraftStore(preferences)

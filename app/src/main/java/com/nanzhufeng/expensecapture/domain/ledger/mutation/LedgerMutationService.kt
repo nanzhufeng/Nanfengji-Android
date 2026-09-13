@@ -1,6 +1,7 @@
 package com.nanzhufeng.expensecapture.domain.ledger.mutation
 
 import com.nanzhufeng.expensecapture.domain.model.L1Category
+import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
 
 interface LedgerMutationService {
@@ -16,6 +17,11 @@ interface LedgerMutationService {
     suspend fun repairAutomaticExpense(
         expenseId: Long,
         event: ParsedExpenseEvent
+    ): LedgerMutationResult
+    /** 只回填未人工编辑的自动流水分类；不得改写任何交易事实。 */
+    suspend fun reconcileAutomaticCategory(
+        expenseId: Long,
+        category: CategoryChoice
     ): LedgerMutationResult
     suspend fun applyImportedRefund(draft: ImportedExpenseDraft): LedgerMutationResult
     suspend fun importReviewedRows(rows: List<ImportedExpenseDraft>): List<LedgerMutationResult>

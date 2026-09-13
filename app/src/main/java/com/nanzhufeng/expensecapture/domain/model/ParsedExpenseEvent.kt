@@ -13,7 +13,11 @@ data class ParsedExpenseEvent(
     val eventType: EventType,
     val confidence: Double,
     /** 面向账本的简短备注；原始 OCR 仍由 rawText 和证据层保留。 */
-    val ledgerNote: String = rawText
+    val ledgerNote: String = rawText,
+    /** 模型截图草稿的分类在保存时不得被本地规则覆盖。 */
+    val modelAuthoritative: Boolean = false,
+    /** 原图中与 [merchant] 指向同一交易主体的别名；不作为账本展示字段。 */
+    val merchantAliases: List<String> = emptyList()
 ) {
     val includedInSpending: Boolean = eventType.includedInSpending
 }

@@ -7,18 +7,20 @@ import org.junit.Test
 
 class ScreenshotAiProviderRoutingContractTest {
     @Test
-    fun screenshotCoordinatorUsesTheSharedModelSelectionAndRouter() {
+    fun screenshotCoordinatorUsesTheFixedSharedFallbackRouterWithoutASeparateSelectionRead() {
         val source = File(
             "src/main/java/com/nanzhufeng/expensecapture/data/ai/ScreenshotAiEnrichmentCoordinator.kt"
         ).readText()
 
-        assertTrue(source.contains("val modelSelection = settings.captureModelSelection()"))
-        assertTrue(source.contains("ScreenshotAiProviderRouting.modelsFor(ScreenshotAiTask.SCREENSHOT_IMPORT, modelSelection)"))
+        assertTrue(source.contains("ScreenshotAiProviderRouting.providersFor(ScreenshotAiTask.SCREENSHOT_IMPORT)"))
+        assertFalse(source.contains("captureModelSelection()"))
         assertFalse(source.contains("captureProviderOrder"))
+        assertFalse(source.contains("forRoutedPreset"))
+        assertFalse(source.contains("model = preset.model"))
     }
 
     @Test
-    fun isolatedScreenshotProcessReadsTheGlobalModelSelectionFromThePrivateConfigurationBridge() {
+    fun screenshotProcessOnlyReadsTheLatestPerProviderSnapshot() {
         val settings = File(
             "src/main/java/com/nanzhufeng/expensecapture/data/ai/SecureScreenshotAiSettings.kt"
         ).readText()
@@ -27,8 +29,8 @@ class ScreenshotAiProviderRoutingContractTest {
         ).readText()
 
         assertTrue(settings.contains("fun setModelSelection"))
-        assertTrue(settings.contains("fun captureModelSelection"))
-        assertTrue(provider.contains("METHOD_MODEL_SELECTION"))
-        assertTrue(provider.contains("requestModelSelection"))
+        assertFalse(settings.contains("fun captureModelSelection"))
+        assertFalse(provider.contains("METHOD_MODEL_SELECTION"))
+        assertFalse(provider.contains("requestModelSelection"))
     }
 }

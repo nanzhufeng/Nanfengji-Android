@@ -19,6 +19,31 @@ import org.junit.Test
 
 class ScreenshotPrivateEvidenceFlowTest {
     @Test
+    fun `model-first automatic screenshot never invokes local ocr`() = runTest {
+        val events = mutableListOf<String>()
+        val ingestion = ImageEvidenceIngestion(RecordingStore(events)) { _, _ ->
+            events += "ocr"
+            error("model-first must not invoke OCR")
+        }
+
+        val result = ingestion.runAutomatic(
+            input = input(),
+            hasAllFilesAccess = true,
+            isLikelyTransaction = { false },
+            modelFirst = true,
+            capture = { _, candidates ->
+                events += "model:${candidates.size}"
+                ScreenshotCaptureDecision.IGNORED
+            },
+            deleteExternal = { events += "delete"; true }
+        )
+
+        assertTrue(result is AutomaticImageIngestionResult.Captured)
+        assertEquals(listOf("copy", "model:0", "open"), events)
+        assertFalse(events.contains("ocr"))
+    }
+
+    @Test
     fun `processing feedback starts only after a transaction is identified`() = runTest {
         val events = mutableListOf<String>()
         val store = RecordingStore(events)

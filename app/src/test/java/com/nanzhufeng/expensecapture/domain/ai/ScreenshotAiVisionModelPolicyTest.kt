@@ -1,0 +1,36 @@
+package com.nanzhufeng.expensecapture.domain.ai
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ScreenshotAiVisionModelPolicyTest {
+    @Test
+    fun modelCatalogKeepsOnlyTheTwoUserApprovedZhipuModels() {
+        assertEquals(
+            listOf("deepseek-flash"),
+            ScreenshotAiVisionModelPolicy.filter(
+                ScreenshotAiProviderId.DEEPSEEK,
+                listOf("deepseek-flash", "deepseek-v4-pro")
+            )
+        )
+        assertEquals(
+            listOf("glm-5.3", "glm-5.3-flash"),
+            ScreenshotAiVisionModelPolicy.filter(
+                ScreenshotAiProviderId.QWEN,
+                listOf("glm-4.5", "glm-5.3", "glm-5.3-flash", "glm-5v-turbo", "glm-4.6v-flash")
+            )
+        )
+    }
+
+    @Test
+    fun presentationShowsVendorNameAndExactModelId() {
+        assertEquals(
+            "DeepSeek · V4.1 Flash（API: deepseek-flash）",
+            ScreenshotAiVisionModelPolicy.displayName(ScreenshotAiProviderId.DEEPSEEK, "deepseek-flash")
+        )
+        assertEquals(
+            "智谱 · GLM-5.3 Flash（glm-5.3-flash）",
+            ScreenshotAiVisionModelPolicy.displayName(ScreenshotAiProviderId.QWEN, "glm-5.3-flash")
+        )
+    }
+}

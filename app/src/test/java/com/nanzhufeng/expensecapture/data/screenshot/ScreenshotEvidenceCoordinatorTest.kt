@@ -33,6 +33,145 @@ import java.time.ZoneId
 
 class ScreenshotEvidenceCoordinatorTest {
     @Test
+    fun `model mode admits order payment bank and active delivery screens`() {
+        val coordinator = ScreenshotEvidenceCoordinator(FakeScreenshotCapturePersistence(), modelRequired = true)
+        listOf(
+            "订单已送达\n湘当有饭 >\n共5件\n价格明细\n实付 ￥35.60\n收货地址 示例地址\n下单时间 2026-09-12 12:19\n支付方式 支付宝",
+            "账单详情\n商户 测试便利店\n-12.50\n交易时间 2026-09-13 10:00\n交易单号 20260913001",
+            "交易明细\n-120.00\n交易日期 2026-09-13\n对方户名 测试商户",
+            "支付成功\n￥20.00\n收款方 测试商店\n支付方式 微信支付",
+            "行程详情\n付款金额 ￥18.00\n交易时间 2026-09-13 10:00\n订单号 123456",
+            "骑士正赶往商家\n距商家707m\n商家已出餐\n送至 示例地址\n联系商家\n取消订单"
+        ).forEach { assertTrue(it, coordinator.isLikelyTransaction(listOf(candidateText(it)))) }
+    }
+
+    @Test
+    fun `model mode filters non billing screens before showing any prompt`() {
+        val coordinator = ScreenshotEvidenceCoordinator(FakeScreenshotCapturePersistence(), modelRequired = true)
+        val unrelated = listOf(
+            "微信\n张三\n实付 35.60\n你看这个订单\n发送",
+            "淘宝\n推荐\n实付 35.60\n加入购物车\n立即购买",
+            "抖音\n关注 推荐\n优惠后 ￥19.90\n直播中",
+            "中国工商银行\n首页\n账户余额 ￥20000.00\n理财推荐",
+            "携程\n首页\n酒店 ￥199 起\n限时抢购",
+            "高德地图\n附近\n打车优惠 ￥20\n导航",
+            "南枫记\n费用与用量\n实付 35.60\n调用失败",
+            "微信\n张三\n订单详情\n商户：测试商店\n实付 ￥35.60\n支付方式 微信\n发送",
+            ""
+        )
+        unrelated.forEach { assertTrue(it, !coordinator.isLikelyTransaction(listOf(candidateText(it)))) }
+    }
+
+    @Test
+    fun `retry reuses pending evidence and links model result instead of insertion conflict`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(persistence = store, modelRequired = true)
+        val image = candidate(9983L)
+        val ocr = listOf(candidateText("订单信息 湘当有饭 实付 35.60"))
+        coordinator.captureWithFeedback(image, ocr, assetId = "retained-image")
+        val original = store.evidenceRows.single()
+        store.existingByMediaStoreId = original
+        store.insertResult = -1L // The real Room unique MediaStore constraint.
+        val result = coordinator.captureWithFeedback(image, ocr, assetId = "retained-image",
+            retryEvidenceId = original.id,
+            aiCandidate = com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate(
+                merchant = "湘当有饭", amount = 35.6, categoryHint = "饮食消费/外卖聚餐",
+                platform = "淘宝", transactionTimeText = "2026-09-12 12:19:40", eventType = "EXPENSE"))
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, result.decision)
+        assertEquals(1, store.evidenceRows.size)
+        assertEquals(original.id, store.evidenceRows.single().id)
+        assertEquals(1L, store.evidenceRows.single().linkedExpenseId)
+        assertEquals(SourceType.TAOBAO, store.savedEvents.single().sourceType)
+        store.existingByMediaStoreId = store.evidenceRows.single()
+        val repeated = coordinator.captureWithFeedback(image, ocr, assetId = "retained-image",
+            retryEvidenceId = original.id,
+            aiCandidate = com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate(
+                merchant = "湘当有饭", amount = 35.6, categoryHint = "饮食消费/外卖聚餐", eventType = "EXPENSE"))
+        assertEquals(ScreenshotCaptureDecision.REQUIRES_REVIEW, repeated.decision)
+        assertEquals(1, store.savedEvents.size)
+    }
+
+    @Test
+    fun `model required never writes locally parseable order without complete model`() = runTest {
+        val inputs = listOf(null,
+            com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate(merchant = "湘当有饭", amount = 35.6),
+            com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate(merchant = "客服", amount = 35.6,
+                categoryHint = "饮食消费/外卖聚餐", eventType = "EXPENSE"))
+        inputs.forEach { model ->
+            val store = FakeScreenshotCapturePersistence()
+            val coordinator = ScreenshotEvidenceCoordinator(persistence = store, modelRequired = true,
+                personalPreferenceFor = { null })
+            val result = coordinator.captureWithFeedback(candidate(9980L),
+                listOf(candidateText("订单信息\n湘当有饭>\n实付 ¥35.60\n下单时间 2026-09-12 12:19:40")),
+                aiCandidate = model)
+            assertEquals(ScreenshotCaptureDecision.REQUIRES_REVIEW, result.decision)
+            assertTrue(store.savedEvents.isEmpty())
+        }
+    }
+
+    @Test
+    fun `learned snack category overrides model coffee category and retains model product`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        var lookedUpMerchant = ""
+        val coordinator = ScreenshotEvidenceCoordinator(persistence = store, modelRequired = true,
+            personalPreferenceFor = { event ->
+                lookedUpMerchant = event.normalizedMerchant
+                CategoryChoice(L1Category.FOOD, "零食水果")
+            })
+        val result = coordinator.captureWithFeedback(candidate(9981L),
+            listOf(candidateText("订单信息\n客服\n商品 早餐\n实付款 ¥99.00\n去申请")),
+            aiCandidate = com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate(
+                merchant = "湘当有饭", amount = 35.6, categoryHint = "饮食消费/饮料咖啡", remark = "海盐薯片",
+                platform = "淘宝", transactionTimeText = "2026-09-12 12:19:40", eventType = "EXPENSE"))
+        assertEquals(ScreenshotCaptureDecision.IMPORTED, result.decision)
+        val event = store.savedEvents.single()
+        assertEquals("湘当有饭", event.merchant)
+        assertEquals("湘当有饭", lookedUpMerchant)
+        assertEquals(35.6, event.amount, 0.001)
+        assertEquals(L1Category.FOOD, event.l1Category)
+        assertEquals("零食水果", event.l2Category)
+        assertEquals("海盐薯片", event.ledgerNote)
+        assertTrue(event.modelAuthoritative)
+        assertEquals("PERSONAL_LEARNING_APPLIED", result.categoryDecisionOrigin)
+    }
+
+    @Test
+    fun `late personal learning cannot leave model category in saved screenshot ledger`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        var lookupCount = 0
+        val coordinator = ScreenshotEvidenceCoordinator(
+            persistence = store,
+            modelRequired = true,
+            personalPreferenceFor = {
+                lookupCount++
+                if (lookupCount == 1) null else CategoryChoice(L1Category.FOOD, "零食水果")
+            }
+        )
+
+        coordinator.captureWithFeedback(
+            candidate(9_982L),
+            listOf(candidateText("订单信息\\n湘当有饭\\n实付款 ¥35.60")),
+            aiCandidate = com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate(
+                merchant = "湘当有饭", amount = 35.6, categoryHint = "饮食消费/饮料咖啡",
+                platform = "淘宝", transactionTimeText = "2026-09-12 12:19:40", eventType = "EXPENSE"
+            )
+        )
+
+        assertEquals("饮料咖啡", store.savedEvents.single().l2Category)
+        assertEquals(listOf(CategoryChoice(L1Category.FOOD, "零食水果")), store.reconciledCategories)
+        assertEquals("已按个人分类学习修正分类", store.updatedEvidence.last().decisionReason)
+    }
+
+    @Test
+    fun `model non transaction does not write despite payment words in OCR`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(persistence = store, modelRequired = true)
+        coordinator.captureWithFeedback(candidate(9982L), listOf(candidateText("支付成功 实付 ¥35.6")),
+            aiCandidate = com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate(eventType = "NOT_TRANSACTION"))
+        assertTrue(store.savedEvents.isEmpty())
+    }
+
+    @Test
     fun `category-missing first pass still applies learned preference before creating review`() = runTest {
         val store = FakeScreenshotCapturePersistence()
         var lookupMerchant = ""
@@ -111,7 +250,7 @@ class ScreenshotEvidenceCoordinatorTest {
         )
 
         assertEquals(ScreenshotCaptureDecision.IMPORTED, feedback.decision)
-        assertEquals(1, preferenceLookups)
+        assertEquals(2, preferenceLookups)
         assertEquals(L1Category.FOOD, store.savedEvents.single().l1Category)
         assertEquals("零食水果", store.savedEvents.single().l2Category)
     }
@@ -346,6 +485,38 @@ class ScreenshotEvidenceCoordinatorTest {
         ScreenshotEvidenceCoordinator(store).revalidateAutomaticLedger()
 
         assertEquals(0, store.repairCalls)
+    }
+
+    @Test
+    fun `model history revalidation changes only category when personal learning now matches`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val evidence = ScreenshotEvidenceEntity(
+            id = 228L,
+            mediaStoreId = 228L,
+            contentUri = "content://media/228",
+            capturedAt = 2_000L,
+            observedAt = 2_000L,
+            rawText = "不可改写的历史原文",
+            parsedAmount = 35.6,
+            parsedMerchant = "湘当有饭湖南下饭菜",
+            linkedExpenseId = 13_230L,
+            decision = ScreenshotCaptureDecision.IMPORTED,
+            decisionReason = "旧模型分类"
+        )
+        store.automaticLedgerCandidates += evidence
+        val coordinator = ScreenshotEvidenceCoordinator(
+            persistence = store,
+            modelRequired = true,
+            personalPreferenceFor = { CategoryChoice(L1Category.FOOD, "外卖聚餐") }
+        )
+
+        coordinator.revalidateAutomaticLedger()
+
+        assertEquals(listOf(CategoryChoice(L1Category.FOOD, "外卖聚餐")), store.reconciledCategories)
+        assertEquals(0, store.repairCalls)
+        assertEquals("已按个人分类学习修正分类", store.updatedEvidence.single().decisionReason)
+        assertEquals(35.6, store.updatedEvidence.single().parsedAmount ?: 0.0, 0.001)
+        assertEquals("湘当有饭湖南下饭菜", store.updatedEvidence.single().parsedMerchant)
     }
 
     @Test
@@ -2032,6 +2203,8 @@ class ScreenshotEvidenceCoordinatorTest {
         var forcedLedgerResult: NotificationLedgerWriteResult? = null
         val automaticLedgerCandidates = mutableListOf<ScreenshotEvidenceEntity>()
         var repairCalls = 0
+        val reconciledCategories = mutableListOf<CategoryChoice>()
+        val updatedEvidence = mutableListOf<ScreenshotEvidenceEntity>()
         var insertResult: Long? = null
         var existingByMediaStoreId: ScreenshotEvidenceEntity? = null
         var includeDetachedEvidenceInDedupHistory = false
@@ -2046,7 +2219,9 @@ class ScreenshotEvidenceCoordinatorTest {
             existingByMediaStoreId
 
         override suspend fun updateEvidence(evidence: ScreenshotEvidenceEntity) {
-            evidenceRows[evidenceRows.indexOfFirst { it.id == 0L || it.id == evidence.id }] = evidence
+            val index = evidenceRows.indexOfFirst { it.id == 0L || it.id == evidence.id }
+            if (index >= 0) evidenceRows[index] = evidence else evidenceRows += evidence
+            updatedEvidence += evidence
         }
 
         override suspend fun saveParsedEvent(
@@ -2104,6 +2279,14 @@ class ScreenshotEvidenceCoordinatorTest {
             val index = (evidence.linkedExpenseId?.toInt() ?: 0) - 1
             if (index !in savedEvents.indices) return false
             savedEvents[index] = event
+            return true
+        }
+
+        override suspend fun reconcileLinkedAutomaticCategory(
+            evidence: ScreenshotEvidenceEntity,
+            category: CategoryChoice
+        ): Boolean {
+            reconciledCategories += category
             return true
         }
     }

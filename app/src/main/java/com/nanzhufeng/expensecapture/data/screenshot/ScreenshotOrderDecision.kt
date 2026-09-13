@@ -97,7 +97,9 @@ internal data class ScreenshotOrderDecisionInput(
     val aiCandidate: ScreenshotAiFieldCandidate? = null,
     val categoryCatalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults(),
     /** 由本地个人记忆预先解析，仍必须进入唯一分类核心裁决。 */
-    val personalPreference: CategoryChoice? = null
+    val personalPreference: CategoryChoice? = null,
+    val modelRequired: Boolean = false,
+    val modelFailureReason: String? = null
 )
 
 internal data class ScreenshotOrderDecisionResult(
@@ -117,6 +119,7 @@ internal fun ScreenshotOrderDecisionResult.userFacingReason(): String = when (re
         ?.joinToString("；") { it.message }
         ?: "字段证据不一致，已保留待核对"
     ScreenshotDecisionReason.INSUFFICIENT_IMAGE_EVIDENCE -> when {
+        "model-required" in trace.rejectedEvidence -> reviewSuggestion?.issues?.firstOrNull()?.message ?: "模型识别未完成，已保留待处理"
         trace.rejectedEvidence.contains("merchant") -> "缺少可确认商户"
         trace.rejectedEvidence.contains("settlementAmount") -> "缺少唯一结算总额"
         else -> "图片证据不足，已保留待核对"
@@ -143,13 +146,17 @@ internal object ScreenshotOrderDecisionCore {
             candidate.origin.recognizerKind == OcrRecognizerKind.AI &&
                 candidate.origin.preprocessKind == OcrPreprocessKind.AI_STRUCTURED
         }
-        val aiFields = input.aiCandidate
-            ?.toAiStructuredFields(input.capturedAt, input.categoryCatalog)
-            ?: input.candidates.aiStructuredFields(input.capturedAt, input.categoryCatalog)
         val rawText = localCandidates
             .flatMap(OcrTextCandidate::textVariants)
             .joinToString("\n")
             .trim()
+        if (input.modelRequired) return decideModel(input, rawText)
+        val unvalidatedAiFields = input.aiCandidate
+            ?.toAiStructuredFields(input.capturedAt, input.categoryCatalog)
+            ?: input.candidates.aiStructuredFields(input.capturedAt, input.categoryCatalog)
+        val aiFields = unvalidatedAiFields.copy(
+            ledgerNote = LedgerRemarkComposer.groundedInEvidence(unvalidatedAiFields.ledgerNote, rawText)
+        )
         val pageEvidence = ScreenshotOrderPageEvidenceExtractor.extract(
             candidates = localCandidates,
             capturedAt = input.capturedAt
@@ -496,7 +503,7 @@ internal object ScreenshotOrderDecisionCore {
                     ?.takeUnless { choice -> choice.l1 == L1Category.OTHER_ABNORMAL },
                 modelSemanticSuggestion = modelRemarkCategory,
                 isFoodDeliveryOrder = rawText.hasFoodDeliveryFulfillmentCue(sourceType) &&
-                    hasMealDeliverySemantics,
+                    (hasMealDeliverySemantics || rawText.contains("餐具") || rawText.contains("备餐")),
                 primaryCategory = compatibilityCategory?.l1?.label.orEmpty(),
                 secondaryCategory = compatibilityCategory?.l2.orEmpty(),
                 amount = amount,
@@ -664,6 +671,66 @@ internal object ScreenshotOrderDecisionCore {
                 historyComparisons = comparisons
             )
         )
+    }
+
+    /** 模型负责交易字段；本地只做字段合法性校验与订单去重。 */
+    private fun decideModel(input: ScreenshotOrderDecisionInput, rawText: String): ScreenshotOrderDecisionResult {
+        val candidate = input.aiCandidate
+        if (candidate?.eventType == "NOT_TRANSACTION") return ScreenshotOrderDecisionResult(
+            rawText, null, emptyList(), ScreenshotLedgerAction.NOT_TRANSACTION,
+            ScreenshotDecisionReason.NOT_TRANSACTION, ScreenshotDecisionTrace(acceptedEvidence = listOf("model-not-transaction"))
+        )
+        val fields = candidate?.toAiStructuredFields(input.capturedAt, input.categoryCatalog)
+        val merchant = fields?.merchant
+        val amount = fields?.amount
+        val modelCategory = fields?.category
+        // 用户已经修正并沉淀的分类规则高于模型本次猜测；模型只负责提供原图中的交易事实。
+        val category = input.categoryCatalog.canonicalAutomaticChoice(input.personalPreference) ?: modelCategory
+        val eventType = candidate?.eventType?.let { value ->
+            EventType.entries.firstOrNull { it.name == value && it != EventType.ABNORMAL }
+        }
+        if (merchant == null || amount == null || category == null || eventType == null) {
+            return ScreenshotOrderDecisionResult(
+                rawText, null, emptyList(), ScreenshotLedgerAction.REVIEW_REQUIRED,
+                ScreenshotDecisionReason.INSUFFICIENT_IMAGE_EVIDENCE,
+                ScreenshotDecisionTrace(rejectedEvidence = listOf("model-required")),
+                CaptureReviewSuggestion(
+                    CaptureReviewDraft(rawText = rawText, merchant = merchant, amount = amount,
+                        l1Category = category?.l1, l2Category = category?.l2,
+                        ledgerNote = fields?.ledgerNote.orEmpty(), timestamp = fields?.transactionTimestamp?.epochMillis),
+                    listOf(CaptureReviewIssue(CaptureReviewIssueCode.MODEL_FAILURE,
+                        input.modelFailureReason?.takeIf(String::isNotBlank) ?: "模型未返回完整有效结果，已保留待处理"))
+                )
+            )
+        }
+        val identity = ScreenshotOrderEvidence.from(rawText, amount)
+        val timestamp = fields.transactionTimestamp
+            ?: ScreenshotTransactionTimestamp(input.capturedAt, ScreenshotTransactionTimeSource.CAPTURED_AT)
+        val normalized = MerchantNormalizer.normalize(merchant)
+        val facts = ResolvedOrderFacts(
+            fields.platform, merchant, normalized, amount, identity?.orderId,
+            identity?.deliveryAddress, identity?.itemCount, identity?.journeySignature,
+            identity?.productSignatures.orEmpty(), timestamp.epochMillis, timestamp.source, input.capturedAt
+        )
+        val event = ParsedExpenseEvent(
+            amount = amount, merchant = merchant, normalizedMerchant = normalized, rawText = rawText,
+            l1Category = category.l1, l2Category = category.l2, region = Region.CN,
+            timestamp = facts.transactionTimestamp, sourceType = fields.platform?.sourceType ?: SourceType.IMAGE,
+            eventType = eventType, confidence = 0.9, ledgerNote = fields.ledgerNote,
+            modelAuthoritative = true,
+            merchantAliases = fields.merchantAliases
+        )
+        val comparisons = mutableListOf<ScreenshotHistoryComparison>()
+        val decision = decideEvent(event, facts, input.historicalOrders, comparisons)
+        return ScreenshotOrderDecisionResult(rawText, facts, listOf(decision), decision.ledgerAction,
+            ScreenshotDecisionReason.READY,
+            ScreenshotDecisionTrace(
+                acceptedEvidence = listOfNotNull(
+                    "model-authoritative",
+                    "personal-category-learning".takeIf { input.categoryCatalog.canonicalAutomaticChoice(input.personalPreference) != null }
+                ),
+                historyComparisons = comparisons
+            ))
     }
 
     private fun decideEvent(
@@ -1057,6 +1124,7 @@ internal object ScreenshotOrderDecisionCore {
 
     private data class AiStructuredFields(
         val merchant: String? = null,
+        val merchantAliases: List<String> = emptyList(),
         val amount: Double? = null,
         val transactionTimestamp: ScreenshotTransactionTimestamp? = null,
         val platform: ScreenshotPlatform? = null,
@@ -1082,16 +1150,24 @@ internal object ScreenshotOrderDecisionCore {
                 ?.trim()
                 ?.takeIf(String::isNotBlank)
                 ?.takeIf(ScreenshotMerchantTextRoleClassifier::canBecomeMerchant),
+            merchantAliases = buildList {
+                merchant?.trim()?.takeIf(String::isNotBlank)?.let(::add)
+                merchantAliases
+                    .map(String::trim)
+                    .filter(String::isNotBlank)
+                    .filter(ScreenshotMerchantTextRoleClassifier::canBecomeMerchant)
+                    .forEach(::add)
+            }.distinctBy(MerchantNormalizer::normalize),
             // 银行/账单页和模型有时会把借记金额输出为负数，但南枫记的事件金额
             // 统一保存为正的绝对值；收入/退款方向仍由页面业务语义决定，不能把符号
             // 当成字段有效性的门槛。
-            amount = amount?.let(::abs)?.takeIf { it > 0.0 },
+            amount = amount?.let(::abs)?.takeIf { it.isFinite() && it > 0.0 },
             transactionTimestamp = transactionTimeText
                 ?.let { value -> "交易时间：$value".extractScreenshotTransactionTimestamp(capturedAt) }
                 ?.takeIf { timestamp -> timestamp.source == ScreenshotTransactionTimeSource.ORDER_TIME },
             platform = platform?.toScreenshotPlatform(),
             category = categoryHint?.let(categoryCatalog::resolveLabel),
-            ledgerNote = LedgerRemarkComposer.compose(remark)
+            ledgerNote = LedgerRemarkComposer.compose(productName ?: remark)
         )
 
     private fun List<OcrTextCandidate>.aiStructuredFields(

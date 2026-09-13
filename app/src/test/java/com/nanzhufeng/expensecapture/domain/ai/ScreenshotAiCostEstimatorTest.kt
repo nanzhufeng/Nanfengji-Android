@@ -22,6 +22,20 @@ class ScreenshotAiCostEstimatorTest {
     }
 
     @Test
+    fun `current DeepSeek API model estimates when provider omits cost`() {
+        val estimate = requireNotNull(
+            ScreenshotAiCostEstimator.estimate(
+                model = "deepseek-flash",
+                inputTokens = 1_000L,
+                outputTokens = 500L
+            )
+        )
+
+        assertEquals(ScreenshotAiCostEstimator.DEEPSEEK_PRICE_VERSION, estimate.priceVersion)
+        assertEquals(280L, estimate.amountMicros)
+    }
+
+    @Test
     fun `unknown price or missing token never fabricates an estimate`() {
         assertNull(ScreenshotAiCostEstimator.estimate("qwen3.7-max", 100L, 100L))
         assertNull(ScreenshotAiCostEstimator.estimate("deepseek-v4-pro", null, 100L))

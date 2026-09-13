@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Properties
@@ -47,8 +48,8 @@ android {
         applicationId = "com.nanzhufeng.expensecapture"
         minSdk = 29
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.0.5"
+        versionCode = 15
+        versionName = "1.0.13"
 
         buildConfigField(
             "String",
@@ -165,7 +166,9 @@ dependencies {
 
 // AGP 8.5.2 does not expose a stable APK filename setter. Keep its internal
 // artifacts untouched, then publish user-facing packages with the final product name.
+val deliveryVersion = android.defaultConfig.versionName
 val deliveryDate = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
+val compatibilityUpdateCertificate = providers.gradleProperty("nanfengji.compatibilityUpdateCertificateSha256").orNull
 val verifyReleaseSigningIdentity = tasks.register("verifyReleaseSigningIdentity") {
     group = "verification"
     description = "拒绝使用 Android Debug 证书产出南枫记正式包。"
@@ -182,8 +185,28 @@ val verifyReleaseSigningIdentity = tasks.register("verifyReleaseSigningIdentity"
             isIgnoreExitValue = true
         }
         check(result.exitValue == 0) { "无法验证南枫记正式签名身份" }
-        check(!output.toString(Charsets.UTF_8.name()).contains("CN=Android Debug")) {
-            "拒绝使用 Android Debug 证书构建正式 APK；请配置南枫记稳定签名身份。"
+        if (compatibilityUpdateCertificate != null) {
+            // 显式保数据兼容更新只能沿用已核验的现装证书，不能冒充正式签名。
+            check(compatibilityUpdateCertificate.matches(Regex("[0-9a-f]{64}"))) {
+                "兼容更新必须提供现装包证书的 SHA-256"
+            }
+            val certificate = ByteArrayOutputStream()
+            project.exec {
+                commandLine(
+                    File(System.getProperty("java.home"), "bin/keytool").absolutePath,
+                    "-exportcert", "-keystore", nanfengjiSigningStore.absolutePath,
+                    "-alias", requiredSigningProperty("keyAlias"),
+                    "-storepass", requiredSigningProperty("storePassword")
+                )
+                standardOutput = certificate
+            }
+            val actual = MessageDigest.getInstance("SHA-256")
+                .digest(certificate.toByteArray()).joinToString("") { "%02x".format(it) }
+            check(actual == compatibilityUpdateCertificate) { "兼容更新证书与现装包不一致，拒绝构建" }
+        } else {
+            check(!output.toString(Charsets.UTF_8.name()).contains("CN=Android Debug")) {
+                "拒绝使用 Android Debug 证书构建正式 APK；请配置南枫记稳定签名身份。"
+            }
         }
     }
 }
@@ -193,7 +216,7 @@ tasks.configureEach {
             project.copy {
                 from(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
                 into(layout.buildDirectory.dir("outputs/apk/nanfeng"))
-                rename { "${deliveryDate}_南枫记-Android_v1.0.4_验收版.apk" }
+                rename { "${deliveryDate}_南枫记-Android_v${deliveryVersion}_验收版.apk" }
             }
         }
     }
@@ -203,7 +226,7 @@ tasks.configureEach {
             project.copy {
                 from(layout.buildDirectory.file("outputs/apk/release/app-release.apk"))
                 into(layout.buildDirectory.dir("outputs/apk/nanfeng"))
-                rename { "${deliveryDate}_南枫记-Android_v1.0.4_正式版.apk" }
+                rename { "${deliveryDate}_南枫记-Android_v${deliveryVersion}_${if (compatibilityUpdateCertificate != null) "兼容更新版" else "正式版"}.apk" }
             }
         }
     }

@@ -16,6 +16,26 @@ import org.junit.Test
 
 class RoomFullBackupRestoreStoreTest {
     @Test
+    fun `restore preserves deleted expense learning without attaching it to a live row`() = runTest {
+        val recording = RecordingBundle()
+        val input = snapshot().copy(
+            correctionLearningEvents = listOf(BackupCorrectionLearningEvent(
+                "correction-event:92", "expense:101", 1, "MANUAL", "FOOD", "", "SHOPPING", "日用品",
+                "MANUAL", normalizedMerchant = "shop", safeProductSemantic = "纸巾", evidenceState = "MISSING",
+                consentAtCreation = true, localApplied = true, excludedFromAi = false, status = "QUEUED",
+                createdAt = 1, updatedAt = 2, expenseDeleted = true)),
+            personalCategoryMemories = listOf(BackupPersonalCategoryMemory(
+                "personal-memory:12", "correction-event:92", "expense:101", "shop", "纸巾", "SHOPPING", "日用品",
+                "MERCHANT_PRODUCT", true, false, 1, 2, expenseDeleted = true))
+        )
+        restoreStore(recording).replace(input, RestoreEvidenceGeneration("history"))
+        assertTrue(recording.restoredLearningEventExpenseId!! < 0L)
+        assertEquals(recording.restoredLearningEventExpenseId, recording.restoredMemoryExpenseId)
+        assertEquals(101L, recording.notificationExpenseId)
+        assertEquals(901L, recording.restoredMemoryEventId)
+    }
+
+    @Test
     fun `replace executes nine table clear insert and local id remap inside one transaction`() = runTest {
         val recording = RecordingBundle()
         val store = restoreStore(recording)

@@ -8,6 +8,8 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiInputMode
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelPresets
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelCatalogResult
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiVisionModelPolicy
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderId
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelSelection
@@ -27,16 +29,23 @@ class SecureScreenshotAiSettings(context: Context) : LedgerLearningSettings {
     private val applicationContext = context.applicationContext
     private val preferences: SharedPreferences = applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
     private val mutableConfigs = MutableStateFlow(readConfigs())
+    private val mutableModelCatalogs = MutableStateFlow(readModelCatalogs())
     private val mutableLedgerLearningStatus = MutableStateFlow(readLedgerLearningStatus())
 
     init {
-        migrateSoftwarePreferredDeepSeekFlash()
         migrateQwenSlotToZhipuGlmFlash()
         migrateThreeModelAutomaticFallback()
+        migrateDeepSeekV41FlashApiAlias()
+        if (!preferences.getBoolean("provider_save_routing_fixed_v1", false)) {
+            preferences.edit().putString(MODEL_SELECTION, MODEL_SELECTION_AUTOMATIC)
+                .putBoolean("provider_save_routing_fixed_v1", true).commit()
+        }
         mutableConfigs.value = readConfigs()
+        mutableModelCatalogs.value = readModelCatalogs()
     }
 
     override val configs: StateFlow<Map<ScreenshotAiProviderId, ScreenshotAiProviderConfig>> = mutableConfigs
+    val modelCatalogs: StateFlow<Map<ScreenshotAiProviderId, List<String>>> = mutableModelCatalogs
     val ledgerLearningStatus: StateFlow<LedgerLearningStatus> = mutableLedgerLearningStatus
 
     /** 开启后，后台仅上传脱敏后的“自动录入 → 人工修正”差异批次。默认关闭。 */
@@ -73,7 +82,7 @@ class SecureScreenshotAiSettings(context: Context) : LedgerLearningSettings {
             preferences.edit().putLong(LEDGER_LEARNING_CONSENT_SINCE, now).apply()
         }
 
-    /** 唯一的全局模型选择；首次安装默认自动，旧的截图主模型会迁移为手动选择，避免改变费用去向。 */
+    /** 兼容读取旧设置；实际调用固定走统一回退顺序。 */
     override fun modelSelection(): ScreenshotAiModelSelection {
         preferences.getString(MODEL_SELECTION, null)?.let(::decodeModelSelection)?.let { return it }
         return legacyModelSelection() ?: ScreenshotAiModelSelection.Automatic
@@ -88,27 +97,44 @@ class SecureScreenshotAiSettings(context: Context) : LedgerLearningSettings {
         mutableConfigs.value.getValue(providerId)
 
     fun update(config: ScreenshotAiProviderConfig) {
-        val safeConfig = ScreenshotAiModelPresets.forProvider(config.providerId)
-            .firstOrNull { preset -> preset.model == config.model }
-            ?.let { preset ->
-                config.copy(
-                    baseUrl = preset.baseUrl,
-                    model = preset.model,
-                    inputMode = preset.inputMode
-                )
-            }
-            ?: config
         preferences.edit()
-            .putBoolean(key(safeConfig.providerId, "enabled"), safeConfig.enabled)
-            .putString(key(safeConfig.providerId, "base"), safeConfig.baseUrl.trim())
-            .putString(key(safeConfig.providerId, "model"), safeConfig.model.trim())
-            .putString(key(safeConfig.providerId, "input"), safeConfig.inputMode.name)
-            .putString(key(safeConfig.providerId, "balance"), safeConfig.balanceEndpoint?.trim().orEmpty())
+            .putBoolean(key(config.providerId, "enabled"), config.enabled)
+            .putString(key(config.providerId, "base"), config.baseUrl.trim())
+            .putString(key(config.providerId, "model"), config.model.trim())
+            .putString(key(config.providerId, "input"), config.inputMode.name)
+            .putString(key(config.providerId, "balance"), config.balanceEndpoint?.trim().orEmpty())
             .apply()
         mutableConfigs.value = readConfigs()
-        if (isLedgerLearningEnabled() && safeConfig.enabled && hasApiKey(safeConfig.providerId)) {
+        if (isLedgerLearningEnabled() && config.enabled && hasApiKey(config.providerId)) {
             LedgerLearningScheduler.enqueue(applicationContext)
         }
+    }
+
+    /**
+     * 模型名只能由服务端清单写入。保存的模型仍在清单中时保持不变；已下线时才采用
+     * 服务端返回的第一项，避免应用用静态预设悄悄替换用户配置。
+     */
+    suspend fun refreshModelCatalog(providerId: ScreenshotAiProviderId): ScreenshotAiModelCatalogResult {
+        val snapshot = localSnapshot(providerId)
+        val result = ScreenshotAiProviderRegistry().provider(providerId).listModels(snapshot.config, snapshot.apiKey)
+        if (!result.isSuccess) return result
+        val models = ScreenshotAiVisionModelPolicy.filter(providerId, result.modelIds.distinct())
+        val currentModel = config(providerId).model
+        if (models.isEmpty()) {
+            return ScreenshotAiModelCatalogResult(
+                failureReason = "${providerId.displayName} 未返回可直接读取原图的模型"
+            )
+        }
+        val selected = currentModel.takeIf(models::contains) ?: models.first()
+        preferences.edit()
+            .putString(key(providerId, "model_catalog"), models.joinToString(MODEL_CATALOG_SEPARATOR))
+            .putLong(key(providerId, "model_catalog_synced_at"), System.currentTimeMillis())
+            .putString(key(providerId, "model"), selected)
+            .putString(key(providerId, "input"), ScreenshotAiInputMode.OCR_TEXT_AND_IMAGE.name)
+            .apply()
+        mutableConfigs.value = readConfigs()
+        mutableModelCatalogs.value = readModelCatalogs()
+        return result
     }
 
     fun saveApiKey(providerId: ScreenshotAiProviderId, apiKey: String) {
@@ -151,14 +177,6 @@ class SecureScreenshotAiSettings(context: Context) : LedgerLearningSettings {
             localSnapshot(providerId)
         }
 
-    /** 独立截图进程和默认进程都必须消费同一份全局模型选择。 */
-    internal fun captureModelSelection(): ScreenshotAiModelSelection? =
-        if (Application.getProcessName() == "${applicationContext.packageName}:screenshot_capture") {
-            ScreenshotAiSettingsProvider.requestModelSelection(applicationContext)
-        } else {
-            modelSelection()
-        }
-
     internal fun localSnapshot(providerId: ScreenshotAiProviderId): ScreenshotAiProviderSnapshot =
         ScreenshotAiProviderSnapshot(
             config = config(providerId),
@@ -168,36 +186,35 @@ class SecureScreenshotAiSettings(context: Context) : LedgerLearningSettings {
     private fun readConfigs(): Map<ScreenshotAiProviderId, ScreenshotAiProviderConfig> =
         ScreenshotAiProviderId.entries.associateWith { providerId ->
             val defaults = defaults(providerId)
-            val safePreset = ScreenshotAiModelPresets.forProvider(providerId)
-                .firstOrNull { preset ->
-                    preset.model == preferences.getString(key(providerId, "model"), defaults.model) &&
-                        preset.baseUrl == preferences.getString(key(providerId, "base"), defaults.baseUrl)
-                }
             ScreenshotAiProviderConfig(
                 providerId = providerId,
                 enabled = providerId in ScreenshotAiModelPresets.configurableProviderIds &&
                     preferences.getBoolean(key(providerId, "enabled"), false),
-                baseUrl = safePreset?.baseUrl ?: defaults.baseUrl,
-                model = safePreset?.model ?: defaults.model,
-                inputMode = safePreset?.inputMode ?: defaults.inputMode,
+                baseUrl = preferences.getString(key(providerId, "base"), defaults.baseUrl)
+                    ?.trim()
+                    ?.takeIf(String::isNotBlank)
+                    ?: defaults.baseUrl,
+                model = preferences.getString(key(providerId, "model"), defaults.model)
+                    ?.trim()
+                    ?.takeIf(String::isNotBlank)
+                    ?: defaults.model,
+                inputMode = preferences.getString(key(providerId, "input"), defaults.inputMode.name)
+                    ?.let { raw -> ScreenshotAiInputMode.entries.firstOrNull { it.name == raw } }
+                    ?: defaults.inputMode,
                 balanceEndpoint = preferences.getString(key(providerId, "balance"), null)
                     ?.trim()
                     ?.takeIf(String::isNotBlank)
             )
         }
 
-    /** 用户明确将 Flash 设为软件优先后，一次性替换旧 Pro 选择，保留原有本机密钥和启用状态。 */
-    private fun migrateSoftwarePreferredDeepSeekFlash() {
-        if (preferences.getInt(MODEL_CATALOG_VERSION, 0) >= DEEPSEEK_FLASH_PRIORITY_VERSION) return
-        val flash = requireNotNull(ScreenshotAiModelPresets.byId("deepseek-v4-flash"))
-        preferences.edit()
-            .putString(MODEL_SELECTION, "preset:${flash.id}")
-            .putString(key(ScreenshotAiProviderId.DEEPSEEK, "base"), flash.baseUrl)
-            .putString(key(ScreenshotAiProviderId.DEEPSEEK, "model"), flash.model)
-            .putString(key(ScreenshotAiProviderId.DEEPSEEK, "input"), flash.inputMode.name)
-            .putInt(MODEL_CATALOG_VERSION, DEEPSEEK_FLASH_PRIORITY_VERSION)
-            .apply()
-    }
+    private fun readModelCatalogs(): Map<ScreenshotAiProviderId, List<String>> =
+        ScreenshotAiModelPresets.configurableProviderIds.associateWith { providerId ->
+            preferences.getString(key(providerId, "model_catalog"), "").orEmpty()
+                .split(MODEL_CATALOG_SEPARATOR)
+                .map(String::trim)
+                .filter(String::isNotBlank)
+                .distinct()
+        }
 
     /**
      * 用户将旧“千问”入口改为智谱 GLM。两家 API Key 不可互用；旧密文保留在设备，
@@ -205,24 +222,38 @@ class SecureScreenshotAiSettings(context: Context) : LedgerLearningSettings {
      */
     private fun migrateQwenSlotToZhipuGlmFlash() {
         if (preferences.getInt(MODEL_CATALOG_VERSION, 0) >= ZHIPU_GLM_FLASH_VERSION) return
-        val glm = requireNotNull(ScreenshotAiModelPresets.byId("glm-5-3-flash"))
+        val glm = requireNotNull(ScreenshotAiModelPresets.byId("glm-5v-turbo"))
         val oldSelection = preferences.getString(MODEL_SELECTION, null)
-        preferences.edit()
-            .putBoolean(key(ScreenshotAiProviderId.QWEN, "enabled"), false)
-            .putString(key(ScreenshotAiProviderId.QWEN, "base"), glm.baseUrl)
-            .putString(key(ScreenshotAiProviderId.QWEN, "model"), glm.model)
-            .putString(key(ScreenshotAiProviderId.QWEN, "input"), glm.inputMode.name)
-            .putString(key(ScreenshotAiProviderId.QWEN, "credential_service"), LEGACY_QWEN_CREDENTIAL_SERVICE)
-            .putString(
+        val savedBaseUrl = preferences.getString(key(ScreenshotAiProviderId.QWEN, "base"), null)
+        preferences.edit().apply {
+            if (savedBaseUrl != ScreenshotAiModelPresets.ZHIPU_BASE_URL) {
+                putBoolean(key(ScreenshotAiProviderId.QWEN, "enabled"), false)
+                putString(key(ScreenshotAiProviderId.QWEN, "base"), glm.baseUrl)
+                putString(key(ScreenshotAiProviderId.QWEN, "model"), glm.model)
+                putString(key(ScreenshotAiProviderId.QWEN, "input"), glm.inputMode.name)
+                putString(key(ScreenshotAiProviderId.QWEN, "credential_service"), LEGACY_QWEN_CREDENTIAL_SERVICE)
+            }
+            putString(
                 MODEL_SELECTION,
                 if (oldSelection == "preset:qwen-3-7-max" || oldSelection == "preset:qwen-3-7-plus") {
-                    "preset:${glm.id}"
+                    MODEL_SELECTION_AUTOMATIC
                 } else {
                     oldSelection ?: MODEL_SELECTION_AUTOMATIC
                 }
             )
-            .putInt(MODEL_CATALOG_VERSION, ZHIPU_GLM_FLASH_VERSION)
-            .apply()
+            putInt(MODEL_CATALOG_VERSION, ZHIPU_GLM_FLASH_VERSION)
+        }.apply()
+    }
+
+    /** V4.1 Flash 是产品版本名；官方 API 的实际请求标识仍为 deepseek-flash。 */
+    private fun migrateDeepSeekV41FlashApiAlias() {
+        if (preferences.getInt(MODEL_CATALOG_VERSION, 0) >= DEEPSEEK_V41_FLASH_VERSION) return
+        preferences.edit().apply {
+            if (preferences.getString(key(ScreenshotAiProviderId.DEEPSEEK, "model"), null) == "deepseek-v4.1-flash") {
+                putString(key(ScreenshotAiProviderId.DEEPSEEK, "model"), "deepseek-flash")
+            }
+            putInt(MODEL_CATALOG_VERSION, DEEPSEEK_V41_FLASH_VERSION)
+        }.apply()
     }
 
     /** 软件默认必须实际走三段串行兜底，而不是把用户永久锁在第一项。 */
@@ -344,15 +375,16 @@ class SecureScreenshotAiSettings(context: Context) : LedgerLearningSettings {
         const val LEDGER_LEARNING_STATUS_RULE_COUNT = "ledger_learning_status_rule_count"
         const val LEDGER_LEARNING_STATUS_DETAIL = "ledger_learning_status_detail"
         const val MODEL_CATALOG_VERSION = "model_catalog_version"
-        const val DEEPSEEK_FLASH_PRIORITY_VERSION = 2
         const val ZHIPU_GLM_FLASH_VERSION = 3
         const val THREE_MODEL_FALLBACK_VERSION = 4
+        const val DEEPSEEK_V41_FLASH_VERSION = 5
         const val ZHIPU_CREDENTIAL_SERVICE = "zhipu"
         const val LEGACY_QWEN_CREDENTIAL_SERVICE = "legacy-qwen"
         const val MODEL_SELECTION = "model_selection_v2"
         const val MODEL_SELECTION_AUTOMATIC = "automatic"
         const val SCREENSHOT_PROVIDER_ORDER = "screenshot_provider_order"
         const val PROVIDER_ORDER_SEPARATOR = "|"
+        const val MODEL_CATALOG_SEPARATOR = "\u001F"
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
         const val KEY_ALIAS = "nanfengji.screenshot.ai.credentials.v1"
         const val TRANSFORMATION = "AES/GCM/NoPadding"

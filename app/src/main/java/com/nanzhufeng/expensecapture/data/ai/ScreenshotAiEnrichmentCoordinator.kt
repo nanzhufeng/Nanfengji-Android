@@ -11,7 +11,6 @@ import com.nanzhufeng.expensecapture.data.importexport.OcrRecognizerKind
 import com.nanzhufeng.expensecapture.data.importexport.OcrTextCandidate
 import com.nanzhufeng.expensecapture.data.importexport.OcrPreprocessKind
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate
-import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiInputMode
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderId
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderRouting
@@ -28,69 +27,55 @@ import java.security.MessageDigest
 
 private const val AI_APPLICATION_ID = "nanfengji-android"
 private const val SCREENSHOT_TASK_TYPE = "screenshot_capture"
-private const val PROMPT_VERSION = "screenshot-transaction-v5-non-thinking-transport"
+private const val PROMPT_VERSION = "screenshot-transaction-v12-merchant-primary-product-field"
 private const val AI_LOG_TAG = "NanfengScreenshotAi"
 
 /** 模型结构化结果的唯一跨层载体；不要把类型字段重新解析成 OCR 文本。 */
 data class ScreenshotAiEnrichmentResult(
     val candidates: List<OcrTextCandidate>,
-    val modelCandidate: ScreenshotAiFieldCandidate? = null
+    val modelCandidate: ScreenshotAiFieldCandidate? = null,
+    val failureReason: String? = null
 )
 
-/**
- * 本地 OCR 负责识别交易页和提供证据；已配置的模型负责整页结构化理解。AI 字段回到
- * 同一裁决核心，绝不直接写数据库或绕过去重。
- */
+/** 原图直接交给模型判断是否交易及整页结构化字段，失败不由本地规则补写。 */
 class ScreenshotAiEnrichmentCoordinator(
     private val settings: SecureScreenshotAiSettings,
     private val registry: ScreenshotAiProviderRegistry,
     private val audit: ScreenshotAiAuditStore,
     private val categoryCatalogProvider: suspend () -> CategoryRuntimeCatalog = { CategoryRuntimeCatalog.defaults() },
+    private val personalContextProvider: suspend () -> String = { "" },
     private val nowMillis: () -> Long = System::currentTimeMillis
 ) {
-    suspend fun enrichWhenLocalUncertain(
+    suspend fun enrichScreenshot(
         captureKey: String,
         assetId: String?,
         candidates: List<OcrTextCandidate>,
         openImage: (() -> InputStream)?
     ): ScreenshotAiEnrichmentResult {
-        val rawText = candidates.flatMap(OcrTextCandidate::textVariants).joinToString("\n").trim()
-        if (rawText.isBlank()) return ScreenshotAiEnrichmentResult(candidates)
         val categoryCatalog = categoryCatalogProvider()
-        val localAnalysis = com.nanzhufeng.expensecapture.data.screenshot.ScreenshotAnalysisEngine
-            .analyze(candidates, nowMillis(), categoryCatalog = categoryCatalog)
-        if (!ScreenshotAiFallbackPolicy.shouldEnrich(
-                decision = localAnalysis.decision,
-                event = localAnalysis.event,
-                rawText = rawText
+        val personalContext = personalContextProvider()
+        val imageDataUrl = openImage?.let(::asImageDataUrl)
+            ?: return ScreenshotAiEnrichmentResult(
+                candidates,
+                failureReason = "无法读取截图原图，未调用模型"
             )
-        ) {
-            Log.d(AI_LOG_TAG, "模型结构化跳过：不是交易页，capture=$captureKey")
-            return ScreenshotAiEnrichmentResult(candidates)
-        }
-        val modelSelection = settings.captureModelSelection()
-        if (modelSelection == null) {
-            Log.w(AI_LOG_TAG, "模型兜底未调用：CONFIG_BRIDGE_UNAVAILABLE，capture=$captureKey")
-            return ScreenshotAiEnrichmentResult(candidates)
-        }
-        val routedModels = ScreenshotAiProviderRouting.modelsFor(ScreenshotAiTask.SCREENSHOT_IMPORT, modelSelection)
-        val enabled = routedModels.mapNotNull { preset ->
-            val providerId = com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelPresets.providerIdFor(preset)
+        val failures = mutableListOf<String>()
+        var partialCandidate: ScreenshotAiFieldCandidate? = null
+        val routedProviders = ScreenshotAiProviderRouting.providersFor(ScreenshotAiTask.SCREENSHOT_IMPORT)
+        val enabled = routedProviders.mapNotNull { providerId ->
             settings.captureSnapshot(providerId)
                 ?.takeIf { snapshot -> snapshot.config.enabled && !snapshot.apiKey.isNullOrBlank() }
-                ?.let { snapshot ->
-                    snapshot.copy(config = snapshot.config.forRoutedPreset(preset))
-                }
         }
         if (enabled.isEmpty()) {
             Log.w(AI_LOG_TAG, "模型兜底未调用：NO_ENABLED_ROUTED_MODEL，capture=$captureKey")
-            return ScreenshotAiEnrichmentResult(candidates)
+            return ScreenshotAiEnrichmentResult(candidates, failureReason = "没有可调用的模型，请启用已保存 API Key 的 DeepSeek 服务")
         }
 
         enabled.forEach { snapshot ->
             val config = snapshot.config
-            val analysisIdentity = ScreenshotAiAnalysisIdentity.create(config, categoryCatalog)
-            audit.reusableCandidate(captureKey, analysisIdentity)?.let { cached ->
+            val analysisIdentity = (ScreenshotAiAnalysisIdentity.create(config, categoryCatalog) + personalContext).sha256()
+            audit.reusableCandidate(captureKey, analysisIdentity)
+                ?.takeIf { ScreenshotAiCandidateUsefulness.isComplete(it, categoryCatalog) }?.let { cached ->
                 Log.i(
                     AI_LOG_TAG,
                     "模型结构化复用：provider=${config.providerId.name} identity=${analysisIdentity.take(12)} capture=$captureKey"
@@ -104,6 +89,7 @@ class ScreenshotAiEnrichmentCoordinator(
                     "模型结构化达到有限重试上限：provider=${config.providerId.name} attempts=$attemptCount " +
                         "identity=${analysisIdentity.take(12)} capture=$captureKey"
                 )
+                failures += "${config.providerId.displayName} 达到短时重试上限，请稍后重试"
                 return@forEach
             }
             val startedAt = nowMillis()
@@ -111,14 +97,6 @@ class ScreenshotAiEnrichmentCoordinator(
                 AI_LOG_TAG,
                 "模型兜底开始：provider=${config.providerId.name} model=${config.model} capture=$captureKey"
             )
-            val imageDataUrl = if (
-                config.inputMode == ScreenshotAiInputMode.OCR_TEXT_AND_IMAGE &&
-                config.providerId.supportsImage
-            ) {
-                openImage?.let(::asImageDataUrl)
-            } else {
-                null
-            }
             val result = registry.provider(config.providerId).analyze(
                 config = config,
                 apiKey = snapshot.apiKey,
@@ -126,9 +104,10 @@ class ScreenshotAiEnrichmentCoordinator(
                     captureKey = captureKey,
                     applicationId = AI_APPLICATION_ID,
                     taskType = SCREENSHOT_TASK_TYPE,
-                    ocrText = rawText,
+                    ocrText = "",
                     categorySchema = categoryCatalog.promptSchema(),
-                    imageDataUrl = imageDataUrl
+                    imageDataUrl = imageDataUrl,
+                    personalClassificationContext = personalContext
                 )
             )
             when (result) {
@@ -139,7 +118,7 @@ class ScreenshotAiEnrichmentCoordinator(
                             "fields=merchant:${!result.candidate.merchant.isNullOrBlank()}," +
                             "amount:${result.candidate.amount != null}," +
                             "category:${!result.candidate.categoryHint.isNullOrBlank()}," +
-                            "remark:${!result.candidate.remark.isNullOrBlank()}"
+                            "product:${!(result.candidate.productName ?: result.candidate.remark).isNullOrBlank()}"
                     )
                     audit.recordUsage(
                         captureKey = captureKey,
@@ -150,7 +129,10 @@ class ScreenshotAiEnrichmentCoordinator(
                         startedAt = startedAt,
                         completedAt = nowMillis()
                     )
-                    if (!ScreenshotAiCandidateUsefulness.isUsable(result.candidate, categoryCatalog)) {
+                    if (!ScreenshotAiCandidateUsefulness.isComplete(result.candidate, categoryCatalog)) {
+                        partialCandidate = result.candidate
+                        failures += "${config.providerId.displayName} 已返回结果，但缺少有效字段：" +
+                            ScreenshotAiCandidateUsefulness.missingFields(result.candidate, categoryCatalog).joinToString("、")
                         Log.w(
                             AI_LOG_TAG,
                             "模型结构化没有可用于裁决的字段：provider=${config.providerId.name} " +
@@ -176,6 +158,12 @@ class ScreenshotAiEnrichmentCoordinator(
                 is ScreenshotAiProviderResult.NotConfigured,
                 is ScreenshotAiProviderResult.UnsupportedInput,
                 is ScreenshotAiProviderResult.Failure -> {
+                    failures += when (result) {
+                        is ScreenshotAiProviderResult.Failure -> result.message
+                        is ScreenshotAiProviderResult.NotConfigured -> result.message
+                        is ScreenshotAiProviderResult.UnsupportedInput -> result.message
+                        else -> "模型调用失败"
+                    }
                     Log.w(
                         AI_LOG_TAG,
                         "模型兜底失败：provider=${config.providerId.name} result=${result::class.simpleName} capture=$captureKey"
@@ -192,7 +180,7 @@ class ScreenshotAiEnrichmentCoordinator(
                 }
             }
         }
-        return ScreenshotAiEnrichmentResult(candidates)
+        return ScreenshotAiEnrichmentResult(candidates, partialCandidate, failures.joinToString("；"))
     }
 
     private fun asImageDataUrl(open: () -> InputStream): String? = runCatching {
@@ -219,7 +207,7 @@ class ScreenshotAiEnrichmentCoordinator(
             transactionTimeText?.let { add("交易时间：$it") }
             platform?.let { add("平台：$it") }
             categoryHint?.let { add("分类建议：$it") }
-            remark?.let { add("备注：$it") }
+            (productName ?: remark)?.let { add("商品服务：$it") }
             paymentMethod?.let { add("支付方式：$it") }
             rationale?.let { add("模型依据：$it") }
         }.joinToString("\n")
@@ -233,14 +221,6 @@ class ScreenshotAiEnrichmentCoordinator(
             )
         )
     }
-
-    private fun ScreenshotAiProviderConfig.forRoutedPreset(
-        preset: com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelPreset
-    ): ScreenshotAiProviderConfig = copy(
-        model = preset.model,
-        baseUrl = preset.baseUrl,
-        inputMode = preset.inputMode
-    )
 
     private companion object {
         const val MAX_IMAGE_UPLOAD_BYTES = 6 * 1024 * 1024
@@ -269,9 +249,24 @@ internal object ScreenshotAiRetryPolicy {
 
 /**
  * 模型不需要同时填满多个字段；任一字段真正可用于裁决即可。这里只阻止操作文案、
- * 非正金额、已删除分类和空备注被当成“成功分析”永久缓存。
+ * 非正金额、已删除分类和页面操作文案被当成“成功分析”永久缓存。
  */
 internal object ScreenshotAiCandidateUsefulness {
+    fun missingFields(candidate: ScreenshotAiFieldCandidate, catalog: CategoryRuntimeCatalog): List<String> = buildList {
+        if (candidate.merchant?.let(ScreenshotMerchantTextRoleClassifier::canBecomeMerchant) != true) add("商户")
+        if (candidate.amount?.let { it.isFinite() && kotlin.math.abs(it) > 0.0 } != true) add("金额")
+        if (candidate.categoryHint?.let(catalog::resolveLabel) == null) add("分类")
+        if (candidate.eventType !in setOf("EXPENSE", "INCOME", "REFUND", "TRANSFER", "REPAYMENT")) add("收支类型")
+    }
+
+    fun isComplete(candidate: ScreenshotAiFieldCandidate, catalog: CategoryRuntimeCatalog): Boolean =
+        candidate.eventType == "NOT_TRANSACTION" || (
+            candidate.merchant?.let(ScreenshotMerchantTextRoleClassifier::canBecomeMerchant) == true &&
+            candidate.amount?.let { it.isFinite() && kotlin.math.abs(it) > 0.0 } == true &&
+            candidate.categoryHint?.let(catalog::resolveLabel) != null &&
+            candidate.eventType in setOf("EXPENSE", "INCOME", "REFUND", "TRANSFER", "REPAYMENT")
+        )
+
     private val transactionTimePattern = Regex(
         "(?:20\\d{2})[-/.年](?:0?[1-9]|1[0-2])[-/.月](?:0?[1-9]|[12]\\d|3[01])"
     )
@@ -284,7 +279,7 @@ internal object ScreenshotAiCandidateUsefulness {
             candidate.amount?.let { it.isFinite() && kotlin.math.abs(it) > 0.0 } == true ||
             candidate.categoryHint?.let(categoryCatalog::resolveLabel) != null ||
             candidate.transactionTimeText?.let(transactionTimePattern::containsMatchIn) == true ||
-            LedgerRemarkComposer.compose(candidate.remark).isNotBlank()
+            LedgerRemarkComposer.compose(candidate.productName ?: candidate.remark).isNotBlank()
 }
 
 private fun String.sha256(): String = MessageDigest.getInstance("SHA-256")
@@ -349,7 +344,8 @@ interface ScreenshotAiAuditStore {
 
 class RoomScreenshotAiAuditStore(
     private val usageDao: AiUsageDao,
-    private val analysisDao: AiAnalysisDao
+    private val analysisDao: AiAnalysisDao,
+    private val nowMillis: () -> Long = System::currentTimeMillis
 ) : ScreenshotAiAuditStore {
     override suspend fun reusableCandidate(
         captureKey: String,
@@ -360,7 +356,9 @@ class RoomScreenshotAiAuditStore(
             ?.let { payload -> runCatching { json.decodeFromString<ScreenshotAiFieldCandidate>(payload) }.getOrNull() }
 
     override suspend fun attemptCount(captureKey: String, analysisIdentity: String): Int =
-        usageDao.attemptCount(captureKey, analysisIdentity)
+        usageDao.listForCapture(captureKey).count {
+            it.analysisIdentity == analysisIdentity && it.completedAt >= nowMillis() - 60_000L
+        }
 
     override suspend fun recordUsage(
         captureKey: String,

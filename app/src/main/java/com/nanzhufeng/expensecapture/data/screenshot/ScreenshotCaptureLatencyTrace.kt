@@ -9,8 +9,8 @@ internal enum class ScreenshotCaptureLatencyStage {
     PREFLIGHT_COMPLETED,
     PROMPT_ELIGIBLE,
     OVERLAY_ATTACHED,
-    FULL_OCR_STARTED,
-    FULL_OCR_COMPLETED,
+    MODEL_IMAGE_STARTED,
+    MODEL_IMAGE_COMPLETED,
     TERMINAL_ATTACHED
 }
 
@@ -21,7 +21,7 @@ internal enum class ScreenshotCaptureLatencyBottleneck {
     PREFLIGHT_QUEUE,
     PREFLIGHT_OCR,
     OVERLAY_MOUNT,
-    FULL_OCR,
+    MODEL_IMAGE,
     TERMINAL_MOUNT,
     UNKNOWN
 }
@@ -93,13 +93,13 @@ internal class ScreenshotCaptureLatencyTrace(
             ),
             duration(
                 snapshot,
-                ScreenshotCaptureLatencyStage.FULL_OCR_STARTED,
-                ScreenshotCaptureLatencyStage.FULL_OCR_COMPLETED,
-                ScreenshotCaptureLatencyBottleneck.FULL_OCR
+                ScreenshotCaptureLatencyStage.MODEL_IMAGE_STARTED,
+                ScreenshotCaptureLatencyStage.MODEL_IMAGE_COMPLETED,
+                ScreenshotCaptureLatencyBottleneck.MODEL_IMAGE
             ),
             duration(
                 snapshot,
-                ScreenshotCaptureLatencyStage.FULL_OCR_COMPLETED,
+                ScreenshotCaptureLatencyStage.MODEL_IMAGE_COMPLETED,
                 ScreenshotCaptureLatencyStage.TERMINAL_ATTACHED,
                 ScreenshotCaptureLatencyBottleneck.TERMINAL_MOUNT
             )
