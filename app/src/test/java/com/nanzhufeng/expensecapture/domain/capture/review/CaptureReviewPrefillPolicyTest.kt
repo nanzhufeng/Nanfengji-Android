@@ -7,6 +7,16 @@ import org.junit.Test
 
 class CaptureReviewPrefillPolicyTest {
     @Test
+    fun modelFailureDoesNotRunLocalBreakfastPrefill() {
+        val item = reviewCase(CaptureReviewDraft(rawText = "订单信息 实付35.6 早餐 外卖"),
+            listOf(CaptureReviewIssue(CaptureReviewIssueCode.MODEL_FAILURE, "智谱 1210")))
+        val seed = CaptureReviewPrefillPolicy.seed(item)
+        org.junit.Assert.assertNull(seed.draft.l1Category)
+        org.junit.Assert.assertNull(seed.draft.l2Category)
+        org.junit.Assert.assertNull(seed.draft.merchant)
+    }
+
+    @Test
     fun incompleteStoredDraftOpensEditorEvenWhenPrefillCanSuggestItsMissingCategory() {
         val stored = CaptureReviewDraft(
             merchant = "星马快送超市（相城店）",

@@ -23,6 +23,7 @@ enum class BackupFormat {
     FULL_V1,
     FULL_V2,
     FULL_V3,
+    FULL_V4,
     LEGACY_PORTABLE_V2,
     LEGACY_PORTABLE_V3,
     LEGACY_PORTABLE_V4,
@@ -162,7 +163,8 @@ class BackupFormatDetector(
         val backupFormat = when (version) {
             FullBackupManifest.LEGACY_VERSION -> BackupFormat.FULL_V1
             FullBackupManifest.PREVIOUS_VERSION -> BackupFormat.FULL_V2
-            FullBackupManifest.VERSION -> BackupFormat.FULL_V3
+            3 -> BackupFormat.FULL_V3
+            FullBackupManifest.VERSION -> BackupFormat.FULL_V4
             else -> return unsupported()
         }
         return BackupFormatInspection(backupFormat, isCompleteBackup = true, warning = "")

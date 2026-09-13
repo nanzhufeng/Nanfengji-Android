@@ -28,6 +28,7 @@ import com.nanzhufeng.expensecapture.domain.ledger.mutation.SubscriptionOccurren
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.imageImportMutationEventKey
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.L1Category
+import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
 import com.nanzhufeng.expensecapture.domain.model.Region
 import com.nanzhufeng.expensecapture.domain.model.SourceType
@@ -131,6 +132,46 @@ class RoomLedgerMutationServiceTest {
 
         assertEquals(LedgerMutationResult.Duplicate(13_230L), result)
         assertTrue(fixture.expenses.inserted.isEmpty())
+    }
+
+    @Test
+    fun modelCategoryYieldsToLearnedRuleAtPersistence() = runTest {
+        val rules = FakeLedgerLearningDao().apply {
+            this.rules += PersonalCategoryRuleEntity(
+                normalizedMerchant = "测试外卖",
+                requiredKeywords = "牛肉",
+                l1Category = L1Category.FOOD,
+                l2Category = "正餐",
+                rationale = "首次分类修正归纳",
+                sourceCorrectionIds = "1",
+                createdAt = 1L,
+                updatedAt = 1L
+            )
+        }
+        val fixture = Fixture(now = 9_000L, ledgerLearningDao = rules)
+
+        val result = fixture.service.recordAutomaticEvent(
+            event = ParsedExpenseEvent(
+                amount = 28.0,
+                merchant = "测试外卖",
+                normalizedMerchant = "测试外卖",
+                rawText = "午餐牛肉面",
+                ledgerNote = "午餐牛肉面",
+                l1Category = L1Category.FOOD,
+                l2Category = "外卖聚餐",
+                region = Region.CN,
+                timestamp = 10_000L,
+                sourceType = SourceType.IMAGE,
+                eventType = EventType.EXPENSE,
+                confidence = 0.9, modelAuthoritative = true
+            ),
+            policy = AutomaticEventPolicy.SCREENSHOT_WINDOW
+        )
+
+        assertTrue(result is LedgerMutationResult.Created)
+        val saved = fixture.expenses.inserted.single()
+        assertEquals(L1Category.FOOD, saved.l1Category)
+        assertEquals("正餐", saved.l2Category)
     }
 
     @Test
@@ -531,6 +572,29 @@ class RoomLedgerMutationServiceTest {
         assertTrue(result is LedgerMutationResult.Rejected)
         assertTrue(fixture.expenses.inserted.isEmpty())
         assertEquals("测试商户", fixture.expenses.existing.single().merchant)
+    }
+
+    @Test
+    fun categoryReconciliationOnlyChangesUncorrectedAutomaticCategory() = runTest {
+        val fixture = Fixture(now = 9_000L)
+        val original = expense(id = 7L, amount = 35.6, merchant = "湘当有饭", rawText = "原始截图事实")
+            .copy(source = SourceType.IMAGE, l2Category = "饮料咖啡", decisionSource = "SCREENSHOT_MODEL")
+        fixture.expenses.existing += original
+
+        val result = fixture.service.reconcileAutomaticCategory(
+            7L,
+            CategoryChoice(L1Category.FOOD, "外卖聚餐")
+        )
+
+        assertEquals(LedgerMutationResult.Updated(7L), result)
+        val saved = fixture.expenses.existing.single()
+        assertEquals("外卖聚餐", saved.l2Category)
+        assertEquals("PERSONAL_LEARNING_RECONCILED", saved.decisionSource)
+        assertEquals(original.amount, saved.amount, 0.001)
+        assertEquals(original.merchant, saved.merchant)
+        assertEquals(original.rawText, saved.rawText)
+        assertEquals(original.timestamp, saved.timestamp)
+        assertFalse(saved.userCorrected)
     }
 
     @Test

@@ -401,12 +401,16 @@ class MainActivity : ComponentActivity() {
                             val reviewViewModel = remember {
                                 com.nanzhufeng.expensecapture.viewmodel.CaptureReviewViewModel(
                                     app.captureReviewRepository,
-                                    app.captureReviewCoordinator
+                                    app.captureReviewCoordinator,
+                                    retryModel = app::retryScreenshotModel
                                 )
                             }
                             val pendingReviews by reviewViewModel.pending.collectAsState()
+                            val retryingReviews by reviewViewModel.retrying.collectAsState()
                             com.nanzhufeng.expensecapture.ui.capture.review.CaptureReviewScreen(
                                 cases = pendingReviews,
+                                onRetry = { taskKey -> reviewViewModel.retry(taskKey) { showCenteredToast(it) } },
+                                retryingTaskKeys = retryingReviews,
                                 onConfirm = { taskKey, draft -> reviewViewModel.confirm(taskKey, draft) { result ->
                                     showCenteredToast(captureReviewResultMessage(result))
                                 } },

@@ -49,7 +49,9 @@ internal object ScreenshotAnalysisEngine {
         historicalOrders: List<HistoricalOrderFacts> = emptyList(),
         aiCandidate: ScreenshotAiFieldCandidate? = null,
         categoryCatalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults(),
-        personalPreference: CategoryChoice? = null
+        personalPreference: CategoryChoice? = null,
+        modelRequired: Boolean = false,
+        modelFailureReason: String? = null
     ): ScreenshotAnalysisResult {
         val orderDecision = ScreenshotOrderDecisionCore.decide(
             ScreenshotOrderDecisionInput(
@@ -58,7 +60,9 @@ internal object ScreenshotAnalysisEngine {
                 historicalOrders = historicalOrders,
                 aiCandidate = aiCandidate,
                 categoryCatalog = categoryCatalog,
-                personalPreference = personalPreference
+                personalPreference = personalPreference,
+                modelRequired = modelRequired,
+                modelFailureReason = modelFailureReason
             )
         )
         val orderEvidence = ScreenshotOrderPageEvidenceExtractor.extract(candidates, capturedAt)

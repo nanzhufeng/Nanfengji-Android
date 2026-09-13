@@ -15,12 +15,31 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CaptureReviewViewModelTest {
+    @Test
+    fun retryDoesNotDoubleCallModelAndReleasesBusyState() = runTest {
+        val repository = FakeRepository()
+        val done = kotlinx.coroutines.CompletableDeferred<String>()
+        var calls = 0
+        val vm = CaptureReviewViewModel(repository, CaptureReviewCoordinator(repository, RecordingLedgerMutationService()),
+            scope = backgroundScope, retryModel = { calls++; done.await() })
+        vm.retry("screenshot:1") {}
+        runCurrent()
+        vm.retry("screenshot:1") {}
+        runCurrent()
+        assertEquals(1, calls)
+        assertEquals(setOf("screenshot:1"), vm.retrying.value)
+        done.complete("完成")
+        runCurrent()
+        assertEquals(emptySet<String>(), vm.retrying.value)
+    }
+
     @Test
     fun pendingFlowExposesNewestReviewTask() = runTest {
         val repository = FakeRepository()

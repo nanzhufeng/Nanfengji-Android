@@ -89,7 +89,7 @@ internal object AutomaticCategoryDecisionCore {
             return AutomaticCategoryDecision.ReviewRequired(semanticChoices, semanticEvidence)
         }
 
-        // 一条同商户的个人历史已足够；不再要求商品词、平台或模型也同时成立。
+        // 这里的 preference 只可能来自已经与商户和商品语义匹配的个人规则；它优先于模型建议。
         input.categoryCatalog.canonicalAutomaticChoice(input.personalPreference)?.let { choice ->
             return AutomaticCategoryDecision.Resolved(
                 choice,

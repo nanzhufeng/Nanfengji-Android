@@ -22,6 +22,26 @@ import org.junit.Test
 
 class RoomCaptureReviewRepositoryTest {
     @Test
+    fun retryRefreshesPendingResultWithoutReopeningCompletedCase() = runTest {
+        val repository = RoomCaptureReviewRepository(FakeCaptureReviewDao())
+        val original = reviewCase()
+        repository.createPending(original)
+        val updated = original.copy(reasonCode = CaptureReviewIssueCode.MODEL_NOT_TRANSACTION,
+            reasonMessage = "模型判断该图片不是交易截图", draft = CaptureReviewDraft(rawText = "原始证据"),
+            issues = emptyList(), createdAt = 2000L, updatedAt = 2000L)
+        assertFalse(repository.createPending(updated))
+        val pending = repository.observePending().first().single()
+        assertEquals(updated.reasonMessage, pending.reasonMessage)
+        assertEquals(updated.draft, pending.draft)
+        assertEquals(original.createdAt, pending.createdAt)
+        repository.markUserRejected(original.taskKey, 3000L)
+        repository.createPending(original)
+        assertTrue(repository.observePending().first().isEmpty())
+        assertEquals(updated.reasonMessage, repository.get(original.taskKey)?.reasonMessage)
+        assertEquals(3000L, repository.get(original.taskKey)?.updatedAt)
+    }
+
+    @Test
     fun sameEvidenceCreatesOnlyOnePendingReviewCase() = runTest {
         val repository = RoomCaptureReviewRepository(FakeCaptureReviewDao())
         val original = reviewCase()
@@ -88,7 +108,8 @@ class RoomCaptureReviewRepositoryTest {
         val stored = dao.listAll().single()
 
         assertEquals("满佳喜超市", observed.draft.merchant)
-        assertEquals(CaptureReviewIssueCode.CATEGORY_CONFLICT, observed.reasonCode)
+        assertEquals(CaptureReviewIssueCode.STATUS_UNCERTAIN, observed.reasonCode)
+        assertEquals("零食水果", observed.draft.l2Category)
         assertEquals(observed, direct)
         assertTrue(stored.issuesJson.contains("查看权益"))
     }
@@ -136,6 +157,15 @@ class RoomCaptureReviewRepositoryTest {
             rows[entity.taskKey] = entity
             publish()
             return rows.size.toLong()
+        }
+
+        override suspend fun refreshPending(taskKey: String, reasonCode: CaptureReviewIssueCode,
+            reason: String, draftJson: String, issuesJson: String, now: Long): Int {
+            val existing = rows[taskKey]?.takeIf { it.state == CaptureReviewState.PENDING } ?: return 0
+            rows[taskKey] = existing.copy(reasonCode = reasonCode, reasonMessage = reason,
+                draftJson = draftJson, issuesJson = issuesJson, updatedAt = now)
+            publish()
+            return 1
         }
 
         override suspend fun complete(

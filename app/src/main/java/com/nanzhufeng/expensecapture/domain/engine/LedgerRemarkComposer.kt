@@ -13,9 +13,33 @@ object LedgerRemarkComposer {
         "点击查看"
     )
 
+    private val pageText = Regex("^(?:客服|去申请|去领奖|号码保护|食无忧|安心权益|联系(?:卖家|商家|客服)|查看(?:物流|详情|订单)|申请售后|申请退款|再来一单|去评价|复制|收起|展开商品|订单(?:编号|号)|交易(?:单号|号)|物流(?:信息|单号)|收货(?:地址|人)|配送(?:信息|地址)|支付方式|实付款|合计|数量)(?:$|[\\s：:(（]|[0-9])")
+
+    fun isReadable(value: String): Boolean {
+        if (value.any { it == '\uFFFD' || it.isISOControl() && !it.isWhitespace() } ||
+            "锟斤拷" in value || value.contains(Regex("(?:Ã.|Â.|â€){2,}"))) return false
+        val letters = value.count(Char::isLetter)
+        return letters >= 2 && value.count { it.isLetterOrDigit() } * 2 >= value.count { !it.isWhitespace() }
+    }
+
+    /** 文本模型的商品摘要至少要与原始证据有词语交集，不能用全无来源的名称覆盖订单。 */
+    fun groundedInEvidence(value: String?, rawText: String): String {
+        val item = compose(value)
+        if (item.isBlank()) return ""
+        fun compact(text: String) = text.lowercase().filter(Char::isLetterOrDigit)
+        val evidence = compact(rawText)
+        val normalized = compact(item)
+        return item.takeIf {
+            normalized.length >= 2 && normalized.windowed(2).any { token ->
+                token.any(Char::isLetter) && token in evidence
+            }
+        }.orEmpty()
+    }
+
     fun compose(productOrService: String?, foreignFaceValue: String? = null): String {
         val item = productOrService?.trim().orEmpty()
-        if (item.isBlank() || item in genericPageWords) return ""
+        if (item.isBlank() || item in genericPageWords || !isReadable(item) ||
+            pageText.containsMatchIn(item)) return ""
         val faceValue = foreignFaceValue
             ?.trim()
             ?.takeIf { it.matches(Regex("\\d+(?:\\.\\d{1,2})?美元")) }

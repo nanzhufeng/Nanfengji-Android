@@ -9,7 +9,6 @@ import android.os.Bundle
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiInputMode
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderId
-import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelSelection
 
 /**
  * 默认进程是 AI 配置与 Keystore 密钥的唯一读取所有者。
@@ -29,9 +28,6 @@ class ScreenshotAiSettingsProvider : ContentProvider() {
                     ?.let { raw -> runCatching { ScreenshotAiProviderId.valueOf(raw) }.getOrNull() }
                     ?: return Bundle().apply { putString(KEY_ERROR, "INVALID_PROVIDER") }
                 settings.localSnapshot(providerId).toBundle()
-            }
-            METHOD_MODEL_SELECTION -> Bundle().apply {
-                putString(KEY_MODEL_SELECTION, settings.modelSelection().toWireValue())
             }
             else -> super.call(method, arg, extras)
         }
@@ -70,14 +66,12 @@ class ScreenshotAiSettingsProvider : ContentProvider() {
     companion object {
         private const val AUTHORITY_SUFFIX = ".screenshot-ai-settings"
         private const val METHOD_SNAPSHOT = "snapshot"
-        private const val METHOD_MODEL_SELECTION = "model_selection"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_BASE_URL = "base_url"
         private const val KEY_MODEL = "model"
         private const val KEY_INPUT_MODE = "input_mode"
         private const val KEY_BALANCE_ENDPOINT = "balance_endpoint"
         private const val KEY_API_KEY = "api_key"
-        private const val KEY_MODEL_SELECTION = "model_selection"
         private const val KEY_ERROR = "error"
 
         internal fun requestSnapshot(
@@ -110,27 +104,5 @@ class ScreenshotAiSettingsProvider : ContentProvider() {
             )
         }.getOrNull()
 
-        internal fun requestModelSelection(context: Context): ScreenshotAiModelSelection? = runCatching {
-            val authority = "${context.packageName}$AUTHORITY_SUFFIX"
-            val response = context.contentResolver.call(
-                Uri.parse("content://$authority"),
-                METHOD_MODEL_SELECTION,
-                null,
-                null
-            ) ?: return null
-            if (response.containsKey(KEY_ERROR)) return null
-            response.getString(KEY_MODEL_SELECTION)?.toModelSelection()
-        }.getOrNull()
-
-        private fun ScreenshotAiModelSelection.toWireValue(): String = when (this) {
-            ScreenshotAiModelSelection.Automatic -> "automatic"
-            is ScreenshotAiModelSelection.Specific -> "preset:$presetId"
-        }
-
-        private fun String.toModelSelection(): ScreenshotAiModelSelection? = when {
-            this == "automatic" -> ScreenshotAiModelSelection.Automatic
-            startsWith("preset:") -> ScreenshotAiModelSelection.Specific(removePrefix("preset:"))
-            else -> null
-        }
     }
 }

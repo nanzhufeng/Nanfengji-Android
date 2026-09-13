@@ -11,8 +11,8 @@ class ReleaseDeliveryContractTest {
 
     @Test
     fun `formal package is non-debuggable and uses the stable identity`() {
-        assertTrue(buildScript.contains("versionCode = 6"))
-        assertTrue(buildScript.contains("versionName = \"1.0.4\""))
+        assertTrue(Regex("""versionCode\s*=\s*([0-9]+)""").find(buildScript)!!.groupValues[1].toInt() > 0)
+        assertTrue(buildScript.contains("val deliveryVersion = android.defaultConfig.versionName"))
         assertTrue(buildScript.contains("verifyReleaseSigningIdentity"))
         assertTrue(buildScript.contains("拒绝使用 Android Debug 证书"))
         assertTrue(buildScript.contains("getByName(\"release\")"))
@@ -22,8 +22,11 @@ class ReleaseDeliveryContractTest {
 
     @Test
     fun `delivery artifacts use the product name instead of gradle placeholders`() {
-        assertTrue(buildScript.contains("_南枫记-Android_v1.0.4_验收版.apk"))
-        assertTrue(buildScript.contains("_南枫记-Android_v1.0.4_正式版.apk"))
+        assertTrue(buildScript.contains("_南枫记-Android_v\${deliveryVersion}_验收版.apk"))
+        assertTrue(buildScript.contains("compatibilityUpdateCertificate != null"))
+        assertTrue(buildScript.contains("兼容更新版"))
+        assertTrue(buildScript.contains("正式版"))
+        assertTrue(buildScript.contains("actual == compatibilityUpdateCertificate"))
         assertFalse(buildScript.contains("南枫记-v0.1.0-debug.apk"))
     }
 

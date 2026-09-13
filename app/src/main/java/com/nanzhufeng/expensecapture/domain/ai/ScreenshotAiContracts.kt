@@ -9,7 +9,7 @@ enum class ScreenshotAiProviderId(
 ) {
     /** 历史存储槽位保留 QWEN 名称，用户可见服务已迁移为智谱。 */
     QWEN("智谱", true),
-    DEEPSEEK("DeepSeek", false),
+    DEEPSEEK("DeepSeek", true),
     OPEN_ROUTER("OpenRouter", true),
     /** 历史调用账本兼容标识；不是可配置模型服务，也不可进入调用调度。 */
     NANFENG_AI("南枫 AI", true)
@@ -35,7 +35,8 @@ data class ScreenshotAiRequest(
     val taskType: String,
     val ocrText: String,
     val categorySchema: String,
-    val imageDataUrl: String? = null
+    val imageDataUrl: String? = null,
+    val personalClassificationContext: String = ""
 )
 
 /**
@@ -67,14 +68,19 @@ data class LedgerLearningAiResult(
 @Serializable
 data class ScreenshotAiFieldCandidate(
     val merchant: String? = null,
+    /** 同一订单页同时可见的品牌、门店或别称；用于归入同一商户学习组。 */
+    val merchantAliases: List<String> = emptyList(),
     val amount: Double? = null,
     val transactionTimeText: String? = null,
     val platform: String? = null,
     val categoryHint: String? = null,
-    /** 面向用户展示的简短商品／服务用途，不含订单号、支付工具或推理过程。 */
+    /** 原图中可见的商品或服务名称，用于截图记录和同商家多分类时的辅助学习。 */
+    val productName: String? = null,
+    /** 兼容已入队的旧模型响应；新请求一律使用 productName。 */
     val remark: String? = null,
     val paymentMethod: String? = null,
-    val rationale: String? = null
+    val rationale: String? = null,
+    val eventType: String? = null
 )
 
 data class ScreenshotAiUsage(
@@ -84,6 +90,14 @@ data class ScreenshotAiUsage(
     val currency: String? = null,
     val balance: Double? = null
 )
+
+/** 服务端模型清单，只保存可调用的模型标识与同步时间，不保存密钥或响应正文。 */
+data class ScreenshotAiModelCatalogResult(
+    val modelIds: List<String> = emptyList(),
+    val failureReason: String? = null
+) {
+    val isSuccess: Boolean get() = failureReason == null
+}
 
 sealed interface ScreenshotAiProviderResult {
     data class Success(
@@ -110,6 +124,14 @@ interface ScreenshotAiProvider {
         config: ScreenshotAiProviderConfig,
         apiKey: String?
     ): ScreenshotAiProviderResult
+
+    /** 读取服务端当前可用模型，设置页只能从这份清单选择，不能手写模型标识。 */
+    suspend fun listModels(
+        config: ScreenshotAiProviderConfig,
+        apiKey: String?
+    ): ScreenshotAiModelCatalogResult = ScreenshotAiModelCatalogResult(
+        failureReason = "当前模型服务不支持同步模型清单"
+    )
 
     /** 默认拒绝，避免旧 Provider 或未配置服务意外上传用户修正记录。 */
     suspend fun summarizeLedgerCorrections(

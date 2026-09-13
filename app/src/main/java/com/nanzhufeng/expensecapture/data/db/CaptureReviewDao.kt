@@ -27,6 +27,9 @@ interface CaptureReviewDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIgnore(entity: CaptureReviewEntity): Long
 
+    @Query("UPDATE capture_review_cases SET reasonCode = :reasonCode, reasonMessage = :reason, draftJson = :draftJson, issuesJson = :issuesJson, updatedAt = :now WHERE taskKey = :taskKey AND state = 'PENDING'")
+    suspend fun refreshPending(taskKey: String, reasonCode: com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewIssueCode, reason: String, draftJson: String, issuesJson: String, now: Long): Int
+
     @Query("UPDATE capture_review_cases SET state = :state, linkedExpenseId = :expenseId, reasonMessage = :reason, updatedAt = :now WHERE taskKey = :taskKey")
     suspend fun complete(taskKey: String, state: CaptureReviewState, expenseId: Long, reason: String, now: Long): Int
 

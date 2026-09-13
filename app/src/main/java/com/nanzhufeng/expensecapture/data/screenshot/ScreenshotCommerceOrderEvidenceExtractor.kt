@@ -40,6 +40,7 @@ internal object ScreenshotCommerceOrderEvidenceExtractor {
             .map { line -> line.replace(Regex("[¥￥]\\s*\\d+(?:[.．]\\d{1,2})?"), "").trim() }
             .firstOrNull { line ->
                 line.length >= 3 &&
+                    com.nanzhufeng.expensecapture.domain.engine.LedgerRemarkComposer.compose(line).isNotBlank() &&
                     listOf("实付款", "订单编号", "支付方式", "合计", "共减", "退款", "售后", "送朋友", "加购物车", "数量")
                         .none(line::contains)
             }

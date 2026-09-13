@@ -41,16 +41,16 @@ class ScreenshotBackgroundLifecycleContractTest {
         assertTrue(manager.contains("ScreenshotWatchPaths.recentScreenshotFiles"))
         assertTrue(manager.contains("冷启动补扫截图文件"))
         val discovery = manager.substringAfter("private fun discoverAndClaimCandidates()")
-            .substringBefore("private suspend fun preflightAndEnqueue")
+            .substringBefore("private suspend fun enqueueModelCandidate")
         val processing = manager.substringAfter("private suspend fun processCandidate")
             .substringBefore("private fun queryCandidate")
         assertFalse(discovery.contains("revalidateAutomaticLedger"))
         assertFalse(discovery.contains("ingestion.runAutomatic"))
-        assertTrue(processing.contains("val resolvedPreflight = preflight ?: startPromptPreflight(processingSignal, captureClock)"))
-        assertTrue(processing.contains("val preflightOutcome = resolvedPreflight.await()"))
-        assertTrue(processing.contains("ScreenshotCaptureAdmissionPolicy.mayRunFullPipeline(preflightOutcome)"))
-        assertTrue(processing.indexOf("resolvedPreflight.await()") < processing.indexOf("ingestion.runAutomatic"))
         assertTrue(processing.contains("ingestion.runAutomatic"))
+        assertTrue(processing.contains("modelFirst = true"))
+        assertTrue(processing.contains("LOCAL_OCR_DISABLED"))
+        assertFalse(processing.contains("ImageTextRecognizer"))
+        assertFalse(processing.contains("ScreenshotFeedbackCoordinator"))
         assertFalse(processing.contains("onProcessingStarted ="))
         assertTrue(manager.contains("inFlightCandidateIds"))
         assertTrue(manager.contains("scheduleAutomaticLedgerRevalidation"))
@@ -63,9 +63,12 @@ class ScreenshotBackgroundLifecycleContractTest {
         assertFalse(itemSignal.contains("listAfter("))
         assertTrue(itemSignal.contains("awaitPublishedCandidate(itemUri)"))
         assertTrue(itemSignal.contains("inFlightCandidateIds.add(candidate.id)"))
-        assertTrue(itemSignal.contains("startPromptPreflight(preflightSignal, captureClock)"))
-        assertTrue(itemSignal.contains("enqueueClaimedDirectCandidate(candidate, preflight)"))
-        assertFalse(manager.contains("preflightAlreadySubmitted"))
+        assertTrue(itemSignal.contains("sourceAppAccess.admissionAt(clock.capturedAtMillis)"))
+        assertTrue(itemSignal.contains("earlyProcessingAttached = captureOverlay.showProcessingNowAndAwait"))
+        assertTrue(itemSignal.indexOf("earlyProcessingAttached = captureOverlay.showProcessingNowAndAwait") < itemSignal.indexOf("awaitPublishedCandidate(itemUri)"))
+        assertTrue(itemSignal.contains("enqueueClaimedDirectCandidate(candidate, sourceAdmission, earlyProcessingAttached)"))
+        assertFalse(manager.contains("startPromptPreflight"))
+        assertFalse(manager.contains("ImageTextRecognizer"))
         assertTrue(manager.contains("ScreenshotMediaSignalRoutingPolicy.requiresReconcile"))
         val observerStart = manager.substringAfter("fun startObserving")
             .substringBefore("private fun requestReconcile")
@@ -96,6 +99,7 @@ class ScreenshotBackgroundLifecycleContractTest {
         assertTrue(scheduler.contains("setPeriodic(HEALTH_CHECK_INTERVAL_MS)"))
         assertTrue(health.contains("ScreenshotCaptureTriggerScheduler.ensureScheduled"))
         assertTrue(health.contains("screenshotAutoCaptureManager.reconcileNow"))
+        assertTrue(health.contains("closeExpiredPipelineAudits"))
     }
 
     @Test
@@ -112,6 +116,7 @@ class ScreenshotBackgroundLifecycleContractTest {
         assertTrue(manifest.contains("android.intent.action.MY_PACKAGE_REPLACED"))
         assertFalse(manifest.contains("com.nanzhufeng.expensecapture.action.RECONCILE_SCREENSHOT_CAPTURE"))
         assertFalse(receiver.contains("ACTION_RECONCILE_SCREENSHOT_CAPTURE"))
+        assertTrue(receiver.contains("截图恢复广播到达"))
         assertTrue(receiver.contains("ScreenshotCaptureTriggerScheduler.reconcileDesiredState"))
         assertTrue(receiver.contains("ScreenshotCaptureForegroundService.startIfEnabled"))
     }
@@ -155,20 +160,13 @@ class ScreenshotBackgroundLifecycleContractTest {
     }
 
     @Test
-    fun `recognizer warmup cannot occupy the real screenshot preflight mutex`() {
+    fun `screenshot foreground service does not initialize local ocr`() {
         val service = sourceRoot.resolve(
             "data/screenshot/ScreenshotCaptureForegroundService.kt"
         ).readText()
-        val recognizer = sourceRoot.resolve(
-            "data/importexport/ImageTextRecognizer.kt"
-        ).readText()
-        val warmup = recognizer.substringAfter("suspend fun warmPromptPreflightRecognizer")
-            .substringBefore("suspend fun recognizePromptPreflightCandidatesFromInput")
 
-        assertTrue(service.contains("PROMPT_RECOGNIZER_WARMUP_IDLE_DELAY_MILLIS"))
-        assertTrue(service.contains("delay(PROMPT_RECOGNIZER_WARMUP_IDLE_DELAY_MILLIS)"))
-        assertTrue(warmup.contains("warmupRecognizer"))
-        assertFalse(warmup.contains("promptRecognizerMutex.withLock"))
+        assertFalse(service.contains("ImageTextRecognizer"))
+        assertFalse(service.contains("warmPromptPreflightRecognizer"))
     }
 
     @Test
@@ -241,8 +239,24 @@ class ScreenshotBackgroundLifecycleContractTest {
         assertTrue(provider.contains("默认进程是 AI 配置与 Keystore 密钥的唯一读取所有者"))
         assertTrue(provider.contains("METHOD_SNAPSHOT"))
         assertTrue(coordinator.contains("settings.captureSnapshot(providerId)"))
-        assertTrue(coordinator.contains("CONFIG_BRIDGE_UNAVAILABLE"))
+        assertFalse(coordinator.contains("CONFIG_BRIDGE_UNAVAILABLE"))
+        assertTrue(coordinator.contains("ScreenshotAiProviderRouting.providersFor(ScreenshotAiTask.SCREENSHOT_IMPORT)"))
         assertFalse(coordinator.contains(".map(settings::config)"))
+    }
+
+    @Test
+    fun `model screenshots never bypass correction learning at the final save gate`() {
+        val mutations = sourceRoot.resolve(
+            "data/repository/RoomLedgerMutationService.kt"
+        ).readText()
+        val coordinator = sourceRoot.resolve(
+            "data/screenshot/ScreenshotEvidenceCoordinator.kt"
+        ).readText()
+
+        assertFalse(mutations.contains("if (event.modelAuthoritative) return PersonalCategoryApplication"))
+        assertTrue(mutations.contains("resolvePersonalCategoryPreference(event, dao)"))
+        assertTrue(coordinator.contains("reconciledAfterWrite"))
+        assertTrue(coordinator.contains("persistence.reconcileLinkedAutomaticCategory(linkedEvidence, preference)"))
     }
 
     @Test

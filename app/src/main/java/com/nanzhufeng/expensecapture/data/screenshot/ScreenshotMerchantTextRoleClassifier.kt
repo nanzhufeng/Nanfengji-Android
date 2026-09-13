@@ -14,10 +14,10 @@ internal object ScreenshotMerchantTextRoleClassifier {
         val compact = normalized.replace(layoutSeparatorPattern, "")
         val value = compact.trimEnd(*trailingNavigationCharacters)
         return when {
-            value.isBlank() -> MerchantTextRole.NON_MERCHANT
+            value.isBlank() || !com.nanzhufeng.expensecapture.domain.engine.LedgerRemarkComposer.isReadable(value) -> MerchantTextRole.NON_MERCHANT
             value.isOnlyPageActions() -> MerchantTextRole.PAGE_ACTION
             workflowStatusPattern.containsMatchIn(value) -> MerchantTextRole.WORKFLOW_STATUS
-            value.isServicePromise() -> MerchantTextRole.SERVICE_PROMISE
+            value in setOf("食无忧", "号码保护", "安心权益") || value.isServicePromise() -> MerchantTextRole.SERVICE_PROMISE
             value.isPromotionOrBenefit() -> MerchantTextRole.PROMOTION_OR_BENEFIT
             value.isAddressOrContact() -> MerchantTextRole.ADDRESS_OR_CONTACT
             value.isPaymentField() -> MerchantTextRole.PAYMENT_FIELD
@@ -110,7 +110,7 @@ internal object ScreenshotMerchantTextRoleClassifier {
         "点击展开", "点击收起", "展开更多", "展开详情", "展开商品", "收起更多", "收起详情", "收起商品",
         "查看权益", "查看详情", "查看订单", "查看物流", "查看全部", "申请退款", "联系商家", "再来一单",
         "去评价", "修改", "设置", "复制", "催单", "取消订单", "开发票", "改订单信息", "立即领取",
-        "进入店铺", "进入商家", "进店", "展开", "收起"
+        "进入店铺", "进入商家", "进店", "展开", "收起", "客服", "联系卖家", "去申请", "去领奖", "查看评价"
     )
     private val workflowStatusPattern = Regex(
         "(?:正在(?:备餐|备货|拣货|打包|制作|出餐|配送|送货|派送)|[已己](?:开启|关闭|接单|完成|送达|取消|退款)|服务中|(?:骑士|骑手).{0,8}(?:赶往|取货|送货|配送|派送|送达))"

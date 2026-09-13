@@ -10,6 +10,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ImageImportAnalyzerTest {
+    @org.junit.Test
+    fun modelFailureDoesNotExposeLocalCandidatesForImport() {
+        val raw = "订单信息\n湘当有饭>\n实付 ¥35.60\n下单时间 2026-09-12 12:19:40"
+        val result = ImageImportAnalyzer().analyzeCandidates(1,
+            listOf(OcrTextCandidate(raw, raw, emptyList())), modelRequired = true)
+        org.junit.Assert.assertTrue(result.report.pendingImageEvents.isEmpty())
+        org.junit.Assert.assertTrue(result.report.imageReviewEntries.isEmpty())
+        org.junit.Assert.assertTrue(result.report.imageDiagnostics.single().candidateDecisions.isEmpty())
+        org.junit.Assert.assertTrue(result.report.message.contains("模型"))
+    }
+
+    @org.junit.Test
+    fun modelControlsManualImagePreview() {
+        val raw = "订单信息 客服 商品早餐 实付35.6 去申请"
+        val result = ImageImportAnalyzer().analyzeCandidates(1,
+            listOf(OcrTextCandidate(raw, raw, emptyList())), modelRequired = true,
+            aiCandidate = com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate(
+                merchant = "湘当有饭", amount = 35.6, categoryHint = "饮食消费/外卖聚餐", eventType = "EXPENSE"))
+        val event = result.report.pendingImageEvents.single()
+        org.junit.Assert.assertEquals("外卖聚餐", event.l2Category)
+        org.junit.Assert.assertEquals("", event.ledgerNote)
+        org.junit.Assert.assertTrue(event.modelAuthoritative)
+    }
+
     @Test
     fun `manual coupon order keeps every event decided by the shared core`() {
         val analyzer = ImageImportAnalyzer(importedAt = { 1_784_001_338_397L })

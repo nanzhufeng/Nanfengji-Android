@@ -27,8 +27,8 @@ data class FullBackupManifest(
         const val LEGACY_VERSION = 1
         const val PREVIOUS_VERSION = 2
         /** v3 起修正学习的事件、记忆、任务和规则与账本一起恢复。 */
-        const val VERSION = 3
-        val SUPPORTED_VERSIONS = setOf(LEGACY_VERSION, PREVIOUS_VERSION, VERSION)
+        const val VERSION = 4
+        val SUPPORTED_VERSIONS = setOf(LEGACY_VERSION, PREVIOUS_VERSION, 3, VERSION)
     }
 }
 
@@ -144,7 +144,9 @@ data class BackupCorrectionLearningEvent(
     val safeProductSemantic: String, val evidenceId: String? = null, val evidenceState: String,
     val consentAtCreation: Boolean, val localApplied: Boolean, val excludedFromAi: Boolean,
     val status: String, val statusReason: String = "", val jobId: String? = null,
-    val createdAt: Long, val updatedAt: Long
+    val createdAt: Long, val updatedAt: Long,
+    /** 原流水已删除，expenseId 仅保留历史分组身份，恢复时不得绑定现存流水。 */
+    val expenseDeleted: Boolean = false
 )
 
 @Serializable
@@ -152,7 +154,9 @@ data class BackupPersonalCategoryMemory(
     val id: String, val eventId: String, val expenseId: String, val normalizedMerchant: String,
     val productFingerprint: String, val l1Category: String, val l2Category: String, val specificity: String,
     val enabled: Boolean, val pinned: Boolean, val createdAt: Long, val updatedAt: Long,
-    val lastAppliedAt: Long? = null
+    val lastAppliedAt: Long? = null,
+    /** 原流水已删除，expenseId 仅保留历史分组身份，恢复时不得绑定现存流水。 */
+    val expenseDeleted: Boolean = false
 )
 
 @Serializable
@@ -179,7 +183,9 @@ data class BackupLedgerLearningCorrection(
     val id: String, val expenseId: String, val evidenceId: String? = null,
     val originalL1: String, val originalL2: String, val correctedL1: String, val correctedL2: String,
     val normalizedMerchant: String, val merchantSemantic: String, val productSemantic: String,
-    val changedFields: String, val state: String, val createdAt: Long, val processedAt: Long? = null
+    val changedFields: String, val state: String, val createdAt: Long, val processedAt: Long? = null,
+    /** 原流水已删除，expenseId 仅保留历史分组身份，恢复时不得绑定现存流水。 */
+    val expenseDeleted: Boolean = false
 )
 
 data class ArchiveSafetyLimits(

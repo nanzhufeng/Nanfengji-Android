@@ -20,6 +20,8 @@ import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
 import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
+import com.nanzhufeng.expensecapture.domain.model.Region
+import com.nanzhufeng.expensecapture.domain.model.SourceType
 import kotlin.math.abs
 
 interface ScreenshotCapturePersistence {
@@ -38,12 +40,18 @@ interface ScreenshotCapturePersistence {
         evidence: ScreenshotEvidenceEntity,
         event: ParsedExpenseEvent
     ): Boolean = false
+    suspend fun reconcileLinkedAutomaticCategory(
+        evidence: ScreenshotEvidenceEntity,
+        category: CategoryChoice
+    ): Boolean = false
 }
 
 data class ScreenshotCaptureFeedback(
     val decision: ScreenshotCaptureDecision,
     val userFacingReason: String,
-    val reviewTaskKey: String? = null
+    val reviewTaskKey: String? = null,
+    /** 仅审计分类由模型还是本地修正学习确定；不包含商户、商品或分类内容。 */
+    val categoryDecisionOrigin: String = "NOT_AVAILABLE"
 )
 
 /** 不含订单内容的运行诊断；仅由 Android 入口决定是否写入日志。 */
@@ -66,6 +74,7 @@ class ScreenshotEvidenceCoordinator(
     private val reviewRepository: CaptureReviewRepository? = null,
     private val categoryCatalogProvider: suspend () -> CategoryRuntimeCatalog = { CategoryRuntimeCatalog.defaults() },
     private val personalPreferenceFor: suspend (ParsedExpenseEvent) -> CategoryChoice? = { null },
+    private val modelRequired: Boolean = false,
     private val onDecisionDiagnostic: (ScreenshotDecisionDiagnostic) -> Unit = {}
 ) {
     internal fun analyze(
@@ -79,7 +88,8 @@ class ScreenshotEvidenceCoordinator(
         capturedAt,
         historicalOrders,
         aiCandidate,
-        categoryCatalog
+        categoryCatalog,
+        modelRequired = modelRequired
     )
 
     /**
@@ -94,9 +104,8 @@ class ScreenshotEvidenceCoordinator(
         categoryCatalog: CategoryRuntimeCatalog
     ): ScreenshotAnalysisResult {
         val firstPass = analyze(candidates, capturedAt, historicalOrders, aiCandidate, categoryCatalog)
-        // 分类缺失时首轮不会产生可写事件；如果这里直接返回，自我学习就永远没有
-        // 机会补齐它，待核对被错误地当成唯一出口。待核对草稿已经携带经过统一字段
-        // 裁决的商户、时间和商品语义，可仅用作学习规则查询探针，绝不直接持久化。
+        // 模型先从原图取得商户、商品、金额等交易事实；随后用这些事实匹配用户已修正的分类。
+        // 命中后必须重新进入同一个裁决核心，让修正学习成为最终分类的最高优先级，绝不只当提示词参考。
         val preferenceProbe = firstPass.orderDecision.eventDecisions.singleOrNull()?.event
             ?: firstPass.orderDecision.reviewSuggestion?.draft?.toPreferenceProbe(capturedAt)
             ?: return firstPass
@@ -107,7 +116,8 @@ class ScreenshotEvidenceCoordinator(
             historicalOrders = historicalOrders,
             aiCandidate = aiCandidate,
             categoryCatalog = categoryCatalog,
-            personalPreference = preference
+            personalPreference = preference,
+            modelRequired = modelRequired
         )
     }
 
@@ -134,6 +144,7 @@ class ScreenshotEvidenceCoordinator(
             .flatMap(OcrTextCandidate::textVariants)
             .joinToString("\n")
             .trim()
+        if (modelRequired) return ScreenshotPromptEvidencePolicy.isBillingPage(rawText)
         return ScreenshotPromptEvidencePolicy.hasCorroboratedOrderRoles(rawText) ||
             rawText.isPotentialTransactionScreenshot()
     }
@@ -142,6 +153,10 @@ class ScreenshotEvidenceCoordinator(
         val categoryCatalog = categoryCatalogProvider()
         persistence.listAutomaticLedgerCandidates().forEach { evidence ->
             val storedSummary = ScreenshotAnalysisSummaryCodec.decode(evidence.analysisSummary)
+            if (modelRequired) {
+                reapplyPersonalLearningToHistoricalModelCapture(evidence, storedSummary)
+                return@forEach
+            }
             if (!storedSummary?.reasonCode.isNullOrBlank()) return@forEach
             val analysis = ScreenshotAnalysisEngine.analyzeRawText(
                 evidence.rawText,
@@ -173,6 +188,44 @@ class ScreenshotEvidenceCoordinator(
         }
     }
 
+    /**
+     * 修复部署前已经按模型分类写入的自动流水。只重跑个人学习分类，不重新解析图片，
+     * 不触碰金额、商户、时间、来源或备注；用户编辑过的流水由持久层硬拒绝。
+     */
+    private suspend fun reapplyPersonalLearningToHistoricalModelCapture(
+        evidence: ScreenshotEvidenceEntity,
+        summary: ScreenshotAnalysisSummary?
+    ) {
+        val merchant = evidence.parsedMerchant
+            ?.trim()
+            ?.takeIf(String::isNotBlank)
+            ?: summary?.merchant?.trim()?.takeIf(String::isNotBlank)
+            ?: return
+        if (!ScreenshotMerchantTextRoleClassifier.canBecomeMerchant(merchant)) return
+        val category = personalPreferenceFor(
+            ParsedExpenseEvent(
+                amount = evidence.parsedAmount ?: summary?.settlementAmount ?: 0.0,
+                merchant = merchant,
+                normalizedMerchant = MerchantNormalizer.normalize(merchant),
+                rawText = evidence.rawText,
+                ledgerNote = evidence.rawText,
+                l1Category = L1Category.OTHER_ABNORMAL,
+                l2Category = "其他消费",
+                region = Region.CN,
+                timestamp = summary?.timestamp ?: evidence.capturedAt,
+                sourceType = SourceType.IMAGE,
+                eventType = EventType.EXPENSE,
+                confidence = 0.0,
+                modelAuthoritative = true
+            )
+        ) ?: return
+        if (persistence.reconcileLinkedAutomaticCategory(evidence, category)) {
+            persistence.updateEvidence(
+                evidence.copy(decisionReason = "已按个人分类学习修正分类")
+            )
+        }
+    }
+
     private fun String.isLegacyPlaceholderMerchant(): Boolean {
         val normalized = trim().replace("：", "").replace(":", "")
         return normalized in setOf("旧商户", "说明", "零钱", "去开柜", "未知商户") ||
@@ -197,7 +250,9 @@ class ScreenshotEvidenceCoordinator(
         recognizedCandidates: List<OcrTextCandidate>,
         assetId: String? = null,
         sourceKind: EvidenceAssetSource = EvidenceAssetSource.AUTO_SCREENSHOT,
-        aiCandidate: ScreenshotAiFieldCandidate? = null
+        aiCandidate: ScreenshotAiFieldCandidate? = null,
+        modelFailureReason: String? = null,
+        retryEvidenceId: Long? = null
     ): ScreenshotCaptureFeedback = mutationGate.withWritePermit {
         val categoryCatalog = categoryCatalogProvider()
         val historicalRows = persistence.listDedupHistory()
@@ -215,7 +270,7 @@ class ScreenshotEvidenceCoordinator(
                     evidence.sourceKind == EvidenceAssetSource.AUTO_SCREENSHOT
             )
         }
-        val analysis = if (sourceKind == EvidenceAssetSource.AUTO_SCREENSHOT) {
+        val analysis = if (sourceKind == EvidenceAssetSource.AUTO_SCREENSHOT || modelRequired) {
             analyzeAutomaticCapture(
                 recognizedCandidates,
                 candidate.createdAtMillis,
@@ -252,7 +307,7 @@ class ScreenshotEvidenceCoordinator(
             )
         )
         val rawText = analysis.rawText
-        if (analysis.decision == ScreenshotAnalysisDecision.IRRELEVANT && !rawText.isPotentialTransactionScreenshot()) {
+        if (analysis.decision == ScreenshotAnalysisDecision.IRRELEVANT && (modelRequired || !rawText.isPotentialTransactionScreenshot())) {
             return@withWritePermit ScreenshotCaptureFeedback(ScreenshotCaptureDecision.IGNORED, "")
         }
         val eventDecisions = analysis.orderDecision.eventDecisions
@@ -276,7 +331,14 @@ class ScreenshotEvidenceCoordinator(
             assetId = assetId,
             sourceKind = sourceKind
         )
-        val evidenceId = persistence.insertEvidence(initial)
+        val retryEvidence = retryEvidenceId?.let { expectedId ->
+            persistence.findEvidenceByMediaStoreId(candidate.id)?.takeIf {
+                it.id == expectedId && it.assetId == assetId &&
+                    it.linkedExpenseId == null && it.decision == ScreenshotCaptureDecision.REQUIRES_REVIEW
+            } ?: return@withWritePermit ScreenshotCaptureFeedback(
+                ScreenshotCaptureDecision.REQUIRES_REVIEW, "原证据已处理或发生变化，未重复写入")
+        }
+        val evidenceId = retryEvidence?.id ?: persistence.insertEvidence(initial)
         if (evidenceId <= 0L) {
             val existing = persistence.findEvidenceByMediaStoreId(candidate.id)
             val confirmedSameAsset = assetId != null &&
@@ -306,7 +368,8 @@ class ScreenshotEvidenceCoordinator(
             return@withWritePermit ScreenshotCaptureFeedback(
                 ScreenshotCaptureDecision.REQUIRES_REVIEW,
                 reviewReason,
-                reviewTaskKey
+                reviewTaskKey,
+                categoryDecisionOrigin = analysis.categoryDecisionOrigin()
             )
         }
 
@@ -378,7 +441,8 @@ class ScreenshotEvidenceCoordinator(
             return@withWritePermit ScreenshotCaptureFeedback(
                 ScreenshotCaptureDecision.REQUIRES_REVIEW,
                 reason,
-                reviewTaskKey
+                reviewTaskKey,
+                categoryDecisionOrigin = analysis.categoryDecisionOrigin()
             )
         }
         if (events.size > 1) {
@@ -400,14 +464,33 @@ class ScreenshotEvidenceCoordinator(
                     decisionReason = reason
                 )
             )
-            return@withWritePermit ScreenshotCaptureFeedback(decision, reason)
+            return@withWritePermit ScreenshotCaptureFeedback(
+                decision,
+                reason,
+                categoryDecisionOrigin = analysis.categoryDecisionOrigin()
+            )
         }
 
         val eventDecision = eventDecisions.single()
         val event = eventDecision.event
         val ledgerResult = ledgerResults.single()
         val finalDecision = if (ledgerResult.inserted) ScreenshotCaptureDecision.IMPORTED else ScreenshotCaptureDecision.DUPLICATE
+        val linkedEvidence = initial.copy(
+            id = evidenceId,
+            linkedExpenseId = ledgerResult.expenseId,
+            decision = finalDecision
+        )
+        // 保存服务是最后一道门：模型先写入交易事实后，再用当前个人学习复核分类。
+        // 这样即使截图分析开始到落库之间学习记录刚完成，也不能把模型旧分类留在流水中。
+        val reconciledAfterWrite = if (finalDecision == ScreenshotCaptureDecision.IMPORTED && ledgerResult.inserted) {
+            personalPreferenceFor(event)?.let { preference ->
+                persistence.reconcileLinkedAutomaticCategory(linkedEvidence, preference)
+            } == true
+        } else {
+            false
+        }
         val reason = when {
+            reconciledAfterWrite -> "已按个人分类学习修正分类"
             ledgerResult.matchedSubscriptionPlan -> "已关联订阅计划流水，未重复入账"
             ledgerResult.repairedExisting -> "已用更完整的截图证据修正现有流水"
             eventDecision.ledgerAction == ScreenshotLedgerAction.DUPLICATE_ORDER -> "订单事实与已入账截图一致，未重复入账"
@@ -416,14 +499,21 @@ class ScreenshotEvidenceCoordinator(
             else -> "已取得金额和商户"
         }
         persistence.updateEvidence(
-            initial.copy(
-                id = evidenceId,
-                linkedExpenseId = ledgerResult.expenseId,
-                decision = finalDecision,
+            linkedEvidence.copy(
                 decisionReason = reason
             )
         )
-        return@withWritePermit ScreenshotCaptureFeedback(finalDecision, reason)
+        return@withWritePermit ScreenshotCaptureFeedback(
+            finalDecision,
+            reason,
+            categoryDecisionOrigin = analysis.categoryDecisionOrigin()
+        )
+    }
+
+    private fun ScreenshotAnalysisResult.categoryDecisionOrigin(): String = when {
+        "personal-category-learning" in orderDecision.trace.acceptedEvidence -> "PERSONAL_LEARNING_APPLIED"
+        "model-authoritative" in orderDecision.trace.acceptedEvidence -> "MODEL_CATEGORY_FALLBACK"
+        else -> "NON_MODEL_CATEGORY"
     }
 
     suspend fun beginManualEvidence(assetId: String, capturedAt: Long): ScreenshotEvidenceEntity {

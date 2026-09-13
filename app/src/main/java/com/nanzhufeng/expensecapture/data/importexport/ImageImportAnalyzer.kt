@@ -52,23 +52,34 @@ class ImageImportAnalyzer(
             traces = traces
         )
 
-    fun analyzeCandidates(index: Int, candidates: List<OcrTextCandidate>): ImageImportTrace {
+    fun analyzeCandidates(
+        index: Int, candidates: List<OcrTextCandidate>,
+        aiCandidate: com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate? = null,
+        modelRequired: Boolean = false,
+        modelFailureReason: String? = null,
+        categoryCatalog: com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog =
+            com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog.defaults()
+    ): ImageImportTrace {
         val recognizedTexts = candidates.flatMap { it.textVariants() }
         val importedAtMillis = importedAt()
         val zoneId = ZoneId.systemDefault()
-        val parseResult = ImageTextExpenseParser.parseRecognizedOcrCandidates(
+        val parseResult = if (modelRequired) ImageTextParseResult(null, "", recognizedTexts.joinToString("\n").take(2000))
+        else ImageTextExpenseParser.parseRecognizedOcrCandidates(
             candidates = candidates,
             importedAt = importedAtMillis,
             zoneId = zoneId
         )
-        val expectedDayTotals = ImageTextExpenseParser.recognizedLedgerDayTotalsForDiagnostics(
+        val expectedDayTotals = if (modelRequired) emptyMap() else ImageTextExpenseParser.recognizedLedgerDayTotalsForDiagnostics(
             candidates = candidates,
             importedAt = importedAtMillis,
             zoneId = zoneId
         )
-        val recognizedLedgerSummary = ImportReport.extractRecognizedLedgerSummary(recognizedTexts)
+        val recognizedLedgerSummary = if (modelRequired) null else ImportReport.extractRecognizedLedgerSummary(recognizedTexts)
         // 月账单列表与单笔交易截图分别裁决；列表一旦已有逐条证据，不再受单笔页面门槛否定。
-        val decision = ImageImportDecisionCore.decideLedgerBatch(
+        val decision = if (modelRequired) ImageImportDecisionCore.decideSingleTransaction(
+            ScreenshotAnalysisEngine.analyze(candidates, importedAtMillis, aiCandidate = aiCandidate,
+                modelRequired = true, categoryCatalog = categoryCatalog, modelFailureReason = modelFailureReason)
+        ) else ImageImportDecisionCore.decideLedgerBatch(
             parseResult = parseResult,
             hasRecognizedDayTotals = expectedDayTotals.isNotEmpty(),
             hasRecognizedLedgerSummary = recognizedLedgerSummary != null
@@ -103,7 +114,7 @@ class ImageImportAnalyzer(
                 .distinct()
                 .size,
             parsedCount = events.size,
-            message = parseResult.message.ifBlank {
+            message = if (modelRequired) decision.reason else parseResult.message.ifBlank {
                 if (events.isNotEmpty()) "识别出 ${events.size} 条，待确认导入" else "未解析到可导入明细"
             },
             recognizedTextPreview = parseResult.recognizedTextPreview,
@@ -165,7 +176,7 @@ class ImageImportAnalyzer(
             ImportReport(
                 changedCount = 0,
                 parsedCount = 0,
-                message = parseResult.message,
+                message = if (modelRequired) decision.reason else parseResult.message,
                 recognizedTextPreview = parseResult.recognizedTextPreview,
                 imageDiagnostics = listOf(diagnostic),
                 imageReviewEntries = events.mapIndexed { eventIndex, event ->

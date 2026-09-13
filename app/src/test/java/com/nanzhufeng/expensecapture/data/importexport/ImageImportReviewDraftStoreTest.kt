@@ -16,6 +16,7 @@ class ImageImportReviewDraftStoreTest {
     @Test
     fun codecRestoresSourceEvidenceAndReviewDraftWithoutCreatingLedgerRows() {
         val parsed = event(amount = 19.95, merchant = "滴滴出租车服务", hour = 19, minute = 49)
+            .copy(ledgerNote = "出租车行程", modelAuthoritative = true)
         val manual = event(amount = 22.0, merchant = "滴滴出租车服务", hour = 10, minute = 34)
         val report = ImportReport(
             changedCount = 0,

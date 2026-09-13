@@ -156,6 +156,7 @@ class FullBackupRepository(
     suspend fun captureSnapshot(): FullBackupCaptureResult = try {
         val room = roomSource.capture()
         val expenseIds = room.expenses.map { it.id }.toSet()
+        val screenshotIds = room.screenshotEvidence.map { it.id }.toSet()
         val plansById = room.subscriptionPlans.associateBy { it.id }
         val assetIds = room.assets.map { it.assetId }.toSet()
         val screenshotEvidence = room.screenshotEvidence.map { evidence ->
@@ -185,11 +186,7 @@ class FullBackupRepository(
             require(occurrence.planId in plansById) { "执行记录存在悬空计划关联: ${occurrence.planId}" }
             require(occurrence.expenseId in expenseIds) { "执行记录存在悬空流水关联: ${occurrence.expenseId}" }
         }
-        room.correctionLearningEvents.forEach { event ->
-            require(event.expenseId in expenseIds) { "修正学习事件存在悬空流水关联: ${event.id}" }
-        }
         room.personalCategoryMemories.forEach { memory ->
-            require(memory.expenseId in expenseIds) { "个人分类记忆存在悬空流水关联: ${memory.id}" }
             require(room.correctionLearningEvents.any { it.id == memory.eventId }) { "个人分类记忆存在悬空事件关联: ${memory.id}" }
         }
 
@@ -236,11 +233,23 @@ class FullBackupRepository(
                 merchantCategoryWeights = room.merchantCategoryWeights.map(FullBackupEntityMapper::weight),
                 managedCategories = room.managedCategories.map(FullBackupEntityMapper::category),
                 assets = room.assets.map(FullBackupEntityMapper::asset), settings = settingsStore.read(),
-                correctionLearningEvents = room.correctionLearningEvents.map(FullBackupEntityMapper::correctionEvent),
-                personalCategoryMemories = room.personalCategoryMemories.map(FullBackupEntityMapper::memory),
+                correctionLearningEvents = room.correctionLearningEvents.map {
+                    val evidenceMissing = it.evidenceId != null && it.evidenceId !in screenshotIds
+                    FullBackupEntityMapper.correctionEvent(it).copy(
+                        expenseDeleted = it.expenseId !in expenseIds,
+                        evidenceId = it.evidenceId?.takeIf(screenshotIds::contains)?.let(FullBackupEntityMapper::screenshotId),
+                        evidenceState = if (evidenceMissing) "MISSING" else it.evidenceState
+                    )
+                },
+                personalCategoryMemories = room.personalCategoryMemories.map { FullBackupEntityMapper.memory(it).copy(expenseDeleted = it.expenseId !in expenseIds) },
                 learningJobs = room.learningJobs.map(FullBackupEntityMapper::job),
                 personalCategoryRules = room.personalCategoryRules.map(FullBackupEntityMapper::rule),
-                ledgerLearningCorrections = room.ledgerLearningCorrections.map(FullBackupEntityMapper::legacyCorrection),
+                ledgerLearningCorrections = room.ledgerLearningCorrections.map {
+                    FullBackupEntityMapper.legacyCorrection(it).copy(
+                        expenseDeleted = it.expenseId !in expenseIds,
+                        evidenceId = it.evidenceId.takeIf(screenshotIds::contains)?.let(FullBackupEntityMapper::screenshotId)
+                    )
+                },
                 subscriptionDrafts = drafts, missingAssets = missing, originals = originals
             )
         )

@@ -117,7 +117,9 @@ private data class PersistedEvent(
     val timestamp: Long,
     val sourceType: String,
     val eventType: String,
-    val confidence: Double
+    val confidence: Double,
+    val ledgerNote: String? = null,
+    val modelAuthoritative: Boolean = false
 )
 
 @Serializable
@@ -274,7 +276,7 @@ private fun PersistedImageOutcome.toDomain(): ImageImportOutcome? =
 
 private fun ParsedExpenseEvent.toPersisted() = PersistedEvent(
     amount, merchant, normalizedMerchant, rawText, l1Category.name, l2Category, region.name,
-    timestamp, sourceType.name, eventType.name, confidence
+    timestamp, sourceType.name, eventType.name, confidence, ledgerNote, modelAuthoritative
 )
 
 private fun PersistedEvent.toDomain(): ParsedExpenseEvent? {
@@ -284,7 +286,7 @@ private fun PersistedEvent.toDomain(): ParsedExpenseEvent? {
     val parsedType = parseEnum<EventType>(eventType) ?: return null
     return ParsedExpenseEvent(
         amount, merchant, normalizedMerchant, rawText, l1, l2Category, parsedRegion,
-        timestamp, parsedSource, parsedType, confidence
+        timestamp, parsedSource, parsedType, confidence, ledgerNote ?: "", modelAuthoritative
     )
 }
 

@@ -50,7 +50,9 @@ fun CaptureReviewScreen(
     onReject: (String) -> Unit,
     onBack: () -> Unit,
     categoryCatalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults(),
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRetry: ((String) -> Unit)? = null,
+    retryingTaskKeys: Set<String> = emptySet()
 ) {
     val colors = LocalAppSkinTokens.current
     LazyColumn(
@@ -201,7 +203,7 @@ fun CaptureReviewScreen(
                     ReviewActionButton(
                         label = "确认录入",
                         tone = ReviewActionTone.CONFIRM,
-                        enabled = !editing || editedDraft.canConfirmDirectly,
+                        enabled = item.taskKey !in retryingTaskKeys && (!editing || editedDraft.canConfirmDirectly),
                         onClick = {
                             val edited = if (
                                 CaptureReviewEditingPolicy.shouldSubmitEditedDraft(
@@ -213,6 +215,14 @@ fun CaptureReviewScreen(
                             onConfirm(item.taskKey, edited)
                         }
                     )
+                    if (onRetry != null && item.sourceKind == com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewSourceKind.SCREENSHOT) {
+                        ReviewActionButton(
+                            label = if (item.taskKey in retryingTaskKeys) "模型识别中…" else "重新识别",
+                            tone = ReviewActionTone.CONFIRM,
+                            enabled = item.taskKey !in retryingTaskKeys,
+                            onClick = { onRetry(item.taskKey) }
+                        )
+                    }
                     ReviewActionButton(
                         label = "稍后处理",
                         tone = ReviewActionTone.LATER,
@@ -221,6 +231,7 @@ fun CaptureReviewScreen(
                     ReviewActionButton(
                         label = "不录入",
                         tone = ReviewActionTone.REJECT,
+                        enabled = item.taskKey !in retryingTaskKeys,
                         onClick = { onReject(item.taskKey) }
                     )
                 }

@@ -16,6 +16,13 @@ class BackupFormatDetectorTest {
     private val detector = BackupFormatDetector()
 
     @Test
+    fun `full v4 is recognized as complete backup`() {
+        val result = BackupFormatDetector().inspect(zipOf("manifest.json" to """{"format":"nanfeng-full-backup","version":4}""".toByteArray()))
+        assertEquals(BackupFormat.FULL_V4, result.format)
+        assertTrue(result.isCompleteBackup)
+    }
+
+    @Test
     fun `legacy v2 is importable but explicitly incomplete`() {
         val result = detector.inspect(zipOf("manifest.properties" to legacyManifest("2")))
 
@@ -168,7 +175,7 @@ class BackupFormatDetectorTest {
             zipOf("manifest.properties" to legacyManifest("5"))
         )
         val wrongFullVersion = detector.inspect(
-            zipOf("manifest.json" to "{\"format\":\"nanfeng-full-backup\",\"version\":4}".toByteArray())
+            zipOf("manifest.json" to "{\"format\":\"nanfeng-full-backup\",\"version\":99}".toByteArray())
         )
         val wrongFullFormat = detector.inspect(
             zipOf("manifest.json" to "{\"format\":\"other\",\"version\":1}".toByteArray())

@@ -414,18 +414,52 @@ class RoomFullBackupRestoreStore(
      * 替换恢复必须只使用本次恢复生成的 ID 映射。绝不能把归档中的 RowId 直接写回引用字段，
      * 否则 SQLite 在清表后的 ID 复用会把一条旧规则错误挂到另一笔账单。
      */
+    private suspend fun learningExpenseIds(snapshot: FullBackupSnapshot, liveIds: Map<String, Long>): Map<String, Long> {
+        val deletedKeys = (snapshot.correctionLearningEvents.filter { it.expenseDeleted }.map { it.expenseId } +
+            snapshot.personalCategoryMemories.filter { it.expenseDeleted }.map { it.expenseId } +
+            snapshot.ledgerLearningCorrections.filter { it.expenseDeleted }.map { it.expenseId }).toSet()
+        if (deletedKeys.isEmpty()) return liveIds
+        require(deletedKeys.none { it in liveIds }) { "历史流水不能同时指向现存流水" }
+        val events = daoBundle.correctionLearningDao.listAllEvents()
+        val legacy = daoBundle.ledgerLearningDao.listAllCorrections()
+        val memories = daoBundle.correctionLearningDao.listAllMemories()
+        val live = daoBundle.expenseDao.listAll().map { it.id }.toSet()
+        val occupied = live + events.map { it.expenseId } + legacy.map { it.expenseId } + memories.map { it.expenseId }
+        var next = minOf(0L, occupied.minOrNull() ?: 0L)
+        return liveIds.toMutableMap().apply {
+            for (key in deletedKeys.sorted()) {
+                // 重复合并按不可变的修正事实找回历史分组，不复用归档的旧 RowId。
+                val candidate = snapshot.correctionLearningEvents.filter { it.expenseId == key }.firstNotNullOfOrNull { row ->
+                    events.firstOrNull { it.expenseId !in live && it.expenseId !in values && it.revision == row.revision &&
+                        it.createdAt == row.createdAt && it.sourceType.name == row.sourceType &&
+                        it.normalizedMerchant == row.normalizedMerchant && it.safeProductSemantic == row.safeProductSemantic &&
+                        it.originalL1.name == row.originalL1 && it.originalL2 == row.originalL2 &&
+                        it.correctedL1.name == row.correctedL1 && it.correctedL2 == row.correctedL2 }?.expenseId
+                } ?: snapshot.ledgerLearningCorrections.filter { it.expenseId == key }.firstNotNullOfOrNull { row ->
+                    legacy.firstOrNull { it.expenseId !in live && it.expenseId !in values && it.createdAt == row.createdAt &&
+                        it.normalizedMerchant == row.normalizedMerchant && it.productSemantic == row.productSemantic &&
+                        it.correctedL1.name == row.correctedL1 && it.correctedL2 == row.correctedL2 }?.expenseId
+                }
+                put(key, candidate ?: run {
+                    check(next > Long.MIN_VALUE) { "历史流水标识空间已耗尽" }
+                    --next
+                })
+            }
+        }
+    }
+
     private suspend fun restoreLearningTables(
         snapshot: FullBackupSnapshot,
         expenseIds: Map<String, Long>,
         screenshotIds: Map<String, Long>
     ) {
+        val learningExpenseIds = learningExpenseIds(snapshot, expenseIds)
         val correctionDao = daoBundle.correctionLearningDao
         val legacyDao = daoBundle.ledgerLearningDao
         val legacyIds = mutableMapOf<String, Long>()
         snapshot.ledgerLearningCorrections.forEach { row ->
-            val expenseId = requireNotNull(expenseIds[row.expenseId]) { "旧修正学习缺少流水: ${row.id}" }
-            val evidenceId = row.evidenceId?.let(screenshotIds::get)
-                ?: error("旧修正学习缺少截图证据: ${row.id}")
+            val expenseId = requireNotNull(learningExpenseIds[row.expenseId]) { "旧修正学习缺少流水: ${row.id}" }
+            val evidenceId = row.evidenceId?.let { requireNotNull(screenshotIds[it]) { "旧修正学习缺少截图映射: ${row.id}" } } ?: -1L
             legacyIds[row.id] = legacyDao.insertCorrection(row.toEntity(expenseId, evidenceId))
         }
         val ruleIds = mutableMapOf<String, Long>()
@@ -443,7 +477,7 @@ class RoomFullBackupRestoreStore(
         }
         val eventIds = mutableMapOf<String, Long>()
         snapshot.correctionLearningEvents.forEach { row ->
-            val expenseId = requireNotNull(expenseIds[row.expenseId]) { "修正学习事件缺少流水: ${row.id}" }
+            val expenseId = requireNotNull(learningExpenseIds[row.expenseId]) { "修正学习事件缺少流水: ${row.id}" }
             val eventId = correctionDao.insertEvent(
                 row.toEntity(
                     expenseId = expenseId,
@@ -457,7 +491,7 @@ class RoomFullBackupRestoreStore(
         val memoryIds = mutableMapOf<String, Long>()
         snapshot.personalCategoryMemories.forEach { row ->
             val eventId = requireNotNull(eventIds[row.eventId]) { "个人记忆缺少修正事件: ${row.id}" }
-            val expenseId = requireNotNull(expenseIds[row.expenseId]) { "个人记忆缺少流水: ${row.id}" }
+            val expenseId = requireNotNull(learningExpenseIds[row.expenseId]) { "个人记忆缺少流水: ${row.id}" }
             memoryIds[row.id] = correctionDao.insertMemory(row.toEntity(eventId, expenseId))
         }
         snapshot.expenses.forEach { row ->
@@ -478,14 +512,15 @@ class RoomFullBackupRestoreStore(
         addedExpenseIds: Set<String>,
         conflicts: MutableList<RestoreConflict>
     ): LearningMergeCounts {
+        val learningExpenseIds = learningExpenseIds(snapshot, expenseIds)
         val correctionDao = daoBundle.correctionLearningDao
         val legacyDao = daoBundle.ledgerLearningDao
         var addedLegacy = 0; var addedRules = 0; var addedJobs = 0; var addedEvents = 0; var addedMemories = 0
         val existingLegacy = legacyDao.listAllCorrections().toMutableList()
         val legacyIds = mutableMapOf<String, Long>()
         snapshot.ledgerLearningCorrections.forEach { row ->
-            val expenseId = expenseIds[row.expenseId]
-            val evidenceId = row.evidenceId?.let(screenshotIds::get)
+            val expenseId = learningExpenseIds[row.expenseId]
+            val evidenceId = if (row.evidenceId == null) -1L else screenshotIds[row.evidenceId]
             if (expenseId == null || evidenceId == null) {
                 conflicts += RestoreConflict("ledger_learning_corrections", row.id, "流水或截图证据未合并，已跳过")
             } else {
@@ -537,7 +572,7 @@ class RoomFullBackupRestoreStore(
         }
         val eventIds = mutableMapOf<String, Long>()
         snapshot.correctionLearningEvents.forEach { row ->
-            val expenseId = expenseIds[row.expenseId]
+            val expenseId = learningExpenseIds[row.expenseId]
             if (expenseId == null) {
                 conflicts += RestoreConflict("correction_learning_events", row.id, "关联流水未合并，已跳过")
             } else {
@@ -557,7 +592,7 @@ class RoomFullBackupRestoreStore(
         }
         snapshot.personalCategoryMemories.forEach { row ->
             val eventId = eventIds[row.eventId]
-            val expenseId = expenseIds[row.expenseId]
+            val expenseId = learningExpenseIds[row.expenseId]
             if (eventId == null || expenseId == null) {
                 conflicts += RestoreConflict("personal_category_memories", row.id, "关联修正事件或流水未合并，已跳过")
             } else if (correctionDao.memoryByEventId(eventId) == null) {

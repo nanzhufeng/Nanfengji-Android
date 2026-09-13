@@ -25,19 +25,23 @@ internal enum class ScreenshotFeedbackOutcome {
 }
 
 /**
- * 快速预判是昂贵截图链路的唯一准入闸门。
+ * 允许来源的截图必须由模型最终判断是否交易。
  *
- * 非交易截图不应为了“再确认一次”继续私有复制、完整 OCR 或模型调用；
- * 浮层权限失败并不否定已识别出的交易结构，仍允许该交易继续完成入账。
+ * 快速 OCR 只负责争取“处理中”提示的时机，不能否决完整 OCR 或模型调用；
+ * 否则商户、金额或订单字段漏识别时会在模型之前把真实账单吞掉。
  */
 internal object ScreenshotCaptureAdmissionPolicy {
-    fun mayRunFullPipeline(outcome: ScreenshotFeedbackOutcome): Boolean = outcome in setOf(
-        ScreenshotFeedbackOutcome.PROMPTED,
-        ScreenshotFeedbackOutcome.PRESENTATION_FAILED
-    )
+    fun shouldMarkSeenForSource(admission: ScreenshotSourceAdmission): Boolean =
+        admission == ScreenshotSourceAdmission.REJECT
 
-    fun shouldMarkSeenWithoutProcessing(outcome: ScreenshotFeedbackOutcome): Boolean =
-        outcome == ScreenshotFeedbackOutcome.SILENT_IRRELEVANT
+    fun mayRunFullPipeline(outcome: ScreenshotFeedbackOutcome): Boolean = when (outcome) {
+        ScreenshotFeedbackOutcome.PROBING,
+        ScreenshotFeedbackOutcome.PROMPTED,
+        ScreenshotFeedbackOutcome.SILENT_IRRELEVANT,
+        ScreenshotFeedbackOutcome.SILENT_TIMEOUT,
+        ScreenshotFeedbackOutcome.PRESENTATION_FAILED,
+        ScreenshotFeedbackOutcome.FINAL -> true
+    }
 }
 
 internal data class ScreenshotFeedbackSignal(
@@ -133,7 +137,8 @@ internal class ScreenshotFeedbackCoordinator(
     private val isLikelyTransaction: (List<OcrTextCandidate>) -> Boolean,
     private val showProcessing: suspend (ScreenshotFeedbackSignal, Long, Long) -> Boolean,
     private val onProbeFailure: (ScreenshotFeedbackSignal, Exception) -> Unit = { _, _ -> },
-    private val nowMillis: () -> Long = System::currentTimeMillis
+    private val nowMillis: () -> Long = System::currentTimeMillis,
+    private val sourceAllowed: (ScreenshotFeedbackSignal) -> Boolean = { true }
 ) {
     private data class Entry(
         val source: ScreenshotFeedbackSource,
@@ -146,6 +151,8 @@ internal class ScreenshotFeedbackCoordinator(
     private val entries = LinkedHashMap<String, Entry>()
 
     suspend fun submit(signal: ScreenshotFeedbackSignal): ScreenshotFeedbackOutcome {
+        // Application scope precedes opening the image, OCR, prompts and reuse of earlier signals.
+        if (!sourceAllowed(signal)) return ScreenshotFeedbackOutcome.SILENT_IRRELEVANT
         val (entry, ownsProbe) = synchronized(stateLock) {
             entries[signal.captureKey]?.let { existing ->
                 if (existing.canRetryWith(signal.source)) {

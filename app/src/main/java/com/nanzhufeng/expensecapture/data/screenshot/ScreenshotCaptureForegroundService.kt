@@ -15,8 +15,6 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.nanzhufeng.expensecapture.ExpenseCaptureApplication
 import com.nanzhufeng.expensecapture.R
-import com.nanzhufeng.expensecapture.data.importexport.ImageTextRecognizer
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,22 +40,6 @@ class ScreenshotCaptureForegroundService : Service() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
-        serviceScope.launch {
-            try {
-                // 冷进程可能正由当前截图拉起。先把执行机会让给真实媒体信号，
-                // 空闲后再用独立 client 预热，不能让预热抢占当前截图。
-                delay(PROMPT_RECOGNIZER_WARMUP_IDLE_DELAY_MILLIS)
-                if (ImageTextRecognizer.warmPromptPreflightRecognizer()) {
-                    Log.i(TAG, "截图提示中文识别器预热完成")
-                } else {
-                    Log.i(TAG, "真实截图正在预判，跳过本轮识别器预热")
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                Log.w(TAG, "截图提示中文识别器预热失败，后续按快速提示规则静默降级", error)
-            }
-        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -151,11 +133,13 @@ class ScreenshotCaptureForegroundService : Service() {
         private const val CHANNEL_ID = "screenshot_auto_capture"
         private const val NOTIFICATION_ID = 3011
         private const val TAG = "NanfengScreenshot"
-        internal const val PROMPT_RECOGNIZER_WARMUP_IDLE_DELAY_MILLIS = 5_000L
-
         fun startIfEnabled(context: Context) {
             val app = context.applicationContext as? ExpenseCaptureApplication ?: return
-            if (!app.screenshotAutoCaptureManager.enabled) return
+            if (!app.screenshotAutoCaptureManager.enabled) {
+                Log.i(TAG, "截图前台服务未启动：开关关闭，caller=${context.javaClass.simpleName}")
+                return
+            }
+            Log.i(TAG, "请求启动截图前台服务：caller=${context.javaClass.simpleName}")
             runCatching {
                 ContextCompat.startForegroundService(
                     context,

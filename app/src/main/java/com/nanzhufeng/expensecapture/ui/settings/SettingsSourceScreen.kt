@@ -67,6 +67,17 @@ internal fun SourceSettingsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val sourceAppAccess = remember(context) { com.nanzhufeng.expensecapture.data.screenshot.ScreenshotSourceAppAccess(context) }
+    var sourceAppAccessGranted by remember { mutableStateOf(sourceAppAccess.isGranted()) }
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, sourceAppAccess) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) sourceAppAccessGranted = sourceAppAccess.isGranted()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val colors = LocalAppSkinTokens.current
     val backgroundStartupGuidance = remember {
         ScreenshotBackgroundStartupSupport.guidance(android.os.Build.MANUFACTURER)
@@ -116,14 +127,17 @@ internal fun SourceSettingsScreen(
                                 SettingsActionItem(
                                     key = "screenshot-capture",
                                     title = "截图自动收录",
-                                    supportingText = "仅在交易截图出现时提示",
-                                    valueText = if (screenshotCaptureEnabled) "运行中" else "已关闭",
+                                    supportingText = if (sourceAppAccessGranted) "仅指定 13 个应用的账单、订单或支付页面"
+                                        else "需允许使用情况访问，仅用于判断截图来自哪个应用",
+                                    valueText = if (!sourceAppAccessGranted) "待授权" else if (screenshotCaptureEnabled) "运行中" else "已关闭",
                                     showsDisclosure = false,
                                     accent = SuishoujiColors.MossGreen,
                                     icon = {
                                         FlatIcon(FlatIconKind.AI_KNOT, SuishoujiColors.MossGreen, Modifier.size(20.dp))
                                     },
-                                    onClick = if (screenshotCaptureEnabled) {
+                                    onClick = if (!sourceAppAccessGranted) {
+                                        { sourceAppAccess.openSettings() }
+                                    } else if (screenshotCaptureEnabled) {
                                         onDisableScreenshotCapture
                                     } else {
                                         onEnableScreenshotCapture

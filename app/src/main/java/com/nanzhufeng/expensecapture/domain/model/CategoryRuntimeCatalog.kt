@@ -41,7 +41,9 @@ class CategoryRuntimeCatalog private constructor(
         .map { it.choice.l2 }
         .distinct()
 
-    fun defaultL2(l1: L1Category): String = l2OptionsFor(l1).firstOrNull().orEmpty()
+    fun defaultL2(l1: L1Category): String = options.firstOrNull {
+        it.choice.l1 == l1 && (it.choice.l2 == CategoryCatalog.defaultL2(l1) || CategoryCatalog.defaultL2(l1) in it.aliases)
+    }?.choice?.l2 ?: l2OptionsFor(l1).firstOrNull().orEmpty()
 
     /** 精确接受当前名称，也兼容被用户改名的内建分类旧名称。 */
     fun resolveLabel(label: String): CategoryChoice? {

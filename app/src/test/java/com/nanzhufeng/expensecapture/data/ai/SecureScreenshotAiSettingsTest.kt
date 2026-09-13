@@ -1,0 +1,62 @@
+package com.nanzhufeng.expensecapture.data.ai
+
+import android.app.Application
+import android.content.Context
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiInputMode
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderId
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+class SecureScreenshotAiSettingsTest {
+    @Test
+    fun `legacy upgrade does not replace an already saved DeepSeek model`() {
+        val app = RuntimeEnvironment.getApplication()
+        app.getSharedPreferences("screenshot_ai_settings", Context.MODE_PRIVATE).edit()
+            .clear()
+            .putString("deepseek_base", "https://api.deepseek.com")
+            .putString("deepseek_model", "deepseek-vNext")
+            .putString("deepseek_input", ScreenshotAiInputMode.OCR_TEXT_ONLY.name)
+            .putInt("model_catalog_version", 0)
+            .commit()
+
+        assertEquals("deepseek-vNext", SecureScreenshotAiSettings(app).config(ScreenshotAiProviderId.DEEPSEEK).model)
+    }
+
+    @Test
+    fun `legacy upgrade does not replace an already saved Zhipu model`() {
+        val app = RuntimeEnvironment.getApplication()
+        app.getSharedPreferences("screenshot_ai_settings", Context.MODE_PRIVATE).edit()
+            .clear()
+            .putString("qwen_base", "https://open.bigmodel.cn/api/paas/v4")
+            .putString("qwen_model", "glm-vNext")
+            .putString("qwen_input", ScreenshotAiInputMode.OCR_TEXT_ONLY.name)
+            .putInt("model_catalog_version", 0)
+            .commit()
+
+        assertEquals("glm-vNext", SecureScreenshotAiSettings(app).config(ScreenshotAiProviderId.QWEN).model)
+    }
+
+    @Test
+    fun `saved provider model remains the current model after settings reload`() {
+        val app = RuntimeEnvironment.getApplication()
+        app.getSharedPreferences("screenshot_ai_settings", Context.MODE_PRIVATE).edit().clear().commit()
+        val updated = ScreenshotAiProviderConfig(
+            providerId = ScreenshotAiProviderId.DEEPSEEK,
+            enabled = true,
+            baseUrl = "https://api.deepseek.com",
+            model = "deepseek-vNext",
+            inputMode = ScreenshotAiInputMode.OCR_TEXT_ONLY
+        )
+
+        SecureScreenshotAiSettings(app).update(updated)
+
+        assertEquals("deepseek-vNext", SecureScreenshotAiSettings(app).config(ScreenshotAiProviderId.DEEPSEEK).model)
+    }
+}

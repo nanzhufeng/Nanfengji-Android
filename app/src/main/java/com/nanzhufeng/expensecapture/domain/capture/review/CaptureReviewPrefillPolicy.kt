@@ -21,6 +21,12 @@ internal object CaptureReviewPrefillPolicy {
         case: CaptureReviewCase,
         categoryCatalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults()
     ): CaptureReviewFormSeed {
+        // 模型失败草稿只显示模型实际返回的字段；禁止用原始 OCR 重猜分类。
+        if (case.reasonCode in setOf(CaptureReviewIssueCode.MODEL_FAILURE, CaptureReviewIssueCode.MODEL_NOT_TRANSACTION) ||
+            case.issues.any { it.code == CaptureReviewIssueCode.MODEL_FAILURE } ||
+            case.reasonMessage.startsWith("模型未返回完整有效结果")) {
+            return CaptureReviewFormSeed(case.draft, emptyList(), emptyList(), emptyList())
+        }
         val merchantCandidates = buildList {
             case.draft.merchant?.takeIf(String::isNotBlank)?.let(::add)
             case.issues

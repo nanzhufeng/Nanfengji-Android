@@ -554,7 +554,7 @@ object FullBackupArchive {
         }
         val screenshotIds = snapshot.screenshotEvidence.map { it.id }.toSet()
         snapshot.correctionLearningEvents.forEach {
-            require(it.expenseId in expenseIds) { "修正学习事件存在悬空流水引用：${it.id}" }
+            require((it.expenseId in expenseIds) != it.expenseDeleted) { "修正学习事件流水关联状态不一致：${it.id}" }
             requireEnum("修正学习来源", it.sourceType, SOURCES)
             requireEnum("修正前分类", it.originalL1, L1_CATEGORIES)
             requireEnum("修正后分类", it.correctedL1, L1_CATEGORIES)
@@ -564,7 +564,9 @@ object FullBackupArchive {
             require(it.revision > 0 && it.createdAt >= 0 && it.updatedAt >= 0) { "修正学习事件版本或时间非法" }
         }
         snapshot.personalCategoryMemories.forEach {
-            require(it.eventId in eventIds && it.expenseId in expenseIds) { "个人分类记忆关联不完整：${it.id}" }
+            require(it.eventId in eventIds && ((it.expenseId in expenseIds) != it.expenseDeleted)) { "个人分类记忆关联不完整：${it.id}" }
+            val event = snapshot.correctionLearningEvents.first { event -> event.id == it.eventId }
+            require(event.expenseId == it.expenseId && event.expenseDeleted == it.expenseDeleted) { "个人分类记忆与修正事件的流水不一致：${it.id}" }
             requireEnum("个人记忆分类", it.l1Category, L1_CATEGORIES)
             require(it.createdAt >= 0 && it.updatedAt >= 0) { "个人分类记忆时间非法" }
         }
@@ -578,7 +580,7 @@ object FullBackupArchive {
             require(it.evidenceCount >= 0 && it.appliedCount >= 0 && it.overriddenCount >= 0 && it.version > 0) { "个人分类规则统计非法" }
         }
         snapshot.ledgerLearningCorrections.forEach {
-            require(it.expenseId in expenseIds) { "旧修正学习记录存在悬空流水引用：${it.id}" }
+            require((it.expenseId in expenseIds) != it.expenseDeleted) { "旧修正学习流水关联状态不一致：${it.id}" }
             it.evidenceId?.let { evidenceId -> require(evidenceId in screenshotIds) { "旧修正学习记录存在悬空截图引用：${it.id}" } }
             requireEnum("旧修正前分类", it.originalL1, L1_CATEGORIES)
             requireEnum("旧修正后分类", it.correctedL1, L1_CATEGORIES)

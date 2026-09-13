@@ -43,8 +43,17 @@ internal class RoomCaptureReviewRepository(
             pendingReadPolicy(case, categoryCatalogSnapshot())
         }
 
-    override suspend fun createPending(case: CaptureReviewCase): Boolean =
-        dao.insertIgnore(toEntity(case)) != -1L
+    override suspend fun createPending(case: CaptureReviewCase): Boolean {
+        val entity = toEntity(case)
+        if (dao.insertIgnore(entity) != -1L) return true
+        // A retry refreshes only an unresolved case with the same task identity.
+        // Preserve its creation time, evidence link and any completed user decision.
+        if (case.state == CaptureReviewState.PENDING) {
+            dao.refreshPending(entity.taskKey, entity.reasonCode, entity.reasonMessage,
+                entity.draftJson, entity.issuesJson, entity.updatedAt)
+        }
+        return false
+    }
 
     override suspend fun completeImported(
         taskKey: String,

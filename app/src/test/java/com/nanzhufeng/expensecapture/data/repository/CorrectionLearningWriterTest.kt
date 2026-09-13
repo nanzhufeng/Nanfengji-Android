@@ -5,11 +5,13 @@ import com.nanzhufeng.expensecapture.data.db.CorrectionLearningEventEntity
 import com.nanzhufeng.expensecapture.data.db.ExpenseEntity
 import com.nanzhufeng.expensecapture.data.db.LearningJobEntity
 import com.nanzhufeng.expensecapture.data.db.PersonalCategoryMemoryEntity
+import com.nanzhufeng.expensecapture.data.db.PersonalCategoryRuleEntity
 import com.nanzhufeng.expensecapture.data.db.ScreenshotEvidenceEntity
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.CategoryCatalog
 import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.Region
+import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
 import com.nanzhufeng.expensecapture.domain.model.SourceType
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +22,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CorrectionLearningWriterTest {
+    @Test
+    fun `collapsed product list still applies unanimous merchant memory`() {
+        val memories = listOf(memory("鱼香肉丝米饭", L1Category.FOOD, "外卖聚餐"))
+        assertEquals("外卖聚餐", resolvePersonalCategoryMemory("", memories)?.choice?.l2)
+        assertEquals(null, resolvePersonalCategoryMemory("", memories + memory("奶茶饮料", L1Category.FOOD, "饮料咖啡")))
+        assertEquals(null, resolvePersonalCategoryMemory("", memories.map { it.copy(enabled = false) }))
+        assertEquals(null, resolvePersonalCategoryMemory("", memories.map { it.copy(normalizedMerchant = "支付宝") }))
+    }
+
+    @Test
+    fun `food default is not determined by historical breakfast sort order`() {
+        val group = ManagedCategoryGroup(L1Category.FOOD, "饮食消费", listOf(
+            ManagedL2Category("breakfast", "早餐", true, true),
+            ManagedL2Category("takeaway", "外卖聚餐", true, true)))
+        assertEquals("外卖聚餐", group.defaultL2Name())
+    }
+
     @Test
     fun `missing screenshot evidence still persists an immediately applicable local correction`() = runTest {
         val dao = FakeCorrectionLearningDao()
@@ -73,6 +92,125 @@ class CorrectionLearningWriterTest {
     }
 
     @Test
+    fun `noisy snack wording uses overlapping product keywords instead of exact text`() {
+        val memories = listOf(memory("海盐薯片", L1Category.FOOD, "零食水果"))
+
+        val hit = resolvePersonalCategoryMemory("商品 海盐味薯片大包装 共两件", memories)
+
+        assertEquals("零食水果", hit?.choice?.l2)
+        assertTrue(hit?.matchedKeywords.orEmpty().contains("薯片"))
+    }
+
+    @Test
+    fun `unanimous corrected merchant category applies when a new snack has different keywords`() = runTest {
+        val dao = FakeCorrectionLearningDao().apply {
+            events += correctionEvent(
+                merchant = "测试便利店",
+                correctedL2 = "零食水果",
+                semantic = "海盐薯片"
+            )
+        }
+        val modelEvent = ParsedExpenseEvent(
+            amount = 12.0,
+            merchant = "测试便利店",
+            normalizedMerchant = "测试便利店",
+            rawText = "芝士玉米脆片",
+            ledgerNote = "芝士玉米脆片",
+            l1Category = L1Category.FOOD,
+            l2Category = "饮料咖啡",
+            region = Region.CN,
+            timestamp = 10L,
+            sourceType = SourceType.TAOBAO,
+            eventType = EventType.EXPENSE,
+            confidence = 0.9,
+            modelAuthoritative = true
+        )
+
+        val preference = resolvePersonalCategoryPreference(modelEvent, dao)
+
+        assertEquals("零食水果", preference?.choice?.l2)
+    }
+
+    @Test
+    fun `merchant learning accepts one added storefront suffix without requiring identical text`() = runTest {
+        val dao = FakeCorrectionLearningDao().apply {
+            events += correctionEvent("湘当有饭", "零食水果", "海盐薯片")
+        }
+        val modelEvent = ParsedExpenseEvent(
+            amount = 12.0, merchant = "湘当有饭湖南下饭菜", normalizedMerchant = "湘当有饭湖南下饭菜",
+            rawText = "芝士脆片", ledgerNote = "芝士脆片",
+            l1Category = L1Category.FOOD, l2Category = "饮料咖啡", region = Region.CN,
+            timestamp = 10L, sourceType = SourceType.TAOBAO, eventType = EventType.EXPENSE,
+            confidence = 0.9, modelAuthoritative = true
+        )
+
+        assertEquals("零食水果", resolvePersonalCategoryPreference(modelEvent, dao)?.choice?.l2)
+        assertEquals(null, resolveLearningMerchantIdentity("客服", dao.events))
+    }
+
+    @Test
+    fun `merchant aliases join two displayed names into one correction learning group`() = runTest {
+        val dao = FakeCorrectionLearningDao().apply {
+            events += correctionEvent("湘当有饭", "外卖聚餐", "湘菜盖饭")
+        }
+        val event = ParsedExpenseEvent(
+            amount = 35.6, merchant = "湖南下饭菜", normalizedMerchant = "湖南下饭菜",
+            rawText = "米饭套餐", ledgerNote = "米饭套餐", l1Category = L1Category.FOOD, l2Category = "饮料咖啡",
+            region = Region.CN, timestamp = 1L, sourceType = SourceType.TAOBAO, eventType = EventType.EXPENSE,
+            confidence = 0.9, modelAuthoritative = true, merchantAliases = listOf("湘当有饭", "湖南下饭菜")
+        )
+
+        assertEquals("外卖聚餐", resolvePersonalCategoryPreference(event, dao)?.choice?.l2)
+    }
+
+    @Test
+    fun `AI learned rule uses the same merchant identity matching as direct corrections`() {
+        val rule = PersonalCategoryRuleEntity(
+            normalizedMerchant = "湘当有饭", requiredKeywords = "下饭菜",
+            l1Category = L1Category.FOOD, l2Category = "外卖聚餐", rationale = "", sourceCorrectionIds = "1",
+            createdAt = 1L, updatedAt = 1L
+        )
+
+        assertEquals(listOf(rule), matchingLearningRules("湘当有饭湖南下饭菜", listOf(rule)))
+        assertTrue(matchingLearningRules("客服", listOf(rule)).isEmpty())
+    }
+
+    @Test
+    fun `one learned merchant category applies despite added storefront text and unrelated product wording`() {
+        val rule = PersonalCategoryRuleEntity(
+            normalizedMerchant = "湘当有饭", requiredKeywords = "下饭菜\u001F辣椒",
+            l1Category = L1Category.FOOD, l2Category = "外卖聚餐", rationale = "", sourceCorrectionIds = "1",
+            createdAt = 1L, updatedAt = 1L
+        )
+        val event = ParsedExpenseEvent(
+            amount = 35.6, merchant = "湘当有饭湖南下饭菜高铁吾悦店", normalizedMerchant = "湘当有饭湖南下饭菜高铁吾悦店",
+            rawText = "米饭套餐", ledgerNote = "米饭套餐", l1Category = L1Category.FOOD, l2Category = "饮料咖啡",
+            region = Region.CN, timestamp = 1L, sourceType = SourceType.TAOBAO, eventType = EventType.EXPENSE,
+            confidence = 0.9, modelAuthoritative = true
+        )
+
+        assertEquals("外卖聚餐", applyPersonalCategoryRuleHit(event, listOf(rule))?.event?.l2Category)
+    }
+
+    @Test
+    fun `product only distinguishes categories after the merchant has conflicting history`() = runTest {
+        val dao = FakeCorrectionLearningDao().apply {
+            events += correctionEvent("测试便利店", "零食水果", "海盐薯片")
+            events += correctionEvent("测试便利店", "饮料咖啡", "冰拿铁").copy(expenseId = 102L)
+            memories += memory("海盐薯片", L1Category.FOOD, "零食水果").copy(normalizedMerchant = "测试便利店")
+        }
+        val event = ParsedExpenseEvent(
+            amount = 12.0, merchant = "测试便利店", normalizedMerchant = "测试便利店",
+            rawText = "海盐味薯片大包装", ledgerNote = "海盐味薯片大包装",
+            l1Category = L1Category.FOOD, l2Category = "饮料咖啡", region = Region.CN,
+            timestamp = 10L, sourceType = SourceType.TAOBAO, eventType = EventType.EXPENSE,
+            confidence = 0.9, modelAuthoritative = true
+        )
+
+        assertEquals("零食水果", resolvePersonalCategoryPreference(event, dao)?.choice?.l2)
+    }
+
+    @Test
     fun `equally supported conflicting categories remain untouched`() {
         val memories = listOf(
             memory("鲜花花束礼物", L1Category.SOCIAL, "礼物"),
@@ -118,10 +256,34 @@ class CorrectionLearningWriterTest {
         updatedAt = 10L
     )
 
+    private fun correctionEvent(
+        merchant: String,
+        correctedL2: String,
+        semantic: String
+    ) = CorrectionLearningEventEntity(
+        expenseId = 101L,
+        revision = 1,
+        sourceType = SourceType.TAOBAO,
+        originalL1 = L1Category.FOOD,
+        originalL2 = "饮料咖啡",
+        correctedL1 = L1Category.FOOD,
+        correctedL2 = correctedL2,
+        decisionSource = "SCREENSHOT_MODEL",
+        normalizedMerchant = merchant,
+        safeProductSemantic = semantic,
+        evidenceState = "PRESENT",
+        consentAtCreation = true,
+        localApplied = true,
+        status = "QUEUED",
+        createdAt = 10L,
+        updatedAt = 10L
+    )
+
     private class FakeCorrectionLearningDao : CorrectionLearningDao {
         val events = mutableListOf<CorrectionLearningEventEntity>()
         val memories = mutableListOf<PersonalCategoryMemoryEntity>()
         override suspend fun listAllEvents(): List<CorrectionLearningEventEntity> = events
+        override suspend fun eventsForMerchant(merchant: String) = events.filter { it.normalizedMerchant == merchant && it.status !in setOf("SUPERSEDED", "LOCAL_MEMORY_DISABLED") }
         override suspend fun listAllMemories(): List<PersonalCategoryMemoryEntity> = memories
         override suspend fun listAllJobs(): List<LearningJobEntity> = emptyList()
         override fun observeRecentEvents(limit: Int): Flow<List<CorrectionLearningEventEntity>> = flowOf(events.take(limit))

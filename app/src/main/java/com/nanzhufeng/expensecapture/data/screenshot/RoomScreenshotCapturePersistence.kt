@@ -9,6 +9,7 @@ import com.nanzhufeng.expensecapture.domain.ledger.mutation.AutomaticEventPolicy
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.LedgerMutationResult
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.LedgerMutationService
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
+import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 
 class RoomScreenshotCapturePersistence(
     private val evidenceDao: ScreenshotEvidenceDao,
@@ -75,5 +76,14 @@ class RoomScreenshotCapturePersistence(
             is LedgerMutationResult.Rejected -> false
             else -> false
         }
+    }
+
+    override suspend fun reconcileLinkedAutomaticCategory(
+        evidence: ScreenshotEvidenceEntity,
+        category: CategoryChoice
+    ): Boolean {
+        val expenseId = evidence.linkedExpenseId ?: return false
+        if (evidence.sourceKind != com.nanzhufeng.expensecapture.data.db.EvidenceAssetSource.AUTO_SCREENSHOT) return false
+        return mutations.reconcileAutomaticCategory(expenseId, category) is LedgerMutationResult.Updated
     }
 }

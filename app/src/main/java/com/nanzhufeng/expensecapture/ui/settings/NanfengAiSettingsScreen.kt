@@ -39,10 +39,12 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.activity.compose.BackHandler
@@ -72,6 +74,7 @@ import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelPreset
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelPresets
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderId
+import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiVisionModelPolicy
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderRouting
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelSelection
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiCostEstimator
@@ -86,6 +89,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 
 /**
  * 南枫 AI 同源的设置结构：服务菜单，以及模型设置、费用与用量两个二级页面。
@@ -99,6 +103,7 @@ internal fun NanfengAiSettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val configs by settings.configs.collectAsState()
+    val modelCatalogs by settings.modelCatalogs.collectAsState()
     val usageRows by usageController.usageHistory.collectAsState(initial = emptyList())
     val learningEvents by (usageController.correctionLearningHistory ?: flowOf(emptyList())).collectAsState(initial = emptyList())
     val learningStatus by settings.ledgerLearningStatus.collectAsState()
@@ -119,6 +124,7 @@ internal fun NanfengAiSettingsScreen(
         AiServiceDestination.MODEL_SETTINGS -> AiModelSettingsPage(
             modifier = modifier.fillMaxSize(),
             configs = configs,
+            modelCatalogs = modelCatalogs,
             apiKeyFor = settings::apiKey,
             learningEnabled = settings.isLedgerLearningEnabled(),
             personalMemoryEnabled = settings.isPersonalCategoryMemoryEnabled(),
@@ -128,7 +134,7 @@ internal fun NanfengAiSettingsScreen(
                 settings.update(config)
                 settings.saveApiKey(config.providerId, apiKey)
             },
-            onModelSelectionChange = settings::setModelSelection,
+            onRefreshModels = settings::refreshModelCatalog,
             onLearningEnabledChange = settings::setLedgerLearningEnabled,
             onPersonalMemoryEnabledChange = settings::setPersonalCategoryMemoryEnabled
         )
@@ -219,32 +225,45 @@ private fun AiSettingsPageHeader(title: String, onBack: () -> Unit) {
 @Composable
 private fun AiModelSettingsPage(
     configs: Map<ScreenshotAiProviderId, ScreenshotAiProviderConfig>,
+    modelCatalogs: Map<ScreenshotAiProviderId, List<String>>,
     apiKeyFor: (ScreenshotAiProviderId) -> String?,
     learningEnabled: Boolean,
     personalMemoryEnabled: Boolean,
     learningStatus: LedgerLearningStatus,
     onBack: () -> Unit,
     onSaveProvider: (ScreenshotAiProviderConfig, String) -> Unit,
-    onModelSelectionChange: (ScreenshotAiModelSelection) -> Unit,
+    onRefreshModels: suspend (ScreenshotAiProviderId) -> com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelCatalogResult,
     onLearningEnabledChange: (Boolean) -> Unit,
     onPersonalMemoryEnabledChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val providers = ScreenshotAiModelPresets.configurableProviderIds
-    var selectedProviderName by rememberSaveable { mutableStateOf(ScreenshotAiProviderId.OPEN_ROUTER.name) }
+    var selectedProviderName by rememberSaveable { mutableStateOf(ScreenshotAiProviderId.DEEPSEEK.name) }
     val selectedProvider = providers.firstOrNull { it.name == selectedProviderName } ?: ScreenshotAiProviderId.OPEN_ROUTER
     val stored = configs.getValue(selectedProvider)
-    val providerPresets = ScreenshotAiModelPresets.forProvider(selectedProvider)
-    var selectedPresetId by remember(selectedProvider, stored.model) {
-        mutableStateOf(providerPresets.firstOrNull { it.model == stored.model }?.id ?: providerPresets.first().id)
-    }
-    val selectedPreset = providerPresets.first { it.id == selectedPresetId }
-    var modelPickerExpanded by rememberSaveable { mutableStateOf(false) }
+    var model by remember(selectedProvider, stored.model) { mutableStateOf(stored.model) }
     var enabled by remember(selectedProvider, stored.enabled) { mutableStateOf(stored.enabled) }
     var apiKey by remember(selectedProvider, apiKeyFor(selectedProvider)) { mutableStateOf(apiKeyFor(selectedProvider).orEmpty()) }
     var revealApiKey by remember(selectedProvider) { mutableStateOf(false) }
+    var modelPickerVisible by rememberSaveable(selectedProvider) { mutableStateOf(false) }
+    var pickerModelIds by rememberSaveable(selectedProvider) { mutableStateOf(emptyList<String>()) }
+    var modelSyncing by rememberSaveable(selectedProvider) { mutableStateOf(false) }
     var saveNotice by rememberSaveable { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     val colors = LocalAppSkinTokens.current
+    val availableModels = ScreenshotAiVisionModelPolicy.filter(
+        selectedProvider,
+        modelCatalogs[selectedProvider].orEmpty()
+    ).ifEmpty {
+        ScreenshotAiVisionModelPolicy.filter(selectedProvider, listOf(stored.model))
+    }
+
+    LaunchedEffect(selectedProvider, apiKey) {
+        if (apiKey.isBlank()) return@LaunchedEffect
+        modelSyncing = true
+        val result = onRefreshModels(selectedProvider)
+        modelSyncing = false
+    }
 
     Column(modifier = modifier) {
         AiSettingsPageHeader(title = "模型设置", onBack = onBack)
@@ -262,44 +281,52 @@ private fun AiModelSettingsPage(
                 selected = selectedProvider,
                 onSelect = { provider -> selectedProviderName = provider.name }
             )
+            Text("调用顺序：DeepSeek → 智谱 → OpenRouter", style = MaterialTheme.typography.bodyMedium)
             AiSectionDivider()
             Row(modifier = Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(selectedProvider.displayName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 AiAccentSwitch(checked = enabled, onCheckedChange = { enabled = it })
             }
             AiSectionDivider()
-            Box(Modifier.fillMaxWidth()) {
-                Surface(
-                    onClick = { modelPickerExpanded = true },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color.Transparent
+            Column(modifier = Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("当前模型", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                Button(
+                    onClick = {
+                        // 同步结果抵达时不得重排已打开的选择器，避免弹层闪动。
+                        pickerModelIds = availableModels
+                        modelPickerVisible = true
+                    },
+                    modifier = Modifier.fillMaxWidth().height(64.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.calendarSurface, contentColor = colors.textPrimary)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(selectedPreset.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                            Text(selectedProvider.displayName, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                        }
-                        AppIcon(
-                            imageVector = Icons.Filled.KeyboardArrowDown,
-                            contentDescription = "选择${selectedProvider.displayName}模型",
-                            tint = AiControlOrange
-                        )
-                    }
+                    Text(
+                        ScreenshotAiVisionModelPolicy.displayName(selectedProvider, model),
+                        modifier = Modifier.weight(1f),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Start
+                    )
+                    AppIcon(Icons.Filled.KeyboardArrowDown, contentDescription = "选择已同步模型")
                 }
-                if (modelPickerExpanded) {
-                    AiProviderModelPickerPopup(
-                        presets = providerPresets,
-                        onDismiss = { modelPickerExpanded = false },
-                        onSelect = { preset ->
-                            selectedPresetId = preset.id
-                            modelPickerExpanded = false
+                if (modelPickerVisible) {
+                    AiProviderModelIdPickerPopup(
+                        providerId = selectedProvider,
+                        modelIds = pickerModelIds,
+                        onDismiss = { modelPickerVisible = false },
+                        onSelect = { selected ->
+                            model = selected
+                            modelPickerVisible = false
                         }
                     )
                 }
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            modelSyncing = true
+                            val result = onRefreshModels(selectedProvider)
+                            modelSyncing = false
+                        }
+                    },
+                    enabled = !modelSyncing && apiKey.isNotBlank()
+                ) { Text(if (modelSyncing) "正在同步模型…" else "同步当前模型") }
             }
             AiSectionDivider()
             Column(modifier = Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -325,13 +352,10 @@ private fun AiModelSettingsPage(
                         onSaveProvider(
                             stored.copy(
                                 enabled = enabled,
-                                baseUrl = selectedPreset.baseUrl,
-                                model = selectedPreset.model,
-                                inputMode = selectedPreset.inputMode
+                                model = model.trim()
                             ),
                             apiKey
                         )
-                        onModelSelectionChange(ScreenshotAiModelSelection.Specific(selectedPreset.id))
                         saveNotice = "${selectedProvider.displayName} 已保存"
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -402,6 +426,24 @@ private fun AiAccentSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit)
             checkedBorderColor = AiControlOrange
         )
     )
+}
+
+/** 模型只能从刚刚由服务端返回的清单中选择，避免任意输入造成请求参数失效。 */
+@Composable
+private fun AiProviderModelIdPickerPopup(
+    providerId: ScreenshotAiProviderId,
+    modelIds: List<String>,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit
+) {
+    NanfengWhiteSelectionPopup(onDismiss = onDismiss) {
+        modelIds.forEach { modelId ->
+            AiModelSelectionItem(
+                title = ScreenshotAiVisionModelPolicy.displayName(providerId, modelId),
+                style = aiModelVendorStyle(providerId)
+            ) { onSelect(modelId) }
+        }
+    }
 }
 
 @Composable
@@ -491,7 +533,7 @@ private fun AiLedgerLearningSection(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("个人分类记忆", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                Text("仅在本机记住分类选择，不会外发", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                Text("保存分类选择；外发样本由 AI 归纳授权控制", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
             }
             AiAccentSwitch(checked = personalMemoryEnabled, onCheckedChange = onPersonalMemoryEnabledChange)
         }
@@ -789,6 +831,34 @@ internal fun aiModelVendorStyle(preset: ScreenshotAiModelPreset): AiModelVendorS
         accent = base,
         title = title,
         summary = summary
+    )
+}
+
+/** 同一既定色板也用于服务端同步后的模型；色板归属由服务商决定，不由原始模型 ID 决定。 */
+internal fun aiModelVendorStyle(providerId: ScreenshotAiProviderId): AiModelVendorStyle = when (providerId) {
+    ScreenshotAiProviderId.DEEPSEEK -> AiModelVendorStyle(
+        container = SuishoujiColors.NanfengAiDeepSeekSurface,
+        accent = SuishoujiColors.NanfengAiDeepSeek,
+        title = SuishoujiColors.NanfengAiDeepSeekText,
+        summary = SuishoujiColors.NanfengAiDeepSeekSummary
+    )
+    ScreenshotAiProviderId.QWEN -> AiModelVendorStyle(
+        container = SuishoujiColors.NanfengAiQwenSurface,
+        accent = SuishoujiColors.NanfengAiQwen,
+        title = SuishoujiColors.NanfengAiQwenText,
+        summary = SuishoujiColors.NanfengAiQwenSummary
+    )
+    ScreenshotAiProviderId.OPEN_ROUTER -> AiModelVendorStyle(
+        container = SuishoujiColors.NanfengAiFallbackSurface,
+        accent = BaziGold,
+        title = BaziGold.copy(alpha = 0.96f),
+        summary = BaziGold.copy(alpha = 0.76f)
+    )
+    ScreenshotAiProviderId.NANFENG_AI -> AiModelVendorStyle(
+        container = SuishoujiColors.NanfengAiFallbackSurface,
+        accent = BaziGold,
+        title = BaziGold,
+        summary = BaziGold
     )
 }
 

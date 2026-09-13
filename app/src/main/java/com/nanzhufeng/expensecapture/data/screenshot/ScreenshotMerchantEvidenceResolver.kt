@@ -340,6 +340,23 @@ internal object ScreenshotMerchantEvidenceResolver {
                         return@forEach
                     }
                     val dimensions = supportFor(merchant, MerchantSupportDimension.ORDER_CONTEXT).toMutableSet()
+                    // 无坐标 OCR 仍可用“订单标题 → 店铺导航 → 实付区”的顺序确认店名，
+                    // 不要求店名一定带“店/公司”后缀，也不把实付区下面的权益按钮视为店铺。
+                    if (region == null && hasOrderSettlementContext && lines.none { it.contains("商品费用") }) {
+                        val settlementIndex = lines.indexOfFirst { it.isSettlementAnchor() }
+                        val headerIndex = lines.indexOf(line)
+                        if (settlementIndex >= 0 && headerIndex >= settlementIndex) {
+                            rejected += line
+                            return@forEach
+                        }
+                        val nearestHeader = lines.take(settlementIndex.coerceAtLeast(0)).lastOrNull { text ->
+                            merchantHeaderPattern.find(text)?.groupValues?.getOrNull(1)?.toMerchantValue() != null
+                        }
+                        if (line == nearestHeader) {
+                            dimensions += MerchantSupportDimension.ORDER_LOCATION
+                            dimensions += MerchantSupportDimension.ORDER_SETTLEMENT_CONTEXT
+                        }
+                    }
                     val isNearestHeaderBeforeSettlement = region != null &&
                         settlementTopForMerchant != null &&
                         candidate.lines.isNearestMerchantHeaderBeforeSettlement(
@@ -697,6 +714,7 @@ internal object ScreenshotMerchantEvidenceResolver {
      */
     private fun String.isSettlementAnchor(): Boolean {
         val value = normalizeLine(this)
+        if (Regex("实付\\s*满|计入任务|任务进度|挑战|急送券").containsMatchIn(value)) return false
         return settlementAnchorLabels.any(value::contains)
     }
 

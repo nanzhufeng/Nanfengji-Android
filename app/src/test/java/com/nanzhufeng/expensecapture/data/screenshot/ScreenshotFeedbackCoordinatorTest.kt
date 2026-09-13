@@ -16,6 +16,23 @@ import org.junit.Test
 
 class ScreenshotFeedbackCoordinatorTest {
     @Test
+    fun `excluded application never opens screenshot probes or prompts on either signal`() = runTest {
+        var probes = 0
+        var prompts = 0
+        val coordinator = ScreenshotFeedbackCoordinator(
+            probe = { probes++; meituanCandidates() }, isLikelyTransaction = { true },
+            showProcessing = { _, _, _ -> prompts++; true }, nowMillis = { 1100L },
+            sourceAllowed = { false }
+        )
+        for (source in ScreenshotFeedbackSource.entries) {
+            val result = coordinator.submit(signal(source.name, source, 1000L, 1100L))
+            assertEquals(ScreenshotFeedbackOutcome.SILENT_IRRELEVANT, result)
+        }
+        assertEquals(0, probes)
+        assertEquals(0, prompts)
+    }
+
+    @Test
     fun `media item signal starts one probe without a file observer`() = runTest {
         val probes = mutableListOf<String>()
         val prompts = mutableListOf<String>()
@@ -141,18 +158,13 @@ class ScreenshotFeedbackCoordinatorTest {
     }
 
     @Test
-    fun `ordinary preflight admits neither full OCR nor model enrichment`() {
-        assertFalse(
+    fun `ordinary preflight stays silent but still reaches model for an allowed source`() {
+        assertTrue(
             ScreenshotCaptureAdmissionPolicy.mayRunFullPipeline(
                 ScreenshotFeedbackOutcome.SILENT_IRRELEVANT
             )
         )
         assertTrue(
-            ScreenshotCaptureAdmissionPolicy.shouldMarkSeenWithoutProcessing(
-                ScreenshotFeedbackOutcome.SILENT_IRRELEVANT
-            )
-        )
-        assertFalse(
             ScreenshotCaptureAdmissionPolicy.mayRunFullPipeline(
                 ScreenshotFeedbackOutcome.SILENT_TIMEOUT
             )

@@ -8,11 +8,13 @@ import com.nanzhufeng.expensecapture.domain.ledger.mutation.LedgerMutationResult
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.LedgerMutationService
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.SubscriptionOccurrenceDraft
 import com.nanzhufeng.expensecapture.domain.model.L1Category
+import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
 
 class RecordingLedgerMutationService : LedgerMutationService {
     var nextAutomaticResult: LedgerMutationResult = LedgerMutationResult.Created(1L)
     var nextRepairResult: LedgerMutationResult = LedgerMutationResult.Updated(1L)
+    var nextCategoryReconciliationResult: LedgerMutationResult = LedgerMutationResult.Updated(1L)
     var nextRemarkResult: LedgerMutationResult? = null
     var recordedPolicy: AutomaticEventPolicy? = null
     var recordedEvent: ParsedExpenseEvent? = null
@@ -44,6 +46,8 @@ class RecordingLedgerMutationService : LedgerMutationService {
         recordedEvent = event
         return nextRepairResult
     }
+    override suspend fun reconcileAutomaticCategory(expenseId: Long, category: CategoryChoice): LedgerMutationResult =
+        nextCategoryReconciliationResult
     override suspend fun applyImportedRefund(draft: ImportedExpenseDraft): LedgerMutationResult = unsupported()
     override suspend fun importReviewedRows(rows: List<ImportedExpenseDraft>): List<LedgerMutationResult> = unsupported()
     override suspend fun replaceReviewedImageMonths(
