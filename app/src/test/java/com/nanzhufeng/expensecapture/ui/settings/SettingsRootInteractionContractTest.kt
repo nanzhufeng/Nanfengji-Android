@@ -22,7 +22,8 @@ class SettingsRootInteractionContractTest {
             "AI 服务",
             "记录",
             "数据",
-            "高级"
+            "高级",
+            "关于"
         )
         val positions = titles.map { root.indexOf("title = \"$it\"") }
         assertTrue("设置分组必须全部存在", positions.all { it >= 0 })
@@ -42,6 +43,9 @@ class SettingsRootInteractionContractTest {
         assertTrue(root.contains("SettingsAdvancedSection("))
         assertTrue(root.contains("SettingsNanfengAccountSection("))
         assertTrue(root.contains("SettingsAiServiceSection("))
+        assertTrue(root.contains("SettingsAboutSection("))
+        assertTrue(root.contains("onOpenAbout"))
+        assertTrue(root.contains("nanfengjiAboutInfo(context).versionName"))
         assertTrue("顶部皮肤选择器必须保持原入口", root.contains("SkinPickerSettingRow("))
         assertTrue("外观页必须在左上角提供字体大小标题", root.contains("title = \"字体大小\""))
         assertTrue("字体大小入口必须显示当前选择", root.contains("title = \"当前：\${selectedFontSize.displayName}\""))

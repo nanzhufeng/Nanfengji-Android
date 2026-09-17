@@ -2,6 +2,12 @@
 
 > 截图录入长期规则的唯一正文已固化为 [截图模型录入规则合同](screenshot-model-recording-contract.md)。本文件只记录当轮事实、验证和未完成项。
 
+## 2026-09-15 设置“关于”页
+
+- 设置根页新增“关于 → 南枫记”入口；二级页面按分段白卡展示软件说明、当前安装包 Android 版本、开发时间、开发者信息及 GitHub 仓库。版本从当前安装包读取，GitHub 链接为 `nanzhufeng/Nanfengji-Android` 并可直接打开；开发时间记录本轮实际修改时间 `2026-09-15 23:18`。GitHub 发布版本升为 `1.0.14` / code `16`，不覆盖已发布的 v1.0.13。
+- 定向 JVM：`AboutScreenContractTest`、`SettingsRootInteractionContractTest` 通过；`JAVA_HOME=Android Studio JBR ./gradlew :app:lintRelease` 通过。
+- 未安装、启动或操作 OPPO；`emulator-5592` 非本任务所有，未占用。`lintDebug` 仍被既有 `src/debug/.../OcrDiagnosticActivity.kt:266` 的 `UnrememberedMutableState` 阻断，与本增量无关。
+
 ## 2026-09-13 自动截图双重筛选与动态模型配置
 
 - 用户明确允许自动截图录入的 13 个应用：支付宝、淘宝、美团、京东、抖音、微信、中国银行、中国工商银行、招商银行、滴滴、高德地图、去哪儿旅行、携程。包名唯一正文 `ScreenshotSourceAppPolicy.applications`；13 个包已在 OPPO 安装清单中逐一核验。招商银行为 cmb.pb，不是建设银行 com.chinamworld.main；不扩展到同品牌其他应用、浏览器或分身包。

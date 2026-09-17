@@ -206,6 +206,7 @@ fun SettingsScreen(
             onOpenOcrDiagnostics = onOpenOcrDiagnostics,
             onOpenPrivateLedger = { page = SettingsPage.PRIVATE_LEDGER },
             onOpenAiSettings = { page = SettingsPage.NANFENG_AI },
+            onOpenAbout = { page = SettingsPage.ABOUT },
             readTemporaryStorage = readTemporaryStorage,
             clearTemporaryStorage = clearTemporaryStorage,
             onOpenSources = { page = SettingsPage.SOURCES },
@@ -322,6 +323,10 @@ fun SettingsScreen(
             onBack = { page = SettingsPage.ROOT },
             modifier = modifier
         )
+        SettingsPage.ABOUT -> AboutScreen(
+            onBack = { page = SettingsPage.ROOT },
+            modifier = modifier
+        )
     }
 }
 
@@ -332,7 +337,8 @@ private enum class SettingsPage {
     IMAGE_IMPORT_REVIEW,
     NANFENG_AI,
     NANFENG_CLOUD,
-    PRIVATE_LEDGER
+    PRIVATE_LEDGER,
+    ABOUT
 }
 
 internal enum class RecordSourceSection {
@@ -382,6 +388,7 @@ private fun SettingsRootScreen(
     onOpenOcrDiagnostics: () -> Unit,
     onOpenPrivateLedger: () -> Unit,
     onOpenAiSettings: () -> Unit,
+    onOpenAbout: () -> Unit,
     readTemporaryStorage: () -> TemporaryStorageSummary,
     clearTemporaryStorage: () -> TemporaryCleanupResult,
     onOpenSources: () -> Unit,
@@ -522,6 +529,16 @@ private fun SettingsRootScreen(
                         onOpenPrivateLedger = onOpenPrivateLedger,
                         onClearData = onClearData
                     )
+                }
+
+                item {
+                    SectionHeader(
+                        title = "关于",
+                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
+                    )
+                }
+                item {
+                    SettingsAboutSection(onOpenAbout = onOpenAbout)
                 }
             }
         }
@@ -892,6 +909,30 @@ private fun SettingsAiServiceSection(onOpenAiSettings: () -> Unit) {
                     )
                 },
                 onClick = onOpenAiSettings
+            )
+        )
+    )
+}
+
+@Composable
+private fun SettingsAboutSection(onOpenAbout: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val versionName = remember(context) { nanfengjiAboutInfo(context).versionName }
+    SettingsActionGroup(
+        items = listOf(
+            SettingsActionItem(
+                key = "about-nanfengji",
+                title = "南枫记",
+                valueText = "v$versionName",
+                accent = SuishoujiColors.MossGreen,
+                icon = {
+                    FlatIcon(
+                        FlatIconKind.BOX,
+                        SuishoujiColors.MossGreen,
+                        Modifier.size(20.dp)
+                    )
+                },
+                onClick = onOpenAbout
             )
         )
     )
