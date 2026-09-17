@@ -7,6 +7,7 @@
 - 设置根页新增“关于 → 南枫记”入口；二级页面按分段白卡展示软件说明、当前安装包 Android 版本、开发时间、开发者信息及 GitHub 仓库。版本从当前安装包读取，GitHub 链接为 `nanzhufeng/Nanfengji-Android` 并可直接打开；开发时间记录本轮实际修改时间 `2026-09-15 23:18`。GitHub 发布版本升为 `1.0.14` / code `16`，不覆盖已发布的 v1.0.13。
 - 定向 JVM：`AboutScreenContractTest`、`SettingsRootInteractionContractTest` 通过；`JAVA_HOME=Android Studio JBR ./gradlew :app:lintRelease` 通过。
 - 未安装、启动或操作 OPPO；`emulator-5592` 非本任务所有，未占用。`lintDebug` 仍被既有 `src/debug/.../OcrDiagnosticActivity.kt:266` 的 `UnrememberedMutableState` 阻断，与本增量无关。
+- GitHub 源码 PR #18 已合并到 `main`（`631e00bbeab917d0963b7869aa8930651a200f10`）；[v1.0.14 兼容更新预发布包](https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.14) 已发布。附件 `20260917_Nanfengji-Android_v1.0.14_CompatibilityUpdate.apk` 为 119,211,994 bytes，SHA-256=`a105efa20189cf72e60e3d96da8d5899f60c9278fe6270af22c6fdcb76e67cfd`；GitHub 下载回读与本地一致。包为 `com.nanzhufeng.expensecapture` / `1.0.14` / code `16`，沿用兼容证书 `0f89bc92…fdf3`，故仅标为预发布兼容更新包。
 
 ## 2026-09-13 自动截图双重筛选与动态模型配置
 
