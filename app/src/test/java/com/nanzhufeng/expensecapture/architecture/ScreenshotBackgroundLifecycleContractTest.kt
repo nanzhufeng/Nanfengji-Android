@@ -185,7 +185,7 @@ class ScreenshotBackgroundLifecycleContractTest {
     }
 
     @Test
-    fun `ColorOS cold start prerequisite is explicit and never hidden behind image permission`() {
+    fun `retired screenshot background setup is not exposed by current settings`() {
         val support = sourceRoot.resolve(
             "data/screenshot/ScreenshotBackgroundStartupSupport.kt"
         ).readText()
@@ -195,14 +195,15 @@ class ScreenshotBackgroundLifecycleContractTest {
         assertTrue(support.contains("否则进程被回收后，截图会等到打开 App 才处理"))
         assertTrue(support.contains("按钮会优先打开自启动页"))
         assertTrue(support.contains("进入“耗电管理”允许后台运行"))
-        assertTrue(settings.contains("backgroundStartupGuidance.required"))
-        assertTrue(settings.contains("onOpenScreenshotBackgroundSettings"))
+        assertFalse(settings.contains("backgroundStartupGuidance.required"))
+        assertFalse(settings.contains("onOpenScreenshotBackgroundSettings"))
+        // The legacy diagnostic panel retains this helper; the default settings must not expose it.
         assertTrue(activity.contains("ScreenshotBackgroundStartupSupport.openSystemSettings"))
     }
 
     @Test
     fun `release device QA distinguishes ordinary background from explicit ColorOS stop`() {
-        val projectRules = File("../AGENTS.md").readText()
+        val projectRules = File("../docs/legacy-screenshot-device-qa.md").readText()
 
         assertTrue(projectRules.contains("cmd activity stop-app com.nanzhufeng.expensecapture"))
         assertTrue(projectRules.contains("不能等同于普通系统回收"))

@@ -48,7 +48,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import com.nanzhufeng.expensecapture.ui.common.AppButton as Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -210,11 +210,12 @@ fun ExpenseEditScreen(
             .filter { it.isNotBlank() }
             .joinToString(" · ")
     }
-    val accent = categoryAccent(effectiveCategory)
-    val entryAccent = entryType.accentColor(accent)
+    val accent = colors.readableAccent(categoryAccent(effectiveCategory))
+    val entryAccent = if (colors.isDark) colors.primaryAccent else entryType.accentColor(accent)
     val canSave = ExpenseEditInteractionPolicy.canSave(amountText)
 
     fun saveCurrentDraft() {
+        if (saveInProgress) return
         // 保存按钮可能来自仍持有上一轮组合闭包的节点；这里必须在点击瞬间读取可保存状态，
         // 不能复用上方仅供展示的 effectiveCategory / effectiveL2 快照。
         val saveEntryType = entryType
@@ -415,22 +416,12 @@ fun ExpenseEditScreen(
                 enabled = canSave && !saveInProgress,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = entryAccent,
+                    contentColor = accessibleContentColor(entryAccent, colors.textOnHeavy, colors.textPrimary),
                     disabledContainerColor = colors.outline.copy(alpha = 0.32f),
                     disabledContentColor = colors.textSecondary
                 )
                     ) {
-                        Text(
-                            if (saveInProgress) "正在保存…" else "保存",
-                            color = if (canSave && !saveInProgress) {
-                                accessibleContentColor(
-                                    background = entryAccent,
-                                    lightCandidate = colors.textOnHeavy,
-                                    darkCandidate = colors.textPrimary
-                                )
-                            } else {
-                                colors.textSecondary
-                            }
-                        )
+                        Text(if (saveInProgress) "正在保存…" else "保存")
                     }
 
                     saveError?.let { message ->
@@ -1099,13 +1090,13 @@ private fun EditFieldRow(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ExpenseCategoryPicker(
+internal fun ExpenseCategoryPicker(
     category: L1Category,
     selectedL2: String,
     categoryGroups: List<ManagedCategoryGroup>,
     onCategory: (L1Category) -> Unit,
     onL2: (String) -> Unit,
-    onManageCategories: () -> Unit
+    onManageCategories: (() -> Unit)?
 ) {
     val colors = LocalAppSkinTokens.current
     val availableGroups = categoryGroups.ifEmpty { fallbackManagedCategoryGroups() }
@@ -1127,7 +1118,7 @@ private fun ExpenseCategoryPicker(
                 color = colors.textPrimary,
                 fontWeight = FontWeight.Bold
             )
-            TextButton(onClick = onManageCategories) {
+            if (onManageCategories != null) TextButton(onClick = onManageCategories) {
                 Text("管理分类", color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -1174,7 +1165,7 @@ private fun ExpenseCategoryPicker(
 @Composable
 private fun CategorySelectionHeader(category: L1Category, selectedL2: String) {
     val colors = LocalAppSkinTokens.current
-    val accent = categoryAccent(category)
+    val accent = colors.readableAccent(categoryAccent(category))
     val iconKind = iconKindForOption(category.label, categoryMark(category))
     val shape = RoundedCornerShape(12.dp)
     Row(
@@ -1186,13 +1177,13 @@ private fun CategorySelectionHeader(category: L1Category, selectedL2: String) {
             .background(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.98f),
+                        colors.decorativeSurface.copy(alpha = 0.98f),
                         accent.copy(alpha = 0.045f)
                     )
                 ),
                 shape = shape
             )
-            .border(1.dp, Color.White.copy(alpha = 0.72f), shape)
+            .border(1.dp, colors.decorativeSurface.copy(alpha = 0.72f), shape)
             .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1202,7 +1193,7 @@ private fun CategorySelectionHeader(category: L1Category, selectedL2: String) {
                 .size(26.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(accent.copy(alpha = 0.11f))
-                .border(1.dp, Color.White.copy(alpha = 0.72f), RoundedCornerShape(8.dp)),
+                .border(1.dp, colors.decorativeSurface.copy(alpha = 0.72f), RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
             FlatIcon(kind = iconKind, color = accent, modifier = Modifier.size(18.dp))
@@ -1292,7 +1283,7 @@ private fun CategoryOptionGrid(items: List<IconTileSpec>) {
 private fun CategoryOptionTile(item: IconTileSpec, modifier: Modifier = Modifier) {
     val colors = LocalAppSkinTokens.current
     val shape = RoundedCornerShape(14.dp)
-    val accent = item.accent
+    val accent = colors.readableAccent(item.accent)
     Column(
         modifier = modifier
             .size(82.dp)
@@ -1306,7 +1297,7 @@ private fun CategoryOptionTile(item: IconTileSpec, modifier: Modifier = Modifier
             .background(
                 Brush.verticalGradient(
                     colorStops = arrayOf(
-                        0.00f to Color.White.copy(alpha = 0.99f),
+                        0.00f to colors.decorativeSurface.copy(alpha = 0.99f),
                         0.54f to colors.entrySurface,
                         1.00f to if (item.selected) accent.copy(alpha = 0.105f) else colors.entrySurface
                     )
@@ -1330,12 +1321,12 @@ private fun CategoryOptionTile(item: IconTileSpec, modifier: Modifier = Modifier
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.98f),
+                            colors.decorativeSurface.copy(alpha = 0.98f),
                             accent.copy(alpha = if (item.selected) 0.22f else 0.13f)
                         )
                     )
                 )
-                .border(1.dp, Color.White.copy(alpha = 0.82f), RoundedCornerShape(10.dp)),
+                .border(1.dp, colors.decorativeSurface.copy(alpha = 0.82f), RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center
         ) {
             FlatIcon(kind = item.iconKind, color = accent, modifier = Modifier.size(21.dp))
@@ -1532,15 +1523,10 @@ private fun DatePickerSheet(
         Button(
             onClick = { openSystemPicker() },
             modifier = Modifier.fillMaxWidth().height(48.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = accent)
+            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = com.nanzhufeng.expensecapture.ui.common.accessibleContentColor(accent, androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black))
         ) {
             Text(
                 "打开完整日期选择",
-                color = accessibleContentColor(
-                    background = accent,
-                    lightCandidate = colors.textOnHeavy,
-                    darkCandidate = colors.textPrimary
-                ),
                 fontWeight = FontWeight.Bold
             )
         }
@@ -2438,16 +2424,16 @@ private fun iconPrimaryColor(kind: FlatIconKind, fallback: Color): Color = when 
     FlatIconKind.FOOD -> Color(0xFFE47A42)
     FlatIconKind.BREAKFAST -> Color(0xFFD99A32)
     FlatIconKind.MEAL -> Color(0xFFC55F46)
-    FlatIconKind.DRINK -> Color(0xFF329C9B)
-    FlatIconKind.FRUIT -> Color(0xFF79A847)
+    FlatIconKind.DRINK -> Color(0xFF587B79)
+    FlatIconKind.FRUIT -> Color(0xFF7A8366)
     FlatIconKind.GROUP_MEAL -> Color(0xFFB56B52)
     FlatIconKind.TRANSPORT -> Color(0xFF4F8FD8)
     FlatIconKind.CAR -> Color(0xFF3D78B8)
     FlatIconKind.TRAIN -> Color(0xFF6879C7)
     FlatIconKind.PLANE -> Color(0xFF4C9CB7)
     FlatIconKind.FUEL -> Color(0xFFC17847)
-    FlatIconKind.BIKE -> Color(0xFF4B9B72)
-    FlatIconKind.HOME -> Color(0xFF51A974)
+    FlatIconKind.BIKE -> Color(0xFF637E79)
+    FlatIconKind.HOME -> Color(0xFF6C8270)
     FlatIconKind.WATER -> Color(0xFF3B9DBB)
     FlatIconKind.REPAIR -> Color(0xFFC58545)
     FlatIconKind.SOFA -> Color(0xFF8B7468)
@@ -2457,7 +2443,7 @@ private fun iconPrimaryColor(kind: FlatIconKind, fallback: Color): Color = when 
     FlatIconKind.BOTTLE -> Color(0xFF9A6BC0)
     FlatIconKind.BOX -> Color(0xFFC77A43)
     FlatIconKind.MEMBERSHIP, FlatIconKind.AI_KNOT -> Color(0xFFB45AE3)
-    FlatIconKind.CHATGPT -> Color(0xFF20A67A)
+    FlatIconKind.CHATGPT -> Color(0xFF587B70)
     FlatIconKind.CLAUDE -> Color(0xFFE06B3C)
     FlatIconKind.APPLE -> Color(0xFF4A5362)
     FlatIconKind.MUSIC -> Color(0xFF8C58E8)
@@ -2466,14 +2452,14 @@ private fun iconPrimaryColor(kind: FlatIconKind, fallback: Color): Color = when 
     FlatIconKind.BOOK -> Color(0xFF5C78DB)
     FlatIconKind.COURSE -> Color(0xFF428FC8)
     FlatIconKind.CERTIFICATE -> Color(0xFFB06AC9)
-    FlatIconKind.REFERENCE -> Color(0xFF3E9F92)
+    FlatIconKind.REFERENCE -> Color(0xFF587B79)
     FlatIconKind.STUDY_TOOL, FlatIconKind.TOOL -> Color(0xFFE18B45)
     FlatIconKind.SOCIAL, FlatIconKind.GIFT -> Color(0xFFE39745)
-    FlatIconKind.HEALTH, FlatIconKind.MEDICINE, FlatIconKind.SHIELD -> Color(0xFF39A991)
+    FlatIconKind.HEALTH, FlatIconKind.MEDICINE, FlatIconKind.SHIELD -> Color(0xFF587B79)
     FlatIconKind.DONATION -> Color(0xFFC47D4C)
-    FlatIconKind.INCOME_WORK, FlatIconKind.INCOME_INVEST, FlatIconKind.INCOME_INTEREST, FlatIconKind.LUCK -> Color(0xFF43A965)
-    FlatIconKind.MANUAL_PEN -> Color(0xFF43B9AC)
-    FlatIconKind.WECHAT -> Color(0xFF39B66D)
+    FlatIconKind.INCOME_WORK, FlatIconKind.INCOME_INVEST, FlatIconKind.INCOME_INTEREST, FlatIconKind.LUCK -> Color(0xFF637E79)
+    FlatIconKind.MANUAL_PEN -> Color(0xFF67878A)
+    FlatIconKind.WECHAT -> Color(0xFF658271)
     FlatIconKind.ALIPAY -> Color(0xFF3D8FEA)
     FlatIconKind.BANK_CARD -> Color(0xFF6D67D8)
     FlatIconKind.CREDIT_CARD -> Color(0xFFE65B71)
@@ -2482,13 +2468,13 @@ private fun iconPrimaryColor(kind: FlatIconKind, fallback: Color): Color = when 
     FlatIconKind.PINDUODUO -> Color(0xFFE45865)
     FlatIconKind.TABLE_FILE -> Color(0xFFE08B3E)
     FlatIconKind.CURRENCY_CNY -> Color(0xFFE16C45)
-    FlatIconKind.CURRENCY_USD -> Color(0xFF42A66B)
+    FlatIconKind.CURRENCY_USD -> Color(0xFF637E79)
     FlatIconKind.CURRENCY_HKD -> Color(0xFFD55C95)
     FlatIconKind.CALENDAR -> Color(0xFF4F93DF)
     FlatIconKind.STATS_ALL -> Color(0xFF5B87D8)
     FlatIconKind.STATS_TODAY -> Color(0xFFE06A65)
     FlatIconKind.STATS_WEEK -> Color(0xFFE0953E)
-    FlatIconKind.STATS_YEAR -> Color(0xFF45A978)
+    FlatIconKind.STATS_YEAR -> Color(0xFF637E79)
     FlatIconKind.OTHER -> fallback
 }
 
@@ -2500,23 +2486,23 @@ private fun iconSecondaryColor(kind: FlatIconKind, primary: Color): Color = when
     FlatIconKind.WATER -> Color(0xFF71CFE4)
     FlatIconKind.REPAIR, FlatIconKind.TOOL -> Color(0xFFE2A85A)
     FlatIconKind.JD_BAG, FlatIconKind.CREDIT_CARD, FlatIconKind.PINDUODUO -> Color(0xFFFFC2CC)
-    FlatIconKind.CHATGPT -> Color(0xFF93E3C5)
+    FlatIconKind.CHATGPT -> Color(0xFFB6CCC2)
     FlatIconKind.CLAUDE -> Color(0xFFFFC08D)
     FlatIconKind.APPLE -> Color(0xFFCBD2DE)
     FlatIconKind.MUSIC -> Color(0xFFF0A9DF)
     FlatIconKind.PLANET -> Color(0xFF93D3F5)
     FlatIconKind.GIFT, FlatIconKind.LUCK -> Color(0xFFF4C55D)
-    FlatIconKind.HEALTH, FlatIconKind.MEDICINE -> Color(0xFF92DDCF)
-    FlatIconKind.INCOME_INVEST -> Color(0xFFB8D66B)
-    FlatIconKind.COURSE -> Color(0xFF85D4C8)
+    FlatIconKind.HEALTH, FlatIconKind.MEDICINE -> Color(0xFFBCCECB)
+    FlatIconKind.INCOME_INVEST -> Color(0xFFC3CCB6)
+    FlatIconKind.COURSE -> Color(0xFFBCCECB)
     FlatIconKind.BOOK -> Color(0xFFAEC3F5)
     FlatIconKind.CERTIFICATE -> Color(0xFFE7B3D9)
-    FlatIconKind.REFERENCE -> Color(0xFF8ED7CE)
+    FlatIconKind.REFERENCE -> Color(0xFFBCCECB)
     FlatIconKind.STUDY_TOOL -> Color(0xFFF2BE79)
     FlatIconKind.STATS_ALL -> Color(0xFF9DB9F5)
     FlatIconKind.STATS_TODAY -> Color(0xFFFFB1A1)
     FlatIconKind.STATS_WEEK -> Color(0xFFF5CB83)
-    FlatIconKind.STATS_YEAR -> Color(0xFFA5E0B9)
+    FlatIconKind.STATS_YEAR -> Color(0xFFC1CFBF)
     FlatIconKind.CURRENCY_HKD -> Color(0xFFF1A6CA)
     else -> primary.copy(alpha = 0.72f)
 }
@@ -2539,12 +2525,8 @@ private fun compactRailLabel(label: String): String = when (label) {
     else -> label.take(2)
 }
 
-private fun EditEntryType.accentColor(defaultAccent: Color): Color = when (this) {
-    EditEntryType.EXPENSE -> SuishoujiColors.WarmOrange
-    EditEntryType.INCOME -> SuishoujiColors.MossGreen
-    EditEntryType.BALANCE -> SuishoujiColors.MistBlue
-    EditEntryType.REFUND -> SuishoujiColors.Sage
-}
+private fun EditEntryType.accentColor(@Suppress("UNUSED_PARAMETER") defaultAccent: Color): Color =
+    eventType.entryAccentColor()
 
 @Composable
 private fun <T> CategoryRail(
@@ -2575,7 +2557,7 @@ private fun <T> CategoryRail(
         items.forEach { item ->
             val active = selected == item
             val kind = iconKindForOption(label(item), mark(item))
-            val color = iconPrimaryColor(kind, accent(item))
+            val color = colors.readableAccent(iconPrimaryColor(kind, accent(item)))
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2591,7 +2573,7 @@ private fun <T> CategoryRail(
                     .background(
                         brush = if (active) {
                             Brush.verticalGradient(
-                                listOf(Color.White.copy(alpha = 0.94f), color.copy(alpha = 0.13f))
+                                listOf(colors.decorativeSurface.copy(alpha = 0.94f), color.copy(alpha = 0.13f))
                             )
                         } else {
                             Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
@@ -2600,7 +2582,7 @@ private fun <T> CategoryRail(
                     )
                     .border(
                         width = 1.dp,
-                        color = if (active) Color.White.copy(alpha = 0.78f) else Color.Transparent,
+                        color = if (active) colors.decorativeSurface.copy(alpha = 0.78f) else Color.Transparent,
                         shape = RoundedCornerShape(14.dp)
                     )
                     .clickable { onSelect(item) }
@@ -2616,7 +2598,7 @@ private fun <T> CategoryRail(
                         .background(color.copy(alpha = if (active) 0.20f else 0.09f))
                         .border(
                             1.dp,
-                            Color.White.copy(alpha = if (active) 0.82f else 0.38f),
+                            colors.decorativeSurface.copy(alpha = if (active) 0.82f else 0.38f),
                             RoundedCornerShape(9.dp)
                         ),
                     contentAlignment = Alignment.Center
@@ -2698,6 +2680,7 @@ private fun IconOptionTile(
     onClick: () -> Unit
 ) {
     val colors = LocalAppSkinTokens.current
+    val resolvedAccent = colors.readableAccent(accent)
     val shape = RoundedCornerShape(18.dp)
     Box(
         modifier = modifier
@@ -2712,8 +2695,8 @@ private fun IconOptionTile(
                 brush = if (selected) {
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.98f),
-                            accent.copy(alpha = 0.12f)
+                            colors.decorativeSurface.copy(alpha = 0.98f),
+                            resolvedAccent.copy(alpha = 0.12f)
                         )
                     )
                 } else {
@@ -2725,7 +2708,7 @@ private fun IconOptionTile(
             )
             .border(
                 1.dp,
-                if (selected) accent.copy(alpha = 0.30f) else colors.outline.copy(alpha = 0.28f),
+                if (selected) resolvedAccent.copy(alpha = 0.30f) else colors.outline.copy(alpha = 0.28f),
                 shape
             )
             .clickable(onClick = onClick)
@@ -2740,16 +2723,16 @@ private fun IconOptionTile(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(RoundedCornerShape(15.dp))
-                    .background(accent.copy(alpha = if (selected) 0.18f else 0.10f))
-                    .border(1.dp, Color.White.copy(alpha = 0.74f), RoundedCornerShape(15.dp)),
+                    .background(resolvedAccent.copy(alpha = if (selected) 0.18f else 0.10f))
+                    .border(1.dp, colors.decorativeSurface.copy(alpha = 0.74f), RoundedCornerShape(15.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                FlatIcon(kind = iconKind, color = accent, modifier = Modifier.size(30.dp))
+                FlatIcon(kind = iconKind, color = resolvedAccent, modifier = Modifier.size(30.dp))
             }
             Text(
                 label,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) accent else colors.textPrimary,
+                color = if (selected) resolvedAccent else colors.textPrimary,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                 maxLines = 2
             )

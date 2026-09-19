@@ -24,10 +24,11 @@ class AppSkinPreferenceStoreContractTest {
         val preferences = SkinMemoryPreferences()
         val store = AppSkinPreferenceStore(preferences)
 
-        store.write(AppSkin.BROWN_CONTOUR)
-
-        assertEquals("brown_contour", preferences.getString("selected_skin", null))
-        assertEquals(AppSkin.BROWN_CONTOUR, store.read())
+        AppSkin.entries.forEach { skin ->
+            store.write(skin)
+            assertEquals(skin.id, preferences.getString("selected_skin", null))
+            assertEquals(skin, AppSkinPreferenceStore(preferences).read())
+        }
     }
 
     @Test

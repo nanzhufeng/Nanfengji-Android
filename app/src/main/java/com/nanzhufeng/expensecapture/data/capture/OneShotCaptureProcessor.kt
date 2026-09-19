@@ -1,0 +1,69 @@
+package com.nanzhufeng.expensecapture.data.capture
+
+import com.nanzhufeng.expensecapture.data.ai.ScreenshotAiEnrichmentResult
+import com.nanzhufeng.expensecapture.data.db.EvidenceAssetEntity
+import com.nanzhufeng.expensecapture.data.db.EvidenceAssetSource
+import com.nanzhufeng.expensecapture.data.db.ScreenshotEvidenceEntity
+import com.nanzhufeng.expensecapture.data.evidence.*
+import com.nanzhufeng.expensecapture.data.screenshot.*
+import kotlinx.coroutines.*
+
+interface OneShotCaptureOwner {
+    val oneShotCaptureProcessor: OneShotCaptureProcessor
+    fun presentOneShotReview(taskKey: String)
+}
+
+/** Active input adapter. No album permissions, local OCR, source deletion or second ledger writer. */
+class OneShotCaptureProcessor(
+    private val store: ImageEvidenceStore,
+    private val evidence: ScreenshotEvidenceCoordinator,
+    private val enrich: suspend (EvidenceAssetEntity) -> ScreenshotAiEnrichmentResult,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val timeoutMillis: Long = 90_000,
+    private val beforeCapture: suspend () -> Unit = {}
+) {
+    suspend fun process(image: ByteArray, capturedAt: Long, canCommit: () -> Boolean): ScreenshotCaptureFeedback =
+        withContext(dispatcher) {
+            beforeCapture()
+            check(canCommit()) { "采集已取消" }
+            var pending: ScreenshotEvidenceEntity? = null
+            try {
+                val asset = withContext(NonCancellable) {
+                    val stored = when (val imported = store.importOriginal(EvidenceInput(
+                    open = { image.inputStream() }, mimeType = "image/png",
+                    source = EvidenceAssetSource.ONE_SHOT_WINDOW, capturedAt = capturedAt))) {
+                    is EvidenceImportResult.Stored -> imported.asset
+                    is EvidenceImportResult.Failed -> error("无法保存采集图像")
+                }
+                // Store the pending identity before model I/O; process death recovers it for review.
+                    pending = evidence.beginWindowCapture(stored.assetId, capturedAt)
+                    stored
+                }
+                currentCoroutineContext().ensureActive()
+                check(canCommit()) { "采集已取消" }
+                val model = try {
+                    withTimeout(timeoutMillis) { enrich(asset) }
+                } catch (_: TimeoutCancellationException) {
+                    ScreenshotAiEnrichmentResult(emptyList(), failureReason = "模型识别超时")
+                } catch (cancelled: CancellationException) { throw cancelled
+                } catch (_: Exception) {
+                    ScreenshotAiEnrichmentResult(emptyList(), failureReason = "模型识别失败")
+                }
+                currentCoroutineContext().ensureActive()
+                val result = evidence.finishWindowCapture(checkNotNull(pending), model.candidates,
+                    model.modelCandidate, model.failureReason, canCommit)
+                if (result.decision == ScreenshotCaptureDecision.REQUIRES_REVIEW && result.reviewTaskKey == null) {
+                    result.copy(reviewTaskKey = evidence.retainWindowReview(checkNotNull(pending).id, "识别不完整，原图已保留"))
+                } else result
+            } catch (cancelled: CancellationException) {
+                pending?.let { retained -> withContext(NonCancellable) {
+                    withTimeoutOrNull(5_000) { evidence.retainWindowReview(retained.id, "采集已中断，原图已保留") }
+                } }
+                throw cancelled
+            } catch (failure: Exception) {
+                val task = pending?.let { evidence.retainWindowReview(it.id, "采集未完成，原图已保留") }
+                if (task != null) ScreenshotCaptureFeedback(ScreenshotCaptureDecision.REQUIRES_REVIEW, "人工核对", task)
+                else throw failure
+            }
+        }
+}

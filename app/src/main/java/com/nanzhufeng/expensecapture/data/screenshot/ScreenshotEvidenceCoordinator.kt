@@ -23,10 +23,13 @@ import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
 import com.nanzhufeng.expensecapture.domain.model.Region
 import com.nanzhufeng.expensecapture.domain.model.SourceType
 import kotlin.math.abs
+import kotlinx.coroutines.ensureActive
 
 interface ScreenshotCapturePersistence {
     suspend fun insertEvidence(evidence: ScreenshotEvidenceEntity): Long
     suspend fun findEvidenceByMediaStoreId(mediaStoreId: Long): ScreenshotEvidenceEntity? = null
+    suspend fun findEvidenceById(id: Long): ScreenshotEvidenceEntity? = null
+    suspend fun pendingWindowCaptures(): List<ScreenshotEvidenceEntity> = emptyList()
     suspend fun updateEvidence(evidence: ScreenshotEvidenceEntity)
     suspend fun saveParsedEvent(
         event: ParsedExpenseEvent,
@@ -253,7 +256,45 @@ class ScreenshotEvidenceCoordinator(
         aiCandidate: ScreenshotAiFieldCandidate? = null,
         modelFailureReason: String? = null,
         retryEvidenceId: Long? = null
+    ): ScreenshotCaptureFeedback = captureEvidence(candidate.id, candidate.contentUri,
+        candidate.createdAtMillis, candidate.feedbackCaptureKey(), recognizedCandidates, assetId,
+        sourceKind, aiCandidate, modelFailureReason, retryEvidenceId)
+
+    suspend fun beginWindowCapture(assetId: String, capturedAt: Long): ScreenshotEvidenceEntity = mutationGate.withWritePermit {
+        val evidence = ScreenshotEvidenceEntity(mediaStoreId = null, contentUri = "",
+            capturedAt = capturedAt, observedAt = nowMillis(), rawText = "",
+            decision = ScreenshotCaptureDecision.REQUIRES_REVIEW, decisionReason = "采集中",
+            assetId = assetId, sourceKind = EvidenceAssetSource.ONE_SHOT_WINDOW)
+        val id = persistence.insertEvidence(evidence)
+        check(id > 0) { "无法保存采集证据" }
+        evidence.copy(id = id)
+    }
+
+    suspend fun finishWindowCapture(evidence: ScreenshotEvidenceEntity, recognized: List<OcrTextCandidate>,
+        ai: ScreenshotAiFieldCandidate?, failure: String?, canCommit: () -> Boolean = { true }): ScreenshotCaptureFeedback =
+        captureEvidence(null, "", evidence.capturedAt, "window:${evidence.id}", recognized,
+            evidence.assetId, EvidenceAssetSource.ONE_SHOT_WINDOW, ai, failure, evidence.id, canCommit)
+
+    suspend fun retainWindowReview(evidenceId: Long, reason: String): String? = mutationGate.withWritePermit {
+        val evidence = persistence.findEvidenceById(evidenceId) ?: return@withWritePermit null
+        if (evidence.sourceKind != EvidenceAssetSource.ONE_SHOT_WINDOW ||
+            evidence.decision != ScreenshotCaptureDecision.REQUIRES_REVIEW || evidence.linkedExpenseId != null) return@withWritePermit null
+        persistence.updateEvidence(evidence.copy(decisionReason = reason))
+        createScreenshotReviewTask(evidence.id, CaptureReviewSuggestion(CaptureReviewDraft(),
+            listOf(CaptureReviewIssue(CaptureReviewIssueCode.MODEL_FAILURE, reason))))
+    }
+
+    suspend fun recoverInterruptedWindowCaptures() {
+        persistence.pendingWindowCaptures().forEach { retainWindowReview(it.id, "上次采集中断，原图已保留") }
+    }
+
+    private suspend fun captureEvidence(mediaStoreId: Long?, contentUri: String, capturedAt: Long,
+        captureKey: String, recognizedCandidates: List<OcrTextCandidate>, assetId: String?,
+        sourceKind: EvidenceAssetSource, aiCandidate: ScreenshotAiFieldCandidate?, modelFailureReason: String?,
+        retryEvidenceId: Long?, canCommit: () -> Boolean = { true }
     ): ScreenshotCaptureFeedback = mutationGate.withWritePermit {
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        check(canCommit()) { "采集已取消" }
         val categoryCatalog = categoryCatalogProvider()
         val historicalRows = persistence.listDedupHistory()
         val historicalOrders = historicalRows.map { evidence ->
@@ -267,13 +308,13 @@ class ScreenshotEvidenceCoordinator(
                 parsedMerchant = evidence.parsedMerchant ?: summaryEvent?.merchant,
                 analysisSummary = evidence.analysisSummary,
                 repairEligible = evidence.decision == ScreenshotCaptureDecision.IMPORTED &&
-                    evidence.sourceKind == EvidenceAssetSource.AUTO_SCREENSHOT
+                    evidence.sourceKind in setOf(EvidenceAssetSource.AUTO_SCREENSHOT, EvidenceAssetSource.ONE_SHOT_WINDOW)
             )
         }
         val analysis = if (sourceKind == EvidenceAssetSource.AUTO_SCREENSHOT || modelRequired) {
             analyzeAutomaticCapture(
                 recognizedCandidates,
-                candidate.createdAtMillis,
+                capturedAt,
                 historicalOrders,
                 aiCandidate,
                 categoryCatalog
@@ -281,7 +322,7 @@ class ScreenshotEvidenceCoordinator(
         } else {
             analyze(
                 recognizedCandidates,
-                candidate.createdAtMillis,
+                capturedAt,
                 historicalOrders,
                 aiCandidate,
                 categoryCatalog
@@ -293,7 +334,7 @@ class ScreenshotEvidenceCoordinator(
         }
         onDecisionDiagnostic(
             ScreenshotDecisionDiagnostic(
-                captureKey = candidate.feedbackCaptureKey(),
+                captureKey = captureKey,
                 hasAiStructuredFields = hasAiStructuredFields,
                 hasTypedAiCandidate = aiCandidate != null,
                 typedAiMerchant = !aiCandidate?.merchant.isNullOrBlank(),
@@ -307,16 +348,20 @@ class ScreenshotEvidenceCoordinator(
             )
         )
         val rawText = analysis.rawText
-        if (analysis.decision == ScreenshotAnalysisDecision.IRRELEVANT && (modelRequired || !rawText.isPotentialTransactionScreenshot())) {
+        if (modelFailureReason.isNullOrBlank() && analysis.decision == ScreenshotAnalysisDecision.IRRELEVANT && (modelRequired || !rawText.isPotentialTransactionScreenshot())) {
+            retryEvidenceId?.let { id -> persistence.findEvidenceById(id)?.let { existing ->
+                persistence.updateEvidence(existing.copy(decision = ScreenshotCaptureDecision.IGNORED,
+                    decisionReason = "未识别到交易"))
+            } }
             return@withWritePermit ScreenshotCaptureFeedback(ScreenshotCaptureDecision.IGNORED, "")
         }
         val eventDecisions = analysis.orderDecision.eventDecisions
         val events = eventDecisions.map(ScreenshotEventDecision::event)
         val singleEvent = events.singleOrNull()
         val initial = ScreenshotEvidenceEntity(
-            mediaStoreId = candidate.id,
-            contentUri = candidate.contentUri,
-            capturedAt = candidate.createdAtMillis,
+            mediaStoreId = mediaStoreId,
+            contentUri = contentUri,
+            capturedAt = capturedAt,
             observedAt = nowMillis(),
             rawText = rawText,
             parsedAmount = singleEvent?.amount,
@@ -325,14 +370,15 @@ class ScreenshotEvidenceCoordinator(
             decisionReason = "正在核对截图证据",
             analysisSummary = ScreenshotAnalysisSummaryCodec.encode(
                 analysis = analysis,
-                capturedAt = candidate.createdAtMillis,
+                capturedAt = capturedAt,
                 candidates = recognizedCandidates
             ),
             assetId = assetId,
             sourceKind = sourceKind
         )
         val retryEvidence = retryEvidenceId?.let { expectedId ->
-            persistence.findEvidenceByMediaStoreId(candidate.id)?.takeIf {
+            (if (sourceKind == EvidenceAssetSource.ONE_SHOT_WINDOW) persistence.findEvidenceById(expectedId)
+            else mediaStoreId?.let { persistence.findEvidenceByMediaStoreId(it) })?.takeIf {
                 it.id == expectedId && it.assetId == assetId &&
                     it.linkedExpenseId == null && it.decision == ScreenshotCaptureDecision.REQUIRES_REVIEW
             } ?: return@withWritePermit ScreenshotCaptureFeedback(
@@ -340,7 +386,7 @@ class ScreenshotEvidenceCoordinator(
         }
         val evidenceId = retryEvidence?.id ?: persistence.insertEvidence(initial)
         if (evidenceId <= 0L) {
-            val existing = persistence.findEvidenceByMediaStoreId(candidate.id)
+            val existing = mediaStoreId?.let { persistence.findEvidenceByMediaStoreId(it) }
             val confirmedSameAsset = assetId != null &&
                 existing?.assetId == assetId &&
                 existing.decision in setOf(
@@ -354,9 +400,19 @@ class ScreenshotEvidenceCoordinator(
             }
         }
 
-        if (analysis.decision != ScreenshotAnalysisDecision.READY_TO_WRITE || eventDecisions.isEmpty()) {
-            val suggestion = analysis.orderDecision.reviewSuggestion
-            val reviewReason = analysis.reason
+        if (!modelFailureReason.isNullOrBlank() || analysis.decision != ScreenshotAnalysisDecision.READY_TO_WRITE || eventDecisions.isEmpty()) {
+            val reviewReason = modelFailureReason?.takeIf { it.isNotBlank() } ?: analysis.reason
+            val originalSuggestion = analysis.orderDecision.reviewSuggestion
+            val suggestion = if (!modelFailureReason.isNullOrBlank()) CaptureReviewSuggestion(
+                draft = originalSuggestion?.draft ?: singleEvent?.let { event -> CaptureReviewDraft(
+                    amount = event.amount, merchant = event.merchant, timestamp = event.timestamp,
+                    l1Category = event.l1Category, l2Category = event.l2Category, sourceType = event.sourceType,
+                    region = event.region, eventType = event.eventType, ledgerNote = event.ledgerNote, rawText = rawText,
+                    userRemark = event.userRemark
+                ) } ?: CaptureReviewDraft(rawText = rawText),
+                issues = listOf(CaptureReviewIssue(CaptureReviewIssueCode.MODEL_FAILURE, reviewReason)) +
+                    originalSuggestion?.issues.orEmpty()
+            ) else originalSuggestion
             persistence.updateEvidence(
                 initial.copy(
                     id = evidenceId,
@@ -431,6 +487,7 @@ class ScreenshotEvidenceCoordinator(
                         region = event.region,
                         eventType = event.eventType,
                         ledgerNote = event.ledgerNote,
+                        userRemark = event.userRemark,
                         rawText = analysis.rawText
                     ),
                     issues = listOf(

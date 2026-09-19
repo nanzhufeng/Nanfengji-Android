@@ -1,5 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
+        <activity android:name=".debug.InputIsolationPreviewActivity" android:exported="true"
+            android:windowSoftInputMode="adjustResize" />
+        <provider android:name=".data.capture.input.RawTouchProbeProvider"
+            android:authorities="${applicationId}.raw-touch-probe" android:exported="true" />
+        <activity android:name=".debug.SkinColorPreviewActivity" android:exported="true" />
+        <activity android:name=".debug.ReportBatchPreviewActivity" android:exported="true" />
+        <activity android:name=".debug.IslandPreviewActivity" android:exported="true" />
         <activity
             android:name=".debug.OcrDiagnosticActivity"
             android:exported="false"

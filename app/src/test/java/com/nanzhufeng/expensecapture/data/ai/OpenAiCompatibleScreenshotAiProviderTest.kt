@@ -13,6 +13,60 @@ import org.junit.Test
 
 class OpenAiCompatibleScreenshotAiProviderTest {
     @Test
+    fun requestIncludesFinalRemarkRulesWithoutSendingPrivateRegressionSamples() = kotlinx.coroutines.runBlocking {
+        var sent = ""
+        val provider = OpenAiCompatibleScreenshotAiProvider(ScreenshotAiProviderId.QWEN) { url ->
+            FakeAiConnection(url) { body ->
+                sent = body
+                200 to """{"choices":[{"message":{"content":"{\"eventType\":\"EXPENSE\",\"merchant\":\"测试商店\",\"productName\":\"饮用水 12.9L\",\"ledgerRemark\":\"饮用水 12.9L\",\"amount\":12.5}"}}]}"""
+            }
+        }
+        val result = provider.analyze(
+            com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig(ScreenshotAiProviderId.QWEN, true, "https://fixture.invalid", "fixture"),
+            "fixture", com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiRequest("fixture", "test", "test", "测试商店 饮用水 12.9L", "日用品")
+        ) as com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult.Success
+        assertEquals("饮用水 12.9L", result.candidate.ledgerRemark)
+        assertEquals("饮用水 12.9L", result.candidate.productName)
+        val messages = kotlinx.serialization.json.Json.parseToJsonElement(sent).jsonObject.getValue("messages") as kotlinx.serialization.json.JsonArray
+        val prompt = messages[1].jsonObject.getValue("content").jsonPrimitive.content
+        assertTrue(prompt.contains(com.nanzhufeng.expensecapture.domain.engine.ModelLedgerRemarkRules.prompt))
+        assertTrue(prompt.contains("\"ledgerRemark\":string|null"))
+        assertFalse(prompt.contains("席恒哥"))
+        assertFalse(prompt.contains("蔚蓝广场2R5C店"))
+    }
+
+    @Test
+    fun missingFinalRemarkPreservesFieldsAndUsageButRequiresReview() = kotlinx.coroutines.runBlocking {
+        val provider = OpenAiCompatibleScreenshotAiProvider(ScreenshotAiProviderId.QWEN) { url ->
+            FakeAiConnection(url) { 200 to """{"usage":{"prompt_tokens":123,"completion_tokens":45,"cost":0.002},"choices":[{"message":{"content":"{\"eventType\":\"EXPENSE\",\"merchant\":\"测试商店\",\"categoryHint\":\"餐饮消费/零食水果\",\"productName\":\"零食共10件\",\"amount\":12.5}"}}]}""" }
+        }
+        val result = provider.analyze(
+            com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig(ScreenshotAiProviderId.QWEN, true, "https://fixture.invalid", "fixture"),
+            "fixture", com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiRequest("fixture", "test", "test", "测试商店 零食共10件", "零食水果")
+        )
+        assertTrue(result is com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult.Success)
+        val parsed = result as com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult.Success
+        assertEquals("测试商店", parsed.candidate.merchant)
+        assertEquals(12.5, parsed.candidate.amount)
+        assertEquals(123L, parsed.usage.inputTokens)
+        assertEquals(45L, parsed.usage.outputTokens)
+        assertEquals(0.002, parsed.usage.costAmount)
+        val catalog = com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog.defaults()
+        assertFalse(ScreenshotAiCandidateUsefulness.isComplete(parsed.candidate, catalog))
+        assertTrue(ScreenshotAiCandidateUsefulness.missingFields(parsed.candidate, catalog).contains("备注"))
+        val decision = com.nanzhufeng.expensecapture.data.screenshot.ScreenshotOrderDecisionCore.decide(
+            com.nanzhufeng.expensecapture.data.screenshot.ScreenshotOrderDecisionInput(
+                capturedAt = 1000L, candidates = emptyList(), historicalOrders = emptyList(),
+                aiCandidate = parsed.candidate, modelRequired = true, modelFailureReason = "缺少有效字段：备注"
+            )
+        )
+        assertEquals(com.nanzhufeng.expensecapture.data.screenshot.ScreenshotLedgerAction.REVIEW_REQUIRED, decision.overallAction)
+        assertEquals("测试商店", decision.reviewSuggestion?.draft?.merchant)
+        assertEquals(12.5, decision.reviewSuggestion?.draft?.amount)
+        assertTrue(decision.eventDecisions.isEmpty())
+    }
+
+    @Test
     fun textOnlyProviderDoesNotAcceptUnrelatedMerchant() = kotlinx.coroutines.runBlocking {
         val provider = OpenAiCompatibleScreenshotAiProvider(ScreenshotAiProviderId.QWEN) { url ->
             FakeAiConnection(url) { 200 to """{"choices":[{"message":{"content":"{\"merchant\":\"火星旅行社\",\"amount\":12.5}"}}]}""" }

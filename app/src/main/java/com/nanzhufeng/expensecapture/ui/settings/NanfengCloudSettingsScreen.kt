@@ -30,7 +30,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import com.nanzhufeng.expensecapture.ui.common.AppButton as Button
+import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -741,6 +742,7 @@ private fun GoogleSignInButton(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
+    val skin = LocalAppSkinTokens.current
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
@@ -748,12 +750,12 @@ private fun GoogleSignInButton(
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp),
         shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, SuishoujiColors.GoogleButtonBorder),
+        border = BorderStroke(1.dp, if (skin.isDark) skin.outline else SuishoujiColors.GoogleButtonBorder),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = androidx.compose.ui.graphics.Color.White,
-            contentColor = SuishoujiColors.GoogleButtonText,
-            disabledContainerColor = SuishoujiColors.GoogleButtonDisabledSurface,
-            disabledContentColor = SuishoujiColors.GoogleButtonDisabledText
+            containerColor = if (skin.isDark) skin.surface else androidx.compose.ui.graphics.Color.White,
+            contentColor = if (skin.isDark) skin.textPrimary else SuishoujiColors.GoogleButtonText,
+            disabledContainerColor = if (skin.isDark) skin.surfaceRaised else SuishoujiColors.GoogleButtonDisabledSurface,
+            disabledContentColor = if (skin.isDark) skin.textSecondary.copy(alpha = 0.60f) else SuishoujiColors.GoogleButtonDisabledText
         ),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
     ) {
@@ -1145,7 +1147,7 @@ private fun AccountEntryChoiceCard(
 }
 
 @Composable
-private fun ReadyCard(
+internal fun ReadyCard(
     state: CloudSyncState.Ready,
     loadAvatar: suspend (String) -> ByteArray?,
     googlePickerBusy: Boolean,

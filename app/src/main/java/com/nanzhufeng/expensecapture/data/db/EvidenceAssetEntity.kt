@@ -13,6 +13,7 @@ enum class EvidenceAssetStatus {
 
 enum class EvidenceAssetSource {
     AUTO_SCREENSHOT,
+    ONE_SHOT_WINDOW,
     MANUAL_IMPORT,
     BACKUP_RESTORE
 }

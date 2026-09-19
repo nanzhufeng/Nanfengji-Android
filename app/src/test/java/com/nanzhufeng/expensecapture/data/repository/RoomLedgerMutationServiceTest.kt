@@ -41,8 +41,55 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.ZoneId
+import com.nanzhufeng.expensecapture.data.ai.OpenAiCompatibleScreenshotAiProvider
+import com.nanzhufeng.expensecapture.domain.ai.*
+import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotOrderDecisionCore
+import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotOrderDecisionInput
+import com.nanzhufeng.expensecapture.domain.ledger.LedgerRemarkPolicy
+import com.nanzhufeng.expensecapture.test.modelRemarkExamples
+import kotlinx.serialization.json.*
 
 class RoomLedgerMutationServiceTest {
+    @Test
+    fun modelFinalRemarksSurviveProviderDecisionPersistenceAndDisplayWithoutMerchantRejoin() = runTest {
+        val actual = modelRemarkExamples.map { sample ->
+            val provider = OpenAiCompatibleScreenshotAiProvider(ScreenshotAiProviderId.QWEN) { url ->
+                object : java.net.HttpURLConnection(url) {
+                    private val output = java.io.ByteArrayOutputStream()
+                    override fun getOutputStream() = output
+                    override fun getResponseCode() = 200
+                    override fun getInputStream() = buildJsonObject {
+                        put("choices", buildJsonArray { add(buildJsonObject {
+                            put("message", buildJsonObject { put("content", buildJsonObject {
+                                put("merchant", sample.merchant); put("productName", sample.product)
+                                put("ledgerRemark", sample.expected); put("amount", 27.5)
+                                put("categoryHint", "餐饮消费/零食水果"); put("eventType", "EXPENSE")
+                            }.toString()) })
+                        }) })
+                    }.toString().byteInputStream()
+                    override fun connect() = Unit
+                    override fun disconnect() = Unit
+                    override fun usingProxy() = false
+                }
+            }
+            val response = provider.analyze(
+                ScreenshotAiProviderConfig(ScreenshotAiProviderId.QWEN, true, "https://fixture.invalid", "fixture"),
+                "fixture-key", ScreenshotAiRequest("fixture", "test", "test", "${sample.merchant} ${sample.product}", "餐饮消费/零食水果")
+            ) as ScreenshotAiProviderResult.Success
+            val decision = ScreenshotOrderDecisionCore.decide(ScreenshotOrderDecisionInput(
+                capturedAt = 10_000L, candidates = emptyList(), historicalOrders = emptyList(),
+                aiCandidate = response.candidate, modelRequired = true
+            ))
+            val fixture = Fixture(now = 20_000L)
+            val event = decision.eventDecisions.single().event
+            assertEquals("Product evidence must remain available for classification", sample.product, event.ledgerNote)
+            val saved = fixture.service.recordAutomaticEvent(event, AutomaticEventPolicy.SCREENSHOT_WINDOW)
+            assertTrue(saved is LedgerMutationResult.Created)
+            LedgerRemarkPolicy.resolve(fixture.expenses.inserted.single())
+        }
+        assertEquals(modelRemarkExamples.map { it.expected }, actual)
+    }
+
     @Test
     fun newEditorDraftCreatesNormalizedManualExpenseWithBlankRemark() = runTest {
         val fixture = Fixture(now = 2_000L)
@@ -441,6 +488,7 @@ class RoomLedgerMutationServiceTest {
             normalizedMerchant = "古茗科技集团有限公司",
             rawText = "支付成功",
             ledgerNote = "古茗科技集团有限公司",
+            userRemark = "抹茶四季春",
             l1Category = L1Category.FOOD,
             l2Category = "饮料咖啡",
             region = Region.CN,
@@ -459,6 +507,7 @@ class RoomLedgerMutationServiceTest {
         val saved = fixture.expenses.existing.single { it.id == 14_622L }
         assertEquals("古茗科技集团有限公司", saved.merchant)
         assertEquals("饮料咖啡", saved.l2Category)
+        assertEquals("抹茶四季春", LedgerRemarkPolicy.resolve(saved))
         assertEquals(1_056_000L, saved.timestamp)
         assertEquals(SourceType.WECHAT_PAY, saved.source)
         assertEquals(1, fixture.expenses.existing.size)
@@ -562,16 +611,32 @@ class RoomLedgerMutationServiceTest {
     @Test
     fun automaticRepairNeverOverwritesUserCorrection() = runTest {
         val fixture = Fixture(now = 9_000L)
-        fixture.expenses.existing += expense(id = 7L).copy(userCorrected = true)
+        fixture.expenses.existing += expense(id = 7L).copy(userCorrected = true, userRemark = "用户备注")
 
         val result = fixture.service.repairAutomaticExpense(
             7L,
-            parsedEvent(merchant = "新商户", amount = 19.9, timestamp = 12_000L)
+            parsedEvent(merchant = "新商户", amount = 19.9, timestamp = 12_000L).copy(userRemark = "模型备注")
         )
 
         assertTrue(result is LedgerMutationResult.Rejected)
         assertTrue(fixture.expenses.inserted.isEmpty())
         assertEquals("测试商户", fixture.expenses.existing.single().merchant)
+        assertEquals("用户备注", fixture.expenses.existing.single().userRemark)
+    }
+
+    @Test
+    fun automaticRepairPropagatesFinalRemarkWithoutErasingItForLegacyEvents() = runTest {
+        for (previous in listOf(null, "旧模型备注")) {
+            val fixture = Fixture(now = 9_000L)
+            fixture.expenses.existing += expense(id = 7L).copy(userRemark = previous)
+            val event = parsedEvent(merchant = "测试商店", amount = 19.9, timestamp = 12_000L)
+                .copy(ledgerNote = "零食共10件", userRemark = "测试商店(中心店)")
+            assertEquals(LedgerMutationResult.Updated(7L), fixture.service.repairAutomaticExpense(7L, event))
+            assertEquals("测试商店(中心店)", LedgerRemarkPolicy.resolve(fixture.expenses.existing.single()))
+            assertEquals("零食共10件", fixture.expenses.existing.single().rawText)
+            fixture.service.repairAutomaticExpense(7L, event.copy(userRemark = null))
+            assertEquals("测试商店(中心店)", fixture.expenses.existing.single().userRemark)
+        }
     }
 
     @Test

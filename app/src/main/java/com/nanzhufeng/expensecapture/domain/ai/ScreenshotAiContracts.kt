@@ -80,7 +80,9 @@ data class ScreenshotAiFieldCandidate(
     val remark: String? = null,
     val paymentMethod: String? = null,
     val rationale: String? = null,
-    val eventType: String? = null
+    val eventType: String? = null,
+    /** 模型按备注规则生成的最终展示值；与用于分类学习的 productName 分开。 */
+    val ledgerRemark: String? = null
 )
 
 data class ScreenshotAiUsage(

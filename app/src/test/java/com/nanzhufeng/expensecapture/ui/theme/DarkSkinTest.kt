@@ -1,0 +1,75 @@
+package com.nanzhufeng.expensecapture.ui.theme
+
+import androidx.compose.material3.ButtonColors
+import com.nanzhufeng.expensecapture.ui.common.skinButtonColors
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import com.nanzhufeng.expensecapture.domain.model.L1Category
+import com.nanzhufeng.expensecapture.ui.common.categoryAccent
+import org.junit.Assert.*
+import org.junit.Test
+
+class DarkSkinTest {
+    private val tokens = AppSkin.MIDNIGHT_SLATE.tokens
+
+    @Test
+    fun darkSurfacesRemainDarkAndTextIsReadableAcrossEveryLayer() {
+        assertTrue(tokens.isDark)
+        val surfaces = listOf(tokens.background, tokens.backgroundTop, tokens.surface,
+            tokens.surfaceRaised, tokens.entrySurface, tokens.inputSurface, tokens.modalSurface,
+            tokens.calendarSurface, tokens.calendarCell, tokens.calendarSelected, tokens.navContainer)
+        surfaces.forEach { surface ->
+            assertTrue("Unexpected bright surface", surface.luminance() < 0.10f)
+            listOf(tokens.textPrimary, tokens.textSecondary).forEach { text ->
+                assertTrue("Unreadable dark text", contrast(text, surface) >= 4.5f)
+            }
+        }
+        assertTrue(tokens.surface.luminance() > tokens.background.luminance())
+        assertTrue(tokens.surfaceRaised.luminance() > tokens.surface.luminance())
+        assertNotEquals(tokens.calendarCell, tokens.calendarSelected)
+    }
+
+    @Test
+    fun materialDefaultsAndActionsUseDarkRolesWithContrastingLabels() {
+        val scheme = appColorScheme(tokens)
+        assertEquals(tokens.surface, scheme.surface)
+        assertEquals(tokens.onAccent, scheme.onPrimary)
+        assertTrue(scheme.surfaceContainer.luminance() < 0.10f)
+        listOf(tokens.primaryAccent, tokens.success, tokens.warning, tokens.error).forEach {
+            assertTrue(contrast(tokens.onAccent, it) >= 4.5f)
+        }
+        L1Category.entries.forEach {
+            assertTrue(contrast(tokens.readableAccent(categoryAccent(it)), tokens.surfaceRaised) >= 4.5f)
+        }
+    }
+
+    @Test
+    fun filledActionsStayDarkWithReadableLabelsAndSemanticDifferences() {
+        val accents = listOf(tokens.primaryAccent, tokens.success, tokens.warning, tokens.error) +
+            L1Category.entries.map { categoryAccent(it) }
+        accents.forEach { accent ->
+            val result = skinButtonColors(tokens, ButtonColors(accent, tokens.onAccent, accent, tokens.onAccent))
+            assertTrue("Bright filled button for $accent", result.containerColor.luminance() < 0.10f)
+            assertTrue("Unreadable action", contrast(result.contentColor, result.containerColor) >= 4.5f)
+            assertTrue(result.disabledContainerColor.luminance() < 0.10f)
+            assertTrue(result.disabledContentColor.alpha < result.contentColor.alpha)
+        }
+        assertNotEquals(tokens.actionSurface(tokens.error), tokens.actionSurface(tokens.warning))
+        assertEquals(tokens.actionContainer, tokens.actionSurface(tokens.primaryAccent))
+        assertEquals(tokens.actionContainer, tokens.centerAction)
+        assertEquals(tokens.actionContainer, tokens.navSelected)
+        assertTrue(contrast(tokens.textPrimary, tokens.centerAction) >= 4.5f)
+        assertTrue(contrast(tokens.textSecondary, tokens.navContainer) >= 4.5f)
+    }
+
+    @Test
+    fun lightSkinsKeepTheirExistingButtonColors() {
+        val requested = ButtonColors(Color.Red, Color.White, Color.Gray, Color.Black)
+        AppSkin.entries.filterNot { it.tokens.isDark }.forEach { skin ->
+            assertEquals(requested, skinButtonColors(skin.tokens, requested))
+        }
+    }
+
+    private fun contrast(a: Color, b: Color): Float =
+        (maxOf(a.luminance(), b.luminance()) + 0.05f) / (minOf(a.luminance(), b.luminance()) + 0.05f)
+}

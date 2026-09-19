@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -27,13 +28,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.nanzhufeng.expensecapture.ui.common.readingMaxWidthFor
 import com.nanzhufeng.expensecapture.ui.common.whiteCardShadow
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 
 internal const val NanfengjiGitHubUrl = "https://github.com/nanzhufeng/Nanfengji-Android"
+private const val NanfengjiGitHubLinkTag = "NANFENGJI_GITHUB"
 internal const val NanfengjiDevelopmentDate = "2026-09-15 23:18"
 
 internal data class NanfengjiAboutInfo(
@@ -59,7 +64,6 @@ internal fun AboutScreen(
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
     val colors = LocalAppSkinTokens.current
     val aboutInfo = remember(context) { nanfengjiAboutInfo(context) }
     val cardShape = RoundedCornerShape(22.dp)
@@ -108,8 +112,7 @@ internal fun AboutScreen(
                             AboutSection(
                                 title = "开发者信息",
                                 body = "开发者：席瑞\n联系邮箱：nanzhufeng.studio@gmail.com\n版权所有 © 2026 席瑞",
-                                linkText = "源码与更新：GitHub · nanzhufeng/Nanfengji-Android",
-                                onLinkClick = { uriHandler.openUri(NanfengjiGitHubUrl) }
+                                linkText = "源码与更新：GitHub · nanzhufeng/Nanfengji-Android"
                             )
                         }
                     }
@@ -123,10 +126,10 @@ internal fun AboutScreen(
 private fun AboutSection(
     title: String,
     body: String,
-    linkText: String? = null,
-    onLinkClick: (() -> Unit)? = null
+    linkText: String? = null
 ) {
     val colors = LocalAppSkinTokens.current
+    val uriHandler = LocalUriHandler.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -144,16 +147,38 @@ private fun AboutSection(
             style = MaterialTheme.typography.bodyLarge,
             color = colors.textSecondary
         )
-        if (linkText != null && onLinkClick != null) {
-            Text(
-                text = linkText,
+        if (linkText != null) {
+            val githubStart = linkText.indexOf("GitHub")
+            val annotatedLink = buildAnnotatedString {
+                append(linkText)
+                addStyle(
+                    SpanStyle(
+                        color = colors.primaryAccent,
+                        fontWeight = FontWeight.Medium,
+                        textDecoration = TextDecoration.Underline
+                    ),
+                    start = githubStart,
+                    end = linkText.length
+                )
+                addStringAnnotation(
+                    tag = NanfengjiGitHubLinkTag,
+                    annotation = NanfengjiGitHubUrl,
+                    start = githubStart,
+                    end = linkText.length
+                )
+            }
+            ClickableText(
+                text = annotatedLink,
                 modifier = Modifier
                     .padding(top = 3.dp)
-                    .semantics { contentDescription = "打开南枫记 GitHub 仓库" }
-                    .clickable(onClick = onLinkClick),
-                style = MaterialTheme.typography.bodyLarge,
-                color = colors.primaryAccent,
-                fontWeight = FontWeight.Medium
+                    .semantics { contentDescription = "打开南枫记 GitHub 仓库" },
+                style = MaterialTheme.typography.bodyLarge.copy(color = colors.textSecondary),
+                onClick = { offset ->
+                    annotatedLink
+                        .getStringAnnotations(NanfengjiGitHubLinkTag, offset, offset)
+                        .firstOrNull()
+                        ?.let { uriHandler.openUri(it.item) }
+                }
             )
         }
     }

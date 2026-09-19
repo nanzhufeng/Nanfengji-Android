@@ -27,7 +27,7 @@ import java.security.MessageDigest
 
 private const val AI_APPLICATION_ID = "nanfengji-android"
 private const val SCREENSHOT_TASK_TYPE = "screenshot_capture"
-private const val PROMPT_VERSION = "screenshot-transaction-v12-merchant-primary-product-field"
+private const val PROMPT_VERSION = com.nanzhufeng.expensecapture.domain.engine.ModelLedgerRemarkRules.VERSION
 private const val AI_LOG_TAG = "NanfengScreenshotAi"
 
 /** 模型结构化结果的唯一跨层载体；不要把类型字段重新解析成 OCR 文本。 */
@@ -257,15 +257,11 @@ internal object ScreenshotAiCandidateUsefulness {
         if (candidate.amount?.let { it.isFinite() && kotlin.math.abs(it) > 0.0 } != true) add("金额")
         if (candidate.categoryHint?.let(catalog::resolveLabel) == null) add("分类")
         if (candidate.eventType !in setOf("EXPENSE", "INCOME", "REFUND", "TRANSFER", "REPAYMENT")) add("收支类型")
+        if (LedgerRemarkComposer.compose(candidate.ledgerRemark).isBlank()) add("备注")
     }
 
     fun isComplete(candidate: ScreenshotAiFieldCandidate, catalog: CategoryRuntimeCatalog): Boolean =
-        candidate.eventType == "NOT_TRANSACTION" || (
-            candidate.merchant?.let(ScreenshotMerchantTextRoleClassifier::canBecomeMerchant) == true &&
-            candidate.amount?.let { it.isFinite() && kotlin.math.abs(it) > 0.0 } == true &&
-            candidate.categoryHint?.let(catalog::resolveLabel) != null &&
-            candidate.eventType in setOf("EXPENSE", "INCOME", "REFUND", "TRANSFER", "REPAYMENT")
-        )
+        candidate.eventType == "NOT_TRANSACTION" || missingFields(candidate, catalog).isEmpty()
 
     private val transactionTimePattern = Regex(
         "(?:20\\d{2})[-/.年](?:0?[1-9]|1[0-2])[-/.月](?:0?[1-9]|[12]\\d|3[01])"

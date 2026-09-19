@@ -34,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -263,7 +264,7 @@ private fun SnapshotLine(label: String, before: Any?, after: Any?) {
 
 @Composable
 private fun TraceCard(trace: OcrDiagnosticTrace) {
-    var expanded by mutableStateOf(false)
+    var expanded by remember(trace) { mutableStateOf(false) }
     DiagnosticCard(Modifier.clickable { expanded = !expanded }) {
         Text(trace.sourceName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         Text("${trace.sourceImageWidth} × ${trace.sourceImageHeight} · ${trace.mode} · ${trace.completedAtMillis - trace.startedAtMillis}ms", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

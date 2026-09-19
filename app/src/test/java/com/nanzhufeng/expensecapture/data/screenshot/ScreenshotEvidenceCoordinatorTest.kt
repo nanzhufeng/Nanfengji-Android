@@ -33,6 +33,27 @@ import java.time.ZoneId
 
 class ScreenshotEvidenceCoordinatorTest {
     @Test
+    fun `missing final remark retains known fields in review and never writes a ledger row`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val reviews = FakeCaptureReviewRepository()
+        val coordinator = ScreenshotEvidenceCoordinator(persistence = store, modelRequired = true,
+            reviewRepository = reviews)
+        val result = coordinator.captureWithFeedback(candidate(9987L), emptyList(),
+            assetId = "retained-image",
+            modelFailureReason = "缺少有效字段：备注",
+            aiCandidate = com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate(
+                merchant = "测试商店", amount = 12.5, categoryHint = "餐饮消费/零食水果",
+                productName = "零食共10件", eventType = "EXPENSE"))
+        assertEquals(ScreenshotCaptureDecision.REQUIRES_REVIEW, result.decision)
+        assertTrue(store.savedEvents.isEmpty())
+        assertEquals("retained-image", store.evidenceRows.single().assetId)
+        val draft = reviews.pending.single().draft
+        assertEquals("测试商店", draft.merchant)
+        assertEquals(12.5, draft.amount)
+        assertEquals("零食共10件", draft.ledgerNote)
+    }
+
+    @Test
     fun `model mode admits order payment bank and active delivery screens`() {
         val coordinator = ScreenshotEvidenceCoordinator(FakeScreenshotCapturePersistence(), modelRequired = true)
         listOf(

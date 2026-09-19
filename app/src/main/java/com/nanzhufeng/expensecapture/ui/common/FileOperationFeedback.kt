@@ -2,27 +2,16 @@ package com.nanzhufeng.expensecapture.ui.common
 
 import android.os.Build
 import android.view.WindowManager
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -30,23 +19,16 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
-import kotlinx.coroutines.launch
 
 enum class FileOperationStatus { RUNNING, SUCCESS, FAILURE, CANCELLED }
 
@@ -85,113 +67,84 @@ fun FileOperationDialog(
     state: FileOperationUiState,
     onDismiss: () -> Unit
 ) {
-    val colors = LocalAppSkinTokens.current
-    val haptics = rememberAppHapticFeedback()
-    val motion = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-    val close: () -> Unit = remember(state.dismissible, onDismiss) {
-        {
-            if (state.dismissible && !motion.isRunning) {
-                scope.launch {
-                    motion.animateTo(
-                        targetValue = 0f,
-                        animationSpec = tween(durationMillis = MODAL_EXIT_DURATION_MILLIS, easing = MODAL_EXIT_EASING)
-                    )
-                    onDismiss()
-                }
-            }
+    val latestDismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
+    val latestState by androidx.compose.runtime.rememberUpdatedState(state)
+    var nativeView by remember { androidx.compose.runtime.mutableStateOf<com.nanzhufeng.expensecapture.feedback.DynamicIslandView?>(null) }
+    val close: () -> Unit = {
+        if (state.dismissible) {
+            nativeView?.exit(android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                if (latestState === state) latestDismiss()
+            } ?: latestDismiss()
         }
     }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        motion.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 240, easing = MODAL_EASING)
-        )
+    val latestClose by androidx.compose.runtime.rememberUpdatedState(close)
+    val haptics = rememberAppHapticFeedback()
+    val kind = when (state.status) {
+        FileOperationStatus.RUNNING -> com.nanzhufeng.expensecapture.feedback.IslandKind.PROCESSING
+        FileOperationStatus.SUCCESS -> com.nanzhufeng.expensecapture.feedback.IslandKind.SUCCESS
+        FileOperationStatus.FAILURE -> com.nanzhufeng.expensecapture.feedback.IslandKind.ERROR
+        FileOperationStatus.CANCELLED -> com.nanzhufeng.expensecapture.feedback.IslandKind.INFO
     }
+    val notice = com.nanzhufeng.expensecapture.feedback.IslandNotice(
+        title = state.title,
+        detail = state.message,
+        kind = kind,
+        progress = state.fraction,
+        actions = if (state.dismissible) listOf(
+            com.nanzhufeng.expensecapture.feedback.IslandAction("关闭") { latestClose() }
+        ) else emptyList()
+    )
     androidx.compose.runtime.LaunchedEffect(state.status) {
         when (state.status) {
             FileOperationStatus.SUCCESS -> haptics.perform(AppHapticEvent.SUCCESS)
             FileOperationStatus.FAILURE -> haptics.perform(AppHapticEvent.REJECT)
-            FileOperationStatus.RUNNING,
-            FileOperationStatus.CANCELLED -> Unit
+            else -> Unit
         }
     }
+    androidx.compose.runtime.LaunchedEffect(state) {
+        if (state.status == FileOperationStatus.SUCCESS || state.status == FileOperationStatus.CANCELLED) {
+            kotlinx.coroutines.delay(3_200)
+            latestClose()
+        }
+    }
+    // Preserve the existing input gate while a file mutation runs. The visual feedback
+    // is now the shared top island; no dimmed backdrop or centered status card remains.
     Dialog(
-        onDismissRequest = close,
+        onDismissRequest = { latestClose() },
         properties = DialogProperties(
             dismissOnBackPress = state.dismissible,
             dismissOnClickOutside = state.dismissible,
-            usePlatformDefaultWidth = false
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
         )
     ) {
-        ModalWindowBlurBehindEffect(progress = motion.value)
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 28.dp)
-                .graphicsLayer {
-                    alpha = motion.value
-                    val scale = 0.965f + (0.035f * motion.value)
-                    scaleX = scale
-                    scaleY = scale
-                },
-            shape = RoundedCornerShape(24.dp),
-            color = colors.modalSurface,
-            tonalElevation = 0.dp,
-            shadowElevation = 16.dp
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(13.dp)
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OperationStatusMark(state.status)
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            state.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.textPrimary
-                        )
-                        Text(
-                            state.message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary
-                        )
-                    }
-                }
-
-                if (state.status == FileOperationStatus.RUNNING) {
-                    val fraction = state.fraction
-                    if (fraction == null) {
-                        LinearProgressIndicator(
-                            modifier = Modifier.fillMaxWidth(),
-                            color = colors.primaryAccent,
-                            trackColor = colors.outline.copy(alpha = 0.24f)
-                        )
-                    } else {
-                        LinearProgressIndicator(
-                            progress = { fraction },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = colors.primaryAccent,
-                            trackColor = colors.outline.copy(alpha = 0.24f)
-                        )
-                        Text(
-                            "${state.current}/${state.total}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.textSecondary,
-                            modifier = Modifier.align(Alignment.End)
-                        )
-                    }
-                } else {
-                    Button(onClick = close, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (state.status == FileOperationStatus.SUCCESS) "完成" else "关闭")
-                    }
+        ModalWindowBlurBehindEffect(progress = 0f)
+        val geometry = com.nanzhufeng.expensecapture.feedback.islet.CutoutGeometry.measure(androidx.compose.ui.platform.LocalContext.current)
+        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            dialogWindow?.let { window ->
+                window.attributes = window.attributes.apply {
+                    flags = flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                    layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    if (Build.VERSION.SDK_INT >= 30) setFitInsetsTypes(0)
                 }
             }
+        }
+        Box(
+            Modifier.fillMaxSize().padding(top = (geometry.statusBarHeight / geometry.density + 2f).dp),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            androidx.compose.ui.viewinterop.AndroidView(
+                factory = { context ->
+                    com.nanzhufeng.expensecapture.feedback.DynamicIslandView(context).apply {
+                        nativeView = this
+                        render(notice, animate = false)
+                        enter(firstAppearance = true, motion = android.animation.ValueAnimator.areAnimatorsEnabled())
+                    }
+                },
+                update = { it.render(notice) },
+                modifier = Modifier
+            )
         }
     }
 }
@@ -262,29 +215,6 @@ fun AppAlertDialog(
         confirmButton = confirmButton,
         dismissButton = dismissButton
     )
-}
-
-@Composable
-private fun OperationStatusMark(status: FileOperationStatus) {
-    val colors = LocalAppSkinTokens.current
-    val markColor = when (status) {
-        FileOperationStatus.RUNNING -> colors.primaryAccent
-        FileOperationStatus.SUCCESS -> colors.success
-        FileOperationStatus.FAILURE -> colors.error
-        FileOperationStatus.CANCELLED -> colors.textSecondary
-    }
-    Box(
-        modifier = Modifier
-            .size(34.dp)
-            .background(markColor.copy(alpha = 0.12f), CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        if (status == FileOperationStatus.RUNNING) {
-            CircularProgressIndicator(modifier = Modifier.size(19.dp), strokeWidth = 2.dp, color = markColor)
-        } else {
-            Box(Modifier.size(10.dp).background(markColor, CircleShape))
-        }
-    }
 }
 
 /** Android 12+ 可使用系统背景模糊；压暗始终是中性灰黑，不跟随皮肤色相。 */

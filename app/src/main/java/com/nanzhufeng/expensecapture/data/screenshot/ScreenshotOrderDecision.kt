@@ -140,6 +140,18 @@ internal object ScreenshotOrderDecisionCore {
     )
 
     fun decide(input: ScreenshotOrderDecisionInput): ScreenshotOrderDecisionResult {
+        val result = decideFields(input)
+        val finalRemark = LedgerRemarkComposer.compose(input.aiCandidate?.ledgerRemark).takeIf(String::isNotBlank)
+            ?: return result
+        // One final remark accompanies one model transaction, never a local multi-row parse.
+        if (result.eventDecisions.size > 1 || result.overallAction == ScreenshotLedgerAction.NOT_TRANSACTION) return result
+        return result.copy(
+            eventDecisions = result.eventDecisions.map { it.copy(event = it.event.copy(userRemark = finalRemark)) },
+            reviewSuggestion = result.reviewSuggestion?.let { it.copy(draft = it.draft.copy(userRemark = finalRemark)) }
+        )
+    }
+
+    private fun decideFields(input: ScreenshotOrderDecisionInput): ScreenshotOrderDecisionResult {
         // 模型的字段是结构化补充，不得再伪装成一页 OCR 文本回灌页面解析器。否则模型的
         // “商户/实付/分类”标签会反过来污染旧正则与页面角色判断，造成多商家、错金额和错平台。
         val localCandidates = input.candidates.filterNot { candidate ->
@@ -689,7 +701,8 @@ internal object ScreenshotOrderDecisionCore {
         val eventType = candidate?.eventType?.let { value ->
             EventType.entries.firstOrNull { it.name == value && it != EventType.ABNORMAL }
         }
-        if (merchant == null || amount == null || category == null || eventType == null) {
+        if (merchant == null || amount == null || category == null || eventType == null ||
+            !input.modelFailureReason.isNullOrBlank()) {
             return ScreenshotOrderDecisionResult(
                 rawText, null, emptyList(), ScreenshotLedgerAction.REVIEW_REQUIRED,
                 ScreenshotDecisionReason.INSUFFICIENT_IMAGE_EVIDENCE,

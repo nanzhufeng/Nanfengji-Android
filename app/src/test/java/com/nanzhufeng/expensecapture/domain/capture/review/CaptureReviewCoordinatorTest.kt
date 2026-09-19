@@ -12,6 +12,37 @@ import org.junit.Test
 
 class CaptureReviewCoordinatorTest {
     @Test
+    fun finalRemarkSurvivesReviewSerializationAndConfirmationWithoutReplacingProductEvidence() = runTest {
+        val original = completeDraft().copy(ledgerNote = "清泉 饮用水 12.9L", userRemark = "清泉 饮用水 12.9L")
+        val encoded = kotlinx.serialization.json.Json.encodeToString(CaptureReviewDraft.serializer(), original)
+        val restored = kotlinx.serialization.json.Json.decodeFromString(CaptureReviewDraft.serializer(), encoded)
+        val mutations = RecordingLedgerMutationService().apply { nextAutomaticResult = LedgerMutationResult.Created(99L) }
+        CaptureReviewCoordinator(FakeRepository(reviewCase(restored)), mutations).confirm("screenshot:251")
+        assertEquals(original.userRemark, mutations.recordedEvent?.userRemark)
+        assertEquals(original.ledgerNote, mutations.recordedEvent?.ledgerNote)
+        assertEquals(original.userRemark, restored.displayRemark)
+    }
+
+    @Test
+    fun editingAndClearingFinalRemarkNeverChangesProductEvidenceOrRestoresFallback() = runTest {
+        val original = completeDraft().copy(ledgerNote = "商品语义", userRemark = "原备注")
+        val cleared = original.withUserRemark("   ")
+        assertEquals("", cleared.displayRemark)
+        assertEquals("商品语义", cleared.ledgerNote)
+        val mutations = RecordingLedgerMutationService().apply { nextAutomaticResult = LedgerMutationResult.Created(99L) }
+        CaptureReviewCoordinator(FakeRepository(reviewCase(original)), mutations).confirm("screenshot:251", cleared)
+        assertEquals("", mutations.recordedEvent?.userRemark)
+        assertEquals("商品语义", mutations.recordedEvent?.ledgerNote)
+    }
+
+    @Test
+    fun oldReviewPayloadWithoutFinalRemarkRemainsReadable() {
+        val draft = kotlinx.serialization.json.Json.decodeFromString(CaptureReviewDraft.serializer(), """{"ledgerNote":"旧备注"}""")
+        assertNull(draft.userRemark)
+        assertEquals("旧备注", draft.displayRemark)
+    }
+
+    @Test
     fun incompleteDraftNeverWritesLedger() = runTest {
         val mutations = RecordingLedgerMutationService()
         val repository = FakeRepository(reviewCase(draft = CaptureReviewDraft(amount = 12.0)))

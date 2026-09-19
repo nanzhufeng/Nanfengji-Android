@@ -25,7 +25,7 @@ import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Button
+import com.nanzhufeng.expensecapture.ui.common.AppButton as Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -359,7 +359,7 @@ private fun AiModelSettingsPage(
                         saveNotice = "${selectedProvider.displayName} 已保存"
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = AiControlOrange)
+                    colors = ButtonDefaults.buttonColors(containerColor = AiControlOrange, contentColor = com.nanzhufeng.expensecapture.ui.common.accessibleContentColor(AiControlOrange, androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black))
                 ) { Text("保存") }
                 saveNotice?.let { notice ->
                     Text(notice, style = MaterialTheme.typography.bodySmall, color = BaziGreen)
@@ -470,15 +470,22 @@ private fun AiModelSelectionItem(
     style: AiModelVendorStyle,
     onClick: () -> Unit
 ) {
-    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), color = style.container, shape = RoundedCornerShape(14.dp)) {
+    val colors = LocalAppSkinTokens.current
+    val displayStyle = if (colors.isDark) style.copy(
+        container = colors.surface,
+        accent = colors.readableAccent(style.accent),
+        title = colors.textPrimary,
+        summary = colors.textSecondary
+    ) else style
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), color = displayStyle.container, shape = RoundedCornerShape(14.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.widthIn(min = 4.dp, max = 4.dp).height(36.dp).background(style.accent, RoundedCornerShape(4.dp)))
+            Box(Modifier.widthIn(min = 4.dp, max = 4.dp).height(36.dp).background(displayStyle.accent, RoundedCornerShape(4.dp)))
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = style.title)
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = displayStyle.title)
             }
         }
     }
@@ -505,9 +512,9 @@ private fun NanfengWhiteSelectionPopup(
             Surface(
                 modifier = Modifier.widthIn(min = 280.dp, max = 360.dp).heightIn(max = maxPopupHeight),
                 shape = RoundedCornerShape(20.dp),
-                color = Color.White,
+                color = LocalAppSkinTokens.current.modalSurface,
                 shadowElevation = 18.dp,
-                border = BorderStroke(1.dp, Color.White)
+                border = BorderStroke(1.dp, LocalAppSkinTokens.current.outline)
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp).verticalScroll(rememberScrollState()),

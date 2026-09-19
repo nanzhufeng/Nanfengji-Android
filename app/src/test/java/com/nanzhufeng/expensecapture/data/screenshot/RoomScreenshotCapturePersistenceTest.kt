@@ -97,7 +97,12 @@ class RoomScreenshotCapturePersistenceTest {
 
     private class FakeScreenshotEvidenceDao : ScreenshotEvidenceDao {
         override fun observeAll(): Flow<List<ScreenshotEvidenceEntity>> = flowOf(emptyList())
-        override suspend fun listAll(): List<ScreenshotEvidenceEntity> = emptyList()
+        override suspend fun findById(evidenceId: Long): ScreenshotEvidenceEntity? = listAll().firstOrNull { it.id == evidenceId }
+    override suspend fun pendingWindowCaptures(): List<ScreenshotEvidenceEntity> = listAll().filter {
+        it.sourceKind == com.nanzhufeng.expensecapture.data.db.EvidenceAssetSource.ONE_SHOT_WINDOW &&
+        it.decision == com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureDecision.REQUIRES_REVIEW && it.decisionReason == "采集中"
+    }
+    override suspend fun listAll(): List<ScreenshotEvidenceEntity> = emptyList()
         override fun observeLatest(): Flow<ScreenshotEvidenceEntity?> = flowOf(null)
         override suspend fun findByMediaStoreId(mediaStoreId: Long): ScreenshotEvidenceEntity? = null
         override suspend fun importedForExpense(expenseId: Long): ScreenshotEvidenceEntity? = null

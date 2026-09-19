@@ -51,7 +51,7 @@ class UiPolishSourceContractTest {
     }
 
     @Test
-    fun ledgerUsesSpendingAsThePrimaryMetricAndUniformBrightGroupCards() {
+    fun ledgerUsesSpendingAsThePrimaryMetricAndFlatThemedGroupCards() {
         val ledger = source("src/main/java/com/nanzhufeng/expensecapture/ui/capture/CapturePanelScreen.kt")
         val expenseCard = source("src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseCard.kt")
         val summary = ledger.substringAfter("private fun LedgerSummaryHeader(").substringBefore("private fun LedgerGroupCard(")
@@ -62,8 +62,8 @@ class UiPolishSourceContractTest {
         assertTrue(groupCard.contains("支出 ${'$'}{MoneyText.plain(group.expense)}"))
         assertTrue(groupCard.contains("val timeAccent = colors.primaryAccent"))
         assertTrue(groupCard.contains("val expenseAccent = colors.secondaryAccent"))
-        assertTrue(groupCard.contains("Brush.verticalGradient"))
-        assertTrue(groupCard.contains("softLayerShadow"))
+        assertFalse(groupCard.contains("Brush.verticalGradient"))
+        assertFalse(groupCard.contains("softLayerShadow"))
         assertTrue(expenseCard.contains("expense.eventType == EventType.INCOME"))
         assertTrue(expenseCard.contains("colors.secondaryAccent"))
         assertTrue(expenseCard.contains("useIntrinsicPalette = false"))
@@ -139,7 +139,7 @@ class UiPolishSourceContractTest {
         assertTrue(donut.contains("val centerDiskEdgeMid"))
         assertTrue(donut.contains("val centerDiskEdgeDeep"))
         assertTrue(donut.contains("lerp(colors.surface, colors.surfaceRaised, 0.38f)"))
-        assertTrue(donut.contains("lerp(centerDiskBase, Color.White, 0.34f)"))
+        assertTrue(donut.contains("lerp(centerDiskBase, colors.decorativeSurface, 0.34f)"))
         assertTrue(donut.contains("lerp(centerDiskBase, colors.textPrimary, 0.118f)"))
         assertTrue(donut.contains("0.18f to lerp(centerDiskCore, centerDiskGlow, 0.44f)"))
         assertTrue(donut.contains("0.36f to centerDiskGlow"))

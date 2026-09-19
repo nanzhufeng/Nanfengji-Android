@@ -2,6 +2,7 @@ package com.nanzhufeng.expensecapture
 
 import com.nanzhufeng.expensecapture.data.screenshot.toOcrTextCandidate
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import android.app.Application
 import android.content.pm.PackageManager
 import android.os.Build
@@ -66,8 +67,6 @@ import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotAutoCaptureManage
 import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureForegroundService
 import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureTriggerScheduler
 import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotEvidenceCoordinator
-import com.nanzhufeng.expensecapture.data.screenshot.AutomaticLedgerRemarkCleanup
-import com.nanzhufeng.expensecapture.data.screenshot.RoomAutomaticLedgerRemarkCleanupStore
 import com.nanzhufeng.expensecapture.data.screenshot.SharedPreferencesScreenshotCapturePreferences
 import com.nanzhufeng.expensecapture.data.ai.RoomScreenshotAiAuditStore
 import com.nanzhufeng.expensecapture.data.ai.ScreenshotAiEnrichmentCoordinator
@@ -125,7 +124,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.map
 
-class ExpenseCaptureApplication : Application() {
+class ExpenseCaptureApplication : Application(), com.nanzhufeng.expensecapture.data.capture.ShortcutProbeOwner, com.nanzhufeng.expensecapture.data.capture.OneShotCaptureOwner {
     lateinit var appSkinPreferenceStore: AppSkinPreferenceStore
         private set
     lateinit var appFontSizePreferenceStore: AppFontSizePreferenceStore
@@ -153,6 +152,10 @@ class ExpenseCaptureApplication : Application() {
         private set
     lateinit var privateLedgerTotp: PrivateLedgerTotpStore
         private set
+
+    private val correctionLearningScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
+    )
 
     lateinit var ledgerMutations: LedgerMutationService
         private set
@@ -184,6 +187,20 @@ class ExpenseCaptureApplication : Application() {
         private set
     lateinit var screenshotAutoCaptureManager: ScreenshotAutoCaptureManager
         private set
+    override val shortcutProbe by lazy {
+        com.nanzhufeng.expensecapture.data.capture.createShortcutProbe(this)
+    }
+    private var oneShotRecovery: kotlinx.coroutines.Job? = null
+    override fun presentOneShotReview(taskKey: String) { captureReviewPromptPresenter.present(taskKey, null) }
+    override val oneShotCaptureProcessor by lazy {
+        com.nanzhufeng.expensecapture.data.capture.OneShotCaptureProcessor(
+            privateEvidenceStore, screenshotEvidenceCoordinator,
+            enrich = { asset -> screenshotAiEnrichment.enrichScreenshot(
+                captureKey = "window:${asset.assetId}", assetId = asset.assetId,
+                candidates = emptyList(), openImage = { privateEvidenceStore.open(asset) }) },
+            beforeCapture = { oneShotRecovery?.join() }
+        )
+    }
     lateinit var screenshotEvidenceCoordinator: ScreenshotEvidenceCoordinator
         private set
     lateinit var captureReviewRepository: CaptureReviewRepository
@@ -191,8 +208,6 @@ class ExpenseCaptureApplication : Application() {
     lateinit var captureReviewCoordinator: CaptureReviewCoordinator
         private set
     lateinit var captureReviewPromptPresenter: CaptureReviewPromptPresenter
-        private set
-    lateinit var automaticLedgerRemarkCleanup: AutomaticLedgerRemarkCleanup
         private set
     lateinit var privateEvidenceStore: PrivateEvidenceStore
         private set
@@ -332,6 +347,7 @@ class ExpenseCaptureApplication : Application() {
                 ruleDao = database.ledgerLearningDao()
             ),
             correctionLearningRecorder = NoopLedgerCorrectionLearningRecorder,
+            correctionScope = correctionLearningScope,
             onAutomaticCorrectionRecorded = { LedgerLearningScheduler.enqueue(applicationContext) },
             onAutomaticCorrectionRecoveryNeeded = {
                 CorrectionLearningBackfillScheduler.enqueue(applicationContext)
@@ -460,10 +476,10 @@ class ExpenseCaptureApplication : Application() {
                 )
             }
         )
-        automaticLedgerRemarkCleanup = AutomaticLedgerRemarkCleanup(
-            store = RoomAutomaticLedgerRemarkCleanupStore(database),
-            mutations = ledgerMutations
-        )
+        if (Application.getProcessName() == packageName) oneShotRecovery = correctionLearningScope.launch {
+            runCatching { screenshotEvidenceCoordinator.recoverInterruptedWindowCaptures() }
+                .onFailure { Log.w("NanfengOneShot", "interrupted evidence recovery deferred") }
+        }
         imageEvidenceIngestion = ImageEvidenceIngestion(
             store = privateEvidenceStore,
             recognize = { open, fastScreenshotMode ->
@@ -531,6 +547,9 @@ class ExpenseCaptureApplication : Application() {
         )
         // 截图前台服务与内容 Job 位于独立进程。到这里，截图识别、裁决、提示及写入所需
         // 依赖已经完整；不得继续启动订阅、备份恢复和通用维护任务，避免双进程重复调度。
+        // Retire persisted MediaStore jobs on upgrade, including capture-process cold starts.
+        ScreenshotCaptureTriggerScheduler.cancel(applicationContext)
+        ScreenshotCaptureForegroundService.stop(applicationContext)
         if (screenshotCaptureProcess) return
         notificationSourceSetupRepository = NotificationSourceSetupRepository(
             installedPackages = ::installedNotificationSourcePackages,

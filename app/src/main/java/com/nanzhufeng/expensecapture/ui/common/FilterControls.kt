@@ -108,7 +108,7 @@ fun FilterBarItem(
         Text(
             text = "${item.valueLabel}⌄",
             style = MaterialTheme.typography.bodySmall,
-            color = item.accent,
+            color = colors.readableAccent(item.accent),
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -154,13 +154,13 @@ fun SelectionSheetOption(
             text = label,
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodyLarge,
-            color = if (selected) accent else colors.textPrimary,
+            color = if (selected) colors.readableAccent(accent) else colors.textPrimary,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
         )
         if (selected) {
             Text(
                 text = "✓",
-                color = accent,
+                color = colors.readableAccent(accent),
                 fontWeight = FontWeight.Bold
             )
         }

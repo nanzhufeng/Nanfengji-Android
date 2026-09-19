@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import com.nanzhufeng.expensecapture.ui.common.AppButton as Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -112,7 +112,7 @@ private fun BackupHomeCard(
     onClearConfirmedEvidence: () -> Unit
 ) {
     SettingSurface("创建完整备份", "先查看流水、分类、定期扣款、证据记录、原图数量与预计大小。") {
-        Button(onClick = onRequestExportPreview, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = SuishoujiColors.MossGreen)) {
+        Button(onClick = onRequestExportPreview, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = SuishoujiColors.MossGreen, contentColor = com.nanzhufeng.expensecapture.ui.common.accessibleContentColor(SuishoujiColors.MossGreen, androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black))) {
             Text("创建完整备份")
         }
     }
@@ -150,7 +150,7 @@ private fun BackupHomeCard(
                 onClick = onClearConfirmedEvidence,
                 enabled = !evidenceStorageState.busy,
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = SuishoujiColors.DustyRed)
+                colors = ButtonDefaults.buttonColors(containerColor = SuishoujiColors.DustyRed, contentColor = com.nanzhufeng.expensecapture.ui.common.accessibleContentColor(SuishoujiColors.DustyRed, androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black))
             ) { Text(if (evidenceStorageState.isClearing) "正在清理…" else "确认清理原图") }
             OutlinedButton(
                 onClick = onDismissEvidenceClearConfirmation,
@@ -162,7 +162,7 @@ private fun BackupHomeCard(
                 onClick = onShowEvidenceClearConfirmation,
                 enabled = evidenceStorageState.canRequestClear,
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = SuishoujiColors.DustyRed)
+                colors = ButtonDefaults.buttonColors(containerColor = SuishoujiColors.DustyRed, contentColor = com.nanzhufeng.expensecapture.ui.common.accessibleContentColor(SuishoujiColors.DustyRed, androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black))
             ) { Text("清理已确认原图（${evidenceStorageState.clearableCount} 张）") }
         }
         if (evidenceStorageState.resultMessage.isNotBlank()) {
@@ -207,7 +207,7 @@ private fun ExportPreviewCard(
             onClick = onCreateBackup,
             enabled = !passwordProtectionEnabled || password.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = SuishoujiColors.MossGreen)
+            colors = ButtonDefaults.buttonColors(containerColor = SuishoujiColors.MossGreen, contentColor = com.nanzhufeng.expensecapture.ui.common.accessibleContentColor(SuishoujiColors.MossGreen, androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black))
         ) { Text("选择保存位置并创建") }
     }
 }
@@ -237,10 +237,10 @@ private fun RestorePreviewCard(state: BackupRestoreUiState, onRestore: (RestoreM
         }
         if (state.permissionMessages.isNotEmpty()) PermissionList(state.permissionMessages)
         if (preview?.targetIsEmpty == true) {
-            Button(onClick = { onRestore(RestoreMode.REPLACE) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = SuishoujiColors.MossGreen)) { Text("开始完整恢复") }
+            Button(onClick = { onRestore(RestoreMode.REPLACE) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = SuishoujiColors.MossGreen, contentColor = com.nanzhufeng.expensecapture.ui.common.accessibleContentColor(SuishoujiColors.MossGreen, androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black))) { Text("开始完整恢复") }
         } else {
             Text("完整替换会先创建可回滚快照；合并导入不会静默覆盖冲突。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = { onRestore(RestoreMode.REPLACE) }, enabled = state.restoreRequestEnabled, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = SuishoujiColors.MossGreen)) { Text("创建回滚快照并完整替换（推荐）") }
+            Button(onClick = { onRestore(RestoreMode.REPLACE) }, enabled = state.restoreRequestEnabled, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = SuishoujiColors.MossGreen, contentColor = com.nanzhufeng.expensecapture.ui.common.accessibleContentColor(SuishoujiColors.MossGreen, androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black))) { Text("创建回滚快照并完整替换（推荐）") }
             OutlinedButton(onClick = { onRestore(RestoreMode.MERGE) }, enabled = state.restoreRequestEnabled, modifier = Modifier.fillMaxWidth()) { Text("创建回滚快照并${state.mergeLabel}") }
         }
     }

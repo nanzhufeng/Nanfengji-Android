@@ -70,6 +70,11 @@ private class FakeIntegrityScreenshotEvidenceDao(
     val rows: MutableList<ScreenshotEvidenceEntity>
 ) : ScreenshotEvidenceDao {
     override fun observeAll(): Flow<List<ScreenshotEvidenceEntity>> = emptyFlow()
+    override suspend fun findById(evidenceId: Long): ScreenshotEvidenceEntity? = listAll().firstOrNull { it.id == evidenceId }
+    override suspend fun pendingWindowCaptures(): List<ScreenshotEvidenceEntity> = listAll().filter {
+        it.sourceKind == com.nanzhufeng.expensecapture.data.db.EvidenceAssetSource.ONE_SHOT_WINDOW &&
+        it.decision == com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureDecision.REQUIRES_REVIEW && it.decisionReason == "采集中"
+    }
     override suspend fun listAll(): List<ScreenshotEvidenceEntity> = rows.toList()
     override fun observeLatest(): Flow<ScreenshotEvidenceEntity?> = emptyFlow()
     override suspend fun findByMediaStoreId(mediaStoreId: Long): ScreenshotEvidenceEntity? = rows.firstOrNull { it.mediaStoreId == mediaStoreId }

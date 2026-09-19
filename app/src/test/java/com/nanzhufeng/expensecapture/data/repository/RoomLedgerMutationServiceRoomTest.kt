@@ -29,6 +29,7 @@ import org.robolectric.RuntimeEnvironment
  * 红灯回归：8 月的旧实现把学习写入塞进编辑流水同一事务。学习表失败时，真实 SQLite 会连同
  * 用户选定的分类一起回滚；Fake DAO 无法证明这一点。这里必须使用 Room 生成的 DAO 与事务。
  */
+@org.robolectric.annotation.Config(application = android.app.Application::class, sdk = [34])
 @RunWith(RobolectricTestRunner::class)
 class RoomLedgerMutationServiceRoomTest {
     private lateinit var database: AppDatabase

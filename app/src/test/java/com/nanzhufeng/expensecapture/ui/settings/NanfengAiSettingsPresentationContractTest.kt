@@ -61,7 +61,7 @@ class NanfengAiSettingsPresentationContractTest {
         )
         assertTrue(source.contains("private fun AiAccentSwitch("))
         assertTrue(source.contains("checkedTrackColor = AiControlOrange"))
-        assertTrue(source.contains("ButtonDefaults.buttonColors(containerColor = AiControlOrange)"))
+        assertTrue(source.contains("ButtonDefaults.buttonColors(containerColor = AiControlOrange, contentColor ="))
         assertTrue(source.contains("color = if (selectedProvider) AiControlOrange else Color.Transparent"))
         assertTrue(source.contains("selectedProviderName"))
         assertTrue(source.contains("selectedProvider.displayName"))

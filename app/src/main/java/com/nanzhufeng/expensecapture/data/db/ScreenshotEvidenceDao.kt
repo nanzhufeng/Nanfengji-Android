@@ -25,8 +25,11 @@ interface ScreenshotEvidenceDao : HistoricalEvidenceSource {
     @Query("SELECT * FROM screenshot_evidence WHERE linkedExpenseId = :expenseId AND decision = 'IMPORTED' ORDER BY id DESC LIMIT 1")
     suspend fun importedForExpense(expenseId: Long): ScreenshotEvidenceEntity?
 
-    suspend fun findById(evidenceId: Long): ScreenshotEvidenceEntity? =
-        listAll().firstOrNull { it.id == evidenceId }
+    @Query("SELECT * FROM screenshot_evidence WHERE id = :evidenceId LIMIT 1")
+    suspend fun findById(evidenceId: Long): ScreenshotEvidenceEntity?
+
+    @Query("SELECT * FROM screenshot_evidence WHERE sourceKind = 'ONE_SHOT_WINDOW' AND decision = 'REQUIRES_REVIEW' AND decisionReason = '采集中' ORDER BY id LIMIT 100")
+    suspend fun pendingWindowCaptures(): List<ScreenshotEvidenceEntity>
 
     @Query("SELECT * FROM screenshot_evidence WHERE linkedExpenseId IS NOT NULL AND decision IN ('IMPORTED', 'DUPLICATE') ORDER BY id DESC LIMIT :limit")
     suspend fun listAutomaticLedgerCandidates(limit: Int): List<ScreenshotEvidenceEntity>

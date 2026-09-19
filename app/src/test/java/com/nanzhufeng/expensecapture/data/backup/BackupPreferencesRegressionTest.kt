@@ -13,29 +13,29 @@ import org.junit.Test
 
 class BackupPreferencesRegressionTest {
     @Test
-    fun `restore writes desired but resets actual watermark and seen ids`() {
+    fun `restore cannot reactivate retired capture and resets watermark and seen ids`() {
         val preferences = MemoryPreferences(
             mutableMapOf("enabled" to true, "watermark" to 88L, "seen_ids" to setOf("4"))
         )
         val store = SharedPreferencesScreenshotCapturePreferences(preferences)
-        assertTrue(store.desiredEnabled()) // 旧安装没有 desired key 时回退 actual。
+        assertFalse(store.desiredEnabled()) // 旧安装开启状态也不能复活相册监听。
 
         assertTrue(store.replaceDesiredEnabled(true))
 
-        assertTrue(store.desiredEnabled())
+        assertFalse(store.desiredEnabled())
         assertFalse(store.settings.value.enabled)
         assertEquals(0L, store.settings.value.watermarkMillis)
         assertTrue(store.seenIds().isEmpty())
     }
 
     @Test
-    fun `failed desired restore does not pretend in memory actual was changed`() {
+    fun `failed restore persistence still cannot revive retired capture`() {
         val preferences = MemoryPreferences(mutableMapOf("enabled" to true), commitSucceeds = false)
         val store = SharedPreferencesScreenshotCapturePreferences(preferences)
 
         assertFalse(store.replaceDesiredEnabled(false))
 
-        assertTrue(store.settings.value.enabled)
+        assertFalse(store.settings.value.enabled)
     }
 
     @Test
@@ -66,7 +66,7 @@ class BackupPreferencesRegressionTest {
         store.markSeen(9L)
 
         assertFalse(store.settings.value.enabled)
-        assertTrue(store.settings.value.autoDeleteEnabled)
+        assertFalse(store.settings.value.autoDeleteEnabled)
         assertTrue(store.seenIds().isEmpty())
     }
 

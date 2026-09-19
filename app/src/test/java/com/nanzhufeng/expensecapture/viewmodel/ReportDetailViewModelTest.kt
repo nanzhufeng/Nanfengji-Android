@@ -32,6 +32,25 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReportDetailViewModelTest {
     @Test
+    fun editorRoundTripsReuseReadersAndPoppingDetailReleasesThem() = runTest {
+        val repository = FakeDetailRepository()
+        val detail = ReportDrilldown("餐饮明细", LedgerQuery(effectiveCategory = L1Category.FOOD))
+        val sessions = ReportDetailSessions(repository, StandardTestDispatcher(testScheduler))
+        val original = sessions.get(1, detail)
+        advanceUntilIdle()
+        repository.pageFlows.single().emit(page(3 downTo 1))
+        advanceUntilIdle()
+        repeat(10) {
+            sessions.retain(setOf(1)) // editor sits above the same detail
+            org.junit.Assert.assertSame(original, sessions.get(1, detail))
+        }
+        assertEquals(1, repository.pageRequests.size)
+        assertEquals(1, repository.windowFlows.single().subscriptionCount.value)
+        sessions.retain(emptySet())
+        advanceUntilIdle()
+        assertEquals(0, repository.windowFlows.single().subscriptionCount.value)
+    }
+    @Test
     fun detailCountComesFromSummaryAndRowsStayWithinThreeHundred() = runTest {
         val repository = FakeDetailRepository()
         val detail = ReportDrilldown("餐饮明细", LedgerQuery(effectiveCategory = L1Category.FOOD))

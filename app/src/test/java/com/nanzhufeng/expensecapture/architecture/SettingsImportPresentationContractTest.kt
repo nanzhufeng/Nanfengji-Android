@@ -7,14 +7,16 @@ import org.junit.Test
 
 class SettingsImportPresentationContractTest {
     @Test
-    fun screenshotCaptureStatusStaysCompactAndHidesInternalDecisionCodes() {
+    fun retiredScreenshotSettingsStayAbsentAndImportResultsRemainAvailable() {
         val settings = File("src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsSourceScreen.kt").readText()
         val summary = File("src/main/java/com/nanzhufeng/expensecapture/data/screenshot/ScreenshotAnalysisSummary.kt").readText()
 
         assertFalse(settings.contains("检测到新截图后自动读取；普通截图静默跳过，交易截图才显示处理结果。"))
-        assertTrue(settings.contains("仅指定 13 个应用的账单、订单或支付页面"))
-        assertTrue(settings.contains("待授权"))
-        assertTrue(settings.contains("latestScreenshotDialogVisible"))
+        assertFalse(settings.contains("旧相册自动收录"))
+        assertTrue(settings.contains("onOpenOneShotCapture"))
+        assertFalse(settings.contains("latestScreenshotDialogVisible"))
+        assertFalse(settings.contains("旧原图清理"))
+        assertTrue(settings.contains("onOpenImportReport"))
         assertTrue(settings.contains("title = \"最近结果\""))
         assertFalse(settings.contains("latestAnalysisExpanded"))
         assertFalse(settings.contains("查看分析详情"))
