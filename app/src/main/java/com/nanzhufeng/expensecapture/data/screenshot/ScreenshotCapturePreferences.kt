@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 data class ScreenshotCaptureSettings(
     val enabled: Boolean = false,
     val watermarkMillis: Long = 0L,
-    val autoDeleteEnabled: Boolean = true
+    val autoDeleteEnabled: Boolean = false
 )
 
 class SharedPreferencesScreenshotCapturePreferences internal constructor(
@@ -43,17 +43,19 @@ class SharedPreferencesScreenshotCapturePreferences internal constructor(
             return mutableSettings
         }
 
-    fun enable(nowMillis: Long) {
-        val settings = mutableSettings.value.copy(enabled = true, watermarkMillis = nowMillis)
-        val committed = preferences.edit().putBoolean(ENABLED, true).putBoolean(DESIRED_ENABLED, true)
-            .putLong(WATERMARK, nowMillis).putLong(DISCOVERY_CURSOR, nowMillis)
-            .putStringSet(SEEN_IDS, emptySet())
-            .putString(SEEN_ID_ORDER, "").commit()
-        if (!committed) return
-        synchronized(seenLock) { seenOrder = emptyList() }
-        mutableSettings.value = settings
-        onCloudDataChanged()
+    // Kept for older callers/backup compatibility. Album watching has been retired.
+    @Suppress("UNUSED_PARAMETER")
+    fun enable(nowMillis: Long) = retireLegacySettings()
+
+    private fun retireLegacySettings() {
+        if (preferences.getBoolean(ENABLED, false) || preferences.getBoolean(DESIRED_ENABLED, false) ||
+            preferences.getBoolean(AUTO_DELETE_ENABLED, true)) {
+            preferences.edit().putBoolean(ENABLED, false).putBoolean(DESIRED_ENABLED, false)
+                .putBoolean(AUTO_DELETE_ENABLED, false).commit()
+        }
     }
+
+    init { retireLegacySettings() }
 
     fun disable() {
         val committed = preferences.edit().putBoolean(ENABLED, false).putBoolean(DESIRED_ENABLED, false)
@@ -65,11 +67,8 @@ class SharedPreferencesScreenshotCapturePreferences internal constructor(
         onCloudDataChanged()
     }
 
-    fun setAutoDeleteEnabled(enabled: Boolean) {
-        if (!preferences.edit().putBoolean(AUTO_DELETE_ENABLED, enabled).commit()) return
-        mutableSettings.value = mutableSettings.value.copy(autoDeleteEnabled = enabled)
-        onCloudDataChanged()
-    }
+    @Suppress("UNUSED_PARAMETER")
+    fun setAutoDeleteEnabled(enabled: Boolean) = retireLegacySettings()
 
     fun seenIds(): Set<Long> = synchronized(seenLock) { seenOrder.toSet() }
 
@@ -129,15 +128,13 @@ class SharedPreferencesScreenshotCapturePreferences internal constructor(
         }
     }
 
-    fun desiredEnabled(): Boolean = preferences.getBoolean(
-        DESIRED_ENABLED,
-        preferences.getBoolean(ENABLED, false)
-    )
+    fun desiredEnabled(): Boolean = false
 
-    /** 恢复只写用户意愿，新设备实际能力必须重新授权后计算。 */
+    /** 兼容旧备份字段，但不能恢复已退役的相册监听。 */
+    @Suppress("UNUSED_PARAMETER")
     fun replaceDesiredEnabled(desired: Boolean): Boolean {
         val committed = preferences.edit()
-            .putBoolean(DESIRED_ENABLED, desired)
+            .putBoolean(DESIRED_ENABLED, false)
             .putBoolean(ENABLED, false)
             .putLong(WATERMARK, 0L)
             .putLong(DISCOVERY_CURSOR, 0L)
@@ -153,11 +150,10 @@ class SharedPreferencesScreenshotCapturePreferences internal constructor(
     }
 
     private fun readSettings() = ScreenshotCaptureSettings(
-        enabled = preferences.getBoolean(ENABLED, false),
+        enabled = false,
         watermarkMillis = preferences.getLong(WATERMARK, 0L),
-        // Missing value is the explicit restoration migration: existing users resume the
-        // historical terminal-only deletion policy and only need to grant system access.
-        autoDeleteEnabled = preferences.getBoolean(AUTO_DELETE_ENABLED, true)
+        // Old preferences or failed persistence must never revive album watching/deletion.
+        autoDeleteEnabled = false
     )
 
     private fun readLegacySeenIds(): Set<Long> = preferences.getStringSet(SEEN_IDS, emptySet())
@@ -166,7 +162,7 @@ class SharedPreferencesScreenshotCapturePreferences internal constructor(
         .toSet()
 
     private fun refreshRemoteSettings() {
-        val ownerSettings = remoteSnapshot?.invoke() ?: return
+        val ownerSettings = remoteSnapshot?.invoke()?.copy(enabled = false, autoDeleteEnabled = false) ?: return
         if (mutableSettings.value != ownerSettings) {
             mutableSettings.value = ownerSettings
         }

@@ -110,18 +110,17 @@ interface ExpenseDao {
     @Query("SELECT * FROM expenses ORDER BY timestamp DESC")
     suspend fun listAll(): List<ExpenseEntity>
 
-    /** 只取尚未拥有修正学习事件的历史自动流水，供一次性、可中断的本地回填使用。 */
+    /** 恢复未完成的最新修正；没有事件的历史自动流水另作一次性本地回填。 */
     @Query(
         """
         SELECT e.* FROM expenses e
-        WHERE (
-              e.correctionLearningPending = 1
+        WHERE e.correctionLearningPending = 1
            OR (
               e.userCorrected = 1
               AND e.source NOT IN ('MANUAL', 'CSV', 'XLSX', 'SUBSCRIPTION_PLAN', 'UNKNOWN')
-           ))
-          AND NOT EXISTS (
-              SELECT 1 FROM correction_learning_events c WHERE c.expenseId = e.id
+              AND NOT EXISTS (
+                  SELECT 1 FROM correction_learning_events c WHERE c.expenseId = e.id
+              )
           )
         ORDER BY e.updatedAt ASC, e.id ASC
         LIMIT :limit

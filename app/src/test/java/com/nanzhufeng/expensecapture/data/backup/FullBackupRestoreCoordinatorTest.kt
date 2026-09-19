@@ -10,6 +10,15 @@ import org.junit.Test
 
 class FullBackupRestoreCoordinatorTest {
     @Test
+    fun `restoring old capture preference never requests retired media permissions`() = runTest {
+        val fixture = RestoreFixture(target = emptySnapshot())
+        val snapshot = snapshotWithOneExpense().copy(settings = AppSettingsSnapshot(true, emptySet()))
+        val staged = fixture.stage(snapshot)
+        val result = fixture.coordinator.restore(staged, RestoreMode.REPLACE) as RestoreResult.Success
+        assertTrue(result.permissionsToRegrant.isEmpty())
+    }
+
+    @Test
     fun `empty target replace still creates rollback boundary before changing settings or files`() = runTest {
         val fixture = RestoreFixture(target = emptySnapshot())
         val staged = fixture.stage(snapshotWithOneExpense())

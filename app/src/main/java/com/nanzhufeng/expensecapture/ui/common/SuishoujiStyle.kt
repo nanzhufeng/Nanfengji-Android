@@ -44,8 +44,8 @@ import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 object SuishoujiColors {
     val WarmOrange = Color(0xFFE08B3E)
     val DustyRed = Color(0xFFE75C6D)
-    val MossGreen = Color(0xFF49B978)
-    val Sage = Color(0xFF44AEA4)
+    val MossGreen = Color(0xFF536F7C)
+    val Sage = Color(0xFF587B79)
     val Clay = Color(0xFFC97057)
     val Honey = Color(0xFFE6AF52)
     val SoftCream = Color(0xFFFFF0DA)
@@ -220,16 +220,20 @@ fun WarmChip(
 ) {
     val colors = LocalAppSkinTokens.current
     val shape = RoundedCornerShape(18.dp)
+    val chipSurface = if (selected) colors.actionSurface(accent) else colors.surface
+    val readableAccent = colors.readableAccent(accent, chipSurface)
     Box(
         modifier = modifier
             .softLayerShadow(
                 shape,
-                elevation = if (selected) 7.dp else 3.dp,
+                elevation = if (colors.isDark) 0.dp else if (selected) 7.dp else 3.dp,
                 ambientAlpha = if (selected) 0x0C else 0x05,
                 spotAlpha = if (selected) 0x18 else 0x0E
             )
             .background(
-                brush = if (selected) {
+                brush = if (colors.isDark) {
+                    Brush.verticalGradient(listOf(chipSurface, chipSurface))
+                } else if (selected) {
                     Brush.verticalGradient(
                         listOf(
                             accent.copy(alpha = 0.155f),
@@ -245,6 +249,7 @@ fun WarmChip(
                 shape = shape
             )
             .border(1.2.dp, if (selected) accent.copy(alpha = 0.34f) else colors.outline.copy(alpha = 0.72f), shape)
+            .clip(shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 9.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center
@@ -259,7 +264,7 @@ fun WarmChip(
                 ) {
                     Text(
                         text = leading,
-                        color = accent,
+                        color = readableAccent,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -268,7 +273,7 @@ fun WarmChip(
             }
             Text(
                 text = label,
-                color = if (selected) accent else colors.textSecondary.copy(alpha = 0.92f),
+                color = if (selected) readableAccent else colors.textSecondary.copy(alpha = 0.92f),
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
             )
@@ -278,23 +283,23 @@ fun WarmChip(
 
 fun regionAccent(region: Region): Color = when (region) {
     Region.CN -> Color(0xFFD86B3C)
-    Region.US -> Color(0xFF39A66B)
+    Region.US -> Color(0xFF637E79)
     Region.HK -> Color(0xFFC96B8C)
 }
 
 fun categoryAccent(category: L1Category): Color = when (category) {
     L1Category.FOOD -> Color(0xFFE0793F)
     L1Category.TRANSPORT -> Color(0xFF4D8EDA)
-    L1Category.LIVING -> Color(0xFF55B56C)
+    L1Category.LIVING -> Color(0xFF6C8270)
     L1Category.SHOPPING -> Color(0xFFE15E78)
     L1Category.MEMBERSHIP -> Color(0xFFB96ADC)
     L1Category.ENTERTAINMENT -> Color(0xFF7B6BE5)
     L1Category.LEARNING -> Color(0xFF5C92C2)
     L1Category.SOCIAL -> Color(0xFFE09A4E)
-    L1Category.HEALTH -> Color(0xFF43AA93)
+    L1Category.HEALTH -> Color(0xFF587B79)
     L1Category.DIGITAL_SERVICE -> Color(0xFF5A67CC)
     L1Category.DONATION -> Color(0xFFC7834F)
-    L1Category.INCOME -> Color(0xFF45A860)
+    L1Category.INCOME -> Color(0xFF637E79)
     L1Category.OTHER_ABNORMAL -> Color(0xFF8A7A70)
 }
 

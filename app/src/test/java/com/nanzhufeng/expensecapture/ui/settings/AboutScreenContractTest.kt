@@ -24,6 +24,11 @@ class AboutScreenContractTest {
         assertTrue(source.contains("Card("))
         assertTrue(source.contains("HorizontalDivider("))
         assertTrue(source.contains("打开南枫记 GitHub 仓库"))
-        assertTrue(source.contains("uriHandler.openUri(NanfengjiGitHubUrl)"))
+        assertTrue(source.contains("ClickableText("))
+        assertTrue(source.contains("addStringAnnotation("))
+        assertTrue(source.contains("annotation = NanfengjiGitHubUrl"))
+        assertTrue(source.contains("val githubStart = linkText.indexOf(\"GitHub\")"))
+        assertTrue(source.contains("textDecoration = TextDecoration.Underline"))
+        assertTrue(source.contains("uriHandler.openUri(it.item)"))
     }
 }

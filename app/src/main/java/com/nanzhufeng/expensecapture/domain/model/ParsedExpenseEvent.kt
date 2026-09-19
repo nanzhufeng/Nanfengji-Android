@@ -17,7 +17,9 @@ data class ParsedExpenseEvent(
     /** 模型截图草稿的分类在保存时不得被本地规则覆盖。 */
     val modelAuthoritative: Boolean = false,
     /** 原图中与 [merchant] 指向同一交易主体的别名；不作为账本展示字段。 */
-    val merchantAliases: List<String> = emptyList()
+    val merchantAliases: List<String> = emptyList(),
+    /** 已确定的最终备注。null 保留旧入口兼容；空串表示明确清空。 */
+    val userRemark: String? = null
 ) {
     val includedInSpending: Boolean = eventType.includedInSpending
 }

@@ -10,10 +10,17 @@
 ## 工作区与数据安全
 
 - 当前工作区的已修改和未跟踪文件均视为开发成果。禁止 `git reset`、`git restore`、`git checkout`、`git clean`、`git stash`、覆盖或删除未知内容，除非南烛枫明确授权。
-- 不卸载 App、不执行 `pm clear`、不清数据、不使用 `-wipe-data`。OPPO 真机只允许先核对签名，再将通过门禁的正式 APK 推送到设备临时目录并执行 `pm install -r --user 0 <apk>` 覆盖安装；不得安装测试辅助包。模拟器可在显式指定序列号后使用 `adb -s <emulator> install -r`，完成后重新打开 App。
+- 不卸载 App、不执行 `pm clear`、不清数据、不使用 `-wipe-data`。OPPO 真机只允许先核对签名，再将通过门禁的正式 APK 推送到设备临时目录并执行 `pm install -r --user 0 <apk>` 覆盖安装；不得安装测试辅助包。模拟器可在显式指定序列号后使用 `adb -s <emulator> install -r`；本任务不重复安装或设备操作。
 - Android UI 验收必须使用当前任务独立指定的可见模拟器，先确认没有被其他任务占用；液态玻璃导航当前使用 `NanfengjiGlassNavIsolated` / `emulator-5580`。`ExpenseCapture_API35` / `emulator-5554` 只有在明确空闲时才能使用。永久禁止任何 `connected*AndroidTest`；不得用授权、设备号或脚本绕过全局门禁。
 - 默认视觉模拟器使用 OPPO Find N5 外屏 `1140 × 2616 / 442dpi / font scale 1.0`；内屏 `2248 × 2480` 只用于展开态专项。低分辨率数据测试 AVD 不能作为 UI 证据；`442dpi` 是真机当前系统实际生效的覆盖密度，物理面板标称密度为 `520dpi`。
 - 不直接删除用户流水。需要修正数据时，走 App 内可解释、可回滚的流程。
+
+## 当前合同路由
+
+- 一键采集当前实现与真实验收边界见 `docs/one-shot-capture-implementation.md`；手势绑定、控制器可用性、收到回调和成功入账是不同事实。
+- 反馈几何、窗口层级与交互只以 `docs/dynamic-island-feedback.md` 为准；分类批量编辑及偏好见 `docs/batch-category-editing.md`；主题见 `docs/dark-skin.md`。
+- 用户已明确删除设置“功能审阅”和旧截图/自动备注整理入口，不因通用模板重新加入。
+- 默认先统一修改效果，不自动覆盖安装；每次设备安装必须有当前明确授权。冻结产物后不得沿用旧摘要描述新构建。
 
 ## 实现与验证
 
@@ -21,7 +28,7 @@
 - 账本结论必须保守、可解释、可人工修正；用户备注只保留核心语义，OCR/通知/文件行/URI 等原始证据单独保存。
 - 截图 OCR、裁剪、平台和兼容解析模块只能贡献带来源的字段证据；只有唯一裁决核心可以决定商户、金额、订单身份、去重和最终事件，任何旧模块不得独立生成或覆盖最终结论。可信候选已明确出现字段而最终字段为空时，必须视为实现缺陷，不得包装成业务规则或普通待核对。
 - 订单号不得作为截图录入门槛，但存在时必须参与去重并作为最强订单身份依据；订单号缺失时仍须使用金额、规范商户、地址、件数和时间证据继续去重。配送、完成、取消等状态既不限制录入，也不参与去重。
-- OPPO/ColorOS 的正式 Release 截图后台验收必须同时检查“设置 → 应用 → 自启动 → 南枫记”已开启，并分三层报告：①后台服务存活验收——平台订单页保持前台、南枫记 Activity 未打开，连续截图均须在 5 秒内提示并完成裁决；②冷进程系统 Job 唤醒验收——进程不存在时由 MediaStore Content Job 自然拉起，仍须在 5 秒内提示，且不得等到打开 App 才续跑；③显式用户停止边界——`cmd activity stop-app com.nanzhufeng.expensecapture` 在 ColorOS 日志中属于 `fully stop ... by user request`，会主动结束前台服务，不能等同于普通系统回收，只能作为更严苛的冷唤醒诊断。该命令执行后必须确认包仍为 `stopped=false`，且不允许把 OEM 拒绝显式停止后的自启动伪装成 App 可控结果。严禁用 `am force-stop` 做后台截图或发布验收：它会把包标记为 `stopped=true`，依法禁用 Receiver、Job 和 Service，直到用户主动打开 App；发布覆盖安装后必须显式启动一次并核对 `stopped=false`。若系统日志出现 `prevent start`，不得把问题归因于 OCR 或宣称后台已修复。
+- 旧相册自动采集与原图自动删除已退役，不得因旧测试或备份重新启用。当前入口和模型边界见 `docs/one-shot-capture-implementation.md`；旧 ColorOS 验收方法仅归档于 `docs/legacy-screenshot-device-qa.md`。
 - 只报告实际运行过的验证。原中文路径构建结果、ASCII 镜像 JVM 结果与真实设备结果必须分开记录，不能互相替代。
 - 同一错误两次最小修复仍无效时，停止继续改动，记录事实、假设和阻塞点后请示南烛枫。
 

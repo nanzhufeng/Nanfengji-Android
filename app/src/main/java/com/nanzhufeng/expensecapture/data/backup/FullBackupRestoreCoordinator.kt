@@ -317,12 +317,9 @@ class FullBackupRestoreCoordinator(
         }
     }
 
-    private fun permissionsFor(snapshot: FullBackupSnapshot): Set<RestorePermission> = buildSet {
-        if (snapshot.settings.screenshotCaptureDesiredEnabled) {
-            add(RestorePermission.SCREENSHOT_MEDIA_ACCESS)
-            add(RestorePermission.SCREENSHOT_OVERLAY)
-        }
-    }
+    // Old backup flags are retained for decoding only; retired capture permissions are not restored.
+    @Suppress("UNUSED_PARAMETER")
+    private fun permissionsFor(snapshot: FullBackupSnapshot): Set<RestorePermission> = emptySet()
 
     private fun FullBackupSnapshot.counts(): Map<String, Long> = linkedMapOf(
         "expenses" to expenses.size.toLong(), "notification_evidence" to notificationEvidence.size.toLong(),

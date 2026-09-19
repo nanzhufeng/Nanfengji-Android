@@ -23,7 +23,7 @@ class SettingsScreenLayoutTest {
         val entry = recordSourceEntrySpec()
 
         assertEquals("授权与导入", entry.title)
-        assertEquals("截图、图片与表格", entry.supportingText)
+        assertEquals("一键采集、图片与表格", entry.supportingText)
     }
 
     @Test
@@ -62,7 +62,7 @@ class SettingsScreenLayoutTest {
         assertTrue(sourceScreen.contains("LazyColumn("))
         assertTrue(sourceScreen.contains("SettingsActionGroup("))
         assertTrue(sourceScreen.contains("SettingsBottomContentInset"))
-        assertTrue(sourceScreen.contains("title = \"自动收录\""))
+        assertTrue(sourceScreen.contains("title = \"一键采集\""))
         assertTrue(sourceScreen.contains("title = \"导入方式\""))
         assertTrue(sourceScreen.contains("title = \"最近结果\""))
         assertFalse("授权与导入不应继续使用旧卡片网格", sourceScreen.contains("LazyVerticalGrid("))

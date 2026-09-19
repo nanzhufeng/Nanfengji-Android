@@ -18,8 +18,14 @@ data class CaptureReviewDraft(
     val eventType: EventType = EventType.EXPENSE,
     /** 面向用户的商品／服务备注；不得在待核对或自动确认过程中丢失。 */
     val ledgerNote: String = "",
-    val rawText: String = ""
+    val rawText: String = "",
+    /** 最终备注独立保存，商品语义 ledgerNote 继续供分类使用。 */
+    val userRemark: String? = null
 ) {
+    val displayRemark: String get() = userRemark ?: ledgerNote
+
+    fun withUserRemark(input: String): CaptureReviewDraft = copy(userRemark = input.trim())
+
     val canConfirmDirectly: Boolean
         get() = amount != null && amount > 0.0 && !merchant.isNullOrBlank() &&
             timestamp != null && l1Category != null && !l2Category.isNullOrBlank()

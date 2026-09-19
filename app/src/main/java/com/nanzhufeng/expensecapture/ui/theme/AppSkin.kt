@@ -6,6 +6,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import com.nanzhufeng.expensecapture.R
 
 enum class HeaderMaterial {
@@ -49,8 +50,36 @@ data class AppSkinTokens(
     val error: Color,
     val chartPalette: List<Color>,
     val headerMaterial: HeaderMaterial,
-    val backgroundDecorationAlpha: Float
-)
+    val backgroundDecorationAlpha: Float,
+    val isDark: Boolean = false,
+    val onAccent: Color = textOnHeavy,
+    val decorativeSurface: Color = Color.White,
+    val actionContainer: Color = primaryAccent
+) {
+    /** Filled controls have their own dark surface; readable accents remain for small labels. */
+    fun actionSurface(accent: Color): Color = when {
+        !isDark -> accent
+        accent == primaryAccent -> actionContainer
+        accent == surface || accent == surfaceRaised || accent == calendarSurface -> accent
+        else -> lerp(surfaceRaised, readableAccent(accent), 0.18f)
+    }
+
+    /** Keep category hues while making their labels legible on dark raised surfaces. */
+    fun readableAccent(color: Color, background: Color = surfaceRaised): Color {
+        if (!isDark) return color
+        fun contrast(candidate: Color): Float =
+            (maxOf(candidate.luminance(), background.luminance()) + 0.05f) /
+                (minOf(candidate.luminance(), background.luminance()) + 0.05f)
+        if (contrast(color) >= 4.5f) return color
+        var low = 0f
+        var high = 1f
+        repeat(10) {
+            val mid = (low + high) / 2f
+            if (contrast(lerp(color, textPrimary, mid)) >= 4.5f) high = mid else low = mid
+        }
+        return lerp(color, textPrimary, high)
+    }
+}
 
 @Immutable
 data class AppSkinVisualRecipe(
@@ -87,7 +116,7 @@ enum class AppSkin(
             surfaceRaised = Color(0xFFFFFDFC),
             calendarSurface = Color(0xFFFFFFFF),
             heavySurface = Color(0xFF2B2522),
-            primaryAccent = Color(0xFF6ECC54),
+            primaryAccent = Color(0xFF756457),
             secondaryAccent = Color(0xFFEB5C20),
             centerAction = Color(0xFFDCA966),
             textPrimary = Color(0xFF261F1C),
@@ -114,7 +143,7 @@ enum class AppSkin(
             surfaceRaised = Color(0xFFFFFDF9),
             calendarSurface = Color(0xFFFEFFFE),
             heavySurface = Color(0xFF1F4D3B),
-            primaryAccent = Color(0xFF2F6A4A),
+            primaryAccent = Color(0xFF486957),
             secondaryAccent = Color(0xFFD87832),
             centerAction = Color(0xFFEDAA45),
             textPrimary = Color(0xFF203329),
@@ -195,7 +224,7 @@ enum class AppSkin(
             surfaceRaised = Color(0xFFFFFDFC),
             calendarSurface = Color(0xFFFFFFFF),
             heavySurface = Color(0xFF4A2D22),
-            primaryAccent = Color(0xFF018B8D),
+            primaryAccent = Color(0xFF466D70),
             secondaryAccent = Color(0xFFC77A3F),
             centerAction = Color(0xFFF58F55),
             textPrimary = Color(0xFF30221D),
@@ -211,7 +240,7 @@ enum class AppSkin(
         visualRecipe = AppSkinVisualRecipe(
             headerArtworkRes = R.drawable.skin_header_jade_satin,
             headerContentColor = Color(0xFF203330),
-            headerChromeColor = Color(0xFF018B8D),
+            headerChromeColor = Color(0xFF466D70),
             headerTextScrimColor = Color(0xFFF3FAFB),
             headerTextScrimAlpha = 0.44f,
             headerToneWashColor = Color(0xFFF2FAFC),
@@ -228,7 +257,7 @@ enum class AppSkin(
             surfaceRaised = Color(0xFFFBFEFC),
             calendarSurface = Color(0xFFFFFFFF),
             heavySurface = Color(0xFF234B47),
-            primaryAccent = Color(0xFF018B8D),
+            primaryAccent = Color(0xFF466D70),
             secondaryAccent = Color(0xFFEB5C20),
             centerAction = Color(0xFFF4A060),
             textPrimary = Color(0xFF203330),
@@ -237,6 +266,20 @@ enum class AppSkin(
             headerMaterial = HeaderMaterial.JADE_SATIN,
             backgroundDecorationAlpha = 0.035f
         )
+    ),
+    MIDNIGHT_SLATE(
+        id = "midnight_slate",
+        displayName = "墨夜静谧",
+        visualRecipe = AppSkinVisualRecipe(
+            headerArtworkRes = R.drawable.skin_header_charcoal_relief,
+            headerContentColor = Color(0xFFE8E6E2),
+            headerChromeColor = Color(0xFFC8AE92),
+            headerTextScrimColor = Color(0xFF171A1F),
+            headerTextScrimAlpha = 0.50f,
+            headerToneWashColor = Color(0xFF11151B),
+            headerToneWashAlpha = 0.76f
+        ),
+        tokens = darkSkinTokens()
     );
 
     companion object {
@@ -244,6 +287,47 @@ enum class AppSkin(
             entries.firstOrNull { it.id == storedId } ?: CHARCOAL_RELIEF
     }
 }
+
+private fun darkSkinTokens() = AppSkinTokens(
+    background = Color(0xFF171A1F),
+    backgroundTop = Color(0xFF242A32),
+    backgroundWatermark = Color(0xFF68717C),
+    backgroundWatermarkAlpha = 0.10f,
+    entryBackground = Color(0xFF1C2026),
+    entrySurface = Color(0xFF252A31),
+    surface = Color(0xFF23272E),
+    surfaceRaised = Color(0xFF2D333C),
+    calendarSurface = Color(0xFF23272E),
+    heavySurface = Color(0xFF101318),
+    primaryAccent = Color(0xFFA7BACB),
+    secondaryAccent = Color(0xFFD9A386),
+    centerAction = Color(0xFF3C4C5B),
+    textPrimary = Color(0xFFE8E6E2),
+    textSecondary = Color(0xFFADB3BD),
+    textOnHeavy = Color(0xFFE8E6E2),
+    outline = Color(0xFF4A535F),
+    divider = Color(0xFF343B45),
+    inputSurface = Color(0xFF2D333C),
+    modalSurface = Color(0xFF2D333C),
+    scrim = Color.Black.copy(alpha = 0.60f),
+    calendarCell = Color(0xFF303740),
+    calendarSelected = Color(0xFF303D4A),
+    navContainer = Color(0xFF161A20),
+    navSelected = Color(0xFF3C4C5B),
+    success = Color(0xFFA8BECA),
+    warning = Color(0xFFD6B684),
+    error = Color(0xFFE6A09D),
+    chartPalette = listOf(
+        Color(0xFFD99D90), Color(0xFFD5B080), Color(0xFF9DB3A7), Color(0xFF8EB5BE),
+        Color(0xFF96AFD3), Color(0xFFB3A3D2), Color(0xFFD1A1B7), Color(0xFF91B1C7)
+    ),
+    headerMaterial = HeaderMaterial.CHARCOAL_RELIEF,
+    backgroundDecorationAlpha = 0.025f,
+    isDark = true,
+    onAccent = Color(0xFF27221D),
+    decorativeSurface = Color(0xFF343B45),
+    actionContainer = Color(0xFF3C4C5B)
+)
 
 private fun skinTokens(
     background: Color,
@@ -287,14 +371,14 @@ private fun skinTokens(
     calendarSelected = lerp(calendarCell, primaryAccent, 0.18f),
     navContainer = heavySurface,
     navSelected = secondaryAccent,
-    success = Color(0xFF21865B),
+    success = Color(0xFF536F7C),
     warning = Color(0xFFA85B00),
     error = Color(0xFFB3261E),
     chartPalette = listOf(
         Color(0xFFEF6B5B), // 珊瑚红
         Color(0xFFF2A23A), // 琥珀橙
-        Color(0xFF58B368), // 清亮绿
-        Color(0xFF2EADA4), // 湖水青
+        Color(0xFF758D87), // 灰鼠尾草
+        Color(0xFF698E96), // 雾青蓝
         Color(0xFF4B8FE5), // 天青蓝
         Color(0xFF8A6ED5), // 鸢尾紫
         Color(0xFFD86D9D), // 山茶粉

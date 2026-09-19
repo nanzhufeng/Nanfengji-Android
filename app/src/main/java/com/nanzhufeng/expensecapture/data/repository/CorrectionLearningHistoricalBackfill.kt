@@ -17,15 +17,16 @@ class CorrectionLearningHistoricalBackfill(
 ) {
     suspend fun processNextBatch(): Boolean {
         val expenses = expenseDao.listHistoricalAutomaticCorrectionsWithoutLearning(BATCH_SIZE)
-        expenses.forEach { expense ->
+        expenses.forEach { candidate ->
             transactionRunner.run {
-                if (correctionDao.hasEventForExpense(expense.id)) {
-                    if (expense.correctionLearningPending) {
-                        expenseDao.clearCorrectionLearningRecovery(expense.id)
-                    }
-                    return@run
-                }
+                // Selection can race another edit or deletion; only recover the current committed row.
+                val expense = expenseDao.findById(candidate.id) ?: return@run
+                if (!expense.correctionLearningPending && correctionDao.hasEventForExpense(expense.id)) return@run
                 val now = nowMillis()
+                if (expense.correctionLearningPending) {
+                    correctionDao.supersedeUnconsumedEvents(expense.id, "NEWER_REVISION_RECOVERED", now)
+                    correctionDao.disableMemoriesForExpense(expense.id, now)
+                }
                 val semantic = expense.rawText.toExternalProductSemantic().toFingerprint()
                 val applicable = semantic.hasEnoughLearningKeywords() && expense.normalizedMerchant.isNotBlank()
                 val recoveredAfterSave = expense.correctionLearningPending

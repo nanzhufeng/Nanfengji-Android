@@ -25,6 +25,10 @@ object ScreenshotCaptureTriggerScheduler {
     }
 
     fun ensureScheduled(context: Context) {
+        if (!SharedPreferencesScreenshotCapturePreferences(context).settings.value.enabled) {
+            cancel(context)
+            return
+        }
         val scheduler = context.getSystemService(JobScheduler::class.java)
         ensureHealthScheduled(context, scheduler)
         val desiredUris = mediaStoreTriggerUris().toSet()

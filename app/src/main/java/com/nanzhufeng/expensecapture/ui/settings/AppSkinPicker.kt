@@ -261,7 +261,7 @@ fun AppSkinPickerDialog(
                                 onDismissRequest()
                             }
                             .padding(horizontal = 22.dp, vertical = 10.dp),
-                        color = currentColors.textOnHeavy,
+                        color = currentColors.onAccent,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )

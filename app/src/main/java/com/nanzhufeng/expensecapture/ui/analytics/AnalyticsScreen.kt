@@ -474,64 +474,7 @@ private fun CalendarDateButton(
 }
 
 @Composable
-fun ReportDetailScreen(
-    state: ReportDetailUiState,
-    onBack: () -> Unit,
-    onLoadMore: (LedgerPageDirection) -> Unit,
-    onRetry: () -> Unit,
-    onOpenEditor: (ExpenseEntity) -> Unit,
-    onDuplicateExpense: (ExpenseEntity) -> Unit,
-    onRefundExpense: (ExpenseEntity) -> Unit,
-    onDeleteExpense: (ExpenseEntity) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colors = LocalAppSkinTokens.current
-    var recordClickEnabled by remember(state.title) { mutableStateOf(false) }
-    LaunchedEffect(state.title) {
-        delay(350)
-        recordClickEnabled = true
-    }
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("‹", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary, modifier = Modifier.clickable(onClick = onBack))
-            Column {
-                Text(state.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-                Text("${state.totalCount} 条流水", color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            if (state.errorMessage != null) {
-                item {
-                    Text(
-                        state.errorMessage,
-                        color = colors.error,
-                        modifier = Modifier.fillMaxWidth().clickable(onClick = onRetry).padding(10.dp)
-                    )
-                }
-            }
-            itemsIndexed(items = state.window.items) { index, expense ->
-                ReportDetailLoadTrigger(index, state.window.items.size, onLoadMore)
-                ExpenseCard(
-                    expense = expense,
-                    onClick = { if (recordClickEnabled) onOpenEditor(expense) },
-                    onCopy = { onDuplicateExpense(expense) },
-                    onRefund = { onRefundExpense(expense) },
-                    onDelete = { onDeleteExpense(expense) }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReportDetailLoadTrigger(
+internal fun ReportDetailLoadTrigger(
     index: Int,
     size: Int,
     onLoadMore: (LedgerPageDirection) -> Unit

@@ -20,6 +20,8 @@ class RoomScreenshotCapturePersistence(
     override suspend fun insertEvidence(evidence: ScreenshotEvidenceEntity): Long = mutationGate.withWritePermit { evidenceDao.insert(evidence) }
     override suspend fun findEvidenceByMediaStoreId(mediaStoreId: Long): ScreenshotEvidenceEntity? =
         evidenceDao.findByMediaStoreId(mediaStoreId)
+    override suspend fun findEvidenceById(id: Long) = evidenceDao.findById(id)
+    override suspend fun pendingWindowCaptures() = evidenceDao.pendingWindowCaptures()
     override suspend fun updateEvidence(evidence: ScreenshotEvidenceEntity) = mutationGate.withWritePermit { evidenceDao.update(evidence) }
     override suspend fun saveParsedEvent(
         event: ParsedExpenseEvent,
@@ -70,7 +72,7 @@ class RoomScreenshotCapturePersistence(
         event: ParsedExpenseEvent
     ): Boolean {
         val expenseId = evidence.linkedExpenseId ?: return false
-        if (evidence.sourceKind != com.nanzhufeng.expensecapture.data.db.EvidenceAssetSource.AUTO_SCREENSHOT) return false
+        if (evidence.sourceKind !in setOf(com.nanzhufeng.expensecapture.data.db.EvidenceAssetSource.AUTO_SCREENSHOT, com.nanzhufeng.expensecapture.data.db.EvidenceAssetSource.ONE_SHOT_WINDOW)) return false
         return when (mutations.repairAutomaticExpense(expenseId, event)) {
             is LedgerMutationResult.Updated -> true
             is LedgerMutationResult.Rejected -> false
@@ -83,7 +85,7 @@ class RoomScreenshotCapturePersistence(
         category: CategoryChoice
     ): Boolean {
         val expenseId = evidence.linkedExpenseId ?: return false
-        if (evidence.sourceKind != com.nanzhufeng.expensecapture.data.db.EvidenceAssetSource.AUTO_SCREENSHOT) return false
+        if (evidence.sourceKind !in setOf(com.nanzhufeng.expensecapture.data.db.EvidenceAssetSource.AUTO_SCREENSHOT, com.nanzhufeng.expensecapture.data.db.EvidenceAssetSource.ONE_SHOT_WINDOW)) return false
         return mutations.reconcileAutomaticCategory(expenseId, category) is LedgerMutationResult.Updated
     }
 }

@@ -2,6 +2,28 @@
 
 > 本文是长期稳定架构入口，记录“什么必须统一”和“当前由谁负责”。动态进度、验证结果和下一任务仍写入 `docs/CURRENT_HANDOFF.md`。
 
+## 顶部动态提示（2026-09-18）
+
+- `feedback/IslandNotice` / `DynamicIslandView` 统一状态展示；`DynamicIslandWindow` 只负责窗口和生命周期。业务层保留事实、期限、去重与写账权威，不允许反馈 UI 裁决交易。
+- `AccessibilityIslandBridge` 仅在快捷服务已连接、已同意启用时提供状态栏可点击层；关闭或断开即清理。跨进程待核对由未导出的 `CaptureReviewPromptReceiver` 交回主进程；服务不可用时保留系统通知。
+- 主界面、采集浮层、待核对与文件操作使用此公共平台展示边界，不复制底部提示或新 Toast。需要输入、授权或确认的对话框继续遵循既有模态协议。
+- 行为边界、覆盖清单和动效审阅见 [顶部动态提示](dynamic-island-feedback.md)。
+
+## 一键采集输入适配（2026-09-18）
+
+- `ShortcutProbe` 目前拥有用途同意、应用开关、服务连接与回调诊断；`supported` 只由 API 34 门槛产生，不表示宽范围手势可用。`ScreenCaptureAccessibilityService` 当前只注册系统快捷回调，不注册宽范围触摸识别。保留但未接线的 `FlexibleTwoFingerSwipeUpPolicy` 属于已否决方案，不是生产能力。
+- 已实现截图/处理链路：服务调用 `AccessibilityWindowCapture`，再调用 `OneShotCaptureProcessor`；后者经私有证据、模型、裁决、复核与唯一账本入口处理。旧“P0 无截图、P1/P2 未接线”描述已失效，本条按当前代码更正。服务不得新增直接 DAO 或第二套裁决/写账路径。
+- 系统入口绑定、服务运行、收到回调、接纳一次采集、成功入账是不同事实；当前代码仍有回调计数/震动先于繁忙拒绝的问题。设置“已设置”只能表示服务与至少一个系统快捷入口已配置，不能代表宽范围手势或采集成功。
+- 输入安全边界：不得以触摸探索接管、等待第二指后补发单击来实现普通交互；不得以系统底部手势冒充自定义宽范围手势。宽范围能力仍缺已验证平台通道，设计与能力门槛见 [输入架构复核](capture-entry-architecture-audit.md#第二轮审查与重新设计)。
+- `CaptureSettingsNavigation` 是用户显式请求后的限时系统设置导航，不参与手势识别或账本采集；不代选权限，不扫描其他应用正文。与截图阶段读取窗口几何的边界分开。
+- 当前验证与迁移状态只见 [实施记录](one-shot-capture-implementation.md) 和 [交接](CURRENT_HANDOFF.md)。
+
+## 分类修改与外观所有者（2026-09-18）
+
+- 批量分类只经 `LedgerMutationService` 验证并事务提交；本地选择记忆由 `BatchCategoryPreferenceStore` 持有，不能写入业务分类默认值。
+- 编辑事务保留待学习快照，提交后异步记录/恢复学习；不能把旧文档的同步学习描述当保存必须等待的合同。连续修正和删除需防止旧版本学习覆盖当前事实。
+- 暗色操作表面与可读强调色分离，由 `AppButton` 和 `AppSkinTokens` 消费；中央＋纯色、月份汇总平面化。图标颜色由事件属性策略统一，不能将全部流水图标硬编码成支出橙色。
+
 ## 产品不可变量
 
 - 完整、准确记录和查看支出是第一优先级；收入是次要能力。
@@ -16,9 +38,12 @@
 
 ## 当前规则所有权地图
 
+旧截图发现/首提示条目描述保留兼容代码的所有权，运行入口已退役；不得据此重新开启相册监听。当前阶段由一键采集实施记录定义。
+
 | 概念 | 唯一所有者 / 公开入口 | 消费者 | 禁止行为 | 状态 |
 |---|---|---|---|---|
 | 用户备注 | `ExpenseEntity.userRemark`、`LedgerRemarkPolicy.resolve/withUserRemark` | 列表、两个编辑入口、手工记录、导出、备份恢复 | 页面直接拼接 `merchant/rawText` 作为另一套备注；保存备注时改写原始证据 | 已统一 |
+| 模型最终备注 | `ModelLedgerRemarkRules` → `ScreenshotAiFieldCandidate.ledgerRemark` → 统一裁决/待核对的 `userRemark` → `LedgerMutationService` | 后续模型录入、待核对编辑与确认、既有统一备注读取 | 把商品语义当最终备注再拼商户；本地硬编码店铺或删词补模型；批量重写历史备注 | [备注合同](screenshot-model-recording-contract.md#43-最终备注与商品语义分离2026-09-19)；12 组本地响应夹具覆盖解析至写入/展示，真实模型生成待验 |
 | 分类目录、默认值和显示顺序 | `CategoryCatalog`、`CategoryRepository` | 记一笔、编辑、分类管理、导入、自动分类 | 页面保存私有分类顺序；只改新安装默认值而忽略旧数据库展示 | 已统一 |
 | 来源协议值与公开展示名 | `SourceType` 保留协议身份；`SourceType.displayLabel/displayMark` 唯一输出公开名称与字标 | 流水、筛选、编辑、图表、录入来源状态、设置来源、展示型导出 | 页面、ViewModel 或输入适配器直接展示枚举名、历史产品名或自行维护来源标签；为改展示名重写旧账和备份协议 | 已统一：`JD_BAITIAO` 及“京东白条/白条支付”继续作为协议与输入兼容值，所有 App 展示统一为“京东 / 京” |
 | 截图提示资格、低延迟通道、会话、实际挂载与媒体发现进度 | `ScreenshotTransactionRoleClassifier`、`ScreenshotPromptEvidencePolicy`、`ScreenshotFeedbackCoordinator`、`ScreenshotCaptureLatencyPolicy`、`ScreenshotCaptureLatencyTrace`、`:screenshot_capture` 独立进程、`ScreenshotCaptureOverlay`、`ScreenshotCapturePreferences`、`ScreenshotCaptureCommitPolicy` | FileObserver、MediaStore、前台补扫、复核浮层、最终结果 | 让补扫绕过快速提示；在发现截图前执行历史维护；用同一把长锁包住扫描、完整 OCR、写账和终态；把不变的启用时间长期当查询游标而每轮遍历全部历史；让已处理集合兼任发现水位线；用 WakeLock、通知权限或更频繁轮询掩盖 OEM 冻结；要求金额先出现才提示配送中的真实订单；让预判调用完整订单分析；用平台词、按钮或金额标签单独触发；无关截图关闭当前提示；迟到进度/旧终态覆盖新会话；把调用 `show` 当成用户已看到；在终态挂载前标记已处理或删除外部截图 | 已统一：截图前台服务、内容 Job 和健康 Job 位于独立 `:screenshot_capture` 进程，主 UI 退后台不再冻结截图信号；截图进程只初始化必要依赖并显式初始化 ML Kit，Room 使用多进程失效同步。具体 MediaStore URI 只处理当下图片；集合事件和 1.5 秒补扫走持久化增量游标；有序已处理历史只承担幂等。短扫描锁只负责媒体 ID 发现与原子认领；预提示仅消费九类页面角色的交叉印证，完整处理另行串行。阶段轨迹直接报告系统信号、文件就绪、OCR 排队/执行和浮层挂载瓶颈，处理中与终态以 `WindowManager` 实际挂载为提交边界 |
@@ -31,10 +56,10 @@
 | 截图证据持久化与动作执行 | `ScreenshotEvidenceCoordinator` | `screenshot_evidence`、账本、最终提示 | 执行层替换核心动作或泛化具体失败原因 | 已统一 |
 | 模态内容面与背景合成 | `ModalBackdropHost`、`modalBackdropContentLayer`、`ModalWindowBlurBehindEffect`、`AppAlertDialog`；模态表面读取共享皮肤令牌 | Compose Dialog、确认窗、底部浮层、悬浮主导航、原生日期窗 | 对整个 Activity 根节点做无边界模糊；页面直接创建 `AlertDialog` 或重新启用系统 `FLAG_DIM/BLUR_BEHIND`；让圆球、缺口、文字参与背景模糊 | 已统一为三层：页面内容单独柔化，主导航/圆球只接受全屏中性遮罩，Dialog 前景清晰；确认弹窗全部走共享入口，避免抗锯齿亮像素扩散成白边 |
 | 语义触觉反馈 | `AppHapticFeedback`、`AppHapticPolicy` | 数字键盘、时间/皮肤滚轮、日期图、饼图、分类/来源/日期选择、保存、复核、导出与备份结果 | 页面直接调用原始 `HapticFeedbackConstants`；同槽位像素移动重复震动；只在拖拽结束时补一次反馈冒充连续卡位 | 已统一：页面只请求 `KEY_PRESS / SELECTION / SNAP / CONFIRM / SUCCESS / REJECT`；连续拖拽每跨入一个新日期或分类槽位反馈一次，同槽位不重复；设备负责具体波形与系统开关 |
-| 六套视觉皮肤、页面背景与白卡层级 | `AppSkin`（身份、稳定 ID、`AppSkinTokens`、`AppSkinVisualRecipe`）；`ExpenseCaptureTheme` 提供两个 Local；`AppSurfaceBackground` 统一顶部渐变/水印；`whiteCardShadow` 统一主要白卡阴影 | 首页、流水、图表、录入、设置、导入/恢复/复核、App 内弹层、皮肤选择器 | 页面解释皮肤 ID；私建页面纯色底、背景渐变/水印、白卡/日历颜色或阴影；用深色底衬或裁切替代正式头图 | 已统一：顶部主题深度快速衰减到灰白底，大字水印位于内容后方并消费皮肤配方；六张正式头图全幅呈现，主要白卡与日期格保持既有层级；系统悬浮窗、通知和系统权限仍排除 |
+| 六浅一暗皮肤、页面背景与卡片层级 | `AppSkin`（身份、稳定 ID、`AppSkinTokens`、`AppSkinVisualRecipe`）；`ExpenseCaptureTheme` 提供两个 Local；`AppSurfaceBackground` 统一顶部渐变/水印；`whiteCardShadow` 统一主要白卡阴影 | 首页、流水、图表、录入、设置、导入/恢复/复核、App 内弹层、皮肤选择器 | 页面解释皮肤 ID；私建页面纯色底、背景渐变/水印、白卡/日历颜色或阴影；用深色底衬或裁切替代正式头图 | 已统一：顶部主题深度快速衰减到灰白底，大字水印位于内容后方并消费皮肤配方；六张正式头图全幅呈现，主要白卡与日期格保持既有层级；系统悬浮窗、通知和系统权限仍排除 |
 | 悬浮主导航液态玻璃与中央主操作 | `MainBottomBar` 的稳定色层、`LiquidGlassRefraction` 光学层、完整占用带输入盾牌与圆形命中合同 | 首页、流水、图表、设置及其页面底部内容 | 页面按路由修改导航/圆球透明度；用整体透明模糊冒充折射；光学层软化文字；缺口、圆球和按压反馈各自使用不同几何；把空白输入拆给多个 Spacer/inset；让根手势处理器抢走子按钮；让导航空白点击穿透页面；用圆形绘制裁切冒充圆形触控 | 已统一：四页共用稳定综合色；完整 `74dp` 占用带由单一低层盾牌吸收空白，四个标签和圆形主操作位于高层处理自己的动作，父子手势不竞争；中央操作按半径只接受真实圆面点击。圆球以页面无关底材覆盖略小缺口，无横向硬边、白边、托底、硬圆线或方形 indication；Android 13 以下走诚实降级 |
 | Android 响应式布局分档 | `ExpandedLayout` 的 compact / standard / expanded 窗口语义；共享导航、网格和信息密度组件消费该语义 | 主导航、首页日历、分类面板、折叠屏内外屏及后续共享布局 | 按厂商、机型或物理像素写分支；页面各自定义断点；把整页缩放冒充适配；仅用单一设备截图宣称完成 | 已统一首批根因：紧凑手机导航保持单行，七列日历金额完整；标准外屏几何不变。回归覆盖 340/384/413dp、展开阈值和大字体，真机以三星 S23 Ultra 与 OPPO/Find N5 为代表样本而非代码条件 |
-| Android 构建签名身份 | 根目录被忽略的 `signing.properties`（公开构建入口）与用户目录 `~/.android/nanfengji.keystore`（私钥） | Debug/Release 构建、OPPO 覆盖安装 | 使用机器默认 `debug.keystore`；把私钥、密码或本地属性提交到 Git；不同构建类型使用不同身份而破坏覆盖安装 | 已统一为兼容既有 OPPO 包的稳定证书；配置缺失或密钥不存在时构建失败 |
+| Android 构建签名身份 | 现有实现仍读取被忽略的 `signing.properties`；规范目标为完整环境变量优先、用户级 Gradle 专属命名空间备用 | Debug/Release 构建、OPPO 覆盖安装 | 使用机器默认 `debug.keystore`；把私钥、密码或本地属性提交到 Git；不同构建类型使用不同身份而破坏覆盖安装 | 当前仅兼容历史 Android Debug 证书，不称生产签名；凭据来源迁移尚未实现，正式包门禁不能绕过 |
 | 同类动作面板与交互分组 | 首页统计使用 `GroupedActionCard`；设置动作使用 `SettingsActionGroup`，`SettingsSourceScreen` 统一授权与导入子页，`SettingsBottomContentInset` 统一设置页底部安全距；筛选与弹层分别使用 `FilterBar`、`SelectionSheetOption`、`SectionHeader` | 首页、流水、图表、设置及授权/导入/报告子页 | 设置页复用统计宫格；子页继续使用大型卡片网格或私有底距；页面重复实现设置行、筛选项或弹层选项；为填满卡片制造说明和指标；共享组件持有业务导航、筛选状态、写入或裁决；让筛选承托板透明或模糊以掩盖圆球缺陷 | 已按任务语义分离共享表现层：设置动作始终单列、同高，说明和状态均可空；技术诊断与危险操作只在用户点击后出现；设置根页及子页统一避让主导航。`FilterBar` 保持边界完整且不透明，圆球交界只由 `MainBottomBar` 负责 |
 | 消费日历日期与业务周期 | `SpendingCalendarUiState.anchorDate/selectDate` 拥有选择状态；`SpendingCalendarCyclePolicy` 唯一计算可见范围、格子序列、标题和翻页锚点；金额字号策略按视图角色集中定义 | 标题、左右翻页、日期选择器、查询范围、日/周/月/年格子、Saver | 日期选择器建立第二份业务日期；UI、聚合器分别私算月份顺序或十年边界；空间充足的周/月/年格子按金额位数持续缩字 | 已统一：十年段固定为尾数 7 开始、尾数 6 结束；月份周期固定为 2 月至次年 1 月；周/月/年按布局角色固定字号，密集日格才按长度分档 |
 | App 当前日期与相对日期范围 | `AppCurrentDateClock.currentDate/refresh/monitor`；`HomeUiState.currentDate` 承担首页读取模型日期 | 首页今天/本周/本月/本年汇总与文案、本月每日支出、流水相对日期筛选、图表相对日期范围 | 用一次跨整夜的协程长延时等待午夜；页面或 ViewModel 私自调用 `LocalDate.now()`形成第二时钟；只在筛选变化时计算 TODAY/WEEK/MONTH/YEAR；金额相同时省略日期状态更新 | 已统一：前台恢复立即按墙上时间校准，驻留时最多 60 秒检查一次并在午夜边界切换；首页、流水、图表消费同一日期流，日期本身进入 UI 状态并驱动查询重建 |
@@ -81,7 +106,8 @@
 |---|---|---|---|
 | 手工记一笔 | 收集用户输入并生成标准草稿 | 备注、分类、流水写入规则 | 默认备注为空，不制造 OCR 证据 |
 | 流水编辑 | 修改明确的用户字段 | 备注策略、分类、统一变更入口 | 覆盖而非拼接；不得改原始证据 |
-| 自动截图 | 发现截图、OCR、提交字段证据 | 首提示核心、最终裁决核心、证据协调器 | 普通图静默；不得用页面状态限制录入或去重 |
+| 旧自动截图（已退役） | 仅保留历史证据及兼容代码 | 最终裁决核心、证据协调器 | 自动发现与删除固定关闭，升级取消遗留 Job；备份不能复活 |
+| 一键采集（P0） | 系统回调计数、同意和连接诊断 | ShortcutProbe；未来复用模型/证据/统一变更服务 | 当前不取图、不识别、不入账；按钮可用性不等同手势绑定 |
 | 手动图片导入 | 保存原图、OCR、图片类型分流、逐条写入、分级汇总、剩余人工复核 | `ImageImportDecisionCore`、`ImageTextExpenseParser` 候选裁决、`ScreenshotOrderDecisionCore` 单笔裁决、分类/备注、`LedgerMutationService`、复核草稿 | 月账单逐条证据不受单笔截图门槛否定；可信项立即入账；单图/单条失败不影响同批其他项；月度/逐日差异只产生复核提醒；普通导入禁止删除或替换历史月份 |
 | 通知 | 保存受支持来源证据并辅助裁决 | 标准事件与持久化边界 | 当前是辅助通道，不阻塞截图 |
 | CSV/XLSX | 解析行并给出行级诊断 | 分类、备注、标准流水语义、合法汇率快照 | 无效行不应中止整批；保留文件/表/行证据；旧文件缺少快照时按原交易日后台补齐 |

@@ -1,12 +1,9 @@
 # GitHub 当前界面截图
 
-本目录只保存用于 GitHub README 的当前代码脱敏截图，不保存真实账本、OCR 证据、设备诊断或设计过程图。
+四张首页、流水、图表、设置预览来自 2026-09-19 v1.0.15 / versionCode 17 的实际 Release 包。
 
-- 来源：2026-08-10 的本地正式 Release，SHA-256
-  `0279185e6cfcccce57b532556f19b87817cd6a7df8266b82ef88efd0ecf18f93`。
-- 适用性：本轮同时更新南枫账号、端到端加密自动同步、恢复码流程与启动器图标资源；四张图均由同一正式包重新生成，当前 GitHub Release 哈希以 [项目 Context](../context.md) 为准。
-- 设备：独立 Find N5 外屏规格模拟器，`1140 × 2616 / 442dpi / font scale 1.0`。
-- 数据：由 `scripts/generate-github-demo-ledger.py` 确定性生成的 811 条合成演示账本；商家、金额、备注和时间组合均为虚构，不包含或映射真实消费信息。
-- 页面：首页、流水、图表、设置。
-
-更新 GitHub 时，四张截图与正式 APK 必须作为同一轮发布物一起核对。旧设计稿、过渡版本和被否定的界面不得覆盖本目录。
+- APK SHA-256：`ed524bd12ac99a083be1f8d7bc9c26918b33e1a7afb9a43d6daaefe4d44855fe`。
+- 独立 Android 15 模拟器，1140 × 2616 / 442dpi / font scale 1.0。
+- 初始空账本、未登录、无真实消费数据，无测试数据注入。
+- 使用与 OPPO 本次覆盖相同的非 debuggable 历史兼容签名包；截图只证明模拟器界面，不代替真机内外屏设置跳转验收。
+- `zhipu-settings.png` / `zhipu-models.png` 保留为历史资料，当前 README 不再将其用作最新版预览。

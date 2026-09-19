@@ -13,6 +13,14 @@ import org.junit.Test
 
 class PortableLedgerRemarkRoundTripTest {
     @Test
+    fun approvedModelRemarksSurviveExportImportExactly() {
+        com.nanzhufeng.expensecapture.test.modelRemarkExamples.forEach { sample ->
+            val restored = CsvImporter.parse(CsvExporter.export(listOf(expense(sample.expected)))).single()
+            assertEquals(sample.expected, restored.userRemark)
+        }
+    }
+
+    @Test
     fun csvRoundTripPreservesExplicitlyBlankRemark() {
         val restored = CsvImporter.parse(
             CsvExporter.export(listOf(expense(userRemark = "")))

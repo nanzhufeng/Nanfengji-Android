@@ -18,6 +18,7 @@ import org.robolectric.RuntimeEnvironment
 import kotlin.io.path.createTempDirectory
 
 @RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(application = android.app.Application::class, sdk = [35])
 class DeletedExpenseLearningRoundTripTest {
     @Test
     fun deletedExpenseHistorySurvivesRoomCloudReplaceAndRepeatedMerge() = runTest {

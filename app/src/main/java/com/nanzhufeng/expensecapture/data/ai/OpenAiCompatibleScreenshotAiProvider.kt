@@ -260,10 +260,12 @@ internal class OpenAiCompatibleScreenshotAiProvider(
             platform = candidateRoot.stringAt("platform"),
             categoryHint = candidateRoot.stringAt("categoryHint"),
             productName = candidateRoot.stringAt("productName") ?: candidateRoot.stringAt("remark"),
+            ledgerRemark = candidateRoot.stringAt("ledgerRemark"),
             paymentMethod = candidateRoot.stringAt("paymentMethod"),
             rationale = candidateRoot.stringAt("rationale"),
             eventType = candidateRoot.stringAt("eventType")?.trim()?.uppercase()
         )
+        // 字段不完整仍是有效的结构化响应；交给协调器判定待核对，保留字段及调用用量。
         if (
             candidate.merchant.isNullOrBlank() && candidate.amount == null &&
             candidate.categoryHint.isNullOrBlank() && candidate.productName.isNullOrBlank() && candidate.eventType != "NOT_TRANSACTION"
@@ -344,6 +346,7 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         categoryHint 必须从南枫记当前设备实际启用的分类目录中选择，并使用“一级分类/二级分类”：$categorySchema。
         merchant 和 productName 必须有原图中的明确来源；正常订单优先填写原图可见的 productName：商品订单填商品名，服务、转账、缴费、出行等填原图明确展示的服务名称。原图未展示时填 null，禁止编造或填无关文案。
         merchant 或商品/服务语义足以判断时不得输出“其他消费”；确实无法判断时 categoryHint 填 null。productName 只写简洁商品/服务语义，不复制广告或订单号。
+        ${com.nanzhufeng.expensecapture.domain.engine.ModelLedgerRemarkRules.prompt}
         分类只能依据原图明确展示的商户、商品、服务或订单履约事实，以及下方用户修正学习；交易时间、页面时段、优惠文案和金额永远不是分类依据。
         下方“用户修正学习规则”是分类最高优先级：先识别原图的商户和商品/服务，再匹配强制规则；匹配时 categoryHint 必须采用用户选择。
         未命中强制规则时，必须从修正样本归纳商品/服务语义与分类之间的规律，选取与原图最相近的用户分类直接填入 categoryHint；不能因为没有完全相同的商户或商品就要求用户重新选择。只有原图无法识别任何交易商品/服务语义时才可填 null；不匹配时不得生搬硬套。
@@ -352,7 +355,7 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         $personalContext
         eventType 必须为 EXPENSE、INCOME、REFUND、TRANSFER、REPAYMENT 之一，无法确认填 null。非交易截图返回 NOT_TRANSACTION，其他字段填 null。
         只返回 JSON：
-        {"eventType":string|null,"merchant":string|null,"merchantAliases":array,"amount":number|null,"transactionTime":string|null,"platform":string|null,"categoryHint":string|null,"productName":string|null,"paymentMethod":string|null,"rationale":string|null}
+        {"eventType":string|null,"merchant":string|null,"merchantAliases":array,"amount":number|null,"transactionTime":string|null,"platform":string|null,"categoryHint":string|null,"productName":string|null,"ledgerRemark":string|null,"paymentMethod":string|null,"rationale":string|null}
     """.trimIndent()
 
     private fun learningPromptFor(request: LedgerLearningAiRequest): String = """

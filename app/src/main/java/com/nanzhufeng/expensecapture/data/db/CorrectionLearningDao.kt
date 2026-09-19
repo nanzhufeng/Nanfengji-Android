@@ -33,7 +33,7 @@ interface CorrectionLearningDao {
 
     @Query(
         "UPDATE correction_learning_events SET status = 'SUPERSEDED', statusReason = :reason, updatedAt = :now " +
-            "WHERE expenseId = :expenseId AND status IN ('LOCAL_APPLIED', 'QUEUED', 'LOCAL_MEMORY_DISABLED', 'BLOCKED_LEARNING_OFF', 'BLOCKED_NO_MODEL', 'BLOCKED_NEEDS_SEMANTIC', 'BLOCKED_PENDING_CONSENT', 'BACKFILLED_LOCAL', 'BACKFILLED_NEEDS_SEMANTIC')"
+            "WHERE expenseId = :expenseId AND status IN ('LOCAL_APPLIED', 'QUEUED', 'LOCAL_MEMORY_DISABLED', 'BLOCKED_LEARNING_OFF', 'BLOCKED_NO_MODEL', 'BLOCKED_NEEDS_SEMANTIC', 'BLOCKED_PENDING_CONSENT', 'BACKFILLED_LOCAL', 'BACKFILLED_NEEDS_SEMANTIC', 'RECOVERED_AFTER_SAVE', 'RECOVERED_NEEDS_SEMANTIC')"
     )
     suspend fun supersedeUnconsumedEvents(expenseId: Long, reason: String, now: Long): Int
 

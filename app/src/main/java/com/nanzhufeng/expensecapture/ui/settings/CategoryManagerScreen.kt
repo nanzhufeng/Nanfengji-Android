@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import com.nanzhufeng.expensecapture.ui.common.AppButton as Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -64,6 +64,7 @@ fun CategoryManagerScreen(
     onClearMessage: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalAppSkinTokens.current
     BackHandler(onBack = onBack)
     var editRequest by remember { mutableStateOf<CategoryEditRequest?>(null) }
     val groups = state.groups.ifEmpty { state.enabledGroups }
@@ -125,7 +126,7 @@ fun CategoryManagerScreen(
             ) {
                 items(groups, key = { it.l1.name }) { group ->
                     val selected = group.l1 == selectedL1
-                    val accent = categoryAccent(group.l1)
+                    val accent = colors.readableAccent(categoryAccent(group.l1))
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -167,7 +168,7 @@ fun CategoryManagerScreen(
                         onClick = {
                             editRequest = CategoryEditRequest("新增二级分类", "") { name -> onAddL2(selectedL1, name) }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = categoryAccent(selectedL1))
+                        colors = ButtonDefaults.buttonColors(containerColor = categoryAccent(selectedL1), contentColor = com.nanzhufeng.expensecapture.ui.common.accessibleContentColor(categoryAccent(selectedL1), androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black))
                     ) {
                         Text("新增")
                     }
@@ -177,7 +178,7 @@ fun CategoryManagerScreen(
                     items(selectedGroup?.l2Options.orEmpty(), key = { it.key }) { item ->
                         L2CategoryRow(
                             item = item,
-                            accent = categoryAccent(selectedL1),
+                            accent = colors.readableAccent(categoryAccent(selectedL1)),
                             onRename = {
                                 editRequest = CategoryEditRequest("修改二级分类", item.name) { name -> onRenameL2(item.key, name) }
                             },
@@ -212,7 +213,7 @@ private fun L2CategoryRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(androidx.compose.ui.graphics.Color.White.copy(alpha = if (item.enabled) 0.92f else 0.45f))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = if (item.enabled) 0.92f else 0.45f))
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.62f), RoundedCornerShape(16.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -299,7 +299,7 @@ fun DonutChart(
                 // 中心球继承当前皮肤白卡的轻微色相，不跟随选中分类变色。
                 // 明度从亮心到暗边连续、单调地铺满整个半径，增强球体感并避免灰色硬圈。
                 val centerDiskBase = lerp(colors.surface, colors.surfaceRaised, 0.38f)
-                val centerDiskCore = lerp(centerDiskBase, Color.White, 0.34f)
+                val centerDiskCore = lerp(centerDiskBase, colors.decorativeSurface, 0.34f)
                 val centerDiskGlow = lerp(centerDiskCore, centerDiskBase, 0.28f)
                 val centerDiskTransition = lerp(centerDiskCore, centerDiskBase, 0.62f)
                 val centerDiskEdgeSoft = lerp(centerDiskBase, colors.textPrimary, 0.028f)

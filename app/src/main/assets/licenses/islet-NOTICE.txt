@@ -1,0 +1,9 @@
+Nanfengji includes modified portions of Islet by dylanneve1.
+Source: https://github.com/dylanneve1/islet
+Revision: 0fb3bef2e36aa2d74ccb211c982f8dc2060f182a
+License: Apache License 2.0 (islet-Apache-2.0.txt)
+Files adapted: core/CutoutGeometry.kt; service/ComposeOverlayOwner.kt; ui/island/Island.kt.
+Changes: Android 10 and existing Compose compatibility; Nanfengji task feedback bodies;
+precise physical cutout path; compact single-line feedback with a consented accessibility overlay for status-bar input;
+lifecycle/timing controlled by the existing feedback owner.
+No upstream notification listener, media control, foreground service or updater is included.

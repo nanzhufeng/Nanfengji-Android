@@ -5,12 +5,26 @@ import java.util.Properties
 import java.io.ByteArrayOutputStream
 import java.io.File
 
-val signingPropertiesFile = rootProject.file("signing.properties")
-val signingProperties = Properties().apply {
-    check(signingPropertiesFile.isFile) {
-        "Missing signing.properties. Copy signing.properties.example and configure the stable Nanfengji signing identity."
+// Credentials are user-owned: complete environment set first, then this app's namespace.
+val signingNames = mapOf(
+    "storeFile" to "NANFENGJI_SIGNING_STORE_FILE",
+    "storePassword" to "NANFENGJI_SIGNING_STORE_PASSWORD",
+    "keyAlias" to "NANFENGJI_SIGNING_KEY_ALIAS",
+    "keyPassword" to "NANFENGJI_SIGNING_KEY_PASSWORD"
+)
+val signingEnvironment = signingNames.mapValues { (_, key) -> System.getenv(key) }
+val signingUserProperties = Properties().apply {
+    val userFile = File(System.getProperty("user.home"), ".gradle/gradle.properties")
+    if (userFile.isFile) userFile.inputStream().use(::load)
+}
+val signingValues = if (signingEnvironment.values.any { it != null }) {
+    check(signingEnvironment.values.all { !it.isNullOrBlank() }) { "Incomplete NANFENGJI_SIGNING environment configuration" }
+    signingEnvironment.mapValues { (_, value) -> value!! }
+} else {
+    signingNames.mapValues { (key, _) ->
+        signingUserProperties.getProperty("nanfengji.signing.$key")?.takeIf { it.isNotBlank() }
+            ?: error("Missing user Gradle signing configuration: nanfengji.signing.$key")
     }
-    signingPropertiesFile.inputStream().use(::load)
 }
 
 val localPropertiesFile = rootProject.file("local.properties")
@@ -24,9 +38,7 @@ fun quotedBuildConfig(value: String): String = "\"" +
     value.replace("\\", "\\\\").replace("\"", "\\\"") +
     "\""
 
-fun requiredSigningProperty(name: String): String =
-    signingProperties.getProperty(name)?.trim()?.takeIf(String::isNotEmpty)
-        ?: error("signing.properties is missing required property: $name")
+fun requiredSigningProperty(name: String): String = signingValues.getValue(name)
 
 val nanfengjiSigningStore = file(requiredSigningProperty("storeFile")).also {
     check(it.isFile) { "Nanfengji keystore does not exist: $it" }
@@ -48,8 +60,8 @@ android {
         applicationId = "com.nanzhufeng.expensecapture"
         minSdk = 29
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.0.14"
+        versionCode = 17
+        versionName = "1.0.15"
 
         buildConfigField(
             "String",
@@ -102,6 +114,8 @@ android {
         buildConfig = true
     }
 
+    testOptions { unitTests.isIncludeAndroidResources = true }
+
     sourceSets {
         getByName("androidTest").assets.srcDir("../verification/image_import_samples")
     }
@@ -114,6 +128,25 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+// Opt-in isolated reader. Normal debug builds/CI must not require a research NDK.
+if (providers.gradleProperty("nanfengji.rawTouchProbe").orNull == "true") {
+    val rawTouchProbeLibs = layout.buildDirectory.dir("generated/rawTouchProbeLibs")
+    val compileRawTouchProbeNative = tasks.register<Exec>("compileRawTouchProbeNative") {
+        val source = file("src/debug/cpp/raw_touch_reader.c")
+        val output = rawTouchProbeLibs.get().file("arm64-v8a/libnanfeng_touch_probe.so").asFile
+        inputs.file(source)
+        outputs.file(output)
+        doFirst { output.parentFile.mkdirs() }
+        commandLine(
+            File(android.sdkDirectory, "ndk/26.1.10909125/toolchains/llvm/prebuilt/darwin-x86_64/bin/aarch64-linux-android29-clang"),
+            "-shared", "-fPIC", "-O2", "-Wall", "-Werror", "-Wl,-z,max-page-size=16384",
+            source.absolutePath, "-o", output.absolutePath
+        )
+    }
+    android.sourceSets.getByName("debug").jniLibs.srcDir(rawTouchProbeLibs)
+    tasks.matching { it.name == "mergeDebugJniLibFolders" }.configureEach { dependsOn(compileRawTouchProbeNative) }
 }
 
 dependencies {

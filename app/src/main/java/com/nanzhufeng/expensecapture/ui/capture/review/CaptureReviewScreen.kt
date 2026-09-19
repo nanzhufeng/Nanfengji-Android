@@ -15,7 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import com.nanzhufeng.expensecapture.ui.common.AppButton as Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -94,7 +94,7 @@ fun CaptureReviewScreen(
             var amount by remember(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.amount?.toString().orEmpty()) }
             var l1 by remember(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.l1Category) }
             var l2 by remember(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.l2Category.orEmpty()) }
-            var ledgerNote by remember(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.ledgerNote) }
+            var ledgerNote by remember(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.displayRemark) }
             val cardShape = RoundedCornerShape(18.dp)
             Card(
                 modifier = Modifier
@@ -155,7 +155,7 @@ fun CaptureReviewScreen(
                                             l1 = category,
                                             merchant = merchant,
                                             rawText = seed.draft.rawText,
-                                            ledgerNote = ledgerNote,
+                                            ledgerNote = seed.draft.ledgerNote,
                                             amount = amount.toDoubleOrNull(),
                                             sourceType = seed.draft.sourceType,
                                             categoryCatalog = categoryCatalog
@@ -183,7 +183,7 @@ fun CaptureReviewScreen(
                             "分类：${seed.draft.l1Category?.label ?: "待补充"} · ${seed.draft.l2Category ?: "待补充"}",
                             style = MaterialTheme.typography.bodySmall
                         )
-                        seed.draft.ledgerNote.takeIf(String::isNotBlank)?.let { note ->
+                        seed.draft.displayRemark.takeIf(String::isNotBlank)?.let { note ->
                             Text("备注：$note", style = MaterialTheme.typography.bodySmall)
                         }
                         OutlinedButton(
@@ -197,9 +197,8 @@ fun CaptureReviewScreen(
                         merchant = merchant.trim().takeIf(String::isNotBlank),
                         amount = amount.toDoubleOrNull(),
                         l1Category = l1,
-                        l2Category = l2.trim().takeIf(String::isNotBlank),
-                        ledgerNote = ledgerNote.trim()
-                    )
+                        l2Category = l2.trim().takeIf(String::isNotBlank)
+                    ).withUserRemark(ledgerNote)
                     ReviewActionButton(
                         label = "确认录入",
                         tone = ReviewActionTone.CONFIRM,
@@ -266,9 +265,9 @@ private fun ReviewActionButton(
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
-            contentColor = colors.textOnHeavy,
+            contentColor = colors.onAccent,
             disabledContainerColor = containerColor.copy(alpha = 0.38f),
-            disabledContentColor = colors.textOnHeavy.copy(alpha = 0.72f)
+            disabledContentColor = colors.onAccent.copy(alpha = 0.72f)
         )
     ) {
         Text(label)

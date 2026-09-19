@@ -51,10 +51,13 @@ class ExportExperienceContractTest {
         assertTrue(xlsx.contains("ReadableLedgerCsvExporter.headers"))
         assertTrue(xlsx.contains("horizontal=\"center\""))
         assertTrue(xlsx.contains("wrapText=\"1\""))
-        assertTrue(feedback.contains("ModalWindowBlurBehindEffect(progress = motion.value)"))
+        assertTrue(feedback.contains("ModalWindowBlurBehindEffect(progress = 0f)"))
+        assertTrue(feedback.contains("DynamicIslandView"))
+        assertTrue(feedback.contains("progress = state.fraction"))
+        assertTrue(feedback.contains("dismissOnBackPress = state.dismissible"))
         assertTrue(feedback.contains("ModalBackdropHost"))
         assertTrue(feedback.contains("LocalModalBackdropProgressSink"))
         assertTrue(feedback.contains("MODAL_EXIT_DURATION_MILLIS = 140"))
-        assertTrue(feedback.contains("motion.animateTo("))
+        assertTrue(feedback.contains("nativeView?.exit("))
     }
 }

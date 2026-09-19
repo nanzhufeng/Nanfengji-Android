@@ -1,26 +1,24 @@
 package com.nanzhufeng.expensecapture.ui.capture.review
 
+import com.nanzhufeng.expensecapture.feedback.DynamicIslandWindow
+import com.nanzhufeng.expensecapture.feedback.IslandAction
+import com.nanzhufeng.expensecapture.feedback.IslandKind
+import com.nanzhufeng.expensecapture.feedback.IslandNotice
 import android.Manifest
+import com.nanzhufeng.expensecapture.feedback.AccessibilityIslandBridge
+import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageManager
-import android.graphics.Color
-import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
-import android.view.Gravity
-import android.view.View
-import android.view.WindowManager
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -58,7 +56,8 @@ internal class CaptureReviewPromptPolicy(
 }
 
 class CaptureReviewPromptPresenter(
-    private val context: Context
+    private val context: Context,
+    private val isMainProcess: () -> Boolean = { Application.getProcessName() == context.packageName }
 ) : CaptureReviewPromptSink {
     private val policy = CaptureReviewPromptPolicy()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -76,15 +75,27 @@ class CaptureReviewPromptPresenter(
 
     /** 最终需要人工复核时调用；重复信号不会重复打断用户。 */
     override fun present(taskKey: String, issue: String?) {
+        if (!isMainProcess()) {
+            context.sendBroadcast(Intent(context, CaptureReviewPromptReceiver::class.java)
+                .putExtra(CaptureReviewPromptReceiver.TASK_KEY, taskKey)
+                .putExtra(CaptureReviewPromptReceiver.ISSUE, issue))
+            return
+        }
         if (!policy.markVisible(taskKey)) return
-        when (CaptureReviewPromptPolicy.choose(appForeground, Settings.canDrawOverlays(context))) {
+        // Ordinary application overlays cannot receive status-bar touches. Keep the
+        // existing notification route when the consented accessibility layer is unavailable.
+        if (AccessibilityIslandBridge.contextOrNull() == null) {
+            showNotification(taskKey)
+            return
+        }
+        when (CaptureReviewPromptPolicy.choose(appForeground, true)) {
             PromptSurface.IN_APP -> inAppChannel.trySend(taskKey)
             PromptSurface.OVERLAY -> mainHandler.post {
-                overlay.show(
+                if (!overlay.show(
                     issue = issue,
                     onOpen = { openReview(taskKey) },
                     onLater = { policy.release(taskKey) }
-                )
+                )) showNotification(taskKey)
             }
             PromptSurface.NOTIFICATION -> showNotification(taskKey)
         }
@@ -114,6 +125,7 @@ class CaptureReviewPromptPresenter(
         )
         try {
             NotificationManagerCompat.from(context).notify(
+                taskKey,
                 taskKey.hashCode(),
                 NotificationCompat.Builder(context, CHANNEL_ID)
                     .setSmallIcon(com.nanzhufeng.expensecapture.R.drawable.ic_tile_capture)
@@ -132,6 +144,7 @@ class CaptureReviewPromptPresenter(
     }
 
     private fun reviewIntent(taskKey: String) = Intent(context, MainActivity::class.java)
+        .setData(Uri.Builder().scheme("nanfengji").authority("capture-review").appendPath(taskKey).build())
         .putExtra(MainActivity.EXTRA_CAPTURE_REVIEW_TASK_KEY, taskKey)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
@@ -153,91 +166,27 @@ class CaptureReviewPromptPresenter(
     }
 }
 
-private class CaptureReviewPromptOverlay(private val context: Context) {
-    private val handler = Handler(Looper.getMainLooper())
-    private val windowManager = context.getSystemService(WindowManager::class.java)
-    private var view: View? = null
+private class CaptureReviewPromptOverlay(context: Context) {
+    private val island = DynamicIslandWindow.overlay(context)
+    private var owner: Any = Any()
 
-    fun show(issue: String?, onOpen: () -> Unit, onLater: () -> Unit) {
-        dismiss()
-        val card = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(40, 28, 40, 28)
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(36, 52, 75))
-                cornerRadius = 36f
-            }
-            addView(TextView(context).apply {
-                text = "这笔消费需要确认"
-                setTextColor(Color.WHITE)
-                textSize = 17f
-            })
-            addView(TextView(context).apply {
-                text = issue?.takeIf(String::isNotBlank) ?: "已保留证据，不会自动入账"
-                setTextColor(Color.rgb(220, 230, 245))
-                textSize = 13f
-                setPadding(0, 10, 0, 18)
-            })
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                val buttonWidth = context.dp(112)
-                val gap = context.dp(6)
-                addView(
-                    Button(context).apply {
-                        text = "打开核对"
-                        setOnClickListener { onOpen() }
-                    },
-                    LinearLayout.LayoutParams(buttonWidth, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                        marginEnd = gap
-                    }
-                )
-                addView(
-                    Button(context).apply {
-                        text = "稍后"
-                        setOnClickListener {
-                            dismiss()
-                            onLater()
-                        }
-                    },
-                    LinearLayout.LayoutParams(buttonWidth, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                        marginStart = gap
-                    }
-                )
-            })
-        }
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            y = 200
-        }
-        runCatching { windowManager.addView(card, params) }.onSuccess { view = card }
+    fun show(issue: String?, onOpen: () -> Unit, onLater: () -> Unit): Boolean {
+        owner = Any()
+        return island.show(
+        owner,
+        IslandNotice(
+            title = "待核对",
+            compactOnly = true,
+            detail = issue?.takeIf(String::isNotBlank) ?: "证据已保留，确认后再入账",
+            kind = IslandKind.REVIEW,
+            actions = listOf(
+                IslandAction("人工核对", onOpen),
+                IslandAction("稍后") { dismiss() }
+            )
+        ),
+        onDismiss = onLater
+    )
     }
 
-    private fun add(card: View) {
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            y = 200
-        }
-        runCatching { windowManager.addView(card, params) }.onSuccess { view = card }
-    }
-
-    fun dismiss() {
-        handler.removeCallbacksAndMessages(null)
-        view?.let { runCatching { windowManager.removeViewImmediate(it) } }
-        view = null
-    }
+    fun dismiss() = island.dismiss(owner)
 }
-
-private fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

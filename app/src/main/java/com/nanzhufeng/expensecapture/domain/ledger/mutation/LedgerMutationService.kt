@@ -5,6 +5,9 @@ import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
 
 interface LedgerMutationService {
+    suspend fun changeCategories(expenseIds: Set<Long>, category: CategoryChoice): BatchCategoryResult =
+        BatchCategoryResult.Rejected("批量分类尚未就绪")
+
     suspend fun saveEditorDraft(draft: ExpenseEditorDraft): LedgerMutationResult
     suspend fun duplicate(expenseId: Long): LedgerMutationResult
     suspend fun markFullRefund(expenseId: Long): LedgerMutationResult

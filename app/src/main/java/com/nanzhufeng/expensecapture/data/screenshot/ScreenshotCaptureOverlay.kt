@@ -1,16 +1,13 @@
 package com.nanzhufeng.expensecapture.data.screenshot
 
+import com.nanzhufeng.expensecapture.feedback.DynamicIslandWindow
+import com.nanzhufeng.expensecapture.feedback.IslandKind
+import com.nanzhufeng.expensecapture.feedback.IslandNotice
 import android.content.Context
-import android.graphics.Color
-import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
-import android.view.Gravity
-import android.view.WindowManager
-import android.widget.TextView
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 
@@ -34,8 +31,9 @@ class ScreenshotCaptureOverlay(private val context: Context) {
     )
 
     private val handler = Handler(Looper.getMainLooper())
-    private val windows = context.getSystemService(WindowManager::class.java)
-    private var view: TextView? = null
+    private val island = DynamicIslandWindow.overlay(context)
+    private val islandOwner = Any()
+    private var rendered = false
     private var pendingProcessing: Runnable? = null
     private var pendingProcessingKey: String? = null
     private var pendingProcessingResult: ((Boolean) -> Unit)? = null
@@ -56,16 +54,22 @@ class ScreenshotCaptureOverlay(private val context: Context) {
         captureKey: String? = null
     ): Boolean {
         val attached = CompletableDeferred<Boolean>()
-        enqueueTerminal(decision, detail, captureKey) { success ->
+        val requestActive = AtomicBoolean(true)
+        enqueueTerminal(decision, detail, captureKey, requestActive = requestActive::get) { success ->
             attached.complete(success)
         }
-        return attached.await()
+        return try {
+            attached.await()
+        } finally {
+            requestActive.set(false)
+        }
     }
 
     private fun enqueueTerminal(
         decision: ScreenshotCaptureDecision,
         detail: String?,
         captureKey: String?,
+        requestActive: () -> Boolean = { true },
         onResult: ((Boolean) -> Unit)? = null
     ) {
         if (!Settings.canDrawOverlays(context)) {
@@ -73,6 +77,10 @@ class ScreenshotCaptureOverlay(private val context: Context) {
             return
         }
         handler.post {
+            if (!requestActive()) {
+                onResult?.invoke(false)
+                return@post
+            }
             if (!ScreenshotOverlaySessionPolicy.canPresentTerminal(
                     activeCaptureKey = activeCaptureKey,
                     pendingProcessingKey = pendingProcessingKey,
@@ -89,22 +97,22 @@ class ScreenshotCaptureOverlay(private val context: Context) {
                     onResult?.invoke(false)
                     return@post
                 }
-                ScreenshotCaptureDecision.IMPORTED -> "南枫记录入成功"
-                ScreenshotCaptureDecision.DUPLICATE -> "南枫记已识别，重复记录未入账"
+                ScreenshotCaptureDecision.IMPORTED -> "已成功入账"
+                ScreenshotCaptureDecision.DUPLICATE -> "已识别同一笔交易，不重复入账"
                 ScreenshotCaptureDecision.REQUIRES_REVIEW -> detail
                     ?.takeIf(String::isNotBlank)
-                    ?.let { "南枫记未自动入账：$it" }
-                    ?: "南枫记已保存截图证据，未自动入账"
+                    ?.let { "待核对：$it" }
+                    ?: "采集证据已保存，待核对"
                 ScreenshotCaptureDecision.REJECTED_PENDING -> detail
                     ?.takeIf(String::isNotBlank)
-                    ?.let { "南枫记未入账：$it" }
-                    ?: "南枫记未入账：交易仍在处理中"
+                    ?.let { "未入账：$it" }
+                    ?: "未入账：交易仍在处理中"
                 ScreenshotCaptureDecision.REJECTED_FAILURE -> detail
                     ?.takeIf(String::isNotBlank)
-                    ?.let { "南枫记未入账：$it" }
-                    ?: "南枫记未入账：交易失败或已取消"
+                    ?.let { "未入账：$it" }
+                    ?: "未入账：交易失败或已取消"
             }
-            showTerminalText(label, captureKey, decision.name, onResult)
+            showTerminalText(label, captureKey, decision.name, requestActive, onResult)
         }
     }
 
@@ -121,7 +129,7 @@ class ScreenshotCaptureOverlay(private val context: Context) {
                 return@post
             }
             cancelPendingProcessing(captureKey)
-            showTerminalText("南枫记未入账：$reason", captureKey, "FAILURE")
+            showTerminalText("未入账：$reason", captureKey, "FAILURE")
         }
     }
 
@@ -285,10 +293,12 @@ class ScreenshotCaptureOverlay(private val context: Context) {
         label: String,
         captureKey: String?,
         terminalKind: String,
+        requestActive: () -> Boolean = { true },
         onResult: ((Boolean) -> Unit)? = null
     ) {
         cancelPendingTerminal()
-        handler.removeCallbacks(removeLater)
+        // Keep the processing safety timeout until the terminal actually attaches.
+        // A cancelled delayed request must not leave an immortal processing island.
         val delay = ScreenshotOverlaySessionPolicy.terminalDelayMillis(
             activeCaptureKey = activeCaptureKey,
             processingVisibleAtMillis = processingVisibleAtMillis,
@@ -296,7 +306,7 @@ class ScreenshotCaptureOverlay(private val context: Context) {
             nowMillis = System.currentTimeMillis()
         )
         if (delay <= 0L) {
-            showTerminalNow(label, captureKey, terminalKind, onResult)
+            showTerminalNow(label, captureKey, terminalKind, requestActive, onResult)
         } else {
             pendingTerminalKey = captureKey
             pendingTerminalResult = onResult
@@ -305,7 +315,7 @@ class ScreenshotCaptureOverlay(private val context: Context) {
                 pendingTerminalKey = null
                 val scheduledResult = pendingTerminalResult
                 pendingTerminalResult = null
-                showTerminalNow(label, captureKey, terminalKind, scheduledResult)
+                showTerminalNow(label, captureKey, terminalKind, requestActive, scheduledResult)
             }.also { handler.postDelayed(it, delay) }
         }
     }
@@ -314,11 +324,22 @@ class ScreenshotCaptureOverlay(private val context: Context) {
         label: String,
         captureKey: String?,
         terminalKind: String,
+        requestActive: () -> Boolean = { true },
         onResult: ((Boolean) -> Unit)? = null
     ) {
+        if (!requestActive()) {
+            onResult?.invoke(false)
+            return
+        }
         showText(
             label = label,
-            durationMillis = 2_000,
+            kind = when (terminalKind) {
+                "IMPORTED" -> IslandKind.SUCCESS
+                "DUPLICATE" -> IslandKind.DUPLICATE
+                "REQUIRES_REVIEW" -> IslandKind.REVIEW
+                else -> IslandKind.ERROR
+            },
+            durationMillis = if (terminalKind == "IMPORTED" || terminalKind == "DUPLICATE") 3_200 else 6_000,
             captureKey = captureKey,
             processing = false,
             onVisible = { reusedView ->
@@ -346,32 +367,29 @@ class ScreenshotCaptureOverlay(private val context: Context) {
         durationMillis: Long,
         captureKey: String? = null,
         processing: Boolean = false,
+        kind: IslandKind = if (processing) IslandKind.PROCESSING else IslandKind.INFO,
         onVisible: ((reusedView: Boolean) -> Unit)? = null,
         onFailure: ((Throwable) -> Unit)? = null
     ) {
         handler.removeCallbacks(removeLater)
-        view?.let { existing ->
-            existing.text = label
+        val reused = rendered
+        val notice = IslandNotice(
+            title = if (label.length <= 24) label else when (kind) {
+                IslandKind.REVIEW -> "需要核对"
+                IslandKind.ERROR -> "暂未入账"
+                else -> "一键采集"
+            },
+            detail = if (label.length > 24) label else null,
+            kind = kind,
+            compactOnly = true
+        )
+        if (island.show(islandOwner, notice, durationMillis = 0)) {
+            rendered = true
             commitVisibleSession(captureKey, processing)
             handler.postDelayed(removeLater, durationMillis)
-            onVisible?.invoke(true)
-            return
-        }
-        val overlay = TextView(context).apply {
-            text = label; setTextColor(Color.WHITE); textSize = 15f; setPadding(48, 30, 48, 30)
-            background = GradientDrawable().apply { setColor(Color.rgb(36, 52, 75)); cornerRadius = 42f }
-        }
-        val params = WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT).apply {
-            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = 240
-        }
-        runCatching { windows.addView(overlay, params) }.onSuccess {
-            view = overlay
-            commitVisibleSession(captureKey, processing)
-            handler.postDelayed(removeLater, durationMillis)
-            onVisible?.invoke(false)
-        }.onFailure { error ->
-            Log.e(TAG, "overlay_failed label=$label type=${error::class.java.simpleName}", error)
-            onFailure?.invoke(error)
+            onVisible?.invoke(reused)
+        } else {
+            onFailure?.invoke(IllegalStateException("顶部提示无法挂载，请检查悬浮提示权限"))
         }
     }
 
@@ -400,7 +418,7 @@ class ScreenshotCaptureOverlay(private val context: Context) {
         // processing prompt of a newer screenshot after it has become visible.
         cancelPendingTerminal()
         showText(
-            label = "南枫记正在录入消费记录…",
+            label = "正在识别交易",
             // 处理中提示必须由同一截图的终态接管；若 OCR、模型或系统任务卡住，
             // 也不能长时间霸占屏幕。
             durationMillis = ScreenshotOverlaySessionPolicy.processingSafetyTimeoutMillis(),
@@ -465,8 +483,8 @@ class ScreenshotCaptureOverlay(private val context: Context) {
     }
 
     private fun remove() {
-        view?.let { runCatching { windows.removeViewImmediate(it) } }
-        view = null
+        island.dismiss(islandOwner)
+        rendered = false
         activeCaptureKey = null
         processingVisibleAtMillis = null
     }

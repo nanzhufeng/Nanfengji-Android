@@ -9,7 +9,23 @@ import org.junit.Test
 
 class AppSkinTest {
     @Test
-    fun catalogContainsExactlyTheSixApprovedSkinsWithStableIds() {
+    fun functionalAccentsStayReadableOnLightSurfacesAndFilledActions() {
+        AppSkin.entries.forEach { skin ->
+            val tokens = skin.tokens
+            listOf(tokens.surface, tokens.background, tokens.surfaceRaised).forEach { background ->
+                assertTrue("${skin.id} 主强调文字须清晰可读", ratio(tokens.primaryAccent, background) >= 4.5f)
+                assertTrue("${skin.id} 成功提示文字须清晰可读", ratio(tokens.success, background) >= 4.5f)
+            }
+            assertTrue("${skin.id} 主按钮文字须清晰可读", ratio(tokens.onAccent, tokens.primaryAccent) >= 4.5f)
+        }
+    }
+
+    private fun ratio(first: Color, second: Color): Float =
+        (maxOf(first.luminance(), second.luminance()) + 0.05f) /
+            (minOf(first.luminance(), second.luminance()) + 0.05f)
+
+    @Test
+    fun catalogPreservesSixLightSkinsAndAddsTheDarkSkinWithStableIds() {
         assertEquals(
             listOf(
                 "charcoal_relief",
@@ -17,7 +33,8 @@ class AppSkinTest {
                 "burgundy_frost",
                 "burgundy_ribbon",
                 "brown_contour",
-                "jade_satin"
+                "jade_satin",
+                "midnight_slate"
             ),
             AppSkin.entries.map(AppSkin::id)
         )
@@ -32,7 +49,8 @@ class AppSkinTest {
                 "枫绯凝霜",
                 "绛绡叠韵",
                 "铜棕弦影",
-                "青玉流岚"
+                "青玉流岚",
+                "墨夜静谧"
             ),
             AppSkin.entries.map(AppSkin::displayName)
         )
@@ -45,8 +63,8 @@ class AppSkinTest {
     }
 
     @Test
-    fun everySkinHasCompleteLayeredTokens() {
-        AppSkin.entries.forEach { skin ->
+    fun everyLightSkinHasCompleteLayeredTokens() {
+        AppSkin.entries.filterNot { it.tokens.isDark }.forEach { skin ->
             val tokens = skin.tokens
             assertNotEquals(tokens.background, tokens.surface)
             assertNotEquals(tokens.background, tokens.heavySurface)
@@ -99,7 +117,7 @@ class AppSkinTest {
 
     @Test
     fun everySkinOwnsADistinctCoordinatedCenterActionColor() {
-        val centerColors = AppSkin.entries.map { it.tokens.centerAction }
+        val centerColors = AppSkin.entries.filterNot { it.tokens.isDark }.map { it.tokens.centerAction }
 
         assertEquals(
             "中央主操作色板必须保持已实看的六套材质关系",
@@ -114,7 +132,7 @@ class AppSkinTest {
             centerColors
         )
         assertEquals("六套中央主操作不得继续复用近似橙色", 6, centerColors.toSet().size)
-        AppSkin.entries.forEach { skin ->
+        AppSkin.entries.filterNot { it.tokens.isDark }.forEach { skin ->
             val tokens = skin.tokens
             assertNotEquals("${skin.id} 中央主操作不能直接复制主强调", tokens.primaryAccent, tokens.centerAction)
             assertTrue(
@@ -169,7 +187,7 @@ class AppSkinTest {
         assertTrue(jadeRecipe.headerToneWashAlpha in 0.10f..0.20f)
         assertTrue(jadeRecipe.headerToneWashColor.blue >= jadeRecipe.headerToneWashColor.red)
         assertTrue(jadeRecipe.headerToneWashColor.green >= jadeRecipe.headerToneWashColor.red)
-        AppSkin.entries.filterNot { it == AppSkin.JADE_SATIN }.forEach { skin ->
+        AppSkin.entries.filterNot { it == AppSkin.JADE_SATIN || it.tokens.isDark }.forEach { skin ->
             assertEquals(0f, skin.visualRecipe.headerToneWashAlpha, 0.0001f)
         }
     }

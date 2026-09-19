@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -539,23 +540,9 @@ private fun LedgerGroupCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .softLayerShadow(
-                shape,
-                elevation = if (expanded) 10.dp else 7.dp,
-                ambientAlpha = 0x06,
-                spotAlpha = if (expanded) 0x16 else 0x10
-            )
             .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0.00f to Color.White.copy(alpha = 0.98f),
-                        0.46f to colors.surfaceRaised.copy(alpha = 0.97f),
-                        1.00f to timeAccent.copy(alpha = if (expanded) 0.10f else 0.055f)
-                    )
-                )
-            )
-            .border(1.dp, if (expanded) timeAccent.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.78f), shape)
+            .background(lerp(colors.surface, timeAccent, if (expanded) 0.07f else 0.04f))
+            .border(1.dp, timeAccent.copy(alpha = if (expanded) 0.20f else 0.12f), shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
@@ -563,14 +550,8 @@ private fun LedgerGroupCard(
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .softLayerShadow(RoundedCornerShape(13.dp), elevation = 3.dp, ambientAlpha = 0x03, spotAlpha = 0x08)
                     .clip(RoundedCornerShape(13.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color.White.copy(alpha = 0.94f), timeAccent.copy(alpha = 0.15f))
-                        )
-                    )
-                    .border(1.dp, Color.White.copy(alpha = 0.82f), RoundedCornerShape(13.dp)),
+                    .background(timeAccent.copy(alpha = 0.09f)),
                 contentAlignment = Alignment.Center
             ) {
                 FlatIcon(
@@ -605,8 +586,7 @@ private fun LedgerGroupCard(
             Box(
                 modifier = Modifier
                     .size(22.dp)
-                    .clip(CircleShape)
-                    .background(if (expanded) timeAccent.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.66f)),
+                    .clip(CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(if (expanded) "⌃" else "⌄", color = if (expanded) timeAccent else colors.textSecondary, fontWeight = FontWeight.Bold)

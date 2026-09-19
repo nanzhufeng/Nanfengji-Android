@@ -3,6 +3,10 @@ package com.nanzhufeng.expensecapture.ui.capture
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Checkbox
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +49,7 @@ import com.nanzhufeng.expensecapture.ui.presentation.toLedgerItemPresentation
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 import kotlin.math.roundToInt
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ExpenseCard(
     expense: ExpenseEntity,
@@ -52,13 +57,17 @@ fun ExpenseCard(
     onCopy: () -> Unit,
     onRefund: () -> Unit,
     onDelete: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    selected: Boolean? = null,
+    onLongClick: (() -> Unit)? = null
 ) {
     val colors = LocalAppSkinTokens.current
     val density = LocalDensity.current
     var offsetX by remember(expense.id) { mutableFloatStateOf(0f) }
     val maxOffset = with(density) { 198.dp.toPx() }
-    val presentation = expense.toLedgerItemPresentation()
+    LaunchedEffect(selected) { if (selected != null) offsetX = 0f }
+    val presentation = remember(expense) { expense.toLedgerItemPresentation() }
+    val iconAccent = colors.readableAccent(expense.eventType.entryAccentColor())
     val accent = if (expense.eventType == EventType.INCOME) {
         colors.primaryAccent
     } else {
@@ -91,8 +100,8 @@ fun ExpenseCard(
                 .fillMaxWidth()
                 .whiteCardShadow(RoundedCornerShape(16.dp))
                 .offset { IntOffset(offsetX.roundToInt(), 0) }
-                .pointerInput(expense.id) {
-                    detectHorizontalDragGestures(
+                .pointerInput(expense.id, selected != null) {
+                    if (selected == null) detectHorizontalDragGestures(
                         onHorizontalDrag = { _, dragAmount ->
                             offsetX = (offsetX + dragAmount).coerceIn(-maxOffset, 0f)
                         },
@@ -101,10 +110,11 @@ fun ExpenseCard(
                         }
                     )
                 }
-                .clickable(onClick = onClick),
+                .clip(RoundedCornerShape(16.dp))
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.72f)),
+            border = BorderStroke(if (selected == true) 2.dp else 1.dp, if (selected == true) colors.primaryAccent else colors.outline.copy(alpha = 0.72f)),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Row(
@@ -112,14 +122,15 @@ fun ExpenseCard(
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (selected != null) Checkbox(checked = selected, onCheckedChange = null, colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = colors.primaryAccent))
                 Box(
                     modifier = Modifier
-                        .background(accent.copy(alpha = 0.085f), RoundedCornerShape(12.dp))
+                        .background(iconAccent.copy(alpha = 0.085f), RoundedCornerShape(12.dp))
                         .padding(6.dp)
                 ) {
                     FlatIcon(
                         kind = iconKindForCategorySummary(presentation.category.l1, presentation.category.l2),
-                        color = accent,
+                        color = iconAccent,
                         modifier = Modifier.size(18.dp),
                         useIntrinsicPalette = false
                     )

@@ -62,8 +62,6 @@ class BottomNavigationGlassContractTest {
     fun interactiveSurfacesStayBetweenNavigationGlassAndFormerOpaqueButtons() {
         assertTrue(BottomBarSelectionFoundationAlpha < BottomBarStableTopcoatAlpha)
         assertEquals(0.62f, BottomBarSelectionFoundationAlpha, 0.0001f)
-        assertTrue(CenterOrbSurfaceAlpha > BottomBarSelectionFoundationAlpha)
-        assertTrue(CenterOrbEdgeShadeAlpha < 0.05f)
         assertEquals(8f, CenterNotchCenterY.value, 0.0001f)
         assertTrue(CenterOrbDiameter / 2f > CenterNotchRadius)
     }
@@ -198,16 +196,11 @@ class BottomNavigationGlassContractTest {
         val plate = filterControls
             .substringAfter("internal fun filterBarPlate")
             .substringBefore("@Composable\nfun FilterBarItem")
-        val orb = navigation
-            .substringAfter("private fun centerOrbBackdrop")
-            .substringBefore("private fun centerOrbFill")
 
         assertFalse(filterBar.contains("blur("))
         assertFalse(filterBar.contains("graphicsLayer"))
         assertFalse(plate.contains("Color.Transparent"))
         assertFalse(plate.contains("copy(alpha ="))
-        assertTrue(orb.contains("Brush.verticalGradient"))
-        assertFalse(orb.contains("copy(alpha ="))
     }
 
     @Test
@@ -225,8 +218,8 @@ class BottomNavigationGlassContractTest {
         assertFalse(source.contains("glassVolumeDepth"))
         assertFalse(source.contains("clipOutsideCenterOpticalZone"))
         assertTrue(source.contains("glassCausticHighlights"))
-        assertTrue(source.contains("centerOrbDepth"))
-        assertTrue(source.contains("centerOrbSpecularVolume"))
+        assertFalse(source.contains("centerOrbDepth"))
+        assertFalse(source.contains("centerOrbSpecularVolume"))
         assertTrue(source.contains("BottomBarGlassTintAlpha"))
         assertTrue(source.contains("BottomBarStableColorAlpha"))
         assertTrue(source.contains("BottomBarStableTopcoatAlpha"))
@@ -252,14 +245,10 @@ class BottomNavigationGlassContractTest {
 
         assertTrue(createOrb.contains(".offset(y = CenterOrbOffsetY)"))
         assertTrue(createOrb.contains(".size(CenterOrbDiameter)"))
-        assertTrue(createOrb.contains(".background(centerOrbBackdrop(colors.background, colors.centerAction))"))
-        assertTrue(createOrb.contains(".background(centerOrbFill(colors.centerAction))"))
-        assertTrue(
-            createOrb.indexOf(".background(centerOrbBackdrop(colors.background, colors.centerAction))") <
-                createOrb.indexOf(".background(centerOrbFill(colors.centerAction))")
-        )
-        assertTrue(createOrb.contains(".centerOrbDepth()"))
-        assertTrue(createOrb.contains(".centerOrbSpecularVolume()"))
+        assertTrue(createOrb.contains(".background(colors.centerAction)"))
+        assertFalse(createOrb.contains("Brush."))
+        assertFalse(createOrb.contains("centerOrbDepth"))
+        assertFalse(createOrb.contains("centerOrbSpecularVolume"))
         assertTrue(createOrb.contains(".exactCircularCreateAction(onCreate)"))
         assertFalse(createOrb.contains(".clickable(onClick = onCreate)"))
         assertFalse(createOrb.contains(".shadow("))
@@ -292,7 +281,6 @@ class BottomNavigationGlassContractTest {
         assertTrue(source.contains("BottomBarStableTopcoatAlpha = 0.78f"))
         assertTrue(source.contains("BottomBarStableToneLift = 0.34f"))
         assertTrue(source.contains("BottomBarSelectionFoundationAlpha = 0.62f"))
-        assertTrue(source.contains("CenterOrbSurfaceAlpha = 0.86f"))
     }
 
     @Test
@@ -314,40 +302,7 @@ class BottomNavigationGlassContractTest {
         assertFalse(backgroundLayer.contains("selectedIndex"))
     }
 
-    @Test
-    fun createOrbUsesClippedSoftLightInsteadOfACompleteOutline() {
-        val source = File(
-            "src/main/java/com/nanzhufeng/expensecapture/ui/navigation/MainBottomBar.kt"
-        ).readText()
-        val orbMaterial = source
-            .substringAfter("private fun Modifier.centerOrbDepth()")
-            .substringBefore("internal fun bottomBarHorizontalInsetFor")
 
-        assertTrue(orbMaterial.contains("private fun Modifier.centerOrbSpecularVolume()"))
-        assertFalse(orbMaterial.contains("drawCircle(color = Color.Black"))
-        assertTrue(source.contains("CenterOrbHighlightPeakAlpha = 0.50f"))
-        assertTrue(source.contains("CenterOrbEdgeShadeAlpha = 0.045f"))
-        assertTrue(orbMaterial.contains("CenterOrbHighlightPeakAlpha"))
-        assertTrue(orbMaterial.contains("CenterOrbEdgeShadeAlpha"))
-        assertTrue(orbMaterial.contains("0.64f to Color.Black.copy(alpha = 0.006f)"))
-        assertTrue(orbMaterial.contains("0.76f to Color.Black.copy(alpha = 0.014f)"))
-        assertTrue(orbMaterial.contains("0.88f to Color.Black.copy(alpha = 0.026f)"))
-        assertTrue(orbMaterial.contains("0.95f to Color.Black.copy(alpha = 0.036f)"))
-        assertTrue(orbMaterial.contains("AndroidSweepGradient"))
-        assertTrue(orbMaterial.contains("orbGlowPaint"))
-        assertTrue(orbMaterial.contains("BlurMaskFilter"))
-        assertTrue(source.contains("0f to lerp(selectedColor, backgroundColor, 0.10f)"))
-        assertTrue(source.contains("1f to selectedColor"))
-        assertFalse(source.contains("0f to lerp(backgroundColor, selectedColor, 0.10f)"))
-        assertFalse(source.contains("1f to lerp(selectedColor, backgroundColor, 0.18f)"))
-        assertTrue(orbMaterial.contains("center = Offset(size.width * 0.55f, size.height * 0.78f)"))
-        assertTrue(orbMaterial.contains("0.72f to Color.Transparent"))
-        assertTrue(orbMaterial.contains("200f,\n                150f"))
-        assertFalse(orbMaterial.contains("200f,\n                110f"))
-        assertFalse(orbMaterial.contains("color = Color.White.copy(alpha = 0.055f)"))
-        assertFalse(orbMaterial.contains("color = Color.White.copy(alpha = 0.10f)"))
-        assertFalse(orbMaterial.contains("drawArc("))
-    }
 
     @Test
     fun highlightsFadeThroughBroadLowAlphaLayersInsteadOfHardBrightStrokes() {

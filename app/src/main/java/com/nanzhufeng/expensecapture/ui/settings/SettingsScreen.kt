@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.activity.compose.BackHandler
-import androidx.compose.material3.Button
+import com.nanzhufeng.expensecapture.ui.common.AppButton as Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -55,8 +55,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nanzhufeng.expensecapture.data.importexport.ImportReport
 import com.nanzhufeng.expensecapture.data.db.ScreenshotEvidenceEntity
-import com.nanzhufeng.expensecapture.data.screenshot.AutomaticLedgerRemarkCandidate
-import com.nanzhufeng.expensecapture.data.screenshot.AutomaticLedgerRemarkCleanup
 import com.nanzhufeng.expensecapture.data.importexport.ExportDateRange
 import com.nanzhufeng.expensecapture.data.importexport.ImageImportPreviewFormatter
 import com.nanzhufeng.expensecapture.data.importexport.ImageImportReviewDraftStore
@@ -117,7 +115,6 @@ fun SettingsScreen(
     screenshotAutoDeleteEnabled: Boolean,
     screenshotAutoDeletePermissionGranted: Boolean,
     latestScreenshotEvidence: ScreenshotEvidenceEntity?,
-    automaticLedgerRemarkCleanup: AutomaticLedgerRemarkCleanup,
     subscriptionPlanCount: Int,
     nearestSubscriptionDue: LocalDate?,
     onOpenPermission: () -> Unit,
@@ -161,8 +158,6 @@ fun SettingsScreen(
     val cloudSyncState by nanfengCloudSyncCoordinator.state.collectAsState()
     var page by rememberSaveable { mutableStateOf(SettingsPage.ROOT) }
     val scope = rememberCoroutineScope()
-    var automaticRemarkCandidates by remember { mutableStateOf<List<AutomaticLedgerRemarkCandidate>?>(null) }
-    var automaticRemarkCleanupMessage by remember { mutableStateOf<String?>(null) }
     var imageImportReviewState by remember {
         mutableStateOf(imageImportReviewDraftStore.load()?.let(ImageImportReviewUiState::fromSession))
     }
@@ -170,6 +165,7 @@ fun SettingsScreen(
     BackHandler(enabled = page != SettingsPage.ROOT) {
         page = when (page) {
             SettingsPage.IMAGE_IMPORT_REVIEW,
+            SettingsPage.ONE_SHOT_CAPTURE,
             SettingsPage.IMPORT_REPORT -> SettingsPage.SOURCES
             else -> SettingsPage.ROOT
         }
@@ -215,34 +211,12 @@ fun SettingsScreen(
         SettingsPage.SOURCES -> SourceSettingsScreen(
             sourceStatuses = sourceStatuses,
             importProgressMessage = importProgressMessage,
-            screenshotCaptureEnabled = screenshotCaptureEnabled,
-            screenshotAutoDeleteEnabled = screenshotAutoDeleteEnabled,
-            screenshotAutoDeletePermissionGranted = screenshotAutoDeletePermissionGranted,
-            latestScreenshotEvidence = latestScreenshotEvidence,
             latestImportReport = latestImportReport,
             onImportData = onImportData,
             onImportImage = onImportImage,
-            onEnableScreenshotCapture = onEnableScreenshotCapture,
-            onDisableScreenshotCapture = onDisableScreenshotCapture,
-            onOpenScreenshotDeletionSettings = onOpenScreenshotDeletionSettings,
-            onOpenScreenshotBackgroundSettings = onOpenScreenshotBackgroundSettings,
             onOpenManualEntry = onOpenManualEntry,
             onOpenImportReport = { page = SettingsPage.IMPORT_REPORT },
-            automaticRemarkCandidates = automaticRemarkCandidates,
-            automaticRemarkCleanupMessage = automaticRemarkCleanupMessage,
-            onPreviewAutomaticRemarkCleanup = {
-                scope.launch {
-                    automaticRemarkCleanupMessage = null
-                    automaticRemarkCandidates = automaticLedgerRemarkCleanup.preview()
-                }
-            },
-            onApplyAutomaticRemarkCleanup = { expenseIds ->
-                scope.launch {
-                    val changed = automaticLedgerRemarkCleanup.apply(expenseIds)
-                    automaticRemarkCleanupMessage = "已自动整理 $changed 条备注；原始截图证据保持不变。"
-                    automaticRemarkCandidates = null
-                }
-            },
+            onOpenOneShotCapture = { page = SettingsPage.ONE_SHOT_CAPTURE },
             onBack = { page = SettingsPage.ROOT },
             modifier = modifier
         )
@@ -323,6 +297,10 @@ fun SettingsScreen(
             onBack = { page = SettingsPage.ROOT },
             modifier = modifier
         )
+        SettingsPage.ONE_SHOT_CAPTURE -> OneShotCaptureSettingsScreen(
+            onBack = { page = SettingsPage.SOURCES },
+            modifier = modifier
+        )
         SettingsPage.ABOUT -> AboutScreen(
             onBack = { page = SettingsPage.ROOT },
             modifier = modifier
@@ -338,7 +316,8 @@ private enum class SettingsPage {
     NANFENG_AI,
     NANFENG_CLOUD,
     PRIVATE_LEDGER,
-    ABOUT
+    ABOUT,
+    ONE_SHOT_CAPTURE
 }
 
 internal enum class RecordSourceSection {
@@ -354,7 +333,7 @@ internal fun recordSourceSections(latestImportReport: ImportReport?): List<Recor
     if (latestImportReport != null) add(RecordSourceSection.RECENT_IMPORT_REPORT)
 }
 
-/** 设置首页只保留记录来源入口，截图+OCR 是其中的自动收录主路径。 */
+/** 设置首页只保留记录来源入口，一键采集入口与既有录入方式分开配置。 */
 internal data class RecordSourceEntrySpec(
     val title: String,
     val supportingText: String
@@ -362,7 +341,7 @@ internal data class RecordSourceEntrySpec(
 
 internal fun recordSourceEntrySpec(): RecordSourceEntrySpec = RecordSourceEntrySpec(
     title = "授权与导入",
-    supportingText = "截图、图片与表格"
+    supportingText = "一键采集、图片与表格"
 )
 
 @Composable
@@ -498,6 +477,7 @@ private fun SettingsRootScreen(
                         onOpenCategories = onOpenCategories
                     )
                 }
+
 
                 item {
                     SectionHeader(
@@ -1101,7 +1081,7 @@ private fun ExportActionsPanel(
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = SuishoujiColors.MossGreen.copy(alpha = 0.10f),
-                    contentColor = SuishoujiColors.MossGreen
+                    contentColor = LocalAppSkinTokens.current.readableAccent(SuishoujiColors.MossGreen)
                 )
             ) { Text("CSV") }
             OutlinedButton(
@@ -1110,7 +1090,7 @@ private fun ExportActionsPanel(
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = SuishoujiColors.MistBlue.copy(alpha = 0.12f),
-                    contentColor = SuishoujiColors.MistBlue
+                    contentColor = LocalAppSkinTokens.current.readableAccent(SuishoujiColors.MistBlue)
                 )
             ) { Text("XLSX") }
             OutlinedButton(
@@ -1119,7 +1099,7 @@ private fun ExportActionsPanel(
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = SuishoujiColors.WarmOrange.copy(alpha = 0.10f),
-                    contentColor = SuishoujiColors.WarmOrange
+                    contentColor = LocalAppSkinTokens.current.readableAccent(SuishoujiColors.WarmOrange)
                 )
             ) { Text("图片") }
         }

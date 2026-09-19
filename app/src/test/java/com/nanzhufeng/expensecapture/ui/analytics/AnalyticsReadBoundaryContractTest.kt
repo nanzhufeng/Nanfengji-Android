@@ -7,11 +7,13 @@ import org.junit.Test
 
 class AnalyticsReadBoundaryContractTest {
     private val source = File("src/main/java/com/nanzhufeng/expensecapture/ui/analytics/AnalyticsScreen.kt").readText()
+    private val detailSource = File("src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ReportDetailScreen.kt").readText()
 
     @Test
     fun analyticsAndDetailConsumeStructuredBoundedStates() {
         assertTrue(source.contains("state: AnalyticsUiState"))
-        assertTrue(source.contains("state: ReportDetailUiState"))
+        assertTrue(detailSource.contains("state: ReportDetailUiState"))
+        assertFalse(detailSource.contains("rows: List<ExpenseEntity>"))
         assertFalse(source.contains("rows: List<ExpenseEntity>"))
         assertFalse(source.contains("AnalyticsUiState.fromExpenses"))
         assertFalse(source.contains("detail.rows"))

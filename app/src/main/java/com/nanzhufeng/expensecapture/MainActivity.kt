@@ -5,6 +5,10 @@ import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.hardware.biometrics.BiometricManager
+import com.nanzhufeng.expensecapture.feedback.DynamicIslandWindow
+import com.nanzhufeng.expensecapture.feedback.IslandAction
+import com.nanzhufeng.expensecapture.feedback.IslandKind
+import com.nanzhufeng.expensecapture.feedback.IslandNotice
 import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
 import android.os.Build
@@ -13,7 +17,6 @@ import android.os.CancellationSignal
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
-import android.widget.Toast
 import android.widget.EditText
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -194,6 +197,8 @@ class MainActivity : ComponentActivity() {
     private var restoreInspectionJob: Job? = null
     private var restoreExecutionJob: Job? = null
     private var pendingCaptureReviewTaskKey by mutableStateOf<String?>(null)
+    private val islandWindow by lazy { DynamicIslandWindow(this, token = { window.decorView.windowToken }) }
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -217,10 +222,29 @@ class MainActivity : ComponentActivity() {
                     val navigationViewModel: AppNavigationViewModel = viewModel()
                     val navigationState by navigationViewModel.state.collectAsState()
                     val navigationStateHolder = rememberSaveableStateHolder()
+                    val reportSessions: com.nanzhufeng.expensecapture.viewmodel.ReportDetailSessions = viewModel {
+                        com.nanzhufeng.expensecapture.viewmodel.ReportDetailSessions(app.ledgerQueries)
+                    }
+                    LaunchedEffect(navigationState.overlays) {
+                        reportSessions.retain(navigationState.overlays.filterIsInstance<AppOverlay.ReportDetail>().map { it.instanceId }.toSet())
+                    }
                     LaunchedEffect(Unit) {
                         app.captureReviewPromptPresenter.inAppRequests.collect { taskKey ->
-                            navigationViewModel.openCaptureReviews()
-                            app.captureReviewPromptPresenter.onInAppRequestHandled(taskKey)
+                            val owner = "review:$taskKey"
+                            val shown = islandWindow.show(owner, IslandNotice(
+                                title = "待核对",
+                                compactOnly = true,
+                                detail = "证据已保留，确认后再入账",
+                                kind = IslandKind.REVIEW,
+                                actions = listOf(
+                                    IslandAction("人工核对") {
+                                        islandWindow.dismiss(owner)
+                                        navigationViewModel.openCaptureReviews()
+                                    },
+                                    IslandAction("稍后") { islandWindow.dismiss(owner) }
+                                )
+                            ), onDismiss = { app.captureReviewPromptPresenter.onInAppRequestHandled(taskKey) })
+                            if (!shown) app.captureReviewPromptPresenter.onInAppRequestHandled(taskKey)
                         }
                     }
                     LaunchedEffect(pendingCaptureReviewTaskKey) {
@@ -409,13 +433,13 @@ class MainActivity : ComponentActivity() {
                             val retryingReviews by reviewViewModel.retrying.collectAsState()
                             com.nanzhufeng.expensecapture.ui.capture.review.CaptureReviewScreen(
                                 cases = pendingReviews,
-                                onRetry = { taskKey -> reviewViewModel.retry(taskKey) { showCenteredToast(it) } },
+                                onRetry = { taskKey -> reviewViewModel.retry(taskKey) { showIslandMessage(it) } },
                                 retryingTaskKeys = retryingReviews,
                                 onConfirm = { taskKey, draft -> reviewViewModel.confirm(taskKey, draft) { result ->
-                                    showCenteredToast(captureReviewResultMessage(result))
+                                    showIslandMessage(captureReviewResultMessage(result))
                                 } },
                                 onReject = { taskKey -> reviewViewModel.reject(taskKey) { result ->
-                                    showCenteredToast(captureReviewResultMessage(result))
+                                    showIslandMessage(captureReviewResultMessage(result))
                                 } },
                                 onBack = {
                                     navigationStateHolder.removeState(topOverlay.saveableKey)
@@ -581,12 +605,13 @@ class MainActivity : ComponentActivity() {
                         }
 
                         is AppOverlay.ReportDetail -> navigationStateHolder.SaveableStateProvider(topOverlay.saveableKey) {
-                            val reportDetailViewModel = remember(topOverlay.instanceId) {
-                                ReportDetailViewModel(app.ledgerQueries, topOverlay.detail)
-                            }
+                            val reportDetailViewModel = reportSessions.get(topOverlay.instanceId, topOverlay.detail)
                             val reportDetailState by reportDetailViewModel.uiState.collectAsState()
                             ReportDetailScreen(
                             state = reportDetailState,
+                            categoryGroups = categoryState.enabledGroups,
+                            onChangeCategories = app.ledgerMutations::changeCategories,
+                            onBatchSaved = { count -> showIslandMessage(if (count == 0) "分类无需修改" else "已修改 $count 条分类") },
                             onBack = backAction,
                             onLoadMore = reportDetailViewModel::loadMore,
                             onRetry = reportDetailViewModel::retry,
@@ -699,7 +724,6 @@ class MainActivity : ComponentActivity() {
                                     screenshotAutoDeleteEnabled = screenshotAutoDeleteEnabled,
                                     screenshotAutoDeletePermissionGranted = screenshotAutoDeletePermissionGranted,
                                     latestScreenshotEvidence = latestScreenshotEvidence,
-                                    automaticLedgerRemarkCleanup = app.automaticLedgerRemarkCleanup,
                                     subscriptionPlanCount = subscriptionState.active.size,
                                     nearestSubscriptionDue = subscriptionState.nearestDueDate,
                                     onOpenPermission = { openNotificationSettings() },
@@ -722,10 +746,10 @@ class MainActivity : ComponentActivity() {
                                             }.onSuccess { intent ->
                                                 runCatching { startActivity(intent) }
                                                     .onFailure { error ->
-                                                        showCenteredToast("无法打开原图：${error.message.orEmpty()}")
+                                                        showIslandMessage("无法打开原图：${error.message.orEmpty()}", IslandKind.ERROR)
                                                     }
                                             }.onFailure { error ->
-                                                showCenteredToast("无法读取原图：${error.message.orEmpty()}")
+                                                showIslandMessage("无法读取原图：${error.message.orEmpty()}", IslandKind.ERROR)
                                             }
                                         }
                                     },
@@ -743,7 +767,7 @@ class MainActivity : ComponentActivity() {
                                         if (manager.autoDeleteEnabled && manager.canDeleteExternalScreenshots) {
                                             manager.setAutoDeleteEnabled(false)
                                             screenshotAutoDeleteEnabled = false
-                                            showCenteredToast("已关闭自动删图，之后会保留原截图")
+                                            showIslandMessage("已关闭自动删图，之后会保留原截图")
                                         } else {
                                             manager.setAutoDeleteEnabled(true)
                                             screenshotAutoDeleteEnabled = true
@@ -753,13 +777,13 @@ class MainActivity : ComponentActivity() {
                                     onOpenScreenshotBackgroundSettings = {
                                         when (ScreenshotBackgroundStartupSupport.openSystemSettings(this@MainActivity)) {
                                             ScreenshotBackgroundStartupSupport.SettingsDestination.VENDOR_AUTOSTART ->
-                                                showCenteredToast("已打开自启动列表，请开启南枫记")
+                                                showIslandMessage("已打开自启动列表，请开启南枫记")
                                             ScreenshotBackgroundStartupSupport.SettingsDestination.APP_DETAILS ->
-                                                showCenteredToast("已打开南枫记应用详情，请进入电池或后台运行设置")
+                                                showIslandMessage("已打开南枫记应用详情，请进入电池或后台运行设置")
                                             ScreenshotBackgroundStartupSupport.SettingsDestination.APP_LIST ->
-                                                showCenteredToast("请选择南枫记，再进入电池或后台运行设置")
+                                                showIslandMessage("请选择南枫记，再进入电池或后台运行设置")
                                             ScreenshotBackgroundStartupSupport.SettingsDestination.SYSTEM_SETTINGS ->
-                                                showCenteredToast("请在系统设置中搜索“南枫记”并开启自启动")
+                                                showIslandMessage("请在系统设置中搜索“南枫记”并开启自启动")
                                         }
                                     },
                                     onReanalyzeImageReview = { sourceReport ->
@@ -806,7 +830,7 @@ class MainActivity : ComponentActivity() {
                                                 } else {
                                                     app.imageImportReviewDraftStore.clear()
                                                 }
-                                                showCenteredToast(report.toastMessage())
+                                                showIslandMessage(report.toastMessage())
                                             } finally {
                                                 onImportProgressUpdated?.invoke(null)
                                             }
@@ -848,7 +872,7 @@ class MainActivity : ComponentActivity() {
                                                 pendingImageEvents = emptyList()
                                                 app.imageImportReviewDraftStore.clear()
                                             }
-                                            showCenteredToast("已清除所选数据")
+                                            showIslandMessage("已清除所选数据", IslandKind.SUCCESS)
                                         }
                                     },
                                     onOpenCategories = navigationViewModel::openCategoryManager,
@@ -948,6 +972,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        islandWindow.close()
         (application as ExpenseCaptureApplication).captureReviewPromptPresenter.setAppForeground(false)
         super.onPause()
     }
@@ -963,6 +988,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        islandWindow.close()
         val stagesToClose = detachRestoreSession()
         if (stagesToClose.isNotEmpty()) {
             lifecycleScope.launch(NonCancellable + Dispatchers.IO) {
@@ -980,7 +1006,7 @@ class MainActivity : ComponentActivity() {
 
     private fun openScreenshotExternalDeletionSettings() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            showCenteredToast("当前系统不支持自动删图授权")
+            showIslandMessage("当前系统不支持自动删图授权")
             return
         }
         val intent = Intent(
@@ -1008,9 +1034,9 @@ class MainActivity : ComponentActivity() {
                 ScreenshotCaptureForegroundService.startIfEnabled(this)
                 openScreenshotOverlaySettingsIfNeeded()
                 onScreenshotCaptureEnabledUpdated?.invoke(true)
-                showCenteredToast("已开启自动收录新截图")
+                showIslandMessage("已开启自动收录新截图")
             } else {
-                showCenteredToast("需要允许读取图片，才能自动收录新截图")
+                showIslandMessage("需要允许读取图片，才能自动收录新截图")
             }
         }
         importDataLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -1020,7 +1046,7 @@ class MainActivity : ComponentActivity() {
                 try {
                     val report = dataTransfer.importData(uri)
                     onImportReportUpdated?.invoke(report)
-                    showCenteredToast(report.toastMessage())
+                    showIslandMessage(report.toastMessage())
                 } finally {
                     onImportProgressUpdated?.invoke(null)
                 }
@@ -1065,7 +1091,7 @@ class MainActivity : ComponentActivity() {
                     }
                     onPendingImageEventsUpdated?.invoke(emptyList())
                     onImportReportUpdated?.invoke(report)
-                    showCenteredToast(report.toastMessage())
+                    showIslandMessage(report.toastMessage())
                 } finally {
                     onImportProgressUpdated?.invoke(null)
                 }
@@ -1244,10 +1270,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun showCenteredToast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).apply {
-            setGravity(Gravity.CENTER, 0, 0)
-        }.show()
+    private fun showIslandMessage(message: String, kind: IslandKind = IslandKind.INFO) {
+        islandWindow.show("app-message", IslandNotice(
+            title = message,
+            detail = message.takeIf { it.length > 24 },
+            kind = kind
+        ))
     }
 
     private fun prepareExport(
@@ -1535,7 +1563,7 @@ class MainActivity : ComponentActivity() {
                 // 尝试下一个系统设置入口。
             }
         }
-        showCenteredToast("无法打开该应用的系统设置，请在系统设置中手动开启通知")
+        showIslandMessage("无法打开该应用的系统设置，请在系统设置中手动开启通知")
     }
 
     private fun isNotificationListenerEnabled(): Boolean {
@@ -1588,7 +1616,7 @@ class MainActivity : ComponentActivity() {
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     super.onAuthenticationError(errorCode, errString)
                     if (errorCode != BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED) {
-                        showCenteredToast("验证未完成：$errString")
+                        showIslandMessage("验证未完成：$errString", IslandKind.ERROR)
                     }
                 }
             }

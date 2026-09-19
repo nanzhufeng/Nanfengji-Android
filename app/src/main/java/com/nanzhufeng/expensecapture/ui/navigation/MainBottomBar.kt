@@ -1,8 +1,5 @@
 package com.nanzhufeng.expensecapture.ui.navigation
 
-import android.graphics.BlurMaskFilter
-import android.graphics.Paint as AndroidPaint
-import android.graphics.SweepGradient as AndroidSweepGradient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,12 +38,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -72,10 +66,7 @@ internal const val BottomBarStableColorAlpha = 0.38f
 internal const val BottomBarStableTopcoatAlpha = 0.78f
 internal const val BottomBarStableToneLift = 0.34f
 internal const val BottomBarSelectionFoundationAlpha = 0.62f
-internal const val CenterOrbSurfaceAlpha = 0.86f
 internal const val BottomBarFrostBlurRadius = 19.20f
-internal const val CenterOrbHighlightPeakAlpha = 0.50f
-internal const val CenterOrbEdgeShadeAlpha = 0.045f
 internal val BottomBarContainerHeight = 74.dp
 internal val BottomBarVerticalPadding = 2.dp
 internal val BottomBarPillHeight = 58.dp
@@ -289,95 +280,6 @@ private fun Modifier.glassOpticalBody(navColor: Color): Modifier = drawWithCache
     }
 }
 
-/** Continuous spherical lift for the create orb; the outer third carries most of the volume. */
-private fun Modifier.centerOrbDepth(): Modifier = drawWithCache {
-    val broadSheen = Brush.radialGradient(
-        colorStops = arrayOf(
-            0f to Color.White.copy(alpha = CenterOrbHighlightPeakAlpha * 0.62f),
-            0.30f to Color.White.copy(alpha = 0.18f),
-            0.58f to Color.White.copy(alpha = 0.075f),
-            0.78f to Color.White.copy(alpha = 0.015f),
-            1f to Color.Transparent
-        ),
-        center = Offset(size.width * 0.40f, size.height * 0.33f),
-        radius = size.width * 0.76f
-    )
-    val edgeVolume = Brush.radialGradient(
-        colorStops = arrayOf(
-            0f to Color.Transparent,
-            0.48f to Color.Transparent,
-            0.64f to Color.Black.copy(alpha = 0.006f),
-            0.76f to Color.Black.copy(alpha = 0.014f),
-            0.88f to Color.Black.copy(alpha = 0.026f),
-            0.95f to Color.Black.copy(alpha = 0.036f),
-            1f to Color.Black.copy(alpha = CenterOrbEdgeShadeAlpha)
-        ),
-        center = Offset(size.width / 2f, size.height / 2f),
-        radius = size.minDimension / 2f
-    )
-    val lowerBounce = Brush.radialGradient(
-        colorStops = arrayOf(
-            0f to Color.White.copy(alpha = 0.032f),
-            0.46f to Color.White.copy(alpha = 0.014f),
-            0.72f to Color.Transparent,
-            1f to Color.Transparent
-        ),
-        center = Offset(size.width * 0.55f, size.height * 0.78f),
-        radius = size.width * 0.34f
-    )
-    onDrawBehind {
-        drawRect(brush = broadSheen)
-        drawRect(brush = lowerBounce)
-        drawRect(brush = edgeVolume)
-    }
-}
-
-/**
- * Irregular raised-glass highlight for the create orb. It deliberately avoids a complete outline:
- * broad, soft light establishes thickness, while two short cores catch the strongest reflections.
- */
-private fun Modifier.centerOrbSpecularVolume(): Modifier = drawWithCache {
-    val lightRadius = size.minDimension / 2f - 2.3.dp.toPx()
-    val center = Offset(size.width / 2f, size.height / 2f)
-    val orbGlowPaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
-        shader = AndroidSweepGradient(
-            center.x,
-            center.y,
-            intArrayOf(
-                android.graphics.Color.TRANSPARENT,
-                android.graphics.Color.TRANSPARENT,
-                android.graphics.Color.argb((255f * 0.025f).toInt(), 255, 255, 255),
-                android.graphics.Color.argb((255f * 0.12f).toInt(), 255, 255, 255),
-                android.graphics.Color.argb((255f * 0.035f).toInt(), 255, 255, 255),
-                android.graphics.Color.TRANSPARENT,
-                android.graphics.Color.TRANSPARENT
-            ),
-            floatArrayOf(0f, 0.556f, 0.590f, 0.670f, 0.775f, 0.861f, 1f)
-        )
-        style = AndroidPaint.Style.STROKE
-        strokeWidth = 5.8.dp.toPx()
-        strokeCap = AndroidPaint.Cap.ROUND
-        maskFilter = BlurMaskFilter(4.6.dp.toPx(), BlurMaskFilter.Blur.NORMAL)
-    }
-    onDrawBehind {
-        val orbGlowPath = Path().apply {
-            addArc(
-                Rect(
-                    left = size.width / 2f - lightRadius,
-                    top = size.height / 2f - lightRadius,
-                    right = size.width / 2f + lightRadius,
-                    bottom = size.height / 2f + lightRadius
-                ),
-                200f,
-                150f
-            )
-        }
-        drawIntoCanvas { canvas ->
-            canvas.nativeCanvas.drawPath(orbGlowPath.asAndroidPath(), orbGlowPaint)
-        }
-    }
-}
-
 private fun Modifier.selectedNavGlassDepth(): Modifier = drawWithCache {
     val lensSheen = Brush.radialGradient(
         colors = listOf(
@@ -485,13 +387,15 @@ private fun GlassRefractionDetailLayer(
 private fun GlassStableColorLayer(
     modifier: Modifier,
     shape: Shape,
-    navColor: Color
+    navColor: Color,
+    isDark: Boolean
 ) {
     Box(
         modifier = modifier
             .clip(shape)
             .background(
-                lerp(navColor, Color.White, BottomBarStableToneLift)
+                if (isDark) navColor.copy(alpha = 0.94f)
+                else lerp(navColor, Color.White, BottomBarStableToneLift)
                     .copy(alpha = BottomBarStableTopcoatAlpha)
             )
     )
@@ -513,37 +417,6 @@ private fun selectedGlassFoundation(navColor: Color, selectedColor: Color): Colo
         Color.White,
         0.12f
     ).copy(alpha = BottomBarSelectionFoundationAlpha)
-
-private fun centerGlassOverlay(): Brush = Brush.verticalGradient(
-    colorStops = arrayOf(
-        0f to Color.White.copy(alpha = 0.055f),
-        0.38f to Color.White.copy(alpha = 0.018f),
-        1f to Color.Transparent
-    )
-)
-
-/**
- * A page-independent underpainting keeps the translucent orb visually identical on every tab.
- * It matches the page/skin rather than exposing sharp card or navigation boundaries behind it.
- */
-private fun centerOrbBackdrop(backgroundColor: Color, selectedColor: Color): Brush =
-    Brush.verticalGradient(
-        colorStops = arrayOf(
-            0f to lerp(selectedColor, backgroundColor, 0.10f),
-            0.48f to lerp(selectedColor, backgroundColor, 0.08f),
-            0.76f to lerp(selectedColor, backgroundColor, 0.04f),
-            1f to selectedColor
-        )
-    )
-
-private fun centerOrbFill(selectedColor: Color): Brush = Brush.radialGradient(
-    colorStops = arrayOf(
-        0f to lerp(selectedColor, Color.White, 0.11f).copy(alpha = CenterOrbSurfaceAlpha),
-        0.34f to lerp(selectedColor, Color.White, 0.075f).copy(alpha = CenterOrbSurfaceAlpha),
-        0.68f to lerp(selectedColor, Color.White, 0.028f).copy(alpha = CenterOrbSurfaceAlpha),
-        1f to selectedColor.copy(alpha = CenterOrbSurfaceAlpha)
-    )
-)
 
 internal fun bottomBarHorizontalInsetFor(width: Dp): Dp = when {
     width < 360.dp -> 8.dp
@@ -618,11 +491,13 @@ internal fun MainBottomBar(
                 GlassStableColorLayer(
                     modifier = Modifier.fillMaxSize(),
                     shape = barShape,
-                    navColor = colors.navContainer
+                    navColor = colors.navContainer,
+                    isDark = colors.isDark
                 )
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .graphicsLayer { alpha = if (colors.isDark) 0.18f else 1f }
                         .clip(barShape)
                         .glassOpticalBody(colors.navContainer)
                         .glassCausticHighlights()
@@ -660,11 +535,7 @@ internal fun MainBottomBar(
                         .fillMaxSize()
                         .clip(CircleShape)
                         .exactCircularCreateAction(onCreate)
-                        .background(centerOrbBackdrop(colors.background, colors.centerAction))
-                        .background(centerOrbFill(colors.centerAction))
-                        .background(centerGlassOverlay())
-                        .centerOrbDepth()
-                        .centerOrbSpecularVolume(),
+                        .background(colors.centerAction),
                     contentAlignment = Alignment.Center
                 ) {
                     Text("+", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = createContentColor)
@@ -683,7 +554,9 @@ private fun BottomItem(
 ) {
     val colors = LocalAppSkinTokens.current
     val selected = selectedTab == tab
-    val itemContentColor = accessibleContentColor(
+    val itemContentColor = if (colors.isDark) {
+        if (selected) colors.textPrimary else colors.textSecondary
+    } else accessibleContentColor(
         background = if (selected) colors.navSelected else colors.navContainer,
         lightCandidate = colors.textOnHeavy,
         darkCandidate = colors.textPrimary
@@ -708,7 +581,8 @@ private fun BottomItem(
             .then(
                 if (selected) {
                     Modifier.background(
-                        selectedGlassFoundation(
+                        if (colors.isDark) colors.navSelected
+                        else selectedGlassFoundation(
                             navColor = colors.navContainer,
                             selectedColor = colors.navSelected
                         )
@@ -718,11 +592,11 @@ private fun BottomItem(
                 }
             )
             .background(
-                if (selected) selectedGlassOverlay(colors.navSelected)
+                if (selected && !colors.isDark) selectedGlassOverlay(colors.navSelected)
                 else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
             )
             .then(
-                if (selected) {
+                if (selected && !colors.isDark) {
                     Modifier.selectedNavGlassDepth()
                 } else {
                     Modifier

@@ -32,7 +32,10 @@ import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
 import com.nanzhufeng.expensecapture.domain.model.SourceType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.NonCancellable
+import com.nanzhufeng.expensecapture.domain.ledger.mutation.BatchCategoryResult
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
@@ -61,11 +64,45 @@ class RoomLedgerMutationService(
     /** 学习写入失败后立即调度本地恢复；绝不影响已保存的人工账单。 */
     private val onAutomaticCorrectionRecoveryNeeded: () -> Unit = {},
     private val mutationGate: LedgerMutationGate = LedgerMutationGate(),
+    private val correctionScope: kotlinx.coroutines.CoroutineScope? = null,
     private val nowMillis: () -> Long = System::currentTimeMillis
 ) : LedgerMutationService {
     override suspend fun saveEditorDraft(draft: ExpenseEditorDraft): LedgerMutationResult =
-        mutationGate.withWritePermit {
-            if (draft.expenseId == null) createManual(draft) else updateExisting(draft)
+        withContext(Dispatchers.IO) {
+            mutationGate.withWritePermit {
+                if (draft.expenseId == null) createManual(draft) else updateExisting(draft)
+            }
+        }
+
+    override suspend fun changeCategories(expenseIds: Set<Long>, category: CategoryChoice): BatchCategoryResult =
+        withContext(Dispatchers.IO) {
+            if (expenseIds.isEmpty() || expenseIds.any { it <= 0 } || category.l2.isBlank() || category.l1 == L1Category.INCOME) {
+                return@withContext BatchCategoryResult.Rejected("请选择流水和有效的支出分类")
+            }
+            mutationGate.withWritePermit {
+                val changes = mutableListOf<Pair<ExpenseEntity, ExpenseEntity>>()
+                val result = transactionRunner.run {
+                    val rows = expenseIds.map { expenseDao.findById(it) }
+                    if (rows.any { it == null || it.eventType != EventType.EXPENSE }) {
+                        return@run BatchCategoryResult.Rejected("部分流水已删除或收支类型已变化，请重新选择")
+                    }
+                    val now = nowMillis()
+                    rows.filterNotNull().forEach { before ->
+                        if (before.l1Category != category.l1 || before.l2Category != category.l2) {
+                            val after = prepareCorrectionLearningRecovery(before, before.copy(
+                                l1Category = category.l1, l2Category = category.l2,
+                                userCorrected = true, updatedAt = now
+                            ))
+                            // Category-only writes retain the existing rate, amounts and evidence.
+                            check(expenseDao.update(after) == 1) { "流水已变化，请重试" }
+                            changes += before to after
+                        }
+                    }
+                    BatchCategoryResult.Saved(changes.size)
+                }
+                if (result is BatchCategoryResult.Saved) dispatchCorrectionLearning(changes)
+                result
+            }
         }
 
     override suspend fun duplicate(expenseId: Long): LedgerMutationResult = mutationGate.withWritePermit {
@@ -177,6 +214,7 @@ class RoomLedgerMutationService(
                             merchant = categorizedEvent.merchant,
                             normalizedMerchant = categorizedEvent.normalizedMerchant,
                             rawText = categorizedEvent.ledgerNote,
+                            userRemark = categorizedEvent.userRemark ?: current.userRemark,
                             l1Category = categorizedEvent.l1Category,
                             l2Category = categorizedEvent.l2Category,
                             region = categorizedEvent.region,
@@ -232,6 +270,7 @@ class RoomLedgerMutationService(
                 merchant = event.merchant,
                 normalizedMerchant = event.normalizedMerchant,
                 rawText = event.ledgerNote,
+                userRemark = event.userRemark ?: current.userRemark,
                 l1Category = event.l1Category,
                 l2Category = event.l2Category,
                 region = event.region,
@@ -494,8 +533,40 @@ class RoomLedgerMutationService(
             persistWithRateSnapshot(saved, previous = current)
             LedgerMutationResult.Updated(expenseId)
         }
-        recordCorrectionLearningAfterLedgerSave(current, saved)
+        dispatchCorrectionLearning(listOf(current to saved))
         return result
+    }
+
+    /** The committed ledger, not optional learning, is the editor completion boundary. */
+    private suspend fun dispatchCorrectionLearning(changes: List<Pair<ExpenseEntity, ExpenseEntity>>) {
+        val relevant = changes.filter { (before, after) -> requiresCorrectionLearning(before, after) }
+        if (relevant.isEmpty()) return
+        val scope = correctionScope
+        if (scope == null) {
+            relevant.forEach { (before, after) -> recordCorrectionLearningAfterLedgerSave(before, after) }
+            return
+        }
+        scope.launch {
+            try {
+                mutationGate.withWritePermit {
+                    relevant.forEach { (before, after) ->
+                        transactionRunner.run {
+                            val current = expenseDao.findById(after.id)
+                            // A newer edit/delete must never receive an obsolete learning result.
+                            if (current?.correctionLearningPending == true &&
+                                current.updatedAt == after.updatedAt &&
+                                current.l1Category == after.l1Category && current.l2Category == after.l2Category) {
+                                recordCorrectionLearningAfterLedgerSave(before, after)
+                            } else if (current?.correctionLearningPending == true) {
+                                requestCorrectionLearningRecoverySafely()
+                            }
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                requestCorrectionLearningRecoverySafely()
+            }
+        }
     }
 
     /**
@@ -505,16 +576,30 @@ class RoomLedgerMutationService(
     private fun prepareCorrectionLearningRecovery(
         before: ExpenseEntity,
         after: ExpenseEntity
-    ): ExpenseEntity = if (requiresCorrectionLearning(before, after)) {
-        after.copy(
-            correctionLearningPending = true,
-            correctionLearningOriginalL1 = before.l1Category,
-            correctionLearningOriginalL2 = before.l2Category,
-            correctionLearningOriginalSource = before.source
+    ): ExpenseEntity {
+        if (!requiresCorrectionLearning(before, after)) return after
+        val original = correctionLearningOrigin(before)
+        // An uncommitted correction followed by a return to the original category is not learning.
+        if (!requiresCorrectionLearning(original, after)) return after.copy(
+            correctionLearningPending = false,
+            correctionLearningOriginalL1 = null,
+            correctionLearningOriginalL2 = "",
+            correctionLearningOriginalSource = null
         )
-    } else {
-        after
+        return after.copy(
+            correctionLearningPending = true,
+            correctionLearningOriginalL1 = original.l1Category,
+            correctionLearningOriginalL2 = original.l2Category,
+            correctionLearningOriginalSource = original.source
+        )
     }
+
+    private fun correctionLearningOrigin(expense: ExpenseEntity): ExpenseEntity =
+        if (expense.correctionLearningPending) expense.copy(
+            l1Category = expense.correctionLearningOriginalL1 ?: expense.l1Category,
+            l2Category = expense.correctionLearningOriginalL2,
+            source = expense.correctionLearningOriginalSource ?: expense.source
+        ) else expense
 
     private fun requiresCorrectionLearning(before: ExpenseEntity, after: ExpenseEntity): Boolean =
         before.id > 0 && before.source.isAutomaticLearningSource() &&
@@ -528,13 +613,14 @@ class RoomLedgerMutationService(
         before: ExpenseEntity,
         after: ExpenseEntity
     ) = withContext(NonCancellable) {
-        if (!requiresCorrectionLearning(before, after)) return@withContext
+        val original = correctionLearningOrigin(before)
+        if (!requiresCorrectionLearning(original, after)) return@withContext
         var eventRecorded = false
         var legacyRecorded = false
         try {
             transactionRunner.run {
-                eventRecorded = correctionLearningWriter.recordSavedAutomaticCorrection(before, after)
-                legacyRecorded = correctionLearningRecorder.recordFirstAutomaticCorrection(before, after)
+                eventRecorded = correctionLearningWriter.recordSavedAutomaticCorrection(original, after)
+                legacyRecorded = correctionLearningRecorder.recordFirstAutomaticCorrection(original, after)
                 if (eventRecorded) {
                     expenseDao.clearCorrectionLearningRecovery(after.id)
                 }
@@ -703,6 +789,7 @@ class RoomLedgerMutationService(
         merchant = merchant,
         normalizedMerchant = normalizedMerchant,
         rawText = ledgerNote,
+        userRemark = userRemark,
         l1Category = l1Category,
         l2Category = l2Category,
         region = region,

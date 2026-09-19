@@ -1,6 +1,6 @@
 # 南枫记-Android
 
-南枫记的 Android 独立源码仓库。核心能力包括手工记账、截图 OCR 自动收录、多图账单导入、流水搜索与统计、六套视觉皮肤、导出及完整备份。
+南枫记的 Android 独立源码仓库。支持手工记账、主动一键采集与模型识别、图片导入、流水搜索与统计、六套视觉皮肤、导出及完整备份。
 
 ## 参考南枫记开发文档
 
@@ -10,13 +10,7 @@
 
 ## 当前界面
 
-本轮模型设置实机预览：OPPO Find N5 外屏，1140 × 2616。截图来自 2026-09-11 已安装验收构建（1.0.4 / 6）；v1.0.5 仅递增发布版本号，界面实现相同。截图中的智谱密钥为空，不含消费记录。
-
-| 智谱设置 | 模型选择 |
-|---|---|
-| ![智谱设置](docs/screenshots/zhipu-settings.png) | ![智谱模型选择](docs/screenshots/zhipu-models.png) |
-
-以下为此前版本的模拟器功能预览，使用确定性合成演示账本；商家、金额、备注与时间均为虚构。
+以下截图来自 v1.0.15（versionCode 17）的实际 Release 安装包，使用独立 Android 15 模拟器，1140 × 2616 / 442dpi。展示初始空账本与未登录状态，不含真实消费记录或账号数据；模拟器预览不代表 OPPO 折叠屏设置跳转已验收。
 
 | 首页 | 流水 |
 |---|---|
@@ -38,7 +32,7 @@
 需要 Android Studio、JDK 17 与 Android SDK 35。
 
 1. 创建本机 `local.properties` 并配置 `sdk.dir`。
-2. 复制 `signing.properties.example` 为 `signing.properties`，填入本机稳定签名路径与凭据。签名文件和凭据不得提交。
+2. 配置完整的 `NANFENGJI_SIGNING_STORE_FILE`、`NANFENGJI_SIGNING_STORE_PASSWORD`、`NANFENGJI_SIGNING_KEY_ALIAS`、`NANFENGJI_SIGNING_KEY_PASSWORD` 环境变量；受控备用为用户级 `~/.gradle/gradle.properties` 中的 `nanfengji.signing.*` 命名空间。凭据不得提交，只配置部分环境变量会拒绝构建。
 3. 执行正式门禁：
 
 ```bash
@@ -51,12 +45,12 @@
 正式产物输出为：
 
 ```text
-app/build/outputs/apk/nanfeng/日期_南枫记-Android_v1.0.5_正式版.apk
+app/build/outputs/apk/nanfeng/日期_南枫记-Android_v1.0.15_正式版.apk
 ```
 
 ## GitHub 发布
 
-正式发布必须同时包含源码、README 当前界面截图和 GitHub Release APK。默认流程为“任务分支 → Draft PR → 合并 `main` → 重新构建和核验 → 新版本正式 Release”；已有同版本 Release 时必须升级版本，不覆盖旧标签或资产。仅在已合并且本地与远端 `main` 同一提交时执行：
+正式发布必须同时包含源码、README 当前界面截图和 GitHub Release APK。默认流程为“任务分支 → PR → 合并 `main` → 核验源码与冻结产物 → 新版本 Release”；已有同版本 Release 时必须升级版本，不覆盖旧标签或资产。已经安装并完成回读的冻结 APK 使用原文件发布；确认对应源码一致后，不为发布再次重签或生成不同字节。兼容包须在说明中如实披露历史签名，不冒充独立正式签名。仅在已合并且本地与远端 `main` 同一提交时执行：
 
 ```bash
 ./scripts/publish-github-release.sh

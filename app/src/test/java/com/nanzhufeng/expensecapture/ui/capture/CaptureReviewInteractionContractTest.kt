@@ -18,17 +18,8 @@ class CaptureReviewInteractionContractTest {
         assertFalse(screen.contains("OutlinedTextField(l2"))
     }
 
-    @Test
-    fun `background prompt centers equal width actions with a deliberate gap`() {
-        val presenter = File(
-            "src/main/java/com/nanzhufeng/expensecapture/ui/capture/review/CaptureReviewPromptPresenter.kt"
-        ).readText()
-
-        assertTrue(presenter.contains("gravity = Gravity.CENTER_HORIZONTAL"))
-        assertTrue(presenter.contains("val buttonWidth = context.dp(112)"))
-        assertTrue(presenter.contains("marginEnd = gap"))
-        assertTrue(presenter.contains("marginStart = gap"))
-    }
+    // The retired two-button overlay is covered by the compact island's real window and
+    // cutout geometry tests in DynamicIslandWindowTest and DynamicIslandCutoutTest.
 
     @Test
     fun `review cards own three simple semantic actions`() {
