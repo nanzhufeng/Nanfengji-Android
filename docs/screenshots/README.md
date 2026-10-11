@@ -1,9 +1,9 @@
 # GitHub 当前界面截图
 
-四张首页、流水、图表、设置预览来自 2026-09-19 v1.0.15 / versionCode 17 的实际 Release 包。
+2026-10-11 v1.0.16/code18，四页来自同一最终非debuggable Release兼容包。
 
-- APK SHA-256：`ed524bd12ac99a083be1f8d7bc9c26918b33e1a7afb9a43d6daaefe4d44855fe`。
-- 独立 Android 15 模拟器，1140 × 2616 / 442dpi / font scale 1.0。
-- 初始空账本、未登录、无真实消费数据，无测试数据注入。
-- 使用与 OPPO 本次覆盖相同的非 debuggable 历史兼容签名包；截图只证明模拟器界面，不代替真机内外屏设置跳转验收。
-- `zhipu-settings.png` / `zhipu-models.png` 保留为历史资料，当前 README 不再将其用作最新版预览。
+- APK SHA256：`5d5c3cd245466a6e688f238aa288f016352097e0542c9429e84c8d618807a03b`；构建源码 `1495d7baa12b5b1163c9f3af0d0930a01d096e41`。
+- 独立可见Android15模拟器NanfengjiRelease20261011；1140×2616/442dpi/font scale1.0。
+- 经实际表格导入入口导入 [3条合成演示账本](demo-data.csv)，总支出46.80元；无真实消费、账号或外部模型请求。首页、流水、图表一致。
+- 截图仅证明当前页面、导入后刷新与统计一致；不替代主设备覆盖、物理手势、折叠、真实模型或云同步。
+- 旧智谱截图仍作历史参考，README不将其用作本版本预览。

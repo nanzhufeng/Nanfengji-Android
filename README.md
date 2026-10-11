@@ -10,7 +10,7 @@
 
 ## 当前界面
 
-以下截图来自 v1.0.15（versionCode 17）的实际 Release 安装包，使用独立 Android 15 模拟器，1140 × 2616 / 442dpi。展示初始空账本与未登录状态，不含真实消费记录或账号数据；模拟器预览不代表 OPPO 折叠屏设置跳转已验收。
+以下截图来自 v1.0.16（versionCode 18）的实际 Release 安装包，使用独立 Android 15 模拟器，1140 × 2616 / 442dpi。四页使用同一份3条合成演示账本（总支出46.80元），未登录，不含真实消费记录或账号数据；模拟器预览不代表真机或物理手势验收。
 
 | 首页 | 流水 |
 |---|---|
@@ -45,7 +45,7 @@
 正式产物输出为：
 
 ```text
-app/build/outputs/apk/nanfeng/日期_南枫记-Android_v1.0.15_正式版.apk
+app/build/outputs/apk/nanfeng/日期_南枫记-Android_v1.0.16_兼容更新版.apk
 ```
 
 ## GitHub 发布

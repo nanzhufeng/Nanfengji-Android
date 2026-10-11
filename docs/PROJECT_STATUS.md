@@ -10,6 +10,7 @@
 - Verification scope: COMMIT；716个已验证源码/构建输入与代码提交逐文件相同，详见 [输入摘要](checkpoints/2026-10-11/source-inputs.json) 与 [验证记录](checkpoints/2026-10-11/verification.json)。
 - Verified by: Codex
 - Status: Active
+- Release source baseline: 1495d7baa12b5b1163c9f3af0d0930a01d096e41（GitHub发布快照，716输入精确匹配）；版本1.0.16/code18，原checkpoint单独保留。
 
 ## Current
 
@@ -20,7 +21,7 @@
 
 ## In Progress
 
-- 无新的业务实现任务；本轮代码、文档和共享规则固化完成，Git同步快照见下栏及 [checkpoint](final-checkpoint-2026-10-11.md)。
+- v1.0.16 GitHub发布：源码快照、完整门禁、APK冻结和当前合成预览已完成，待合并main、上传Release及下载回读；详见 [发布验证](releases/v1.0.16.md)。
 
 ## Blocked
 
@@ -50,7 +51,7 @@
 - Sync checked at: 2026-10-11 12:56 +0800；本轮状态写入前。
 - Code / docs sync: OK（本轮分类、入口、基线与沉淀范围）；旧记录保留日期并作为历史，不覆盖当前状态。
 - Git working tree: DIRTY；状态写入前56项，代码已提交，文档待本轮固化；根级合同和系统缓存属于本次排除范围。最终快照见checkpoint记录。
-- Remote sync: LOCAL ONLY；当前分支无upstream，本轮不推送或发布。
+- Remote sync: LOCAL ONLY；当前分支无upstream，checkpoint阶段未推送；本轮GitHub发布验证见v1.0.16记录。
 - Rollback point: 5eb1410de5ecaf7ef615c753d31093b461db7bcf（已验源码checkpoint；不替代账本逐笔纠错证据或整库恢复）。
 - Secrets/config risk: NONE（本次源码、脚本与新增文档扫描范围）；构建包、签名凭据、缓存及真实业务证据不入Git，用户级签名配置未改。
 
