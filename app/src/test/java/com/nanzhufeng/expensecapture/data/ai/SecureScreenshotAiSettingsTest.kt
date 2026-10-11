@@ -15,6 +15,18 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class SecureScreenshotAiSettingsTest {
+    @Test fun savedTerraUpgradesToLunaWithoutChangingEnabledStateOrEndpoint() {
+        val app = RuntimeEnvironment.getApplication()
+        app.getSharedPreferences("screenshot_ai_settings", Context.MODE_PRIVATE).edit().clear()
+            .putInt("model_catalog_version", 5)
+            .putString("open_router_model", "openai/gpt-5.6-terra")
+            .putString("open_router_base", "https://openrouter.ai/api/v1")
+            .putBoolean("open_router_enabled", true).commit()
+        val config = SecureScreenshotAiSettings(app).config(ScreenshotAiProviderId.OPEN_ROUTER)
+        assertEquals("openai/gpt-6-luna", config.model)
+        assertEquals(true, config.enabled)
+        assertEquals("https://openrouter.ai/api/v1", config.baseUrl)
+    }
     @Test
     fun `legacy upgrade does not replace an already saved DeepSeek model`() {
         val app = RuntimeEnvironment.getApplication()

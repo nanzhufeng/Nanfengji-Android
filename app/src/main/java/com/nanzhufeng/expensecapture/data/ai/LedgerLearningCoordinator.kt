@@ -1,5 +1,8 @@
 package com.nanzhufeng.expensecapture.data.ai
 
+import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
+import com.nanzhufeng.expensecapture.domain.model.CategoryCatalog
+
 import com.nanzhufeng.expensecapture.data.db.LedgerLearningCorrectionEntity
 import com.nanzhufeng.expensecapture.data.db.LedgerLearningDao
 import com.nanzhufeng.expensecapture.data.db.PersonalCategoryRuleEntity
@@ -18,6 +21,7 @@ import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiTask
 import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
 import com.nanzhufeng.expensecapture.domain.engine.MerchantNormalizer
 import com.nanzhufeng.expensecapture.data.repository.toLearningKeywords
+import com.nanzhufeng.expensecapture.data.repository.toExternalProductSemantic
 
 /**
  * 个性化学习的唯一协调器。它只将已保存的修正差异批量交给用户已配置的模型，并把结果
@@ -52,7 +56,7 @@ class LedgerLearningCoordinator(
         val now = nowMillis()
         dao.excludePendingBefore(consentSince, now)
         val pending = dao.listPendingSince(consentSince, MAX_BATCH_SIZE)
-        val corrections = pending.filter { row -> row.originalL1 != row.correctedL1 || row.originalL2 != row.correctedL2 }
+        val corrections = pending.filter { row -> row.originalL1 != row.correctedL1 || row.originalL2 != row.correctedL2 || row.originalEventType != row.correctedEventType || row.originalSource != row.correctedSource || row.originalCurrencyCode != row.correctedCurrencyCode || row.originalRemark != row.correctedRemark }
         val nonCategoryIds = pending.minus(corrections.toSet()).map(LedgerLearningCorrectionEntity::id)
         if (nonCategoryIds.isNotEmpty()) dao.markProcessed(nonCategoryIds, "OBSERVED", nowMillis())
         if (corrections.isEmpty()) {
@@ -105,9 +109,10 @@ class LedgerLearningCoordinator(
         // 本地规则先在完整证据集上聚合，不能被模型请求的 12 条批次限制切开。
         // 模型只处理这一步仍无法安全归纳的修正，避免付费调用反过来阻塞确定性规则。
         val localEvidence = eventDao.listAllAiRuleEvidence()
+        val catalog = categoryCatalog()
         val localTwoSampleRules = localEvidence
             .toLedgerLearningCorrections()
-            .toTwoSampleLocalRules(now)
+            .toTwoSampleLocalRules(now, catalog)
         val localAcceptedIds = localTwoSampleRules.flatMap { rule ->
             rule.sourceCorrectionIds.split(',').mapNotNull(String::toLongOrNull)
         }.distinct()
@@ -164,7 +169,6 @@ class LedgerLearningCoordinator(
             }
         }
         val corrections = events.toLedgerLearningCorrections()
-        val catalog = categoryCatalog()
         updateStatus(LedgerLearningStatusKind.PROCESSING, updatedAt = nowMillis())
         val attempted = summarizeWithFallback(
             snapshots = snapshots,
@@ -300,7 +304,11 @@ class LedgerLearningCoordinator(
 
     private fun List<LedgerLearningCorrectionEntity>.toSafePromptSamples(): String = joinToString("\n") { row ->
         "id=${row.id}; 商户=${row.merchantSemantic}; 商品语义=${row.productSemantic}; " +
-            "自动分类=${row.originalL1.name}/${row.originalL2}; 人工分类=${row.correctedL1.name}/${row.correctedL2}"
+            "自动分类=${row.originalL1.label}/${row.originalL2}; 人工分类=${row.correctedL1.label}/${row.correctedL2}; " +
+            "原收支类型=${row.originalEventType?.name ?: "未知"}; 人工收支类型=${row.correctedEventType?.name ?: "未知"}; " +
+            "原平台=${row.originalSource?.name ?: "未知"}; 人工平台=${row.correctedSource?.name ?: "未知"}; " +
+            "原币种=${row.originalCurrencyCode ?: "未知"}; 人工币种=${row.correctedCurrencyCode ?: "未知"}; " +
+            "原备注=${row.originalRemark?.toExternalProductSemantic().orEmpty()}; 人工备注=${row.correctedRemark?.toExternalProductSemantic().orEmpty()}"
     }
 
     private fun LedgerLearningAiProposal.toRuleOrNull(
@@ -318,8 +326,37 @@ class LedgerLearningCoordinator(
         if (keywords.isEmpty() || keywords.size > MAX_KEYWORDS) return null
         val sourceText = sources.joinToString(" ") { it.productSemantic }.lowercase()
         if (keywords.any { keyword -> !sourceText.contains(keyword.lowercase()) }) return null
-        if (choice.l1 != sources.last().correctedL1 || choice.l2 != sources.last().correctedL2) return null
+        val confirmed = sources.last()
+        val expectedChoice = catalog.canonicalAutomaticChoice(CategoryChoice(confirmed.correctedL1, confirmed.correctedL2))
+            ?: CategoryChoice(confirmed.correctedL1, CategoryCatalog.canonicalL2Name(confirmed.correctedL1, confirmed.correctedL2))
+        if (choice != expectedChoice) return null
+        val typeChanges = sources.filter { it.originalEventType != it.correctedEventType }
+        val typePair = typeChanges.map { it.originalEventType to it.correctedEventType }.distinct().singleOrNull()
+        if (typeChanges.isNotEmpty() && (typePair?.first == null || typePair.second == null || eventType != typePair.second?.name)) return null
+        if (typeChanges.isEmpty() && eventType != null) return null
+        val sourcePairs = sources.map { it.originalSource to it.correctedSource }.distinct()
+        val currencyPairs = sources.map { it.originalCurrencyCode to it.correctedCurrencyCode }.distinct()
+        val remarkPairs = sources.map { it.originalRemark to it.correctedRemark }.distinct()
+        val sourceChanged = sources.any { it.originalSource != it.correctedSource }
+        val currencyChanged = sources.any { it.originalCurrencyCode != it.correctedCurrencyCode }
+        val remarkChanged = sources.any { it.originalRemark != it.correctedRemark }
+        val sourcePair = sourcePairs.singleOrNull()
+        val currencyPair = currencyPairs.singleOrNull()
+        val remarkPair = remarkPairs.singleOrNull()
+        if (sourceChanged && (sourcePair?.first == null || sourcePair.second?.name != platform)) return null
+        if (!sourceChanged && platform != null) return null
+        if (currencyChanged && (currencyPair?.first == null || currencyPair.second != currencyCode || currencyCode !in setOf("CNY", "USD", "HKD"))) return null
+        if (!currencyChanged && currencyCode != null) return null
+        if (remarkChanged && (remarkPair?.first == null || remarkPair.second == null || remark != remarkPair.second?.toExternalProductSemantic())) return null
+        if (!remarkChanged && remark != null) return null
+        val scoped = sourceChanged || currencyChanged || remarkChanged
+        if (scoped && (sourcePair?.first == null || currencyPair?.first == null || keywords.size < 2)) return null
         return PersonalCategoryRuleEntity(
+            originalSource = sourcePair?.first.takeIf { scoped }, correctedSource = sourcePair?.second.takeIf { scoped },
+            originalCurrencyCode = currencyPair?.first.takeIf { scoped }, correctedCurrencyCode = currencyPair?.second.takeIf { scoped },
+            originalRemark = remarkPair?.first.takeIf { remarkChanged }, correctedRemark = remarkPair?.second.takeIf { remarkChanged },
+            originalEventType = typePair?.first,
+            correctedEventType = typePair?.second,
             normalizedMerchant = normalizedMerchant,
             requiredKeywords = keywords.joinToString("\u001F"),
             l1Category = choice.l1,
@@ -334,12 +371,20 @@ class LedgerLearningCoordinator(
     }
 
     private fun List<LedgerLearningCorrectionEntity>.toTwoSampleLocalRules(
-        now: Long
+        now: Long, catalog: CategoryRuntimeCatalog
     ): List<PersonalCategoryRuleEntity> = groupBy { correction ->
         LocalRuleEvidenceKey(
             normalizedMerchant = correction.localRuleMerchantKey(),
             l1 = correction.correctedL1,
-            l2 = correction.correctedL2
+            l2 = catalog.canonicalChoice(CategoryChoice(correction.correctedL1, correction.correctedL2))?.l2 ?: correction.correctedL2,
+            originalType = correction.originalEventType.takeIf { correction.originalEventType != correction.correctedEventType },
+            correctedType = correction.correctedEventType.takeIf { correction.originalEventType != correction.correctedEventType },
+            originalSource = correction.originalSource.takeIf { correction.hasScopedFields() },
+            correctedSource = correction.correctedSource.takeIf { correction.hasScopedFields() },
+            originalCurrency = correction.originalCurrencyCode.takeIf { correction.hasScopedFields() },
+            correctedCurrency = correction.correctedCurrencyCode.takeIf { correction.hasScopedFields() },
+            originalRemark = correction.originalRemark.takeIf { correction.originalRemark != correction.correctedRemark },
+            correctedRemark = correction.correctedRemark.takeIf { correction.originalRemark != correction.correctedRemark }
         )
     }.mapNotNull { (key, sources) ->
         if (key.normalizedMerchant.isBlank() || sources.size < REQUIRED_CONSISTENT_CORRECTIONS) return@mapNotNull null
@@ -348,13 +393,20 @@ class LedgerLearningCoordinator(
             .map { source -> source.productSemantic.toLearningKeywords().toSet() }
             .reduce { common, next -> common.intersect(next) }
             .filter { keyword -> keyword.length >= 2 }
+            .sortedByDescending { if (key.correctedType != null) com.nanzhufeng.expensecapture.data.repository.typeLearningMarkerScore(it) else 0 }
             .take(MAX_KEYWORDS)
         // 两条同商户、同目标分类已是用户认可的窄规则证据。商品语义有重合时保留其精度；
         // 商品不同或旧 OCR 缺字时回退到已按商户限定的稳定商户词，不再无限等待第三条。
+        if ((key.correctedType != null || key.originalSource != null) && commonKeywords.size < MIN_LOCAL_RULE_KEYWORDS) return@mapNotNull null
         val requiredKeywords = commonKeywords.takeIf { it.size >= MIN_LOCAL_RULE_KEYWORDS }
             ?: key.normalizedMerchant.toLearningKeywords().filter { it.length >= 2 }.take(MAX_KEYWORDS)
         if (requiredKeywords.isEmpty()) return@mapNotNull null
         PersonalCategoryRuleEntity(
+            originalSource = key.originalSource, correctedSource = key.correctedSource,
+            originalCurrencyCode = key.originalCurrency, correctedCurrencyCode = key.correctedCurrency,
+            originalRemark = key.originalRemark, correctedRemark = key.correctedRemark,
+            originalEventType = key.originalType,
+            correctedEventType = key.correctedType,
             normalizedMerchant = key.normalizedMerchant,
             requiredKeywords = requiredKeywords.joinToString("\u001F"),
             l1Category = key.l1,
@@ -377,11 +429,11 @@ class LedgerLearningCoordinator(
      * 仅在 OCR 给出了括号型门店/商品尾部时取其前缀，其他记录仍回退到原商户字段。
      */
     private fun LedgerLearningCorrectionEntity.localRuleMerchantKey(): String {
-        val semanticMerchant = productSemantic
-            .substringBefore('（')
-            .substringBefore('(')
-            .trim()
-            .takeIf { it.length >= 2 }
+        val semanticMerchant = productSemantic.takeIf { '（' in it || '(' in it }
+            ?.substringBefore('（')
+            ?.substringBefore('(')
+            ?.trim()
+            ?.takeIf { it.length >= 2 }
         return MerchantNormalizer.normalize(semanticMerchant ?: normalizedMerchant)
     }
 
@@ -397,20 +449,39 @@ class LedgerLearningCoordinator(
             normalizedMerchant = event.normalizedMerchant,
             merchantSemantic = event.normalizedMerchant,
             productSemantic = event.safeProductSemantic,
-            changedFields = "CATEGORY",
+            changedFields = buildList {
+                if (event.originalL1 != event.correctedL1 || event.originalL2 != event.correctedL2) add("CATEGORY")
+                if (event.originalEventType != event.correctedEventType) add("EVENT_TYPE")
+                if (event.originalSource != event.correctedSource) add("SOURCE")
+                if (event.originalCurrencyCode != event.correctedCurrencyCode) add("CURRENCY")
+                if (event.originalRemark != event.correctedRemark) add("REMARK")
+            }.joinToString(","),
+            originalSource = event.originalSource, correctedSource = event.correctedSource,
+            originalCurrencyCode = event.originalCurrencyCode, correctedCurrencyCode = event.correctedCurrencyCode,
+            originalRemark = event.originalRemark, correctedRemark = event.correctedRemark,
+            originalEventType = event.originalEventType,
+            correctedEventType = event.correctedEventType,
             createdAt = event.createdAt
         )
     }
 
+    private fun LedgerLearningCorrectionEntity.hasScopedFields() = originalSource != correctedSource || originalCurrencyCode != correctedCurrencyCode || originalRemark != correctedRemark
+
     private data class LocalRuleEvidenceKey(
         val normalizedMerchant: String,
         val l1: com.nanzhufeng.expensecapture.domain.model.L1Category,
-        val l2: String
+        val l2: String,
+        val originalType: com.nanzhufeng.expensecapture.domain.model.EventType?,
+        val correctedType: com.nanzhufeng.expensecapture.domain.model.EventType?,
+        val originalSource: com.nanzhufeng.expensecapture.domain.model.SourceType?,
+        val correctedSource: com.nanzhufeng.expensecapture.domain.model.SourceType?,
+        val originalCurrency: String?, val correctedCurrency: String?,
+        val originalRemark: String?, val correctedRemark: String?
     )
 
     private companion object {
         const val LEDGER_LEARNING_TASK_TYPE = "ledger_correction_learning"
-        const val LEDGER_LEARNING_AUDIT_VERSION = "ledger-learning-v2"
+        const val LEDGER_LEARNING_AUDIT_VERSION = "ledger-learning-v4"
         const val MAX_BATCH_SIZE = 12
         const val MAX_KEYWORDS = 3
         const val MAX_RATIONALE_LENGTH = 180

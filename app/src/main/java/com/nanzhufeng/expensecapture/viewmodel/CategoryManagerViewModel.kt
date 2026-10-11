@@ -58,6 +58,14 @@ class CategoryManagerViewModel(
         }
     }
 
+    fun addL1(name: String) {
+        launchAction("已新增一级分类") { selectedL1.value = repository.addL1(name) }
+    }
+
+    fun renameL1(l1: L1Category, name: String) {
+        launchAction("已修改一级分类") { repository.renameL1(l1, name) }
+    }
+
     fun renameL2(key: String, name: String) {
         launchAction("已修改分类") {
             repository.renameL2(key, name)

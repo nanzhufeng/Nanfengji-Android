@@ -23,7 +23,7 @@
 - 首轮 708 项中仅旧“双按钮浮层”断言失败；随后补全窗口与延迟取消回归，得到上述最终结果。
 - `:app:assembleDebug :app:compileReleaseKotlin :app:lintDebug` 最终通过。首次 Lint 的 `UnrememberedMutableState` 错误已修复，没有新增 suppression 或 baseline 绕过。
 - `git diff --check -- .` 通过。当前未提交、未发布，保留此前工作区成果。
-- 证据目录：`<local-artifacts>/nanfengji-capture-audit-20260918`，含红灯、绿灯、构建日志及 `test-summary.json`。最终测试日志 `nanfengji-capture-audit-final.log` 的测试部分通过，但同次后续 Lint 失败；Lint 修复后的独立成功日志为 `nanfengji-capture-audit-build-green.log`，两者不能混称同一次整体成功。
+- 证据目录：`/Users/nanzhufeng/.codex/artifacts/nanfengji-capture-audit-20260918`，含红灯、绿灯、构建日志及 `test-summary.json`。最终测试日志 `nanfengji-capture-audit-final.log` 的测试部分通过，但同次后续 Lint 失败；Lint 修复后的独立成功日志为 `nanfengji-capture-audit-build-green.log`，两者不能混称同一次整体成功。
 
 ## 未闭环边界
 

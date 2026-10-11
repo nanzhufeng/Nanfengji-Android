@@ -159,7 +159,7 @@ class ImageTextExpenseParserTest {
 
         val event = result.events.single { it.amount == 12.0 && it.merchant == "神券包" }
         assertEquals(L1Category.FOOD, event.l1Category)
-        assertEquals("正餐", event.l2Category)
+        assertEquals("早中晚餐", event.l2Category)
     }
 
     @Test

@@ -46,9 +46,9 @@
 ## 5. 模拟器与 OPPO 隔离
 
 - 数据测试、视觉 QA 和真机验收使用不同环境，明确设备序列号。
-- 不运行可能影响真实数据的测试辅助包或默认 `connectedDebugAndroidTest`。
+- 永久禁止任何 `connected*AndroidTest`，所有软件和环境均不得通过设备号或脚本绕过；OPPO 不接收Debug或仪器测试辅助包。
 - OPPO 禁止卸载、`pm clear`、换签名或直接改数据库。
-- 正式覆盖路径：核对证书 → 记录数据 inode/包状态 → 推送临时目录 → `pm install -r --user 0` → 显式启动 → 复核 `stopped=false`、数据和后台组件。
+- 当前覆盖与数据保留门禁只以产品标准 Skill 的 `references/delivery-and-acceptance.md` 为权威；核对同签名、精确产物和业务数据，当前安装授权不自动扩张为启动UI、系统设置修改或账本修正。
 - `am force-stop` 会把包标记为 stopped，不能用于后台截图验收。
 - 设备离线时明确记录，不把旧安装包或同源码推断成当前文件已经安装。
 
@@ -100,3 +100,7 @@
 - [ ] 有长期价值的文档已同步到 Obsidian。
 
 当前工作流：先冻结代码 checkpoint，再提交引用代码版本的文档 checkpoint；复用已验安装产物，记录兼容签名与生产签名差异，不自动重复设备动作。
+
+## 10. 代码 checkpoint 与增量固化
+
+阶段状态按 `maintain-codex-workflow/references/project-status-sop.md` 维护：先保存明确范围内的代码提交，再让文档引用真实验证基线；只有文档变更不使已验证源码失效。核心新增文件必须纳入 Git，缓存、安装包与原始业务证据留在仓库外。复用冻结产物需逐文件确认输入未变，重跑回归不自动重复安装或发布。项目实例见 [本次 checkpoint](../final-checkpoint-2026-10-11.md)。

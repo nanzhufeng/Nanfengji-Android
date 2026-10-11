@@ -27,7 +27,8 @@ class LedgerReadBoundaryContractTest {
 
     @Test
     fun activityUsesTheSingleLedgerQueryOwnerAndKeepsMutationCallbacks() {
-        assertTrue(activitySource.contains("LedgerViewModel(app.ledgerQueries)"))
+        assertTrue(activitySource.contains("LedgerViewModel(app.ledgerQueries,"))
+        assertTrue(activitySource.contains("ledgerViewModel.setSummaryActive("))
         assertTrue(activitySource.contains("ledgerViewModel::loadMore"))
         assertTrue(activitySource.contains("viewModel.duplicateExpense"))
         assertTrue(activitySource.contains("viewModel.markRefund"))

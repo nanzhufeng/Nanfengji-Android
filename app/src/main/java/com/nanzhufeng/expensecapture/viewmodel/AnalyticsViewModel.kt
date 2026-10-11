@@ -47,7 +47,7 @@ enum class ChartMode(val label: String) {
 
 enum class BarMode(val label: String, val shortLabel: String) {
     CATEGORY("分类排行", "分类"),
-    MERCHANT("商户排行", "商户"),
+    MERCHANT("历史交易分组", "交易分组"),
     SOURCE("平台排行", "平台"),
     CURRENCY("币种排行", "币种")
 }
@@ -73,7 +73,7 @@ data class AnalyticsUiState(
     val errorMessage: String? = null
 ) {
     fun detailQuery(mode: BarMode, label: String): LedgerQuery = when (mode) {
-        BarMode.CATEGORY -> copyQuery(effectiveCategory = L1Category.entries.firstOrNull { it.label == label })
+        BarMode.CATEGORY -> copyQuery(effectiveCategory = L1Category.fromLabel(label))
         BarMode.MERCHANT -> copyQuery(normalizedMerchant = label)
         BarMode.SOURCE -> copyQuery(sources = SourceType.entries.filter { it.displayLabel() == label }.toSet())
         BarMode.CURRENCY -> copyQuery(regions = Region.entries.filter { it.analyticsLabel() == label }.toSet())
@@ -125,18 +125,25 @@ class AnalyticsViewModel(
     private val repository: LedgerQueryRepository,
     private val zoneId: ZoneId = ZoneId.systemDefault(),
     currentDates: Flow<LocalDate> = currentDateFlow(zoneId),
-    dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate
+    dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    initiallyActive: Boolean = true
 ) : ViewModel() {
     private val selection = MutableStateFlow(AnalyticsRangeSelection(ReportRange.ALL, "", ""))
     private val barModes = MutableStateFlow(BarMode.CATEGORY)
     private val _uiState = MutableStateFlow(AnalyticsUiState())
     val uiState: StateFlow<AnalyticsUiState> = _uiState.asStateFlow()
 
+    private val active = MutableStateFlow(initiallyActive)
+    fun setActive(value: Boolean) { active.value = value }
+
     init {
         viewModelScope.launch(dispatcher) {
-            combine(selection, barModes, currentDates) { range, barMode, currentDate ->
-                AnalyticsRequest(range, barMode, currentDate)
-            }.distinctUntilChanged().flatMapLatest(::observeRequest).collect(::applyRead)
+            active.flatMapLatest { visible ->
+                if (!visible) return@flatMapLatest kotlinx.coroutines.flow.emptyFlow<AnalyticsRead>()
+                combine(selection, barModes, currentDates) { range, barMode, currentDate ->
+                    AnalyticsRequest(range, barMode, currentDate)
+                }.distinctUntilChanged().flatMapLatest(::observeRequest)
+            }.collect(::applyRead)
         }
     }
 
@@ -187,7 +194,7 @@ class AnalyticsViewModel(
                 if (read.request.selection != selection.value || read.request.barMode != barModes.value) return
                 val data = read.data
                 val categoryRows = if (read.request.barMode == BarMode.CATEGORY) data.dimension.mapNotNull { bucket ->
-                    L1Category.entries.firstOrNull { it.name == bucket.key }?.label?.let { it to bucket.spendingCny }
+                    runCatching { L1Category.valueOf(bucket.key).label }.getOrNull()?.let { it to bucket.spendingCny }
                 } else emptyList()
                 val merchantRows = if (read.request.barMode == BarMode.MERCHANT) {
                     data.dimension.take(10).map { it.key to it.spendingCny }

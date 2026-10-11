@@ -37,6 +37,7 @@ class RoomNotificationCapturePersistenceTest {
 
     private class FakeNotificationEvidenceDao : NotificationEvidenceDao {
         override fun observeAll(): Flow<List<NotificationEvidenceEntity>> = flowOf(emptyList())
+        override suspend fun detachExpense(expenseId: Long, reason: String): Int = 0
         override suspend fun listAll(): List<NotificationEvidenceEntity> = emptyList()
         override suspend fun deleteAll(): Int = 0
         override suspend fun insert(evidence: NotificationEvidenceEntity): Long = 1L

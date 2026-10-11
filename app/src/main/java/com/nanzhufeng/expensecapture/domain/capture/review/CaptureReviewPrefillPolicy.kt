@@ -21,11 +21,21 @@ internal object CaptureReviewPrefillPolicy {
         case: CaptureReviewCase,
         categoryCatalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults()
     ): CaptureReviewFormSeed {
+        case.draft.l1Category?.let { l1 ->
+            case.draft.l2Category?.let { oldName ->
+                val currentName = categoryCatalog.canonicalChoice(CategoryChoice(l1, oldName))?.l2 ?: oldName
+                if (currentName != oldName) return seed(case.copy(draft = case.draft.copy(l2Category = currentName)), categoryCatalog)
+            }
+        }
         // 模型失败草稿只显示模型实际返回的字段；禁止用原始 OCR 重猜分类。
         if (case.reasonCode in setOf(CaptureReviewIssueCode.MODEL_FAILURE, CaptureReviewIssueCode.MODEL_NOT_TRANSACTION) ||
             case.issues.any { it.code == CaptureReviewIssueCode.MODEL_FAILURE } ||
             case.reasonMessage.startsWith("模型未返回完整有效结果")) {
-            return CaptureReviewFormSeed(case.draft, emptyList(), emptyList(), emptyList())
+            // 旧版不完整模型草稿漏存了时间；沿用自动录入相同的采集时间回退，不重猜交易字段。
+            val draft = if (case.sourceKind == CaptureReviewSourceKind.SCREENSHOT && case.draft.timestamp == null) {
+                case.draft.copy(timestamp = case.createdAt)
+            } else case.draft
+            return CaptureReviewFormSeed(draft, emptyList(), emptyList(), emptyList())
         }
         val merchantCandidates = buildList {
             case.draft.merchant?.takeIf(String::isNotBlank)?.let(::add)
@@ -54,7 +64,7 @@ internal object CaptureReviewPrefillPolicy {
                 .forEach(::add)
         }.distinct()
 
-        val selectedMerchant = case.draft.merchant ?: merchantCandidates.firstOrNull()
+        val selectedMerchant = case.draft.merchant ?: merchantCandidates.singleOrNull()
         val selectedAmount = case.draft.amount ?: amountCandidates.firstOrNull()
         val inferredCategory = when (val decision = AutomaticCategoryDecisionCore.decide(
             AutomaticCategoryDecisionInput(

@@ -14,12 +14,39 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SubscriptionPlansViewModelTest {
+    @Test
+    fun savedPlanIsImmediatelyAvailableWhileDueLedgerReconciliationIsStillRunning() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val viewModel = SubscriptionPlansViewModel(
+            repository = FakeSubscriptionPlanRepository(emptyList(), savedId = 55L),
+            reconcile = { gate.await(); SubscriptionReconcileResult(emptyList(), 0, 0) },
+            dispatcher = StandardTestDispatcher(testScheduler), operationDispatcher = StandardTestDispatcher(testScheduler))
+        viewModel.save(plan(0, 11))
+        runCurrent()
+        assertEquals(55L, viewModel.uiState.value.saveResult?.savedPlanId)
+        assertEquals(false, viewModel.uiState.value.isSaving)
+        gate.complete(Unit)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun reconciliationFailureNeverTurnsAnAlreadySavedPlanIntoSaveFailure() = runTest {
+        val viewModel = SubscriptionPlansViewModel(
+            repository = FakeSubscriptionPlanRepository(emptyList(), savedId = 56L),
+            reconcile = { error("模拟后续生成失败") }, dispatcher = StandardTestDispatcher(testScheduler), operationDispatcher = StandardTestDispatcher(testScheduler))
+        viewModel.save(plan(0, 11))
+        advanceUntilIdle()
+        assertEquals(56L, viewModel.uiState.value.saveResult?.savedPlanId)
+        org.junit.Assert.assertTrue(viewModel.uiState.value.message.orEmpty().contains("已保存"))
+    }
+
     @Test
     fun activePlansAreSortedByNextDueDateAndPausedPlansAreSeparate() = runTest {
         val repository = FakeSubscriptionPlanRepository(
@@ -28,7 +55,7 @@ class SubscriptionPlansViewModelTest {
         val viewModel = SubscriptionPlansViewModel(
             repository = repository,
             clock = Clock.fixed(Instant.parse("2026-07-11T10:00:00Z"), ZoneOffset.UTC),
-            dispatcher = StandardTestDispatcher(testScheduler)
+            dispatcher = StandardTestDispatcher(testScheduler), operationDispatcher = StandardTestDispatcher(testScheduler)
         )
 
         advanceUntilIdle()
@@ -49,7 +76,7 @@ class SubscriptionPlansViewModelTest {
                     skippedPausedPlans = 0
                 )
             },
-            dispatcher = StandardTestDispatcher(testScheduler)
+            dispatcher = StandardTestDispatcher(testScheduler), operationDispatcher = StandardTestDispatcher(testScheduler)
         )
 
         viewModel.save(plan(id = 0, billingDay = 11))
@@ -71,7 +98,7 @@ class SubscriptionPlansViewModelTest {
                     skippedPausedPlans = 0
                 )
             },
-            dispatcher = StandardTestDispatcher(testScheduler)
+            dispatcher = StandardTestDispatcher(testScheduler), operationDispatcher = StandardTestDispatcher(testScheduler)
         )
 
         viewModel.save(plan(id = 0, billingDay = 15))

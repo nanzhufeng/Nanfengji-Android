@@ -55,7 +55,7 @@ class ScreenshotOrderDecisionTest {
         val event = result.eventDecisions.single().event
         assertTrue(event.merchant, event.merchant.contains("湘当有饭"))
         assertEquals(35.6, event.amount, 0.001)
-        assertEquals("外卖聚餐", event.l2Category)
+        assertEquals("外卖", event.l2Category)
         assertEquals("", event.ledgerNote)
         listOf("客服", "去申请", "去领奖", "号码保护", "食无忧").forEach {
             assertTrue(it, !ScreenshotMerchantTextRoleClassifier.canBecomeMerchant(it))
@@ -503,7 +503,7 @@ class ScreenshotOrderDecisionTest {
         assertEquals("闪购 暖野牛肉汤(中心店)", event.merchant)
         assertEquals(38.90, event.amount, 0.001)
         assertEquals(SourceType.TAOBAO, event.sourceType)
-        assertEquals("外卖聚餐", event.l2Category)
+        assertEquals("外卖", event.l2Category)
     }
 
     @Test
@@ -673,7 +673,7 @@ class ScreenshotOrderDecisionTest {
         assertEquals(113.0, event.amount, 0.001)
         assertEquals(SourceType.WECHAT_PAY, event.sourceType)
         assertEquals(L1Category.FOOD, event.l1Category)
-        assertEquals("饮料咖啡", event.l2Category)
+        assertEquals("烟酒茶", event.l2Category)
         assertEquals(
             LocalDateTime.of(2026, 6, 20, 15, 1, 56)
                 .atZone(ZoneId.of("Asia/Shanghai"))
@@ -710,7 +710,7 @@ class ScreenshotOrderDecisionTest {
         assertEquals("新城吾悦商业管理集团有限公司上海分公司", event.merchant)
         assertEquals(2.8, event.amount, 0.001)
         assertEquals(L1Category.TRANSPORT, event.l1Category)
-        assertEquals("加油停车", event.l2Category)
+        assertEquals("充电加油停车", event.l2Category)
         assertEquals(ScreenshotTransactionTimeSource.ORDER_TIME, result.facts?.timeSource)
     }
 

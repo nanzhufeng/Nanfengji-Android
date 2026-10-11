@@ -7,7 +7,7 @@
 - 清理分类/编辑/流水/AI 弹层中的写死白底，区分强调按钮深色文字与重色面浅色文字，暗色分类标签提升对比度。沿用正式玄岩材质，通过暗色配方展示。
 - 85 项定向主题/设置/编辑/导航测试通过；Debug 组装、Release Kotlin 编译和 Lint 通过。暗色正文、辅助文字与按钮/分类标签对比度 >= 4.5:1；七套皮肤稳定 ID 保存重读通过。既有 UI baseline 19/19，git diff --check 通过。
 - 独立 emulator-5594，虚构账号与内存 Room 262 条数据核对账号、皮肤选择、图表、原生备注、流水明细和编辑。没有操作真实账本、模型或云端账号，没有主设备安装；Debug 验收入口不进入 Release。最终保存按钮颜色只有编译/测试证据：重装后夹具停在 0 条，未完成该按钮最终视觉复核，详见 dark-skin.md。
-- 详情与限制：[暗色皮肤](dark-skin.md)。产物 `<local-artifacts>/nanfengji-dark-skin-20260918`，最终构建 `/tmp/nanfengji-dark-final.log`。当前改动未提交/发布，已有开发成果保留。
+- 详情与限制：[暗色皮肤](dark-skin.md)。产物 `/Users/nanzhufeng/.codex/artifacts/nanfengji-dark-skin-20260918`，最终构建 `/tmp/nanfengji-dark-final.log`。当前改动未提交/发布，已有开发成果保留。
 
 ## 持续边界
 

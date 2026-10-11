@@ -43,7 +43,9 @@ class BatchCategoryMutationTest {
         val saved = db.expenseDao().findById(b)!!
         assertEquals(original.copy(l1Category = L1Category.FOOD, l2Category = "零食水果", userCorrected = true, updatedAt = 9000,
             correctionLearningPending = true, correctionLearningOriginalL1 = L1Category.OTHER_ABNORMAL,
-            correctionLearningOriginalL2 = "其他消费", correctionLearningOriginalSource = SourceType.IMAGE), saved)
+            correctionLearningOriginalL2 = "其他消费", correctionLearningOriginalSource = SourceType.IMAGE,
+            correctionLearningOriginalEventType = EventType.EXPENSE, correctionLearningOriginalCurrencyCode = "CNY",
+            correctionLearningOriginalRemark = "保留备注"), saved)
         assertEquals(L1Category.OTHER_ABNORMAL, db.expenseDao().findById(untouched)!!.l1Category)
         val queries = RoomLedgerQueryRepository(db.expenseDao())
         assertEquals(1, queries.observeSummary(LedgerQuery(effectiveCategory = L1Category.OTHER_ABNORMAL)).first().recordCount)

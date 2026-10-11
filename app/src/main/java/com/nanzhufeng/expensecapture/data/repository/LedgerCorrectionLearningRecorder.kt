@@ -26,13 +26,21 @@ class RoomLedgerCorrectionLearningRecorder(
             if (before.merchant != after.merchant) add("MERCHANT")
             if (before.amount != after.amount) add("AMOUNT")
             if (before.timestamp != after.timestamp) add("TIME")
+            if (before.eventType != after.eventType) add("EVENT_TYPE")
             if (before.source != after.source) add("SOURCE")
+            if (before.currencyCode != after.currencyCode) add("CURRENCY")
+            if (before.userRemark.orEmpty() != after.userRemark.orEmpty()) add("REMARK")
         }
         if (fields.isEmpty()) return false
         return learningDao.insertCorrection(
             LedgerLearningCorrectionEntity(
                 expenseId = before.id,
                 evidenceId = evidence.id,
+                originalEventType = before.eventType,
+                correctedEventType = after.eventType,
+                originalSource = before.source, correctedSource = after.source,
+                originalCurrencyCode = before.currencyCode, correctedCurrencyCode = after.currencyCode,
+                originalRemark = before.userRemark.orEmpty(), correctedRemark = after.userRemark.orEmpty(),
                 originalL1 = before.l1Category,
                 originalL2 = before.l2Category,
                 correctedL1 = after.l1Category,

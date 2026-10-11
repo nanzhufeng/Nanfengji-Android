@@ -49,7 +49,10 @@ data class BackupExpense(
     val correctionLearningPending: Boolean = false,
     val correctionLearningOriginalL1: String? = null,
     val correctionLearningOriginalL2: String = "",
-    val correctionLearningOriginalSource: String? = null
+    val correctionLearningOriginalSource: String? = null,
+    val correctionLearningOriginalEventType: String? = null,
+    val correctionLearningOriginalCurrencyCode: String? = null,
+    val correctionLearningOriginalRemark: String? = null
 )
 
 @Serializable
@@ -146,7 +149,15 @@ data class BackupCorrectionLearningEvent(
     val status: String, val statusReason: String = "", val jobId: String? = null,
     val createdAt: Long, val updatedAt: Long,
     /** 原流水已删除，expenseId 仅保留历史分组身份，恢复时不得绑定现存流水。 */
-    val expenseDeleted: Boolean = false
+    val expenseDeleted: Boolean = false,
+    val originalEventType: String? = null,
+    val correctedEventType: String? = null,
+    val originalSource: String? = null,
+    val correctedSource: String? = null,
+    val originalCurrencyCode: String? = null,
+    val correctedCurrencyCode: String? = null,
+    val originalRemark: String? = null,
+    val correctedRemark: String? = null
 )
 
 @Serializable
@@ -174,7 +185,15 @@ data class BackupPersonalCategoryRule(
     val sourceCorrectionIds: List<String> = emptyList(), val enabled: Boolean, val status: String,
     val evidenceCount: Int, val appliedCount: Int, val overriddenCount: Int, val disabledReason: String,
     val lastAppliedAt: Long? = null, val lastOverriddenAt: Long? = null, val version: Int,
-    val createdAt: Long, val updatedAt: Long
+    val createdAt: Long, val updatedAt: Long,
+    val originalEventType: String? = null,
+    val correctedEventType: String? = null,
+    val originalSource: String? = null,
+    val correctedSource: String? = null,
+    val originalCurrencyCode: String? = null,
+    val correctedCurrencyCode: String? = null,
+    val originalRemark: String? = null,
+    val correctedRemark: String? = null
 )
 
 /** 仅用于把旧规则的来源审计一起迁移；不包含原始截图或完整 OCR。 */
@@ -185,7 +204,15 @@ data class BackupLedgerLearningCorrection(
     val normalizedMerchant: String, val merchantSemantic: String, val productSemantic: String,
     val changedFields: String, val state: String, val createdAt: Long, val processedAt: Long? = null,
     /** 原流水已删除，expenseId 仅保留历史分组身份，恢复时不得绑定现存流水。 */
-    val expenseDeleted: Boolean = false
+    val expenseDeleted: Boolean = false,
+    val originalEventType: String? = null,
+    val correctedEventType: String? = null,
+    val originalSource: String? = null,
+    val correctedSource: String? = null,
+    val originalCurrencyCode: String? = null,
+    val correctedCurrencyCode: String? = null,
+    val originalRemark: String? = null,
+    val correctedRemark: String? = null
 )
 
 data class ArchiveSafetyLimits(

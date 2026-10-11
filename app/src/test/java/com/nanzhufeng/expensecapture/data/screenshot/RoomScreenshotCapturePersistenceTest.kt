@@ -20,6 +20,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RoomScreenshotCapturePersistenceTest {
+    @Test fun receiptReadsSavedFieldsAndNeverExposesHiddenLedgerRows() = runTest {
+        val saved = com.nanzhufeng.expensecapture.data.db.ExpenseEntity(id = 9L, amount = 28.5,
+            merchant = "最终商户", normalizedMerchant = "最终商户", rawText = "私有原始证据",
+            l1Category = L1Category.FOOD, l2Category = "早中晚餐", region = Region.CN,
+            timestamp = 1000, source = SourceType.MANUAL, confidence = 1.0,
+            eventType = EventType.EXPENSE, includedInSpending = true, dedupGroupId = "receipt")
+        var private = false
+        val persistence = RoomScreenshotCapturePersistence(FakeScreenshotEvidenceDao(), RecordingLedgerMutationService(),
+            readExpense = { id -> if (id == 9L) saved.copy(hiddenFromDefaultViews = private) else null })
+        val receipt = persistence.recordedReceipt(9)!!
+        assertEquals("最终商户", receipt.merchant)
+        assertEquals("饮食消费 / 早中晚餐", receipt.category)
+        assertEquals(28.5, receipt.amount, 0.0)
+        private = true
+        assertEquals(null, persistence.recordedReceipt(9))
+        assertEquals(null, persistence.recordedReceipt(99))
+    }
+
     @Test
     fun duplicateResultUsesMutationServiceExpenseIdWithoutDaoFallback() = runTest {
         val mutations = RecordingLedgerMutationService().apply {
@@ -102,6 +120,7 @@ class RoomScreenshotCapturePersistenceTest {
         it.sourceKind == com.nanzhufeng.expensecapture.data.db.EvidenceAssetSource.ONE_SHOT_WINDOW &&
         it.decision == com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureDecision.REQUIRES_REVIEW && it.decisionReason == "采集中"
     }
+    override suspend fun detachExpense(expenseId: Long, reason: String): Int = 0
     override suspend fun listAll(): List<ScreenshotEvidenceEntity> = emptyList()
         override fun observeLatest(): Flow<ScreenshotEvidenceEntity?> = flowOf(null)
         override suspend fun findByMediaStoreId(mediaStoreId: Long): ScreenshotEvidenceEntity? = null

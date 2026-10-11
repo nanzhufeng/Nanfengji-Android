@@ -62,7 +62,7 @@ internal object AutomaticCategoryDecisionCore {
             input.sourceType in setOf(SourceType.MEITUAN_MONTHLY_PAY, SourceType.TAOBAO)
         ) {
             val choice = input.categoryCatalog.canonicalAutomaticChoice(
-                CategoryChoice(L1Category.FOOD, "外卖聚餐")
+                CategoryChoice(L1Category.FOOD, "外卖")
             ) ?: return AutomaticCategoryDecision.ReviewRequired(emptyList(), emptyList())
             return AutomaticCategoryDecision.Resolved(
                 choice,

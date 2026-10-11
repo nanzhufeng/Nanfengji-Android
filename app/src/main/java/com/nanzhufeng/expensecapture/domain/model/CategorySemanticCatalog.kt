@@ -2,7 +2,7 @@ package com.nanzhufeng.expensecapture.domain.model
 
 /** 只把商品与商户语义转换为证据；最终优先级与冲突由 [AutomaticCategoryDecisionCore] 统一裁决。 */
 internal object CategorySemanticCatalog {
-    fun evidenceFor(merchant: String, productTexts: List<String>): List<CategoryEvidence> {
+    fun evidenceFor(merchant: String, productTexts: List<String>, includeIndustryFallback: Boolean = false): List<CategoryEvidence> {
         val combinedText = (listOf(merchant) + productTexts).joinToString(" ")
         val modelMembershipChoice = when {
             merchant.contains("OpenRouter", ignoreCase = true) ->
@@ -25,7 +25,7 @@ internal object CategorySemanticCatalog {
             productRules.filter { rule -> rule.keywords.any { product.contains(it, ignoreCase = true) } }
                 .forEach { rule -> add(CategoryEvidence(rule.choice, CategoryEvidenceKind.PRODUCT, product)) }
         }
-        merchantRules.firstOrNull { rule -> rule.keywords.any { merchant.contains(it, ignoreCase = true) } }
+        (merchantRules + if (includeIndustryFallback) modelIndustryRules else emptyList()).firstOrNull { rule -> rule.keywords.any { merchant.contains(it, ignoreCase = true) } }
             ?.let { rule -> add(CategoryEvidence(rule.choice, CategoryEvidenceKind.MERCHANT_TYPE, merchant)) }
         }
     }
@@ -43,7 +43,9 @@ internal object CategorySemanticCatalog {
             setOf("云服务", "云计算", "云服务器", "云存储", "对象存储", "云数据库", "云主机", "云资源", "云产品")
         ),
         SemanticRule(CategoryChoice(L1Category.FOOD, "零食水果"), setOf("QQ糖", "辣条", "雪糕", "零食", "水果")),
-        SemanticRule(CategoryChoice(L1Category.FOOD, "饮料咖啡"), setOf("奶茶", "咖啡", "茶饮", "果汁", "可乐")),
+        SemanticRule(CategoryChoice(L1Category.FOOD, "烟酒茶"), setOf("奶茶", "咖啡", "茶饮", "果汁", "可乐", "香烟", "烟草", "白酒", "啤酒", "红酒", "纯净水", "矿泉水", "饮用水", "乌龙茶")),
+        SemanticRule(CategoryChoice(L1Category.TRANSPORT, "充电加油停车"), setOf("停车费", "停车服务", "停车详情", "充电桩", "充电站", "汽车充电", "充电服务费")),
+        SemanticRule(CategoryChoice(L1Category.FOOD, "早中晚餐"), setOf("门店用餐", "餐厅用餐", "餐饮消费")),
         SemanticRule(CategoryChoice(L1Category.HEALTH, "药品"), setOf("处方药", "感冒药", "退烧药", "胃药", "药品")),
         SemanticRule(CategoryChoice(L1Category.SHOPPING, "个护清洁"), setOf("洗发水", "护发素", "沐浴露", "牙膏")),
         SemanticRule(
@@ -66,6 +68,10 @@ internal object CategorySemanticCatalog {
             setOf("供电公司", "电力公司", "燃气公司", "自来水公司")
         ),
         SemanticRule(CategoryChoice(L1Category.HEALTH, "药品"), setOf("药店", "药房"))
+    )
+
+    private val modelIndustryRules = listOf(
+        SemanticRule(CategoryChoice(L1Category.FOOD, "早中晚餐"), setOf("餐饮管理", "餐饮有限公司", "餐厅", "饭店"))
     )
 
     /**

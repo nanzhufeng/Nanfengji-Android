@@ -38,6 +38,7 @@ fun ReportDetailScreen(
     onRefundExpense: (ExpenseEntity) -> Unit,
     onDeleteExpense: (ExpenseEntity) -> Unit,
     modifier: Modifier = Modifier,
+    pendingActionIds: Set<Long> = emptySet(),
     categoryGroups: List<ManagedCategoryGroup> = emptyList(),
     onChangeCategories: suspend (Set<Long>, CategoryChoice) -> BatchCategoryResult = { _, _ -> BatchCategoryResult.Rejected("分类服务不可用") },
     onBatchSaved: (Int) -> Unit = {}
@@ -78,6 +79,7 @@ fun ReportDetailScreen(
                     expense, onClick = { if (selecting) toggle(expense.id) else onOpenEditor(expense) },
                     onCopy = { onDuplicateExpense(expense) }, onRefund = { onRefundExpense(expense) }, onDelete = { onDeleteExpense(expense) },
                     selected = if (selecting) expense.id in selected else null,
+                    busy = expense.id in pendingActionIds,
                     onLongClick = { selecting = true; if (expense.id !in selected) selected = selected + expense.id }
                 )
             }
@@ -93,7 +95,7 @@ fun ReportDetailScreen(
             categoryPreference.read(categoryGroups, initial?.let { CategoryChoice(it.l1Category, it.l2Category) })
                 ?: CategoryChoice(initialGroup.l1, initialGroup.defaultL2Name())
         }
-        var category by rememberSaveable { mutableStateOf(initialChoice.l1) }
+        var category by rememberSaveable(stateSaver = com.nanzhufeng.expensecapture.ui.common.L1CategoryStateSaver) { mutableStateOf(initialChoice.l1) }
         var l2 by rememberSaveable { mutableStateOf(initialChoice.l2) }
         val valid = categoryGroups.any { group -> group.l1 == category && group.l2Options.any { it.enabled && it.name == l2 } }
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { !saving })

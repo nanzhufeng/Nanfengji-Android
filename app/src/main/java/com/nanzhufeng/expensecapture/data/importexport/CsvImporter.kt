@@ -71,7 +71,7 @@ object CsvImporter {
                 }
             val region = enumValueOrNull<Region>(parts.getByHeader(headerMap, "region"))
                 ?: mapRegion(parts.getByHeader(headerMap, "currencyCode"))
-            val category = CategoryCatalog.normalizeStoredChoice(
+            val category = CategoryChoice(
                 L1Category.fromLabel(parts.getByHeader(headerMap, "l1Category")),
                 parts.getByHeader(headerMap, "l2Category")
             )
@@ -383,8 +383,9 @@ object CsvImporter {
     private fun evidence(sourceName: String, sheetName: String, rowNumber: Int): String =
         "$sourceName / $sheetName / 第 $rowNumber 行"
 
-    private inline fun <reified T : Enum<T>> enumValueOrNull(value: String): T? =
-        enumValues<T>().firstOrNull { it.name == value.trim() }
+    private inline fun <reified T> enumValueOrNull(value: String): T? =
+        runCatching { if (T::class == L1Category::class) L1Category.valueOf(value.trim()) as T
+        else T::class.java.enumConstants.first { (it as Enum<*>).name == value.trim() } }.getOrNull()
 
     private fun cleanField(value: String): String {
         return value.trim().replace(Regex("\\s+"), " ")

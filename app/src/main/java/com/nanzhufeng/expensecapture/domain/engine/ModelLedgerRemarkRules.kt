@@ -2,7 +2,7 @@ package com.nanzhufeng.expensecapture.domain.engine
 
 /** Model instructions own semantic selection; local code never invents replacement transaction facts. */
 object ModelLedgerRemarkRules {
-    const val VERSION = "screenshot-transaction-v13-final-ledger-remark"
+    const val VERSION = "screenshot-transaction-v14-optional-subject-and-order-id"
 
     val prompt = """
         ledgerRemark 是最终写入账本、可直接展示的备注，不是 productName 的别名；应用不会再追加 merchant。

@@ -5,6 +5,9 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ScreenshotAiCostEstimatorTest {
+    @org.junit.Test fun lunaUsesItsOwnPublishedPriceInsteadOfTerraPrice() {
+        org.junit.Assert.assertEquals(600L, ScreenshotAiCostEstimator.estimate("openai/gpt-6-luna", 1000, 1000)?.amountMicros)
+    }
     @Test
     fun `known Nanfeng AI price table model estimates token cost in micro USD`() {
         val estimate = requireNotNull(

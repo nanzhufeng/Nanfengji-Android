@@ -565,7 +565,7 @@ private fun AiUsageHistoryPage(
 ) {
     val colors = LocalAppSkinTokens.current
     var selectedTab by rememberSaveable { mutableStateOf(AiRecordTab.AI_CALLS) }
-    val successfulRows = rows.count { it.status == "SUCCESS" }
+    val successfulRows = rows.count { it.status in setOf("SUCCESS", "INCOMPLETE", "FAILURE", "NO_APPLICABLE_RULE") }
     val actualCostsCny = rows.mapNotNull { row ->
         row.costAmount?.toCnyAmount(row.providerCurrency)
     }
@@ -716,6 +716,9 @@ private fun CorrectionLearningEventCard(item: CorrectionLearningRecordPresentati
         }
         Text(item.productText, style = MaterialTheme.typography.bodyMedium)
         Text(item.categoryText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        listOfNotNull(item.eventTypeText, item.platformText, item.currencyText, item.remarkText).forEach {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -736,6 +739,7 @@ private fun AiUsageHistoryRow(row: AiUsageEntity) {
     }
     val succeeded = row.status == "SUCCESS"
     val noApplicableRule = row.status == "NO_APPLICABLE_RULE"
+    val incomplete = row.status == "INCOMPLETE"
     val localEstimate = remember(row.model, row.inputTokens, row.outputTokens, row.costAmount) {
         row.takeIf { it.costAmount == null }?.let {
             ScreenshotAiCostEstimator.estimate(it.model, it.inputTokens, it.outputTokens)
@@ -776,15 +780,15 @@ private fun AiUsageHistoryRow(row: AiUsageEntity) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                "模型耗时 ${formatAiDuration(row.completedAt - row.createdAt)} · ${if (succeeded) "成功" else if (noApplicableRule) "未生成规则" else row.status.toAiUsageStatus()}",
+                "模型耗时 ${formatAiDuration(row.completedAt - row.createdAt)} · ${if (succeeded) "成功" else if (noApplicableRule) "等待更多学习样本" else row.status.toAiUsageStatus()}",
                 style = MaterialTheme.typography.bodySmall,
-                color = if (succeeded) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                color = if (succeeded || noApplicableRule || incomplete) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
             )
             row.errorMessage.takeIf(String::isNotBlank)?.let { error ->
                 Text(
                     error,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (noApplicableRule) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                    color = if (noApplicableRule || incomplete) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -870,6 +874,7 @@ internal fun aiModelVendorStyle(providerId: ScreenshotAiProviderId): AiModelVend
 }
 
 private fun String.toAiUsageStatus(): String = when (this) {
+    "INCOMPLETE" -> "字段不完整，尝试备用模型"
     "NOT_CONFIGURED" -> "未配置"
     "UNSUPPORTED_INPUT" -> "输入不支持"
     else -> "调用失败"

@@ -51,6 +51,13 @@ class EvidenceLinkIntegrityServiceTest {
         assertEquals(13186L, notifications.rows.last().linkedExpenseId)
     }
 
+    @Test
+    fun `deletion never materializes the whole evidence archive`() = runTest {
+        val screenshots = FakeIntegrityScreenshotEvidenceDao(mutableListOf(screenshot(1, 42)), refuseArchiveRead = true)
+        val notifications = FakeIntegrityNotificationEvidenceDao(mutableListOf(notification(2, 42)), refuseArchiveRead = true)
+        assertEquals(DetachedEvidenceLinks(1, 1), EvidenceLinkIntegrityService(screenshots, notifications).detachDeletedExpense(42))
+    }
+
     private fun screenshot(id: Long, linkedExpenseId: Long) = ScreenshotEvidenceEntity(
         id = id, mediaStoreId = id, contentUri = "content://screenshot/$id", capturedAt = 1,
         observedAt = 1, rawText = "screenshot", linkedExpenseId = linkedExpenseId,
@@ -67,7 +74,8 @@ class EvidenceLinkIntegrityServiceTest {
 }
 
 private class FakeIntegrityScreenshotEvidenceDao(
-    val rows: MutableList<ScreenshotEvidenceEntity>
+    val rows: MutableList<ScreenshotEvidenceEntity>,
+    val refuseArchiveRead: Boolean = false
 ) : ScreenshotEvidenceDao {
     override fun observeAll(): Flow<List<ScreenshotEvidenceEntity>> = emptyFlow()
     override suspend fun findById(evidenceId: Long): ScreenshotEvidenceEntity? = listAll().firstOrNull { it.id == evidenceId }
@@ -75,7 +83,14 @@ private class FakeIntegrityScreenshotEvidenceDao(
         it.sourceKind == com.nanzhufeng.expensecapture.data.db.EvidenceAssetSource.ONE_SHOT_WINDOW &&
         it.decision == com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureDecision.REQUIRES_REVIEW && it.decisionReason == "采集中"
     }
-    override suspend fun listAll(): List<ScreenshotEvidenceEntity> = rows.toList()
+    override suspend fun detachExpense(expenseId: Long, reason: String): Int {
+        val linked = rows.filter { it.linkedExpenseId == expenseId }
+        linked.forEach { update(it.copy(linkedExpenseId = null,
+            decision = com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureDecision.REQUIRES_REVIEW,
+            decisionReason = it.decisionReason.takeIf(String::isNotBlank)?.plus("；$reason") ?: reason)) }
+        return linked.size
+    }
+    override suspend fun listAll(): List<ScreenshotEvidenceEntity> = if (refuseArchiveRead) error("删除不应读取全量证据") else rows.toList()
     override fun observeLatest(): Flow<ScreenshotEvidenceEntity?> = emptyFlow()
     override suspend fun findByMediaStoreId(mediaStoreId: Long): ScreenshotEvidenceEntity? = rows.firstOrNull { it.mediaStoreId == mediaStoreId }
     override suspend fun importedForExpense(expenseId: Long): ScreenshotEvidenceEntity? =
@@ -94,10 +109,18 @@ private class FakeIntegrityScreenshotEvidenceDao(
 }
 
 private class FakeIntegrityNotificationEvidenceDao(
-    val rows: MutableList<NotificationEvidenceEntity>
+    val rows: MutableList<NotificationEvidenceEntity>,
+    val refuseArchiveRead: Boolean = false
 ) : NotificationEvidenceDao {
     override fun observeAll(): Flow<List<NotificationEvidenceEntity>> = emptyFlow()
-    override suspend fun listAll(): List<NotificationEvidenceEntity> = rows.toList()
+    override suspend fun detachExpense(expenseId: Long, reason: String): Int {
+        val linked = rows.filter { it.linkedExpenseId == expenseId }
+        linked.forEach { update(it.copy(linkedExpenseId = null,
+            decision = com.nanzhufeng.expensecapture.data.notification.NotificationCaptureDecision.REQUIRES_REVIEW,
+            decisionReason = it.decisionReason.takeIf(String::isNotBlank)?.plus("；$reason") ?: reason)) }
+        return linked.size
+    }
+    override suspend fun listAll(): List<NotificationEvidenceEntity> = if (refuseArchiveRead) error("删除不应读取全量证据") else rows.toList()
     override suspend fun deleteAll(): Int = rows.size.also { rows.clear() }
     override suspend fun insert(evidence: NotificationEvidenceEntity): Long = evidence.id
     override suspend fun update(evidence: NotificationEvidenceEntity) {

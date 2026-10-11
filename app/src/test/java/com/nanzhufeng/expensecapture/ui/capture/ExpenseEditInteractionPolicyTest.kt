@@ -3,12 +3,29 @@ package com.nanzhufeng.expensecapture.ui.capture
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.LedgerMutationResult
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.L1Category
+import com.nanzhufeng.expensecapture.data.db.ManagedCategoryEntity
+import com.nanzhufeng.expensecapture.data.repository.ManagedCategoryGroup
+import com.nanzhufeng.expensecapture.data.repository.ManagedL2Category
+import com.nanzhufeng.expensecapture.data.repository.toRuntimeCategoryCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExpenseEditInteractionPolicyTest {
+    @Test fun primarySelectionUsesRenamedLiveDefaultEvenWhenItIsNotFirst() {
+        val group = ManagedCategoryGroup(L1Category.FOOD, "饮食消费", listOf(
+            ManagedL2Category(ManagedCategoryEntity.defaultL2Key(L1Category.FOOD, 2), "烟酒茶", true, true),
+            ManagedL2Category(ManagedCategoryEntity.defaultL2Key(L1Category.FOOD, 4), "配送餐食", true, true)
+        ))
+        val catalog = listOf(group).toRuntimeCategoryCatalog()
+        for (note in listOf("", "美团外卖午饭")) {
+            assertEquals("配送餐食", ExpenseEditInteractionPolicy.recommendedL2(
+                L1Category.FOOD, group.l2Options.map { it.name }, "", note, catalog
+            ))
+        }
+    }
+
     @Test
     fun zeroAndNegativeAmountsCannotBeSaved() {
         assertFalse(ExpenseEditInteractionPolicy.canSave(""))
@@ -36,10 +53,10 @@ class ExpenseEditInteractionPolicyTest {
     @Test
     fun selectingPrimaryCategoryPrefillsTheBestAvailableSecondaryCategory() {
         assertEquals(
-            "饮料咖啡",
+            "烟酒茶",
             ExpenseEditInteractionPolicy.recommendedL2(
                 l1 = L1Category.FOOD,
-                availableOptions = listOf("外卖聚餐", "饮料咖啡", "正餐"),
+                availableOptions = listOf("外卖聚餐", "烟酒茶", "早中晚餐"),
                 merchant = "",
                 note = "下午买了一杯咖啡"
             )

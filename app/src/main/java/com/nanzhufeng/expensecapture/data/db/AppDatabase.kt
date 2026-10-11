@@ -28,7 +28,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LearningJobEntity::class,
         ScreenshotPipelineStageEntity::class
     ],
-    version = 28,
+    version = 32,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -758,6 +758,64 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_28_29 = object : Migration(28, 29) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                for (table in listOf("correction_learning_events", "ledger_learning_corrections", "personal_category_rules")) {
+                    db.execSQL("ALTER TABLE $table ADD COLUMN originalEventType TEXT")
+                    db.execSQL("ALTER TABLE $table ADD COLUMN correctedEventType TEXT")
+                }
+                db.execSQL("ALTER TABLE expenses ADD COLUMN correctionLearningOriginalEventType TEXT")
+            }
+        }
+
+        val MIGRATION_29_30 = object : Migration(29, 30) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                for (table in listOf("correction_learning_events", "ledger_learning_corrections", "personal_category_rules")) {
+                    for (field in listOf("originalSource", "correctedSource", "originalCurrencyCode", "correctedCurrencyCode", "originalRemark", "correctedRemark")) {
+                        db.execSQL("ALTER TABLE $table ADD COLUMN $field TEXT")
+                    }
+                }
+                db.execSQL("ALTER TABLE expenses ADD COLUMN correctionLearningOriginalCurrencyCode TEXT")
+                db.execSQL("ALTER TABLE expenses ADD COLUMN correctionLearningOriginalRemark TEXT")
+            }
+        }
+
+        val MIGRATION_30_31 = object : Migration(30, 31) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // 仅合并当前引用的精确退役名称；自建同名项和原始修正事实不改写。
+                val renames = listOf(Triple("FOOD", "早餐", "早中晚餐"), Triple("FOOD", "正餐", "早中晚餐"),
+                    Triple("FOOD", "饮料咖啡", "烟酒茶"), Triple("TRANSPORT", "加油停车", "充电加油停车"))
+                for ((l1, oldName, newName) in renames) {
+                    for (table in listOf("expenses", "subscription_plans", "personal_category_memories", "personal_category_rules")) {
+                        db.execSQL("UPDATE `$table` SET l2Category = ? WHERE l1Category = ? AND l2Category = ? " +
+                            "AND NOT EXISTS (SELECT 1 FROM managed_categories WHERE level = 2 AND builtIn = 0 AND l1Category = ? AND name = ?)",
+                            arrayOf(newName, l1, oldName, l1, oldName))
+                    }
+                }
+            }
+        }
+
+        val MIGRATION_31_32 = object : Migration(31, 32) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // 固定的精确退役名称对应表；当前名称绝不按槽位或排序重新分类。
+                val renames = listOf(Triple("FOOD", "外卖聚餐", "外卖"), Triple("FOOD", "饮料", "烟酒茶"),
+                    Triple("FOOD", "饮料咖啡", "烟酒茶"), Triple("FOOD", "早餐", "早中晚餐"),
+                    Triple("FOOD", "正餐", "早中晚餐"), Triple("TRANSPORT", "加油停车", "充电加油停车"),
+                    Triple("MEMBERSHIP", "AI 工具会员", "AI"), Triple("MEMBERSHIP", "数字平台会员", "其他会员"))
+                for ((l1, oldName, newName) in renames) {
+                    for (table in listOf("expenses", "subscription_plans", "personal_category_memories", "personal_category_rules")) {
+                        db.execSQL("UPDATE `$table` SET l2Category = ? WHERE l1Category = ? AND l2Category = ? " +
+                            "AND NOT EXISTS (SELECT 1 FROM managed_categories WHERE level = 2 AND builtIn = 0 AND l1Category = ? AND name = ?)",
+                            arrayOf(newName, l1, oldName, l1, oldName))
+                    }
+                    if (l1 == "FOOD" && oldName == "正餐")
+                        db.execSQL("UPDATE managed_categories SET enabled = 0 WHERE level = 2 AND builtIn = 1 AND l1Category = ? AND name = ?", arrayOf(l1, oldName))
+                    else db.execSQL("UPDATE managed_categories SET name = ? WHERE level = 2 AND builtIn = 1 AND l1Category = ? AND name = ?", arrayOf(newName, l1, oldName))
+                }
+                // 记录身份、金额、日期、原始修正事件及保存恢复快照均不改写。
+            }
+        }
+
         val MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -785,7 +843,11 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_24_25,
             MIGRATION_25_26,
             MIGRATION_26_27,
-            MIGRATION_27_28
+            MIGRATION_27_28,
+            MIGRATION_28_29,
+            MIGRATION_29_30,
+            MIGRATION_30_31,
+            MIGRATION_31_32
         )
     }
 }

@@ -27,7 +27,7 @@
 同一事实冲突时按以下顺序判断：
 
 1. 当前可运行代码与最新真实设备/真实服务证据。
-2. [当前交接](../CURRENT_HANDOFF.md) 与 [项目 Context](../context.md) 顶部当前事实。
+2. [项目状态](../PROJECT_STATUS.md)、[当前交接](../CURRENT_HANDOFF.md) 与 [项目 Context](../context.md)；摘要必须匹配相应代码基线和验证范围。
 3. 本目录的稳定参考规则与 [架构所有权](../architecture-governance.md)。
 4. [决策日志](../decision-log.md)、Design QA 和问题时间线中的历史证据。
 5. 旧草案、过渡截图和已被用户否定的方案不得作为最终基准。
@@ -70,7 +70,7 @@
 
 ## 文档维护规则
 
-- 当前事实只更新 `CURRENT_HANDOFF.md` 和 `context.md`，不写进本目录形成历史流水账。
+- 全项目能力和验证写 `PROJECT_STATUS.md`，任务接续写 `CURRENT_HANDOFF.md`，稳定结构写 `context.md`；本目录只做路由。
 - 所有权变化更新 `architecture-governance.md`；长期选择更新 `decision-log.md`。
 - UI 项目基线变化更新 UI 专题与 Design QA；具体色值和几何仍以当前源码为准。
 - 同类问题再次发生时更新原专题，不新建日期相近的重复说明。

@@ -63,7 +63,7 @@ class CategoryCatalogTest {
     @Test
     fun `recognized bill labels map directly into the canonical category tree`() {
         assertEquals(
-            CategoryChoice(L1Category.FOOD, "正餐"),
+            CategoryChoice(L1Category.FOOD, "早中晚餐"),
             CategoryCatalog.recognizedLabelChoice("正餐")
         )
         assertEquals(
@@ -87,7 +87,7 @@ class CategoryCatalogTest {
         )
 
         assertEquals(L1Category.FOOD, result.l1)
-        assertEquals("正餐", result.l2)
+        assertEquals("早中晚餐", result.l2)
     }
 
     @Test
@@ -99,7 +99,7 @@ class CategoryCatalogTest {
         )
 
         assertEquals(L1Category.FOOD, result.l1)
-        assertEquals("外卖聚餐", result.l2)
+        assertEquals("外卖", result.l2)
     }
 
     @Test
@@ -110,7 +110,7 @@ class CategoryCatalogTest {
         )
 
         assertEquals(L1Category.FOOD, result.l1)
-        assertEquals("饮料咖啡", result.l2)
+        assertEquals("烟酒茶", result.l2)
     }
 
     @Test
@@ -133,7 +133,7 @@ class CategoryCatalogTest {
         )
 
         assertEquals(L1Category.FOOD, result.l1)
-        assertEquals("饮料咖啡", result.l2)
+        assertEquals("烟酒茶", result.l2)
     }
 
     @Test
@@ -145,7 +145,7 @@ class CategoryCatalogTest {
         )
 
         assertEquals(L1Category.FOOD, result.l1)
-        assertEquals("外卖聚餐", result.l2)
+        assertEquals("外卖", result.l2)
     }
 
     @Test
@@ -157,7 +157,7 @@ class CategoryCatalogTest {
         )
 
         assertEquals(L1Category.FOOD, result.l1)
-        assertEquals("饮料咖啡", result.l2)
+        assertEquals("烟酒茶", result.l2)
     }
 
     @Test
@@ -321,7 +321,7 @@ class CategoryCatalogTest {
     @Test
     fun `food options put delivery first and breakfast and meals last`() {
         assertEquals(
-            listOf("外卖聚餐", "饮料咖啡", "零食水果", "早餐", "正餐"),
+            listOf("外卖", "烟酒茶", "零食水果", "早中晚餐"),
             CategoryCatalog.l2OptionsFor(L1Category.FOOD)
         )
     }
@@ -342,7 +342,7 @@ class CategoryCatalogTest {
             sourceType = SourceType.MEITUAN_MONTHLY_PAY
         )
 
-        assertEquals(CategoryChoice(L1Category.FOOD, "外卖聚餐"), result)
+        assertEquals(CategoryChoice(L1Category.FOOD, "外卖"), result)
     }
 
     @Test

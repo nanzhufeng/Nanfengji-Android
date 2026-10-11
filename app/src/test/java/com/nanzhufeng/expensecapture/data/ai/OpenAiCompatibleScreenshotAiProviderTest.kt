@@ -13,6 +13,25 @@ import org.junit.Test
 
 class OpenAiCompatibleScreenshotAiProviderTest {
     @Test
+    fun learningResponsePreservesPlatformCurrencyAndExplicitEmptyRemark() = kotlinx.coroutines.runBlocking {
+        val content = """{"rules":[{"sourceCorrectionIds":[1],"merchant":"咖啡店","requiredKeywords":["咖啡","会员"],"categoryHint":"饮食消费/饮料咖啡","platform":"TAOBAO","currencyCode":"USD","remark":"","rationale":"人工修正"}]}"""
+        val response = kotlinx.serialization.json.buildJsonObject {
+            put("choices", kotlinx.serialization.json.buildJsonArray {
+                add(kotlinx.serialization.json.buildJsonObject {
+                    put("message", kotlinx.serialization.json.buildJsonObject { put("content", kotlinx.serialization.json.JsonPrimitive(content)) })
+                })
+            })
+        }.toString()
+        val provider = OpenAiCompatibleScreenshotAiProvider(ScreenshotAiProviderId.QWEN) { url -> FakeAiConnection(url) { 200 to response } }
+        val result = provider.summarizeLedgerCorrections(
+            com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig(ScreenshotAiProviderId.QWEN, true, "https://fixture.invalid", "fixture"),
+            "fixture", com.nanzhufeng.expensecapture.domain.ai.LedgerLearningAiRequest("饮食消费/饮料咖啡", "fixture")).getOrThrow().proposals.single()
+        assertEquals("TAOBAO", result.platform)
+        assertEquals("USD", result.currencyCode)
+        assertEquals("", result.remark)
+    }
+
+    @Test
     fun requestIncludesFinalRemarkRulesWithoutSendingPrivateRegressionSamples() = kotlinx.coroutines.runBlocking {
         var sent = ""
         val provider = OpenAiCompatibleScreenshotAiProvider(ScreenshotAiProviderId.QWEN) { url ->

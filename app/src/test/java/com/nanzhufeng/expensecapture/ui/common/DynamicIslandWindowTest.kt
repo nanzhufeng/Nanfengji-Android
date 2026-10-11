@@ -20,6 +20,16 @@ import org.robolectric.shadow.api.Shadow
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class DynamicIslandWindowTest {
+    @Test fun expandedReceiptPausesTimeoutAndCollapsingRestartsIt() {
+        val host = host()
+        host.show("receipt", IslandNotice("已记账", "金额：CNY 28.50", IslandKind.SUCCESS, compactOnly = true, expandable = true))
+        host.setExpanded(true)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10))
+        assertNotNull(host.visibleNotice)
+        host.setExpanded(false)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(2100))
+        assertNull(host.visibleNotice)
+    }
     private fun windowViews() = Shadow.extract<ShadowWindowManagerImpl>(RuntimeEnvironment.getApplication().getSystemService(WindowManager::class.java)).views
 
     private fun host(): DynamicIslandWindow {

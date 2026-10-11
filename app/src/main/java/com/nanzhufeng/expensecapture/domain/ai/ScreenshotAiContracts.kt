@@ -53,7 +53,11 @@ data class LedgerLearningAiProposal(
     val merchant: String,
     val requiredKeywords: List<String>,
     val categoryHint: String,
-    val rationale: String
+    val rationale: String,
+    val eventType: String? = null,
+    val platform: String? = null,
+    val currencyCode: String? = null,
+    val remark: String? = null
 )
 
 /**
@@ -82,7 +86,9 @@ data class ScreenshotAiFieldCandidate(
     val rationale: String? = null,
     val eventType: String? = null,
     /** 模型按备注规则生成的最终展示值；与用于分类学习的 productName 分开。 */
-    val ledgerRemark: String? = null
+    val ledgerRemark: String? = null,
+    /** Optional strongest order identity, never a recording prerequisite. */
+    val orderId: String? = null
 )
 
 data class ScreenshotAiUsage(
@@ -105,7 +111,8 @@ sealed interface ScreenshotAiProviderResult {
     data class Success(
         val candidate: ScreenshotAiFieldCandidate,
         val rawResponse: String,
-        val usage: ScreenshotAiUsage = ScreenshotAiUsage()
+        val usage: ScreenshotAiUsage = ScreenshotAiUsage(),
+        val validationIssue: String? = null
     ) : ScreenshotAiProviderResult
 
     data class NotConfigured(val message: String) : ScreenshotAiProviderResult

@@ -25,7 +25,7 @@ class PrivateLedgerMigrationTest {
 
         AppDatabase.MIGRATION_24_25.migrate(database)
 
-        assertEquals(28, AppDatabase.MIGRATIONS.last().endVersion)
+        assertEquals(32, AppDatabase.MIGRATIONS.last().endVersion)
         assertTrue(sql.any { it.contains("hiddenFromDefaultViews INTEGER NOT NULL DEFAULT 0") })
         assertTrue(sql.any { it.contains("index_expenses_hiddenFromDefaultViews_timestamp_id") })
     }
@@ -48,7 +48,7 @@ class PrivateLedgerMigrationTest {
 
         AppDatabase.MIGRATION_25_26.migrate(database)
 
-        assertEquals(28, AppDatabase.MIGRATIONS.last().endVersion)
+        assertEquals(32, AppDatabase.MIGRATIONS.last().endVersion)
         val joined = sql.joinToString("\n")
         assertTrue(joined.contains("decisionSource TEXT NOT NULL DEFAULT 'AUTOMATIC'"))
         assertTrue(joined.contains("CREATE TABLE IF NOT EXISTS correction_learning_events"))

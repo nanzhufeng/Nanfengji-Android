@@ -9,6 +9,6 @@
 - 本地冻结 APK 与安装后拉回 APK SHA-256 均为 `c5eef2e50477bed8dfcafde3623b40b4ab2d26e107728b3ac242429e7463c93d`；大小 119418779 字节。冻结后未再打包。
 - appId 10532、首次安装时间 2026-07-09 00:49:35、数据目录、CE inode 1663076 / DE inode 1153036 均保持不变；安装后 `stopped=false`，更新于 2026-09-18 10:49:56。
 - 数据保留证据限于系统包与数据目录身份；未读取或比较真实业务数据库内容，未把安装成功视为真实采集、模型或动画验收。
-- APK：`<local-artifacts>/nanfengji-overlay-install-20260918/20260918_Nanfengji-Android_v1.0.14_CompatibilityUpdate.apk`。
-- 本机证据：`<local-artifacts>/nanfengji-overlay-install-20260918`，含构建日志、覆盖前后包信息、安装返回值和拉回 APK。
+- APK：`/Users/nanzhufeng/.codex/artifacts/nanfengji-overlay-install-20260918/20260918_Nanfengji-Android_v1.0.14_CompatibilityUpdate.apk`。
+- 本机证据：`/Users/nanzhufeng/.codex/artifacts/nanfengji-overlay-install-20260918`，含构建日志、覆盖前后包信息、安装返回值和拉回 APK。
 - 一键采集 P0 与历史 ANR 的未完成边界继续保留，见 [采集检查记录](capture-audit-2026-09-18.md)。本次未提交、未上传 GitHub。

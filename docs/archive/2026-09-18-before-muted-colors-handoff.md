@@ -7,7 +7,7 @@
 - 保存卡顿已复现并修复一处等待边界：账单提交后不再等待分类学习；Application IO scope 在后台处理，保留恢复快照并校验最新版本。没有把等待移到 UI 主线程。
 - 明细读取生命周期修复：ReportDetailSessions 在编辑覆盖期间复用 ViewModel/分页状态，明细退栈清理订阅；行使用稳定 ID key，展示映射按记录缓存。
 - 验证：50 项定向测试通过；Debug 组装、Release Kotlin 编译和 Lint 通过。独立 emulator-5594 的内存 Room 262 条演示数据已走通选 3 条并批量分类，长按进入选择；最终代码展开屏多选/分类弹层和取消回读通过，取消后保持 262 条；已恢复物理尺寸 1140 × 2616。未进行主设备安装、真实账本修改或模型请求。
-- 细节与边界：[批量分类实施记录](batch-category-editing.md)。当前改动未提交/发布。前置备份 `~/.codex/backups/nanfengji-batch-category-20260918`；保留既有灵动岛/一键采集修改。
+- 细节与边界：[批量分类实施记录](batch-category-editing.md)。当前改动未提交/发布。前置备份 `/Users/nanzhufeng/.codex/backups/nanfengji-batch-category-20260918`；保留既有灵动岛/一键采集修改。
 
 ## 持续边界
 

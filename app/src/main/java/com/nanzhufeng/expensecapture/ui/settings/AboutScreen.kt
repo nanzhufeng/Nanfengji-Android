@@ -3,6 +3,8 @@ package com.nanzhufeng.expensecapture.ui.settings
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -25,25 +27,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.nanzhufeng.expensecapture.BuildConfig
+import com.nanzhufeng.expensecapture.ui.common.SuishoujiColors
 import com.nanzhufeng.expensecapture.ui.common.readingMaxWidthFor
 import com.nanzhufeng.expensecapture.ui.common.whiteCardShadow
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 
 internal const val NanfengjiGitHubUrl = "https://github.com/nanzhufeng/Nanfengji-Android"
-private const val NanfengjiGitHubLinkTag = "NANFENGJI_GITHUB"
-internal const val NanfengjiDevelopmentDate = "2026-09-15 23:18"
 
 internal data class NanfengjiAboutInfo(
     val versionName: String,
-    val versionCode: Long
+    val versionCode: Long,
+    val gitCommit: String,
+    val gitDirty: Boolean,
+    val buildTimestamp: String
 )
 
 @Suppress("DEPRECATION")
@@ -51,11 +59,21 @@ internal fun nanfengjiAboutInfo(context: Context): NanfengjiAboutInfo {
     val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
     return NanfengjiAboutInfo(
         versionName = packageInfo.versionName ?: "未知版本",
-        versionCode = packageInfo.longVersionCode
+        versionCode = packageInfo.longVersionCode,
+        gitCommit = BuildConfig.NANFENG_BUILD_GIT_COMMIT,
+        gitDirty = BuildConfig.NANFENG_BUILD_GIT_DIRTY,
+        buildTimestamp = BuildConfig.NANFENG_BUILD_TIMESTAMP
     )
 }
 
 internal fun nanfengjiVersionLabel(versionName: String): String = "Android 版 $versionName"
+
+internal fun nanfengjiGitCommitLabel(gitCommit: String, gitDirty: Boolean): String {
+    val shortCommit = gitCommit.takeIf { it.matches(Regex("[0-9a-fA-F]{7,}")) }
+        ?.take(12)
+        ?: "未知"
+    return "构建基准 Commit：$shortCommit" + if (gitDirty) "（含未提交修改）" else ""
+}
 
 @Composable
 internal fun AboutScreen(
@@ -106,13 +124,17 @@ internal fun AboutScreen(
                             HorizontalDivider(color = colors.divider.copy(alpha = 0.72f))
                             AboutSection(
                                 title = "版本信息",
-                                body = "${nanfengjiVersionLabel(aboutInfo.versionName)}\n开发时间 $NanfengjiDevelopmentDate"
+                                body = "${nanfengjiVersionLabel(aboutInfo.versionName)}\n" +
+                                    nanfengjiGitCommitLabel(aboutInfo.gitCommit, aboutInfo.gitDirty) + "\n" +
+                                    "开发时间：${aboutInfo.buildTimestamp}"
                             )
                             HorizontalDivider(color = colors.divider.copy(alpha = 0.72f))
                             AboutSection(
                                 title = "开发者信息",
-                                body = "开发者：席瑞\n联系邮箱：nanzhufeng.studio@gmail.com\n版权所有 © 2026 席瑞",
-                                linkText = "源码与更新：GitHub · nanzhufeng/Nanfengji-Android"
+                                body = "开发者：席瑞\n联系邮箱：nanzhufeng.studio@gmail.com",
+                                bodyColor = colors.textPrimary,
+                                linkText = "源码与更新：GitHub · nanzhufeng/Nanfengji-Android",
+                                footerText = "版权所有 © 2026 席瑞"
                             )
                         }
                     }
@@ -123,10 +145,13 @@ internal fun AboutScreen(
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun AboutSection(
     title: String,
     body: String,
-    linkText: String? = null
+    bodyColor: Color? = null,
+    linkText: String? = null,
+    footerText: String? = null
 ) {
     val colors = LocalAppSkinTokens.current
     val uriHandler = LocalUriHandler.current
@@ -142,44 +167,48 @@ private fun AboutSection(
             fontWeight = FontWeight.Bold,
             color = colors.textPrimary
         )
-        Text(
-            text = body,
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.textSecondary
-        )
+        SelectionContainer {
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyLarge,
+                color = bodyColor ?: colors.textSecondary
+            )
+        }
         if (linkText != null) {
+            val clipboard = LocalClipboardManager.current
             val githubStart = linkText.indexOf("GitHub")
             val annotatedLink = buildAnnotatedString {
                 append(linkText)
                 addStyle(
                     SpanStyle(
-                        color = colors.primaryAccent,
+                        color = SuishoujiColors.NanfengAiActionOrange,
                         fontWeight = FontWeight.Medium,
                         textDecoration = TextDecoration.Underline
                     ),
                     start = githubStart,
                     end = linkText.length
                 )
-                addStringAnnotation(
-                    tag = NanfengjiGitHubLinkTag,
-                    annotation = NanfengjiGitHubUrl,
-                    start = githubStart,
-                    end = linkText.length
-                )
             }
-            ClickableText(
+            Text(
                 text = annotatedLink,
                 modifier = Modifier
                     .padding(top = 3.dp)
-                    .semantics { contentDescription = "打开南枫记 GitHub 仓库" },
-                style = MaterialTheme.typography.bodyLarge.copy(color = colors.textSecondary),
-                onClick = { offset ->
-                    annotatedLink
-                        .getStringAnnotations(NanfengjiGitHubLinkTag, offset, offset)
-                        .firstOrNull()
-                        ?.let { uriHandler.openUri(it.item) }
-                }
+                    .semantics { contentDescription = "打开南枫记 GitHub 仓库；长按复制链接" }
+                    .combinedClickable(
+                        onClick = { uriHandler.openUri(NanfengjiGitHubUrl) },
+                        onLongClick = { clipboard.setText(AnnotatedString(NanfengjiGitHubUrl)) }
+                    ),
+                style = MaterialTheme.typography.bodyLarge.copy(color = colors.textPrimary)
             )
+        }
+        if (footerText != null) {
+            SelectionContainer {
+                Text(
+                    text = footerText,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.textPrimary
+                )
+            }
         }
     }
 }

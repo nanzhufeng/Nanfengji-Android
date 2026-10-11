@@ -35,7 +35,7 @@ import org.junit.Test
 
 class UiLayoutMetricsTest {
     @Test
-    fun homeHeroPreservesArtworkGeometryAcrossFoldedAndExpandedDisplays() {
+    fun homeHeroReducesExpandedHeightByOneThirdAndKeepsFoldedHeight() {
         assertEquals(1983f / 793f, HeroArtworkAspectRatio, 0.0001f)
         assertEquals(720.dp, HeroExpandedMaxWidth)
 
@@ -43,10 +43,10 @@ class UiLayoutMetricsTest {
         assertEquals(HeroCardHeight, heroCardHeightFor(screenWidth = 413.dp, cardWidth = 381.dp))
 
         assertEquals(608.dp, heroCardWidthFor(screenWidth = 640.dp, contentWidth = 608.dp))
-        assertEquals(608.dp / HeroArtworkAspectRatio, heroCardHeightFor(screenWidth = 640.dp, cardWidth = 608.dp))
+        assertEquals(608.dp / HeroArtworkAspectRatio * (2f / 3f), heroCardHeightFor(screenWidth = 640.dp, cardWidth = 608.dp))
 
         assertEquals(720.dp, heroCardWidthFor(screenWidth = 814.dp, contentWidth = 782.dp))
-        assertEquals(720.dp / HeroArtworkAspectRatio, heroCardHeightFor(screenWidth = 814.dp, cardWidth = 720.dp))
+        assertEquals(720.dp / HeroArtworkAspectRatio * (2f / 3f), heroCardHeightFor(screenWidth = 814.dp, cardWidth = 720.dp))
     }
 
     @Test

@@ -13,26 +13,26 @@ object LegacySuishoujiCategoryMapper {
     private val shoppingPrimaries = setOf("购物", "购物消费", "衣", "衣服", "衣服饰品")
 
     private val rules = listOf(
-        rule(foodPrimaries, setOf("早餐"), L1Category.FOOD, "早餐"),
+        rule(foodPrimaries, setOf("早餐"), L1Category.FOOD, "早中晚餐"),
         rule(
             foodPrimaries,
             setOf("早午晚餐", "早.中.晚餐", "中餐", "晚餐", "美食", "买菜", "粮油米面"),
             L1Category.FOOD,
-            "正餐"
+            "早中晚餐"
         ),
         rule(
             foodPrimaries,
-            setOf("饮料奶茶咖啡", "饮料奶茶", "烟酒茶", "酒水"),
+            setOf("饮料奶茶咖啡", "饮料奶茶", "饮料咖啡", "烟酒茶", "酒水"),
             L1Category.FOOD,
-            "饮料咖啡"
+            "烟酒茶"
         ),
         rule(foodPrimaries, setOf("水果零食", "零食", "零食水果", "水果"), L1Category.FOOD, "零食水果"),
-        rule(foodPrimaries, setOf("外出美食", "外卖", "聚餐"), L1Category.FOOD, "外卖聚餐"),
+        rule(foodPrimaries, setOf("外出美食", "外卖", "聚餐"), L1Category.FOOD, "外卖"),
 
         rule(transportPrimaries, setOf("打车公交", "公共交通", "打车租车", "打车", "租车", "公交", "交通卡充值", "公交卡充值"), L1Category.TRANSPORT, "打车公交"),
         rule(transportPrimaries, setOf("地铁", "火车", "高铁", "火车票", "高铁票"), L1Category.TRANSPORT, "地铁高铁"),
         rule(transportPrimaries, setOf("飞机", "机票"), L1Category.TRANSPORT, "飞机出行"),
-        rule(transportPrimaries, setOf("加油", "加油费", "停车", "停车费"), L1Category.TRANSPORT, "加油停车"),
+        rule(transportPrimaries, setOf("加油", "加油费", "停车", "停车费"), L1Category.TRANSPORT, "充电加油停车"),
         rule(transportPrimaries, setOf("自行车", "共享单车"), L1Category.TRANSPORT, "共享出行"),
 
         rule(housingPrimaries, setOf("房租", "房贷"), L1Category.LIVING, "房租房贷"),
@@ -42,7 +42,7 @@ object LegacySuishoujiCategoryMapper {
         rule(housingPrimaries, setOf("日常用品", "日用品", "生活用品"), L1Category.SHOPPING, "日用百货"),
         rule(housingPrimaries, setOf("网费"), L1Category.DIGITAL_SERVICE, "宽带网络"),
         rule(housingPrimaries, setOf("话费", "手机费"), L1Category.DIGITAL_SERVICE, "手机话费"),
-        rule(housingPrimaries, setOf("伙食费"), L1Category.FOOD, "正餐"),
+        rule(housingPrimaries, setOf("伙食费"), L1Category.FOOD, "早中晚餐"),
         rule(housingPrimaries, setOf("会员", "会员账号"), L1Category.MEMBERSHIP, "其他会员"),
         rule(housingPrimaries, setOf("数码产品"), L1Category.SHOPPING, "数码硬件"),
         rule(housingPrimaries, setOf("药品"), L1Category.HEALTH, "药品"),
@@ -83,10 +83,11 @@ object LegacySuishoujiCategoryMapper {
         rule(setOf("出差旅游"), setOf("住宿费"), L1Category.ENTERTAINMENT, "旅游度假"),
 
         rule(transportPrimaries, setOf("公交地铁"), L1Category.TRANSPORT, "打车公交"),
-        rule(transportPrimaries, setOf("私家车费用"), L1Category.TRANSPORT, "加油停车"),
+        rule(transportPrimaries, setOf("私家车费用"), L1Category.TRANSPORT, "充电加油停车"),
 
         rule(setOf("捐赠"), setOf("爱心捐赠", "慈善捐助"), L1Category.DONATION, "公益捐赠"),
-        rule(setOf("金融保险"), setOf("消费税收", "银行手续"), L1Category.OTHER_ABNORMAL, "其他消费")
+        rule(setOf("金融保险"), setOf("消费税收"), L1Category.FINANCE, "缴税"),
+        rule(setOf("金融保险"), setOf("银行手续"), L1Category.OTHER_ABNORMAL, "其他消费")
     )
 
     fun map(primary: String, secondary: String): CategoryChoice? {

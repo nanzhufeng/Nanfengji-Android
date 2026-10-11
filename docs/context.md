@@ -1,32 +1,27 @@
 # 南枫记项目 Context
 
-## 1. 项目身份
+## 1. 项目身份与当前事实路由
 
-| 项目 | 当前事实 |
+| 项目 | 稳定事实或权威入口 |
 |---|---|
-| 产品名称 | 南枫记 |
+| 产品名称 / 平台 | 南枫记 / Android 手机与折叠屏 |
 | 项目路径 | `/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem` |
-| 目标平台 | Android 手机与折叠屏 |
-| 应用包名 | `com.nanzhufeng.expensecapture` |
-| 当前分支 | `codex/nanfengji-v1-0-2-release-20260821` |
-| 当前本地源码基准 | 2026-08-27 本地 checkpoint；最终候选 `1.0.4 / 6` 的 SHA-256 为 `47f33370f72fb1c0950fbdf2f8d760978ad81bd8b5f2fa134733c591f8f462ac`，精确提交号由 checkpoint 报告提供 |
-| GitHub 正式源码 | `nanzhufeng/Nanfengji-Android` 的 `main` 当前脱敏快照；精确提交以远端 `main` ref 为准 |
-| 正式产物 | `app/build/outputs/apk/nanfeng/20260810_南枫记-Android_v1.0.0_正式版.apk`（`95,117,622` 字节） |
-| 当前本地正式 APK SHA-256 | `0279185e6cfcccce57b532556f19b87817cd6a7df8266b82ef88efd0ecf18f93`（2026-08-10 本轮冻结） |
-| GitHub Release | `v1.0.0`：`20260810_Nanfengji-Android_v1.0.0_Release.apk` 与 `SHA256SUMS.txt` |
-| GitHub Release APK SHA-256 | `0279185e6cfcccce57b532556f19b87817cd6a7df8266b82ef88efd0ecf18f93`（2026-08-10 已从 GitHub 反向下载核验） |
-| OPPO 当前安装 APK SHA-256 | `e42449d5443d63888152ba1886147951183f298864cc2d565f7656f310d01064`（2026-08-27 上一视觉候选；同签名覆盖后 `firstInstallTime=2026-07-09 00:49:35`、数据目录未变） |
+| 包名 | `com.nanzhufeng.expensecapture` |
+| 当前能力、代码基线、测试与同步 | [PROJECT_STATUS](PROJECT_STATUS.md) |
+| 当前任务、证据与下一条安全命令 | [CURRENT_HANDOFF](CURRENT_HANDOFF.md) |
+| 本次代码与文档 checkpoint | [最终固化记录](final-checkpoint-2026-10-11.md) |
+| 真实覆盖与分类纠错 | [分类复查](category-second-audit-2026-10-10.md) |
 
-本文件描述当前正式基准与最新本地开发 checkpoint，不承担历史流水账。2026-08-27 的 `47f333…` 已完成全量 JVM/Release 门禁但尚未安装 OPPO，不能替代上表设备事实或 GitHub Release。跨项目复用从 [开发参考母版](development-reference/README.md) 开始；历史决策看 [decision-log.md](decision-log.md)，当前交接看 [CURRENT_HANDOFF.md](CURRENT_HANDOFF.md)，完整经验与证据分类看 [app-development-experience-audit.md](app-development-experience-audit.md)，通俗的问题时间线看 [项目问题复盘](project-problem-retrospective/README.md)。
+本文件只保留结构与稳定领域事实；版本、设备包及验证时间统一从状态文件查证。旧远端Release不自动代表当前本地checkpoint，未在本轮回读远端。跨项目复用见 [开发参考母版](development-reference/README.md)，长期决策见 [decision-log](decision-log.md)，历史经验见 [经验审计](app-development-experience-audit.md)。
 
 ## 2. 第一用户任务与完成定义
 
-南枫记是本地优先的个人账本。第一用户任务不是“打开 App 手工记一笔”，而是用户在受支持平台完成订单后截图，App 在未打开前台的情况下捕获证据、识别订单、去重并给出可解释结果；明确可信的流水自动录入，冲突项带完整候选进入人工确认。
+南枫记是本地优先的个人账本。第一用户任务是完整、准确且可修正地记录支出。当前自动入口为用户主动的一键采集：系统快捷动作取得前台窗口原图，经配置模型、统一裁决和唯一账本写入返回结果；旧相册自动收录已退役。手工、通知和文件导入消费同一账本事实，冲突项保留可编辑复核。
 
 功能完成必须同时满足：
 
 1. 真实截图或导入文件进入唯一业务入口。
-2. 商户、实付金额、时间、分类和订单身份由统一裁决核心决定。
+2. 交易对象、实付金额、时间、分类和订单身份由统一裁决核心决定；界面沿用分类、平台和备注，不新增交易对象输入。
 3. 成功、重复、待确认、失败和忽略是相互独立的结构化结果。
 4. 后台提示、复核页、流水、图表、导出和历史读取同一账本事实。
 5. 自动测试、构建、隔离模拟器与真实设备证据分层成立。
@@ -47,7 +42,7 @@
 | 代码生成 | KSP 2.0.20-1.0.25 |
 | 测试 | JVM 单元/契约测试、Android 测试源码编译、隔离模拟器、OPPO 真机 |
 
-稳定签名配置由 Git 忽略的本机 `signing.properties` 提供。本项目文档、Skill、测试和仓库不得写入签名密钥或口令。
+正式签名优先完整 `NANFENGJI_SIGNING_*` 环境变量，受控备用为用户级 Gradle `nanfengji.signing.*`。现装历史证书兼容更新与正式签名身份分开报告；当前签名边界见状态文件。本项目文档、Skill、测试和仓库不得写入签名密钥或口令。
 
 ## 4. 目录结构
 

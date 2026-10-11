@@ -39,7 +39,11 @@ class FullBackupRepositoryTest {
             originalL1 = L1Category.FOOD, originalL2 = "", correctedL1 = L1Category.SHOPPING,
             correctedL2 = "日用品", decisionSource = "MANUAL", normalizedMerchant = "shop",
             safeProductSemantic = "纸巾", evidenceState = "MISSING", consentAtCreation = true,
-            localApplied = true, status = "QUEUED", createdAt = 1, updatedAt = 2
+            localApplied = true, status = "QUEUED", createdAt = 1, updatedAt = 2,
+            originalEventType = EventType.EXPENSE, correctedEventType = EventType.REFUND,
+            originalSource = SourceType.IMAGE, correctedSource = SourceType.TAOBAO,
+            originalCurrencyCode = "CNY", correctedCurrencyCode = "USD",
+            originalRemark = "抽纸会员", correctedRemark = ""
         )
         val memory = com.nanzhufeng.expensecapture.data.db.PersonalCategoryMemoryEntity(
             id = 12, eventId = 92, expenseId = 777, normalizedMerchant = "shop",
@@ -52,6 +56,10 @@ class FullBackupRepositoryTest {
         assertTrue("$result", result is FullBackupCaptureResult.Ready)
         val snapshot = (result as FullBackupCaptureResult.Ready).snapshot
         assertEquals(1, snapshot.correctionLearningEvents.size)
+        assertEquals("REFUND", snapshot.correctionLearningEvents.single().correctedEventType)
+        assertEquals("TAOBAO", snapshot.correctionLearningEvents.single().correctedSource)
+        assertEquals("USD", snapshot.correctionLearningEvents.single().correctedCurrencyCode)
+        assertEquals("", snapshot.correctionLearningEvents.single().correctedRemark)
         assertEquals(1, snapshot.personalCategoryMemories.size)
         assertTrue(snapshot.expenses.isEmpty())
         val cloud = com.nanzhufeng.expensecapture.data.cloud.NanfengCloudSnapshotCodec

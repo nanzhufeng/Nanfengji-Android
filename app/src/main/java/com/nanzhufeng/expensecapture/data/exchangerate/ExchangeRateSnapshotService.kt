@@ -95,6 +95,7 @@ class ExchangeRateSnapshotService(
         require(currency in SUPPORTED_FOREIGN_CURRENCIES) { "暂不支持币种：$currency" }
 
         if (
+            (previous == null || previous.currencyCode.equals(currency, ignoreCase = true)) &&
             entity.rateStatus == RateStatus.RESOLVED &&
             entity.cnyRate.isValidRate() &&
             entity.rateSource == RateSource.ECB_FRANKFURTER &&

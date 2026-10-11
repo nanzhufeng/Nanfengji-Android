@@ -367,8 +367,9 @@ private fun ImageImportReviewManualAddition.toPersisted() =
 private fun PersistedManualAddition.toDomain(): ImageImportReviewManualAddition? =
     event.toDomain()?.let { ImageImportReviewManualAddition(id, imageIndex, it, reviewedAgainstSource, reviewNote) }
 
-private inline fun <reified T : Enum<T>> parseEnum(value: String): T? =
-    runCatching { enumValueOf<T>(value) }.getOrNull()
+private inline fun <reified T> parseEnum(value: String): T? =
+        runCatching { if (T::class == L1Category::class) L1Category.valueOf(value.trim()) as T
+        else T::class.java.enumConstants.first { (it as Enum<*>).name == value.trim() } }.getOrNull()
 
 private inline fun <T, R> List<T>.mapOrNull(transform: (T) -> R?): List<R>? {
     val mapped = ArrayList<R>(size)

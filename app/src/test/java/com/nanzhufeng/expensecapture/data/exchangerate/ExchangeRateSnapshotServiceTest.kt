@@ -110,6 +110,19 @@ class ExchangeRateSnapshotServiceTest {
         assertEquals(LocalDate.of(2025, 6, 10).toEpochDay(), store.prunedBefore)
     }
 
+    @Test fun changingForeignCurrencyDoesNotReusePreviousCurrencyRate() = runTest {
+        val previous = expense("USD", Region.US).copy(cnyRate = 7.1,
+            rateReferenceEpochDay = requestedDay, rateSource = RateSource.ECB_FRANKFURTER, rateStatus = RateStatus.RESOLVED)
+        val scheduler = RecordingScheduler()
+        val service = ExchangeRateSnapshotService(FakeRateStore(), FakeClient(), scheduler, zoneId = zone)
+        val saved = service.prepare(previous.copy(currencyCode = "HKD", region = Region.HK), previous)
+        assertEquals("HKD", saved.currencyCode)
+        assertEquals(100.0, saved.amount, 0.0)
+        assertNull(saved.cnyRate)
+        assertEquals(RateStatus.PENDING, saved.rateStatus)
+        assertEquals(listOf(RateRequest("HKD", requestedDay)), scheduler.requests)
+    }
+
     private fun expense(currencyCode: String, region: Region) = ExpenseEntity(
         amount = 100.0,
         merchant = "测试",

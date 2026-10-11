@@ -9,9 +9,9 @@ class AutomaticCategoryDecisionCoreTest {
     fun personalChoiceWinsOverAutomaticBreakfastSemantics() {
         val result = AutomaticCategoryDecisionCore.decide(AutomaticCategoryDecisionInput(
             merchant = "用户常买餐馆", productTexts = listOf("早餐"), sourceType = SourceType.TAOBAO,
-            personalPreference = CategoryChoice(L1Category.FOOD, "外卖聚餐"),
+            personalPreference = CategoryChoice(L1Category.FOOD, "外卖"),
             modelSuggestion = CategoryChoice(L1Category.FOOD, "早餐"))) as AutomaticCategoryDecision.Resolved
-        assertEquals("外卖聚餐", result.choice.l2)
+        assertEquals("外卖", result.choice.l2)
     }
 
     @Test
@@ -116,7 +116,7 @@ class AutomaticCategoryDecisionCoreTest {
 
     @Test
     fun foodDeliveryFulfillmentDefaultsToDeliveryDiningForMeituanAndTaobao() {
-        val expected = CategoryChoice(L1Category.FOOD, "外卖聚餐")
+        val expected = CategoryChoice(L1Category.FOOD, "外卖")
         listOf(SourceType.MEITUAN_MONTHLY_PAY, SourceType.TAOBAO).forEach { source ->
             val result = AutomaticCategoryDecisionCore.decide(
                 AutomaticCategoryDecisionInput(

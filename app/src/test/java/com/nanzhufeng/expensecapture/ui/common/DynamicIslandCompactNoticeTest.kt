@@ -33,6 +33,22 @@ class DynamicIslandCompactNoticeTest {
         assertEquals(80f, IslandLayoutPolicy.compactWidthDp(10f, 0f, 412f), 0.01f)
         assertEquals(152f, IslandLayoutPolicy.compactWidthDp(48f, 24f, 412f), 0.01f)
         assertEquals(280f, IslandLayoutPolicy.compactWidthDp(600f, 24f, 412f), 0.01f)
-        assertEquals(36f, IslandLayoutPolicy.compactHeightDp)
+        assertEquals(30f, IslandLayoutPolicy.compactHeightDp)
     }
+    @Test fun captureCapsuleMatchesReferenceAndKeepsBothIconsOutsideCamera() {
+        assertEquals(100f, IslandLayoutPolicy.captureWidthDp(0f, 813f), .01f)
+        assertEquals(100f, IslandLayoutPolicy.captureWidthDp(24f, 412f), .01f)
+        val wideCamera = 60f
+        val width = IslandLayoutPolicy.captureWidthDp(wideCamera, 412f)
+        assertTrue((width - wideCamera) / 2f >= 16f + 10f + 4f)
+        assertTrue(IslandLayoutPolicy.captureWidthDp(wideCamera, 120f) <= 88f)
+    }
+
+    @Test fun captureHeightIsIdenticalAcrossInnerAndOuterCutoutBounds() {
+        assertEquals(30f, IslandLayoutPolicy.compactHeightDp(true, 0f, 1f), .01f)
+        assertEquals(30f, IslandLayoutPolicy.compactHeightDp(true, 36f, 1f), .01f)
+        assertEquals(30f, IslandLayoutPolicy.compactHeightDp(true, 36f, 1.5f), .01f)
+        assertEquals(42f, IslandLayoutPolicy.compactHeightDp(false, 36f, 1f), .01f)
+    }
+
 }

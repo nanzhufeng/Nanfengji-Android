@@ -1,5 +1,6 @@
 import java.security.MessageDigest
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Properties
 import java.io.ByteArrayOutputStream
@@ -40,6 +41,23 @@ fun quotedBuildConfig(value: String): String = "\"" +
 
 fun requiredSigningProperty(name: String): String = signingValues.getValue(name)
 
+/** The package must identify the exact source baseline it was built from. */
+fun gitOutput(vararg command: String): String = runCatching {
+    val process = ProcessBuilder(*command)
+        .directory(rootProject.projectDir)
+        .redirectErrorStream(true)
+        .start()
+    val output = process.inputStream.bufferedReader().use { it.readText().trim() }
+    check(process.waitFor() == 0) { "git command failed" }
+    output
+}.getOrDefault("")
+
+val nanfengjiBuildGitCommit = gitOutput("git", "rev-parse", "--verify", "HEAD")
+    .takeIf { it.matches(Regex("[0-9a-f]{40}")) }
+    ?: "UNKNOWN"
+val nanfengjiBuildGitDirty = gitOutput("git", "status", "--porcelain").isNotBlank()
+val nanfengjiBuildTimestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+
 val nanfengjiSigningStore = file(requiredSigningProperty("storeFile")).also {
     check(it.isFile) { "Nanfengji keystore does not exist: $it" }
 }
@@ -60,8 +78,8 @@ android {
         applicationId = "com.nanzhufeng.expensecapture"
         minSdk = 29
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.0.15"
+        versionCode = 18
+        versionName = "1.0.16"
 
         buildConfigField(
             "String",
@@ -83,6 +101,9 @@ android {
             "NANFENG_CLOUD_PHONE_AUTH_ENABLED",
             optionalLocalProperty("nanfeng.cloud.phoneAuthEnabled").equals("true", ignoreCase = true).toString()
         )
+        buildConfigField("String", "NANFENG_BUILD_GIT_COMMIT", quotedBuildConfig(nanfengjiBuildGitCommit))
+        buildConfigField("boolean", "NANFENG_BUILD_GIT_DIRTY", nanfengjiBuildGitDirty.toString())
+        buildConfigField("String", "NANFENG_BUILD_TIMESTAMP", quotedBuildConfig(nanfengjiBuildTimestamp))
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

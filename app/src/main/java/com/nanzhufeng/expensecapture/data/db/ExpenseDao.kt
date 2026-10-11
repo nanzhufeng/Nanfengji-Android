@@ -131,7 +131,7 @@ interface ExpenseDao {
     @Query(
         "UPDATE expenses SET correctionLearningPending = 0, " +
             "correctionLearningOriginalL1 = NULL, correctionLearningOriginalL2 = '', " +
-            "correctionLearningOriginalSource = NULL " +
+            "correctionLearningOriginalSource = NULL, correctionLearningOriginalEventType = NULL, correctionLearningOriginalCurrencyCode = NULL, correctionLearningOriginalRemark = NULL " +
             "WHERE id = :expenseId"
     )
     suspend fun clearCorrectionLearningRecovery(expenseId: Long): Int
@@ -149,6 +149,7 @@ interface ExpenseDao {
           AND amount BETWEEN :minAmount AND :maxAmount
           AND timestamp BETWEEN :start AND :end
           AND eventType = :eventType
+          AND currencyCode = :currencyCode
         ORDER BY timestamp DESC
         LIMIT 1
         """
@@ -159,7 +160,8 @@ interface ExpenseDao {
         maxAmount: Double,
         start: Long,
         end: Long,
-        eventType: EventType
+        eventType: EventType,
+        currencyCode: String
     ): ExpenseEntity?
 
     @Query(
@@ -167,6 +169,8 @@ interface ExpenseDao {
         SELECT * FROM expenses
         WHERE userCorrected = 0
           AND source = 'IMAGE'
+          AND currencyCode = :currencyCode
+          AND eventType = :eventType
           AND amount BETWEEN :minAmount AND :maxAmount
           AND timestamp BETWEEN :start AND :end
         ORDER BY ABS(timestamp - :targetTimestamp) ASC, id DESC
@@ -178,7 +182,9 @@ interface ExpenseDao {
         maxAmount: Double,
         start: Long,
         end: Long,
-        targetTimestamp: Long
+        targetTimestamp: Long,
+        currencyCode: String,
+        eventType: EventType
     ): List<ExpenseEntity>
 
     @Query("SELECT * FROM expenses WHERE source = :source AND userCorrected = 0 AND timestamp BETWEEN :start AND :end AND rawText LIKE '%' || :merchant || '%' ORDER BY timestamp DESC")

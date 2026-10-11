@@ -250,6 +250,7 @@ private class FakeScreenshotEvidenceDao(
         it.sourceKind == com.nanzhufeng.expensecapture.data.db.EvidenceAssetSource.ONE_SHOT_WINDOW &&
         it.decision == com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureDecision.REQUIRES_REVIEW && it.decisionReason == "采集中"
     }
+    override suspend fun detachExpense(expenseId: Long, reason: String): Int = 0
     override suspend fun listAll(): List<ScreenshotEvidenceEntity> = evidence.toList()
     override fun observeLatest(): Flow<ScreenshotEvidenceEntity?> = emptyFlow()
     override suspend fun findByMediaStoreId(mediaStoreId: Long): ScreenshotEvidenceEntity? = evidence.firstOrNull { it.mediaStoreId == mediaStoreId }

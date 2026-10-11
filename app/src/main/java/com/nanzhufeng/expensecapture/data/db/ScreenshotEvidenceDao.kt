@@ -56,6 +56,12 @@ interface ScreenshotEvidenceDao : HistoricalEvidenceSource {
     @Query("SELECT COUNT(*) FROM screenshot_evidence WHERE assetId IS NULL")
     override suspend fun countWithoutAsset(): Int
 
+    /** Detach only this row's links without loading unrelated evidence bodies. */
+    @Query("""UPDATE screenshot_evidence SET linkedExpenseId = NULL, decision = 'REQUIRES_REVIEW',
+        decisionReason = CASE WHEN decisionReason = '' THEN :reason ELSE decisionReason || '；' || :reason END
+        WHERE linkedExpenseId = :expenseId""")
+    suspend fun detachExpense(expenseId: Long, reason: String): Int
+
     @Query("DELETE FROM screenshot_evidence")
     suspend fun deleteAll(): Int
 

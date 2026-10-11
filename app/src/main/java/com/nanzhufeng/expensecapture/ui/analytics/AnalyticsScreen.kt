@@ -334,7 +334,7 @@ private fun ReportFilterSheet(
                 ReportFilterSheet.CHART -> ChartMode.entries.forEach { item ->
                     ReportSheetOption(item.label, item == chartMode, chartModeAccent(item), iconKindForChartMode(item)) { onChartMode(item) }
                 }
-                ReportFilterSheet.DIMENSION -> BarMode.entries.forEach { item ->
+                ReportFilterSheet.DIMENSION -> BarMode.entries.filterNot { it == BarMode.MERCHANT }.forEach { item ->
                     ReportSheetOption(item.label, item == barMode, barModeAccent(item), iconKindForBarMode(item)) { onBarMode(item) }
                 }
             }

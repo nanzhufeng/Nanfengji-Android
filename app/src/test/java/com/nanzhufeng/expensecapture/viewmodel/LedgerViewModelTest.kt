@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -32,6 +33,125 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LedgerViewModelTest {
+    @Test
+    fun retryRefreshRestoresLiveWindowAndKeepsCurrentRows() = runTest {
+        val repository = FakeLedgerRepository().apply { failNextWindow = true }
+        val viewModel = LedgerViewModel(repository, StandardTestDispatcher(testScheduler), ZoneId.of("UTC"))
+        viewModel.updateSearchText("咖啡")
+        runCurrent()
+        repository.pageFlows.single().emit(page(3 downTo 1))
+        runCurrent()
+        assertTrue(viewModel.uiState.value.pageError!!.contains("刷新失败"))
+        viewModel.retryPage()
+        runCurrent()
+        assertEquals(listOf(3L, 2L, 1L), viewModel.uiState.value.window.items.map { it.id })
+        repository.windowFlows.single().emit(page(4 downTo 2))
+        runCurrent()
+        assertEquals(listOf(4L, 3L, 2L), viewModel.uiState.value.window.items.map { it.id })
+        assertNull(viewModel.uiState.value.pageError)
+    }
+
+    @Test
+    fun disposingReaderReleasesItsLiveDatabaseWindow() = runTest {
+        val repository = FakeLedgerRepository()
+        val viewModel = LedgerViewModel(repository, StandardTestDispatcher(testScheduler), ZoneId.of("UTC"))
+        viewModel.applyEntry(LedgerEntryFilters(100, 200, true, LedgerGroupMode.DAY, LedgerPresentationMode.FLAT_DAILY_SPENDING))
+        runCurrent()
+        repository.pageFlows.single().emit(page(1 downTo 1, endReached = true))
+        runCurrent()
+        val window = repository.windowFlows.single()
+        assertEquals(1, window.subscriptionCount.value)
+        viewModel.stopReads()
+        viewModel.stopReads()
+        runCurrent()
+        assertEquals(0, window.subscriptionCount.value)
+        window.emit(page(3 downTo 1, endReached = true))
+        runCurrent()
+        assertEquals(1, viewModel.uiState.value.window.items.size)
+    }
+
+    @Test
+    fun deletingLastVisibleRowKeepsLiveWindowInsteadOfRestartingLoading() = runTest {
+        val repository = FakeLedgerRepository()
+        val viewModel = LedgerViewModel(repository, StandardTestDispatcher(testScheduler), ZoneId.of("UTC"))
+        viewModel.applyEntry(LedgerEntryFilters(100, 200, true, LedgerGroupMode.DAY, LedgerPresentationMode.FLAT_DAILY_SPENDING))
+        repository.emitBase()
+        runCurrent()
+        repository.pageFlows.single().emit(page(1 downTo 1, endReached = true))
+        runCurrent()
+        repository.windowFlows.single().emit(page(1 until 1, endReached = true))
+        runCurrent()
+        repository.emitBase(recordCount = 0)
+        runCurrent()
+        assertEquals(1, repository.pageRequests.size)
+        assertNull(viewModel.uiState.value.loadingDirection)
+        repository.windowFlows.single().emit(page(2 downTo 1, endReached = true))
+        runCurrent()
+        assertEquals(2, viewModel.uiState.value.window.items.size)
+    }
+
+    @Test
+    fun hiddenLedgerDefersAggregateAndResumesWithLatestRange() = runTest {
+        val repository = FakeLedgerRepository()
+        val viewModel = LedgerViewModel(repository, StandardTestDispatcher(testScheduler), ZoneId.of("UTC"), initiallyActive = false)
+        runCurrent()
+        assertTrue(repository.summaryQueries.isEmpty())
+        viewModel.setSummaryActive(true)
+        runCurrent()
+        assertEquals(1, repository.summaryQueries.size)
+        viewModel.setSummaryActive(false)
+        runCurrent()
+        viewModel.updateDateRange(100, 200)
+        runCurrent()
+        assertEquals(1, repository.summaryQueries.size)
+        viewModel.setSummaryActive(true)
+        runCurrent()
+        assertEquals(100L, repository.summaryQueries.last().startInclusive)
+    }
+
+    @Test
+    fun searchStartsItsOwnWindowWithoutWaitingForAggregate() = runTest {
+        val repository = FakeLedgerRepository()
+        val viewModel = LedgerViewModel(repository, StandardTestDispatcher(testScheduler), ZoneId.of("UTC"))
+        viewModel.updateSearchText("咖啡")
+        runCurrent()
+        assertEquals("咖啡", repository.pageQueries.single().searchText)
+    }
+
+    @Test
+    fun dailyPageFailureIsRetryableBeforeAggregateArrives() = runTest {
+        val repository = FakeLedgerRepository().apply { failNextPage = true }
+        val viewModel = LedgerViewModel(repository, StandardTestDispatcher(testScheduler), ZoneId.of("UTC"))
+        viewModel.applyEntry(LedgerEntryFilters(100, 200, true, LedgerGroupMode.DAY, LedgerPresentationMode.FLAT_DAILY_SPENDING))
+        runCurrent()
+        assertTrue(viewModel.uiState.value.pageError != null)
+        assertNull(viewModel.uiState.value.loadingDirection)
+        viewModel.retryPage()
+        runCurrent()
+        assertEquals(2, repository.pageRequests.size)
+        repository.pageFlows.single().emit(page(2 downTo 1, endReached = true))
+        runCurrent()
+        assertEquals(2, viewModel.uiState.value.window.items.size)
+        assertNull(viewModel.uiState.value.pageError)
+    }
+
+    @Test
+    fun visibleDailyRowsStartBeforeSlowAggregateQueriesFinish() = runTest {
+        val repository = FakeLedgerRepository()
+        val viewModel = LedgerViewModel(repository, StandardTestDispatcher(testScheduler), ZoneId.of("UTC"))
+        viewModel.applyEntry(LedgerEntryFilters(100, 200, true, LedgerGroupMode.DAY, LedgerPresentationMode.FLAT_DAILY_SPENDING))
+        runCurrent()
+        assertEquals(1, repository.pageRequests.size)
+        repository.pageFlows.single().emit(page(3 downTo 1, endReached = true))
+        runCurrent()
+        assertEquals(listOf(3L, 2L, 1L), viewModel.uiState.value.window.items.map(ExpenseEntity::id))
+        assertEquals(LedgerReadStatus.LOADING, viewModel.uiState.value.status)
+        repository.emitBase()
+        runCurrent()
+        assertEquals(1, repository.pageRequests.size)
+        assertEquals(3, viewModel.uiState.value.window.items.size)
+    }
+
     @Test
     fun homeSpendingEntryUsesExactRangeAndSpendingOnlyQuery() = runTest {
         val repository = FakeLedgerRepository()
@@ -288,9 +408,10 @@ class LedgerViewModelTest {
         private val buckets = MutableSharedFlow<List<LedgerBucket>>(replay = 1)
         var failNextPage = false
         var failNextSummary = false
+        var failNextWindow = false
 
-        suspend fun emitBase() {
-            summary.emit(LedgerSummary(recordCount = 100, spendingCny = 100.0))
+        suspend fun emitBase(recordCount: Int = 100) {
+            summary.emit(LedgerSummary(recordCount = recordCount, spendingCny = 100.0))
             buckets.emit(
                 listOf(
                     LedgerBucket("2026-07", 50, 50.0, 50.0, 0.0, 100L, 200L),
@@ -311,6 +432,10 @@ class LedgerViewModelTest {
 
         override fun observeWindow(query: LedgerQuery, request: LedgerWindowRequest): Flow<LedgerPage> {
             windowRequests += request
+            if (failNextWindow) {
+                failNextWindow = false
+                return flow { error("window boom") }
+            }
             return MutableSharedFlow<LedgerPage>(extraBufferCapacity = 2).also(windowFlows::add)
         }
 

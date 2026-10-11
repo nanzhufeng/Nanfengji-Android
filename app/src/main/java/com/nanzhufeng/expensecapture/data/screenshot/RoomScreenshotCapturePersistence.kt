@@ -15,8 +15,13 @@ class RoomScreenshotCapturePersistence(
     private val evidenceDao: ScreenshotEvidenceDao,
     private val mutations: LedgerMutationService,
     private val subscriptionCoordinator: SubscriptionCoordinator? = null,
-    private val mutationGate: LedgerMutationGate = LedgerMutationGate()
+    private val mutationGate: LedgerMutationGate = LedgerMutationGate(),
+    private val readExpense: suspend (Long) -> com.nanzhufeng.expensecapture.data.db.ExpenseEntity? = { null }
 ) : ScreenshotCapturePersistence {
+    override suspend fun recordedReceipt(expenseId: Long): CaptureReceipt? = readExpense(expenseId)?.takeUnless { it.hiddenFromDefaultViews }?.let {
+        CaptureReceipt(it.id, it.amount, it.currencyCode, it.merchant,
+            "${it.l1Category.label} / ${it.l2Category}", it.timestamp)
+    }
     override suspend fun insertEvidence(evidence: ScreenshotEvidenceEntity): Long = mutationGate.withWritePermit { evidenceDao.insert(evidence) }
     override suspend fun findEvidenceByMediaStoreId(mediaStoreId: Long): ScreenshotEvidenceEntity? =
         evidenceDao.findByMediaStoreId(mediaStoreId)

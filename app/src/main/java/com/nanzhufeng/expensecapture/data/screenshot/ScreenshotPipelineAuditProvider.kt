@@ -6,7 +6,11 @@ import android.content.UriMatcher
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Binder
+import android.os.ParcelFileDescriptor
+import android.os.Process
 import androidx.sqlite.db.SimpleSQLiteQuery
+import androidx.room.withTransaction
 import com.nanzhufeng.expensecapture.ExpenseCaptureApplication
 import com.nanzhufeng.expensecapture.data.repository.resolveLearningMerchantIdentity
 import com.nanzhufeng.expensecapture.data.repository.sameMerchantStem
@@ -175,6 +179,28 @@ class ScreenshotPipelineAuditProvider : ContentProvider() {
         return cursor
     }
 
+    /** 私有只读事故取证流，不执行恢复、分类或其他账本写入。 */
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        require(URI_MATCHER.match(uri) == CATEGORY_RECOVERY_EVIDENCE && mode == "r") { "Unsupported audit file" }
+        CategoryRecoveryReadPolicy.requireAllowed(Binder.getCallingUid(), Process.myUid())
+        val app = context?.applicationContext as? ExpenseCaptureApplication ?: error("Application unavailable")
+        val pipe = ParcelFileDescriptor.createReliablePipe()
+        Thread({
+            try {
+                val evidence = runBlocking { app.database.withTransaction {
+                    CategoryRecoveryLocalEvidence(app.database.expenseDao().listAll(), app.database.correctionLearningDao().listAllEvents(), app.database.categoryDao().listAll(), app.database.captureReviewDao().listAll(),
+                        app.database.ledgerLearningDao().listAllCorrections(),
+                        com.nanzhufeng.expensecapture.data.recovery.CategoryRecoveryUndoLog(app.filesDir.resolve("category-recovery-undo")).readAllRecords())
+                } }
+                ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).bufferedWriter(Charsets.UTF_8).use { writer ->
+                    categoryRecoveryEvidenceLines(evidence.expenses, evidence.corrections, evidence.categories, evidence.reviews, evidence.legacyCorrections, evidence.repairRecords)
+                        .forEach { writer.write(it); writer.newLine() }
+                }
+            } catch (_: Exception) { runCatching { pipe[1].closeWithError("Category evidence read failed") } }
+        }, "category-recovery-read").apply { isDaemon = true }.start()
+        return pipe[0]
+    }
+
     override fun getType(uri: Uri): String =
         "vnd.android.cursor.dir/vnd.com.nanzhufeng.expensecapture.audit.stage"
 
@@ -195,9 +221,11 @@ class ScreenshotPipelineAuditProvider : ContentProvider() {
         const val STAGE = 1
         val URI_MATCHER = UriMatcher(UriMatcher.NO_MATCH).apply {
             addURI("com.nanzhufeng.expensecapture.audit", "stage", STAGE)
+            addURI("com.nanzhufeng.expensecapture.audit", "category-recovery/evidence", CATEGORY_RECOVERY_EVIDENCE)
             addURI("com.nanzhufeng.expensecapture.audit", "category-diagnosis/latest", CATEGORY_DIAGNOSIS)
             addURI("com.nanzhufeng.expensecapture.audit", "usage-diagnosis/latest", USAGE_DIAGNOSIS)
         }
+        const val CATEGORY_RECOVERY_EVIDENCE = 4
         const val CATEGORY_DIAGNOSIS = 2
         const val USAGE_DIAGNOSIS = 3
         val EXPOSED_COLUMNS = listOf(

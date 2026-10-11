@@ -31,6 +31,8 @@ class DynamicIslandWindow(
     private var revision = 0L
     private var removal: Runnable? = null
     private var afterDismiss: (() -> Unit)? = null
+    private var durationMillis = 0L
+    private var expanded = false
     var visibleNotice: IslandNotice? = null
         private set
     private val configuration = object : ComponentCallbacks {
@@ -68,6 +70,9 @@ class DynamicIslandWindow(
         val first = view == null
         val current = view ?: DynamicIslandView(renderingContext)
         val priorNotice = visibleNotice
+        this.durationMillis = durationMillis
+        if (priorNotice?.kind != notice.kind || !notice.expandable) expanded = false
+        current.onExpansionChanged = ::setExpanded
         visibleNotice = notice
         current.render(notice, motionEnabled(), avoidCamera = accessibilityOverlay)
         val params = layoutParams()
@@ -87,12 +92,25 @@ class DynamicIslandWindow(
         afterDismiss = onDismiss
         current.enter(first, motionEnabled())
         if (previousOwner != null && previousOwner != owner) previousDismiss?.invoke()
+        scheduleDismiss()
+        return true
+    }
+
+    internal fun setExpanded(value: Boolean) {
+        if (expanded == value) return
+        expanded = value
+        removal?.let(handler::removeCallbacks)
+        removal = null
+        if (!value) scheduleDismiss()
+    }
+
+    private fun scheduleDismiss() {
+        val currentOwner = owner ?: return
         val scheduledRevision = revision
-        if (durationMillis > 0) {
-            removal = Runnable { if (revision == scheduledRevision) dismiss(owner) }
+        if (durationMillis > 0 && !expanded) {
+            removal = Runnable { if (revision == scheduledRevision) dismiss(currentOwner) }
                 .also { handler.postDelayed(it, durationMillis) }
         }
-        return true
     }
 
     fun dismiss(owner: Any, immediately: Boolean = false) {
@@ -107,6 +125,7 @@ class DynamicIslandWindow(
         removal?.let(handler::removeCallbacks); removal = null
         view?.let { runCatching { windows.removeViewImmediate(it) }; context.unregisterComponentCallbacks(configuration) }
         view = null; owner = null; visibleNotice = null
+        expanded = false
         AccessibilityIslandBridge.untrack(this)
         renderingContext = context
         windows = context.getSystemService(WindowManager::class.java)

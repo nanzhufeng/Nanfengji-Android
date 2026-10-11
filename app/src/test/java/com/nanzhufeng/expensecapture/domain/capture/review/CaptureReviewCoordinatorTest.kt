@@ -11,6 +11,38 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CaptureReviewCoordinatorTest {
+    @Test fun hiddenMerchantIsNotAUserConfirmationRequirement() = runTest {
+        val mutations = RecordingLedgerMutationService().apply { nextAutomaticResult = LedgerMutationResult.Created(99L) }
+        val result = CaptureReviewCoordinator(FakeRepository(reviewCase(completeDraft().copy(merchant = null))), mutations).confirm("screenshot:251")
+        assertEquals(CaptureReviewActionResult.Imported(99L), result)
+        assertEquals("", mutations.recordedEvent?.merchant)
+        assertEquals(true, mutations.recordedEvent?.manuallyConfirmed)
+    }
+    @Test
+    fun unknownDirectionAndRemovedCategoryRequireCorrectionBeforeWrite() = runTest {
+        for ((draft, field) in listOf(
+            completeDraft().copy(eventType = com.nanzhufeng.expensecapture.domain.model.EventType.ABNORMAL) to "eventType",
+            completeDraft().copy(l2Category = "已删除分类") to "category"
+        )) {
+            val mutations = RecordingLedgerMutationService()
+            val result = CaptureReviewCoordinator(FakeRepository(reviewCase(draft)), mutations).confirm("screenshot:251")
+            assertEquals(CaptureReviewActionResult.NeedsFields(setOf(field)), result)
+            assertNull(mutations.recordedEvent)
+        }
+    }
+
+    @Test
+    fun nonFiniteAmountsCannotEnableConfirmationOrReachLedger() = runTest {
+        for (amount in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            val draft = completeDraft().copy(amount = amount)
+            org.junit.Assert.assertFalse(draft.canConfirmDirectly)
+            val mutations = RecordingLedgerMutationService()
+            val result = CaptureReviewCoordinator(FakeRepository(reviewCase(draft)), mutations).confirm("screenshot:251")
+            assertEquals(CaptureReviewActionResult.NeedsFields(setOf("amount")), result)
+            assertNull(mutations.recordedEvent)
+        }
+    }
+
     @Test
     fun finalRemarkSurvivesReviewSerializationAndConfirmationWithoutReplacingProductEvidence() = runTest {
         val original = completeDraft().copy(ledgerNote = "清泉 饮用水 12.9L", userRemark = "清泉 饮用水 12.9L")
@@ -49,7 +81,7 @@ class CaptureReviewCoordinatorTest {
 
         val result = CaptureReviewCoordinator(repository, mutations).confirm("screenshot:251")
 
-        assertEquals(CaptureReviewActionResult.NeedsFields(setOf("merchant", "timestamp", "category")), result)
+        assertEquals(CaptureReviewActionResult.NeedsFields(setOf("timestamp", "category")), result)
         assertNull(mutations.recordedEvent)
         assertEquals(CaptureReviewState.PENDING, repository.case.state)
     }

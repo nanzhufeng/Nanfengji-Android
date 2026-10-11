@@ -10,8 +10,10 @@ import kotlinx.coroutines.*
 
 interface OneShotCaptureOwner {
     val oneShotCaptureProcessor: OneShotCaptureProcessor
-    fun presentOneShotReview(taskKey: String)
+    fun presentOneShotReview(taskKey: String, issue: String? = null)
 }
+
+enum class CaptureProcessingStage { SAVING_EVIDENCE, RECOGNIZING, RECORDING }
 
 /** Active input adapter. No album permissions, local OCR, source deletion or second ledger writer. */
 class OneShotCaptureProcessor(
@@ -22,12 +24,14 @@ class OneShotCaptureProcessor(
     private val timeoutMillis: Long = 90_000,
     private val beforeCapture: suspend () -> Unit = {}
 ) {
-    suspend fun process(image: ByteArray, capturedAt: Long, canCommit: () -> Boolean): ScreenshotCaptureFeedback =
+    suspend fun process(image: ByteArray, capturedAt: Long,
+        onStage: suspend (CaptureProcessingStage) -> Unit = {}, canCommit: () -> Boolean): ScreenshotCaptureFeedback =
         withContext(dispatcher) {
             beforeCapture()
             check(canCommit()) { "采集已取消" }
             var pending: ScreenshotEvidenceEntity? = null
             try {
+                runCatching { onStage(CaptureProcessingStage.SAVING_EVIDENCE) }
                 val asset = withContext(NonCancellable) {
                     val stored = when (val imported = store.importOriginal(EvidenceInput(
                     open = { image.inputStream() }, mimeType = "image/png",
@@ -41,6 +45,7 @@ class OneShotCaptureProcessor(
                 }
                 currentCoroutineContext().ensureActive()
                 check(canCommit()) { "采集已取消" }
+                runCatching { onStage(CaptureProcessingStage.RECOGNIZING) }
                 val model = try {
                     withTimeout(timeoutMillis) { enrich(asset) }
                 } catch (_: TimeoutCancellationException) {
@@ -50,6 +55,7 @@ class OneShotCaptureProcessor(
                     ScreenshotAiEnrichmentResult(emptyList(), failureReason = "模型识别失败")
                 }
                 currentCoroutineContext().ensureActive()
+                runCatching { onStage(CaptureProcessingStage.RECORDING) }
                 val result = evidence.finishWindowCapture(checkNotNull(pending), model.candidates,
                     model.modelCandidate, model.failureReason, canCommit)
                 if (result.decision == ScreenshotCaptureDecision.REQUIRES_REVIEW && result.reviewTaskKey == null) {

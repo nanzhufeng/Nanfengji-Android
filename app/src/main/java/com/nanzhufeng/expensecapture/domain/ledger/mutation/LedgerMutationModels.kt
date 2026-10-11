@@ -11,7 +11,7 @@ import java.util.Locale
 fun imageImportMutationEventKey(event: ParsedExpenseEvent): String {
     val minute = event.timestamp / 60_000L
     val amount = String.format(Locale.US, "%.2f", event.amount)
-    return "$minute:${event.normalizedMerchant.length}:${event.normalizedMerchant}:$amount"
+    return "$minute:${event.normalizedMerchant.length}:${event.normalizedMerchant}:$amount:${event.currencyCode}:${event.eventType.name}"
 }
 
 sealed interface LedgerMutationResult {

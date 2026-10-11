@@ -32,6 +32,33 @@ class AnalyticsViewModelTest {
     private val today = LocalDate.of(2026, 7, 15)
 
     @Test
+    fun hiddenAnalyticsDefersQueriesAndResumesWithLatestFilters() = runTest {
+        val repository = FakeAnalyticsRepository()
+        val viewModel = AnalyticsViewModel(repository, zone, flowOf(today), StandardTestDispatcher(testScheduler), initiallyActive = false)
+        advanceUntilIdle()
+        assertEquals(AnalyticsReadStatus.LOADING, viewModel.uiState.value.status)
+        assertTrue(repository.queries.isEmpty())
+        viewModel.updateRange(ReportRange.MONTH)
+        viewModel.setActive(true)
+        advanceUntilIdle()
+        assertEquals(AnalyticsReadStatus.READY, viewModel.uiState.value.status)
+        assertEquals(ReportRange.MONTH, viewModel.uiState.value.range)
+        viewModel.setActive(false)
+        advanceUntilIdle()
+        val reads = repository.queries.size
+        repository.spending = 299.0
+        viewModel.updateRange(ReportRange.YEAR)
+        advanceUntilIdle()
+        assertEquals(reads, repository.queries.size)
+        assertEquals(AnalyticsReadStatus.LOADING, viewModel.uiState.value.status)
+        viewModel.setActive(true)
+        advanceUntilIdle()
+        assertEquals(ReportRange.YEAR, viewModel.uiState.value.range)
+        assertEquals(299.0, viewModel.uiState.value.totalCny, 0.0)
+        assertEquals(AnalyticsReadStatus.READY, viewModel.uiState.value.status)
+    }
+
+    @Test
     fun mapsStructuredSummaryAndBucketsWithoutRequestingEntities() = runTest {
         val repository = FakeAnalyticsRepository()
         val viewModel = AnalyticsViewModel(
@@ -117,10 +144,11 @@ class AnalyticsViewModelTest {
 
     private class FakeAnalyticsRepository : LedgerQueryRepository {
         val queries = mutableListOf<LedgerQuery>()
+        var spending = 151.6
 
         override fun observeSummary(query: LedgerQuery): Flow<LedgerSummary> {
             queries += query
-            return flowOf(LedgerSummary(recordCount = 5, spendingCny = 151.6))
+            return flowOf(LedgerSummary(recordCount = 5, spendingCny = spending))
         }
 
         override fun observeBuckets(

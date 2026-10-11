@@ -18,6 +18,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FullBackupArchiveTest {
+    @Test fun customPrimaryAndFinancialCategorySurviveArchiveRoundTrip() = runTest {
+        val custom = com.nanzhufeng.expensecapture.domain.model.L1Category.custom("宠物生活")
+        val parentKey = "l1:${custom.name}"
+        val base = FullBackupFixtures.complete(imageFile("custom-category"))
+        val snapshot = base.copy(
+            expenses = base.expenses.map { it.copy(l1Category = custom.name, l2Category = "宠物医疗") },
+            managedCategories = base.managedCategories + listOf(
+                BackupManagedCategory(parentKey, 1, "", custom.name, "宠物开销", 20, true, false, 1, 1),
+                BackupManagedCategory("l2:pet", 2, parentKey, custom.name, "宠物医疗", 0, true, false, 1, 1),
+                BackupManagedCategory("l1:FINANCE", 1, "", "FINANCE", "金融保险", 12, true, true, 1, 1)
+            )
+        )
+        val restored = FullBackupArchive.readFromBytes(FullBackupArchive.writeToBytes(snapshot))
+        assertEquals(snapshot.expenses, restored.expenses)
+        assertEquals(snapshot.managedCategories, restored.managedCategories)
+    }
+
     @Test
     fun `v3 round trip preserves correction learning graph with stable archive references`() = runTest {
         val base = FullBackupFixtures.complete(imageFile("learning-graph"))

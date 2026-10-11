@@ -191,7 +191,7 @@ class ExpenseCaptureApplication : Application(), com.nanzhufeng.expensecapture.d
         com.nanzhufeng.expensecapture.data.capture.createShortcutProbe(this)
     }
     private var oneShotRecovery: kotlinx.coroutines.Job? = null
-    override fun presentOneShotReview(taskKey: String) { captureReviewPromptPresenter.present(taskKey, null) }
+    override fun presentOneShotReview(taskKey: String, issue: String?) { captureReviewPromptPresenter.present(taskKey, issue) }
     override val oneShotCaptureProcessor by lazy {
         com.nanzhufeng.expensecapture.data.capture.OneShotCaptureProcessor(
             privateEvidenceStore, screenshotEvidenceCoordinator,
@@ -243,7 +243,6 @@ class ExpenseCaptureApplication : Application(), com.nanzhufeng.expensecapture.d
             return@withContext "这条记录已经处理"
         val evidence = database.screenshotEvidenceDao().findById(review.sourceEvidenceId)
             ?: return@withContext "原图证据记录不存在"
-        val mediaId = evidence.mediaStoreId ?: return@withContext "请在图片导入页面重新分析这张图片"
         val asset = evidence.assetId?.let { database.evidenceAssetDao().findById(it) }
         val summary = com.nanzhufeng.expensecapture.data.screenshot.ScreenshotAnalysisSummaryCodec.decode(evidence.analysisSummary)
         val candidates = summary?.ocrCandidates?.map { it.toOcrTextCandidate() }?.takeIf { it.isNotEmpty() }
@@ -254,14 +253,11 @@ class ExpenseCaptureApplication : Application(), com.nanzhufeng.expensecapture.d
         )
         if (captureReviewRepository.get(taskKey)?.state != com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewState.PENDING)
             return@withContext "这条记录已在识别期间处理，未重复写入"
-        val feedback = screenshotEvidenceCoordinator.captureWithFeedback(
-            candidate = com.nanzhufeng.expensecapture.data.screenshot.ScreenshotMediaCandidate(
-                mediaId, evidence.contentUri, "", evidence.capturedAt),
-            recognizedCandidates = enrichment.candidates, assetId = evidence.assetId, sourceKind = evidence.sourceKind,
-            aiCandidate = enrichment.modelCandidate, modelFailureReason = enrichment.failureReason,
-            retryEvidenceId = evidence.id
+        val feedback = screenshotEvidenceCoordinator.retryCaptureWithFeedback(
+            evidence = evidence, recognized = enrichment.candidates,
+            ai = enrichment.modelCandidate, failure = enrichment.failureReason
         )
-        val saved = database.screenshotEvidenceDao().findByMediaStoreId(mediaId)
+        val saved = database.screenshotEvidenceDao().findById(evidence.id)
         if (feedback.decision in setOf(
                 com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureDecision.IMPORTED,
                 com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureDecision.DUPLICATE)) {
@@ -352,7 +348,9 @@ class ExpenseCaptureApplication : Application(), com.nanzhufeng.expensecapture.d
             onAutomaticCorrectionRecoveryNeeded = {
                 CorrectionLearningBackfillScheduler.enqueue(applicationContext)
             },
-            mutationGate = ledgerMutationGate
+            mutationGate = ledgerMutationGate,
+            categoryCatalogProvider = categoryRepository::currentRuntimeCatalog,
+            categoryRecoveryUndoLog = com.nanzhufeng.expensecapture.data.recovery.CategoryRecoveryUndoLog(filesDir.resolve("category-recovery-undo"))
         )
         dataClearCoordinator = DataClearCoordinator(
             mutationGate = ledgerMutationGate,
@@ -436,6 +434,7 @@ class ExpenseCaptureApplication : Application(), com.nanzhufeng.expensecapture.d
         captureReviewCoordinator = CaptureReviewCoordinator(
             repository = captureReviewRepository,
             mutations = ledgerMutations,
+            categoryCatalogProvider = categoryRepository::currentRuntimeCatalog,
             writeGate = CaptureReviewWriteGate { block -> ledgerMutationGate.withWritePermit { block() } }
         )
         captureReviewPromptPresenter = CaptureReviewPromptPresenter(applicationContext)
@@ -444,25 +443,37 @@ class ExpenseCaptureApplication : Application(), com.nanzhufeng.expensecapture.d
                 evidenceDao = database.screenshotEvidenceDao(),
                 mutations = ledgerMutations,
                 subscriptionCoordinator = subscriptionCoordinator,
-                mutationGate = ledgerMutationGate
+                mutationGate = ledgerMutationGate,
+                readExpense = database.expenseDao()::findById
             ),
             mutationGate = ledgerMutationGate,
             reviewRepository = captureReviewRepository,
             categoryCatalogProvider = categoryRepository::currentRuntimeCatalog,
             modelRequired = true,
-            personalPreferenceFor = { event ->
+            learnedFieldsFor = { event ->
                 if (!screenshotAiSettings.isPersonalCategoryMemoryEnabled()) {
-                    null
+                    com.nanzhufeng.expensecapture.data.screenshot.LearnedCaptureFields()
                 } else {
-                    resolvePersonalCategoryPreference(event, database.correctionLearningDao())?.choice ?: applyPersonalCategoryRuleHit(
-                        event = event,
-                        rules = matchingLearningRules(
-                            event.normalizedMerchant,
-                            database.ledgerLearningDao().listAllRules()
+                    val dao = database.correctionLearningDao()
+                    val corrections = dao.listAllEvents()
+                    val currentCatalog = categoryRepository.currentRuntimeCatalog()
+                    val category = resolvePersonalCategoryPreference(event, dao, corrections, currentCatalog) { id ->
+                        database.expenseDao().findById(id)?.let { row -> CategoryChoice(row.l1Category, row.l2Category) }
+                    }?.choice
+                    val type = com.nanzhufeng.expensecapture.data.repository.resolvePersonalEventTypePreference(event, dao, corrections)
+                    val fields = com.nanzhufeng.expensecapture.data.repository.resolvePersonalFieldPreference(event, dao, corrections)
+                    val rule = applyPersonalCategoryRuleHit(event,
+                        matchingLearningRules(event.normalizedMerchant, com.nanzhufeng.expensecapture.data.repository.projectPersonalRulesFromSources(
+                            database.ledgerLearningDao().listAllRules(), database.ledgerLearningDao().listAllCorrections(), corrections)), currentCatalog)
+                    com.nanzhufeng.expensecapture.data.screenshot.LearnedCaptureFields(
+                        category ?: rule?.event?.let { CategoryChoice(it.l1Category, it.l2Category) },
+                        type ?: rule?.event?.eventType?.takeIf { it != event.eventType },
+                        com.nanzhufeng.expensecapture.data.repository.PersonalFieldPreference(
+                            fields.source ?: rule?.event?.sourceType?.takeIf { it != event.sourceType },
+                            fields.currencyCode ?: rule?.event?.currencyCode?.takeIf { it != event.currencyCode },
+                            fields.remark ?: rule?.event?.userRemark?.takeIf { it != event.userRemark }
                         )
-                    )?.event?.let { resolved ->
-                        CategoryChoice(resolved.l1Category, resolved.l2Category)
-                    }
+                    )
                 }
             },
             onDecisionDiagnostic = { diagnostic ->
@@ -523,6 +534,7 @@ class ExpenseCaptureApplication : Application(), com.nanzhufeng.expensecapture.d
                     analysisDao = database.aiAnalysisDao()
                 ),
                 categoryCatalogProvider = categoryRepository::currentRuntimeCatalog,
+                canResolveLearnedFields = screenshotEvidenceCoordinator::canResolveModelFields,
                 personalContextProvider = {
                     if (!screenshotAiSettings.isPersonalCategoryMemoryEnabled()) "" else {
                         ScreenshotAiPersonalLearningContext.build(

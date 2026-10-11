@@ -62,6 +62,8 @@ fun CategoryManagerScreen(
     onDisableL2: (String) -> Unit,
     onRestoreDefaults: () -> Unit,
     onClearMessage: () -> Unit,
+    onAddL1: (String) -> Unit,
+    onRenameL1: (L1Category, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppSkinTokens.current
@@ -89,7 +91,7 @@ fun CategoryManagerScreen(
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("管理分类", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                Text("一级分类固定保护；这里管理二级分类。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("管理一级与二级分类", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             OutlinedButton(onClick = onRestoreDefaults) {
                 Text("恢复默认")
@@ -109,6 +111,15 @@ fun CategoryManagerScreen(
                 color = SuishoujiColors.MossGreen,
                 fontWeight = FontWeight.SemiBold
             )
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { editRequest = CategoryEditRequest("新增一级分类", "", onAddL1) }) {
+                Text("新增一级")
+            }
+            OutlinedButton(enabled = selectedGroup != null, onClick = {
+                editRequest = CategoryEditRequest("修改一级分类", selectedGroup?.label.orEmpty()) { onRenameL1(selectedL1, it) }
+            }) { Text("修改一级") }
         }
 
         Row(
@@ -170,7 +181,7 @@ fun CategoryManagerScreen(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = categoryAccent(selectedL1), contentColor = com.nanzhufeng.expensecapture.ui.common.accessibleContentColor(categoryAccent(selectedL1), androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black))
                     ) {
-                        Text("新增")
+                        Text("新增二级")
                     }
                 }
 

@@ -13,6 +13,7 @@ import com.nanzhufeng.expensecapture.domain.engine.MerchantNormalizer
 import com.nanzhufeng.expensecapture.domain.engine.LedgerRemarkComposer
 import com.nanzhufeng.expensecapture.domain.model.CategoryClassifier
 import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
+import com.nanzhufeng.expensecapture.domain.model.CategoryCatalog
 import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
 import com.nanzhufeng.expensecapture.domain.model.CategorySemanticCatalog
 import com.nanzhufeng.expensecapture.domain.model.AutomaticCategoryDecision
@@ -99,7 +100,9 @@ internal data class ScreenshotOrderDecisionInput(
     /** 由本地个人记忆预先解析，仍必须进入唯一分类核心裁决。 */
     val personalPreference: CategoryChoice? = null,
     val modelRequired: Boolean = false,
-    val modelFailureReason: String? = null
+    val modelFailureReason: String? = null,
+    val personalEventType: EventType? = null,
+    val personalFields: com.nanzhufeng.expensecapture.data.repository.PersonalFieldPreference = com.nanzhufeng.expensecapture.data.repository.PersonalFieldPreference()
 )
 
 internal data class ScreenshotOrderDecisionResult(
@@ -141,7 +144,8 @@ internal object ScreenshotOrderDecisionCore {
 
     fun decide(input: ScreenshotOrderDecisionInput): ScreenshotOrderDecisionResult {
         val result = decideFields(input)
-        val finalRemark = LedgerRemarkComposer.compose(input.aiCandidate?.ledgerRemark).takeIf(String::isNotBlank)
+        val finalRemark = input.personalFields.remark
+            ?: LedgerRemarkComposer.compose(input.aiCandidate?.ledgerRemark).takeIf(String::isNotBlank)
             ?: return result
         // One final remark accompanies one model transaction, never a local multi-row parse.
         if (result.eventDecisions.size > 1 || result.overallAction == ScreenshotLedgerAction.NOT_TRANSACTION) return result
@@ -693,16 +697,32 @@ internal object ScreenshotOrderDecisionCore {
             ScreenshotDecisionReason.NOT_TRANSACTION, ScreenshotDecisionTrace(acceptedEvidence = listOf("model-not-transaction"))
         )
         val fields = candidate?.toAiStructuredFields(input.capturedAt, input.categoryCatalog)
-        val merchant = fields?.merchant
+        val merchant = fields?.merchant.orEmpty()
         val amount = fields?.amount
-        val modelCategory = fields?.category
+        val modelCategory = input.categoryCatalog.canonicalAutomaticChoice(fields?.category)
         // 用户已经修正并沉淀的分类规则高于模型本次猜测；模型只负责提供原图中的交易事实。
-        val category = input.categoryCatalog.canonicalAutomaticChoice(input.personalPreference) ?: modelCategory
-        val eventType = candidate?.eventType?.let { value ->
+        val semanticCategory = candidate?.let { model ->
+            val evidence = CategorySemanticCatalog.evidenceFor(merchant, listOfNotNull(model.productName, model.ledgerRemark), includeIndustryFallback = true)
+            val productEvidence = evidence.filter { it.kind == com.nanzhufeng.expensecapture.domain.model.CategoryEvidenceKind.PRODUCT }
+            productEvidence.ifEmpty { evidence }
+                .mapNotNull { input.categoryCatalog.canonicalAutomaticChoice(it.choice) }
+                .distinct().singleOrNull()
+        }
+        val category = input.categoryCatalog.canonicalAutomaticChoice(input.personalPreference) ?: modelCategory ?: semanticCategory
+        val eventType = input.personalEventType?.takeUnless { it == EventType.ABNORMAL } ?: candidate?.eventType?.let { value ->
             EventType.entries.firstOrNull { it.name == value && it != EventType.ABNORMAL }
         }
-        if (merchant == null || amount == null || category == null || eventType == null ||
-            !input.modelFailureReason.isNullOrBlank()) {
+        // 回退调用的历史错误只说明当时不完整；个人偏好补齐分类后，按最终字段重新判定。
+        // 仍要求金额、收支方向和可用模型交易内容，不用本地猜测补造交易事实。
+        val unresolvedModelFailure = !input.modelFailureReason.isNullOrBlank() &&
+            (candidate == null || !com.nanzhufeng.expensecapture.data.ai.ScreenshotAiCandidateUsefulness.isComplete(
+                candidate.copy(categoryHint = category?.let { "${it.l1.label}/${it.l2}" }, eventType = eventType?.name),
+                input.categoryCatalog
+            ))
+        val hasTransactionContent = merchant.isNotBlank() || !candidate?.productName.isNullOrBlank() ||
+            !candidate?.ledgerRemark.isNullOrBlank()
+        if (amount == null || category == null || eventType == null || !hasTransactionContent ||
+            unresolvedModelFailure) {
             return ScreenshotOrderDecisionResult(
                 rawText, null, emptyList(), ScreenshotLedgerAction.REVIEW_REQUIRED,
                 ScreenshotDecisionReason.INSUFFICIENT_IMAGE_EVIDENCE,
@@ -710,7 +730,11 @@ internal object ScreenshotOrderDecisionCore {
                 CaptureReviewSuggestion(
                     CaptureReviewDraft(rawText = rawText, merchant = merchant, amount = amount,
                         l1Category = category?.l1, l2Category = category?.l2,
-                        ledgerNote = fields?.ledgerNote.orEmpty(), timestamp = fields?.transactionTimestamp?.epochMillis),
+                        ledgerNote = fields?.ledgerNote.orEmpty(),
+                        userRemark = candidate?.ledgerRemark?.let(LedgerRemarkComposer::compose)?.takeIf(String::isNotBlank),
+                        timestamp = fields?.transactionTimestamp?.epochMillis ?: input.capturedAt,
+                        sourceType = fields?.platform?.sourceType ?: SourceType.IMAGE,
+                        eventType = eventType ?: EventType.ABNORMAL),
                     listOf(CaptureReviewIssue(CaptureReviewIssueCode.MODEL_FAILURE,
                         input.modelFailureReason?.takeIf(String::isNotBlank) ?: "模型未返回完整有效结果，已保留待处理"))
                 )
@@ -721,7 +745,7 @@ internal object ScreenshotOrderDecisionCore {
             ?: ScreenshotTransactionTimestamp(input.capturedAt, ScreenshotTransactionTimeSource.CAPTURED_AT)
         val normalized = MerchantNormalizer.normalize(merchant)
         val facts = ResolvedOrderFacts(
-            fields.platform, merchant, normalized, amount, identity?.orderId,
+            fields.platform, merchant, normalized, amount, candidate?.orderId?.trim()?.takeIf { it.matches(Regex("[A-Za-z0-9-]{8,80}")) } ?: identity?.orderId,
             identity?.deliveryAddress, identity?.itemCount, identity?.journeySignature,
             identity?.productSignatures.orEmpty(), timestamp.epochMillis, timestamp.source, input.capturedAt
         )
@@ -730,9 +754,10 @@ internal object ScreenshotOrderDecisionCore {
             l1Category = category.l1, l2Category = category.l2, region = Region.CN,
             timestamp = facts.transactionTimestamp, sourceType = fields.platform?.sourceType ?: SourceType.IMAGE,
             eventType = eventType, confidence = 0.9, ledgerNote = fields.ledgerNote,
+            userRemark = candidate?.ledgerRemark?.let(LedgerRemarkComposer::compose)?.takeIf(String::isNotBlank),
             modelAuthoritative = true,
             merchantAliases = fields.merchantAliases
-        )
+        ).let(input.personalFields::applyTo)
         val comparisons = mutableListOf<ScreenshotHistoryComparison>()
         val decision = decideEvent(event, facts, input.historicalOrders, comparisons)
         return ScreenshotOrderDecisionResult(rawText, facts, listOf(decision), decision.ledgerAction,
@@ -1298,20 +1323,21 @@ internal object ScreenshotOrderDecisionCore {
             .extractScreenshotTransactionTimestamp(historical.capturedAt)
             .epochMillis
         val previousMerchant = historical.parsedMerchant?.let(MerchantNormalizer::normalize).orEmpty()
-        val exactMerchant = previousMerchant == current.normalizedMerchant
+        val exactMerchant = previousMerchant.isNotBlank() && current.normalizedMerchant.isNotBlank() && previousMerchant == current.normalizedMerchant
         val hasStructuralAnchor = current.deliveryAddress != null ||
             previousIdentity?.deliveryAddress != null ||
             current.itemCount != null ||
             previousIdentity?.itemCount != null
         val hasMatchingStructuralAnchor = sameAddress || sameCount || sameProductContent
         val merchantCompatible = exactMerchant || (
-            hasMatchingStructuralAnchor && (
+            hasMatchingStructuralAnchor && previousMerchant.isNotBlank() && current.normalizedMerchant.isNotBlank() && (
                 merchantSimilarity(current.normalizedMerchant, previousMerchant) >= MIN_MERCHANT_SIMILARITY ||
                     merchantEditDistance(current.normalizedMerchant, previousMerchant) <= MAX_MERCHANT_OCR_EDIT_DISTANCE
                 )
             )
         if (!merchantCompatible) {
-            return comparison(historical, DISTINCT_ORDER, "different-merchant")
+            return if (previousMerchant.isBlank() || current.normalizedMerchant.isBlank()) comparison(historical, INSUFFICIENT, "missing-subject")
+            else comparison(historical, DISTINCT_ORDER, "different-merchant")
         }
         val outsideNormalWindow = abs(current.transactionTimestamp - previousTimestamp) > ORDER_EVIDENCE_WINDOW_MS &&
             abs(current.capturedAt - historical.capturedAt) > ORDER_EVIDENCE_WINDOW_MS
@@ -1462,7 +1488,7 @@ internal object ScreenshotOrderDecisionCore {
     }
 
     private fun com.nanzhufeng.expensecapture.domain.model.CategoryChoice?.isMealDeliveryDefault(): Boolean =
-        this != null && l1 == L1Category.FOOD && l2 in setOf("早餐", "正餐", "外卖聚餐")
+        this != null && l1 == L1Category.FOOD && CategoryCatalog.canonicalL2Name(l1, l2) in setOf("早中晚餐", "外卖")
 
     /** 只看订单、账单、支付或行程的直接字段，不把配送/完成等状态当作交易门槛。 */
     private fun String.hasTransactionStructure(): Boolean {

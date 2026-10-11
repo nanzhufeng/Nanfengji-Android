@@ -21,11 +21,13 @@ class DynamicIslandView(context: Context) : FrameLayout(context) {
     private var motion by mutableStateOf(true)
     private var geometry by mutableStateOf(CutoutGeometry.measure(context))
     private val compose = ComposeView(context)
+    var onExpansionChanged: (Boolean) -> Unit = {}
 
     init {
         owner.attachTo(this)
         addView(compose, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-        compose.setContent { ExpenseCaptureTheme { IsletIsland(notice, geometry, visible, motion) { handler.post { finishExit() } } } }
+        compose.setContent { ExpenseCaptureTheme { IsletIsland(notice, geometry, visible, motion,
+            onExpansionChanged = { onExpansionChanged(it) }) { handler.post { finishExit() } } } }
     }
 
     fun render(notice: IslandNotice, animate: Boolean = true, avoidCamera: Boolean = false) {

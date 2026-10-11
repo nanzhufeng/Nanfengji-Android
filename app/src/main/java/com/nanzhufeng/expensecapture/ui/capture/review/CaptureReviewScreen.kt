@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,10 @@ import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewDraft
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewEditingPolicy
 import com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewPrefillPolicy
 import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
+import com.nanzhufeng.expensecapture.domain.model.EventType
+import com.nanzhufeng.expensecapture.ui.capture.EntryTypeTabs
+import com.nanzhufeng.expensecapture.ui.capture.EditEntryType
+import com.nanzhufeng.expensecapture.ui.capture.toEditEntryType
 import com.nanzhufeng.expensecapture.ui.presentation.MoneyText
 import com.nanzhufeng.expensecapture.ui.common.whiteCardShadow
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
@@ -52,7 +57,8 @@ fun CaptureReviewScreen(
     categoryCatalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults(),
     modifier: Modifier = Modifier,
     onRetry: ((String) -> Unit)? = null,
-    retryingTaskKeys: Set<String> = emptySet()
+    retryingTaskKeys: Set<String> = emptySet(),
+    confirmingTaskKeys: Set<String> = emptySet()
 ) {
     val colors = LocalAppSkinTokens.current
     LazyColumn(
@@ -79,8 +85,7 @@ fun CaptureReviewScreen(
             val seed = remember(item.taskKey, item.updatedAt, categoryCatalog.fingerprint) {
                 CaptureReviewPrefillPolicy.seed(item, categoryCatalog)
             }
-            val hasMultipleCandidates = seed.merchantCandidates.size > 1 ||
-                seed.amountCandidates.size > 1 || seed.categoryCandidates.size > 1
+            val hasMultipleCandidates = seed.amountCandidates.size > 1 || seed.categoryCandidates.size > 1
             var editing by rememberSaveable(item.taskKey, item.updatedAt) {
                 mutableStateOf(
                     CaptureReviewEditingPolicy.shouldShowEditor(
@@ -90,11 +95,19 @@ fun CaptureReviewScreen(
                     )
                 )
             }
-            var merchant by remember(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.merchant.orEmpty()) }
-            var amount by remember(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.amount?.toString().orEmpty()) }
-            var l1 by remember(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.l1Category) }
-            var l2 by remember(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.l2Category.orEmpty()) }
-            var ledgerNote by remember(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.displayRemark) }
+            var amount by rememberSaveable(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.amount?.toString().orEmpty()) }
+            var l1 by rememberSaveable(item.taskKey, item.updatedAt, stateSaver = com.nanzhufeng.expensecapture.ui.common.NullableL1CategoryStateSaver) { mutableStateOf(seed.draft.l1Category) }
+            var l2 by rememberSaveable(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.l2Category.orEmpty()) }
+            var ledgerNote by rememberSaveable(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.displayRemark) }
+            var eventType by rememberSaveable(item.taskKey, item.updatedAt) { mutableStateOf(seed.draft.eventType) }
+            var showHistory by rememberSaveable(item.taskKey, item.updatedAt) { mutableStateOf(false) }
+            val editedDraft = seed.draft.copy(
+                amount = amount.toDoubleOrNull(),
+                l1Category = l1,
+                l2Category = l2.trim().takeIf(String::isNotBlank),
+                eventType = eventType
+            ).withUserRemark(ledgerNote)
+            val currentDraft = if (editing) editedDraft else seed.draft
             val cardShape = RoundedCornerShape(18.dp)
             Card(
                 modifier = Modifier
@@ -106,18 +119,20 @@ fun CaptureReviewScreen(
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(item.reasonMessage, fontWeight = FontWeight.SemiBold)
-                    item.issues.drop(1).forEach { issue ->
-                        Text(issue.message, style = MaterialTheme.typography.bodySmall)
+                    Text(CaptureReviewEditingPolicy.statusMessage(item, currentDraft, categoryCatalog), fontWeight = FontWeight.SemiBold)
+                    TextButton(onClick = { showHistory = !showHistory }) {
+                        Text(if (showHistory) "收起识别详情" else "查看识别详情")
+                    }
+                    if (showHistory) {
+                        Text("识别时的情况（不代表当前填写状态）", style = MaterialTheme.typography.bodySmall)
+                        (listOf(item.reasonMessage) + item.issues.map { it.message }).distinct().forEach { message ->
+                            Text(message, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    if (item.draft.timestamp == null && seed.draft.timestamp != null) {
+                        Text("未保存交易时间，暂用本条采集时间。", style = MaterialTheme.typography.bodySmall)
                     }
                     if (editing) {
-                        CandidateChoiceRow(
-                            title = "识别到的商家候选",
-                            values = seed.merchantCandidates,
-                            selected = merchant,
-                            onSelect = { merchant = it }
-                        )
-                        OutlinedTextField(merchant, { merchant = it }, label = { Text("商户") }, modifier = Modifier.fillMaxWidth())
                         CandidateChoiceRow(
                             title = "识别到的金额候选",
                             values = seed.amountCandidates.map { it.toString() },
@@ -131,6 +146,23 @@ fun CaptureReviewScreen(
                             label = { Text("金额") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.fillMaxWidth()
+                        )
+                        Text("收支类型", style = MaterialTheme.typography.labelLarge)
+                        EntryTypeTabs(
+                            selected = eventType.takeUnless { it == EventType.ABNORMAL }?.toEditEntryType(),
+                            onSelect = { type ->
+                                // 余额统一展示转账/还款；未改变类型时保留原事件语义。
+                                if (eventType == EventType.ABNORMAL || eventType.toEditEntryType() != type) {
+                                    eventType = type.eventType
+                                }
+                                if (type == EditEntryType.INCOME) {
+                                    l1 = com.nanzhufeng.expensecapture.domain.model.L1Category.INCOME
+                                    l2 = categoryCatalog.defaultL2(com.nanzhufeng.expensecapture.domain.model.L1Category.INCOME)
+                                } else if (l1 == com.nanzhufeng.expensecapture.domain.model.L1Category.INCOME) {
+                                    l1 = null
+                                    l2 = ""
+                                }
+                            }
                         )
                         Text("一级分类", style = MaterialTheme.typography.labelLarge)
                         CandidateChoiceRow(
@@ -153,7 +185,7 @@ fun CaptureReviewScreen(
                                         l1 = category
                                         l2 = CaptureReviewPrefillPolicy.recommendedL2(
                                             l1 = category,
-                                            merchant = merchant,
+                                            merchant = seed.draft.merchant.orEmpty(),
                                             rawText = seed.draft.rawText,
                                             ledgerNote = seed.draft.ledgerNote,
                                             amount = amount.toDoubleOrNull(),
@@ -167,6 +199,7 @@ fun CaptureReviewScreen(
                         }
                         CandidateChoiceRow(
                             title = "二级分类",
+                            emptyMessage = if (l1 == null) "请先选择一级分类" else "该分类暂无可用的二级分类",
                             values = l1?.let(categoryCatalog::l2OptionsFor).orEmpty(),
                             selected = l2,
                             onSelect = { l2 = it }
@@ -178,7 +211,8 @@ fun CaptureReviewScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else {
-                        Text("商户：${seed.draft.merchant ?: "待补充"}  金额：${seed.draft.amount?.let(MoneyText::cny) ?: "待补充"}")
+                        Text("金额：${seed.draft.amount?.let(MoneyText::cny) ?: "待补充"}")
+                        Text("收支类型：${seed.draft.eventType.takeUnless { it == EventType.ABNORMAL }?.toEditEntryType()?.label ?: "待补充"}")
                         Text(
                             "分类：${seed.draft.l1Category?.label ?: "待补充"} · ${seed.draft.l2Category ?: "待补充"}",
                             style = MaterialTheme.typography.bodySmall
@@ -193,16 +227,10 @@ fun CaptureReviewScreen(
                             Text("编辑这笔记录")
                         }
                     }
-                    val editedDraft = seed.draft.copy(
-                        merchant = merchant.trim().takeIf(String::isNotBlank),
-                        amount = amount.toDoubleOrNull(),
-                        l1Category = l1,
-                        l2Category = l2.trim().takeIf(String::isNotBlank)
-                    ).withUserRemark(ledgerNote)
                     ReviewActionButton(
-                        label = "确认录入",
+                        label = if (item.taskKey in confirmingTaskKeys) "正在录入…" else "确认录入",
                         tone = ReviewActionTone.CONFIRM,
-                        enabled = item.taskKey !in retryingTaskKeys && (!editing || editedDraft.canConfirmDirectly),
+                        enabled = item.taskKey !in confirmingTaskKeys && item.taskKey !in retryingTaskKeys && currentDraft.missingRequiredFields(categoryCatalog).isEmpty(),
                         onClick = {
                             val edited = if (
                                 CaptureReviewEditingPolicy.shouldSubmitEditedDraft(
@@ -218,19 +246,20 @@ fun CaptureReviewScreen(
                         ReviewActionButton(
                             label = if (item.taskKey in retryingTaskKeys) "模型识别中…" else "重新识别",
                             tone = ReviewActionTone.CONFIRM,
-                            enabled = item.taskKey !in retryingTaskKeys,
+                            enabled = item.taskKey !in confirmingTaskKeys && item.taskKey !in retryingTaskKeys,
                             onClick = { onRetry(item.taskKey) }
                         )
                     }
                     ReviewActionButton(
                         label = "稍后处理",
                         tone = ReviewActionTone.LATER,
+                        enabled = item.taskKey !in confirmingTaskKeys,
                         onClick = onBack
                     )
                     ReviewActionButton(
                         label = "不录入",
                         tone = ReviewActionTone.REJECT,
-                        enabled = item.taskKey !in retryingTaskKeys,
+                        enabled = item.taskKey !in confirmingTaskKeys && item.taskKey !in retryingTaskKeys,
                         onClick = { onReject(item.taskKey) }
                     )
                 }
@@ -280,10 +309,16 @@ private fun CandidateChoiceRow(
     values: List<String>,
     selected: String,
     onSelect: (String) -> Unit,
-    labels: List<String> = values
+    labels: List<String> = values,
+    emptyMessage: String? = null
 ) {
-    if (values.isEmpty()) return
+    if (values.isEmpty() && emptyMessage == null) return
     Text(title, style = MaterialTheme.typography.labelLarge)
+    if (values.isEmpty()) {
+        Text(requireNotNull(emptyMessage), style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
     Row(
         Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp)

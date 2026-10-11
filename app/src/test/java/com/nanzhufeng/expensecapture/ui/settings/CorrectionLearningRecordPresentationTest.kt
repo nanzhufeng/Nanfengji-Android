@@ -36,6 +36,29 @@ class CorrectionLearningRecordPresentationTest {
         assertTrue(visibleItems.isEmpty())
     }
 
+    @Test
+    fun typeOnlyCorrectionRemainsVisibleWithFourTypeTerminology() {
+        val before = event("QUEUED")
+        val item = CorrectionLearningRecordPresentation.visibleItems(listOf(before.copy(
+            originalL1 = before.correctedL1, originalL2 = before.correctedL2,
+            originalEventType = com.nanzhufeng.expensecapture.domain.model.EventType.EXPENSE,
+            correctedEventType = com.nanzhufeng.expensecapture.domain.model.EventType.TRANSFER))).single()
+        assertEquals("收支类型：支出 → 余额（储蓄转移）", item.eventTypeText)
+    }
+
+    @Test
+    fun fieldOnlyCorrectionsShowActualValuesIncludingClearedRemark() {
+        val before = event("QUEUED")
+        val item = CorrectionLearningRecordPresentation.visibleItems(listOf(before.copy(
+            originalL1 = before.correctedL1, originalL2 = before.correctedL2,
+            originalSource = SourceType.IMAGE, correctedSource = SourceType.TAOBAO,
+            originalCurrencyCode = "CNY", correctedCurrencyCode = "USD",
+            originalRemark = "咖啡会员", correctedRemark = ""))).single()
+        assertTrue(item.platformText!!.contains("淘宝"))
+        assertEquals("币种：CNY → USD", item.currencyText)
+        assertEquals("备注：咖啡会员 → （空）", item.remarkText)
+    }
+
     private fun event(
         status: String,
         safeProductSemantic: String = "测试商品",

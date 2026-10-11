@@ -163,6 +163,7 @@ class MainActivity : ComponentActivity() {
     private val appCurrentDateClock = AppCurrentDateClock()
     companion object {
         const val EXTRA_CAPTURE_REVIEW_TASK_KEY = "capture_review_task_key"
+        const val EXTRA_CAPTURE_EXPENSE_ID = "capture_expense_id"
         private const val TAG = "ExpenseImageImport"
     }
 
@@ -197,6 +198,7 @@ class MainActivity : ComponentActivity() {
     private var restoreInspectionJob: Job? = null
     private var restoreExecutionJob: Job? = null
     private var pendingCaptureReviewTaskKey by mutableStateOf<String?>(null)
+    private var pendingCaptureExpenseId by mutableStateOf<Long?>(null)
     private val islandWindow by lazy { DynamicIslandWindow(this, token = { window.decorView.windowToken }) }
 
 
@@ -231,10 +233,12 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(Unit) {
                         app.captureReviewPromptPresenter.inAppRequests.collect { taskKey ->
                             val owner = "review:$taskKey"
+                            val reviewReason = withContext(Dispatchers.IO) { app.captureReviewRepository.get(taskKey)?.reasonMessage }
                             val shown = islandWindow.show(owner, IslandNotice(
                                 title = "待核对",
                                 compactOnly = true,
-                                detail = "证据已保留，确认后再入账",
+                                expandable = true,
+                                detail = reviewReason?.takeIf { it.isNotBlank() } ?: "证据已保留，确认后再入账",
                                 kind = IslandKind.REVIEW,
                                 actions = listOf(
                                     IslandAction("人工核对") {
@@ -251,6 +255,13 @@ class MainActivity : ComponentActivity() {
                         pendingCaptureReviewTaskKey?.let { taskKey ->
                             navigationViewModel.openCaptureReviews()
                             pendingCaptureReviewTaskKey = null
+                        }
+                    }
+                    LaunchedEffect(pendingCaptureExpenseId) {
+                        pendingCaptureExpenseId?.let { id ->
+                            pendingCaptureExpenseId = null
+                            val expense = withContext(Dispatchers.IO) { app.database.expenseDao().findById(id) }
+                            if (expense != null && !expense.hiddenFromDefaultViews) navigationViewModel.openEditor(expense.toEditorDraft())
                         }
                     }
                     val restoredImageReviewState = remember {
@@ -292,22 +303,48 @@ class MainActivity : ComponentActivity() {
                             reconcile = { app.subscriptionCoordinator.reconcile() }
                         )
                     }
+                    val pageStarted = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
                     val homeViewModel = remember {
                         HomeViewModel(
                             app.ledgerQueries,
                             app.captureReviewRepository,
-                            currentDates = appCurrentDateClock.currentDate
+                            currentDates = appCurrentDateClock.currentDate,
+                            initiallyActive = pageStarted && navigationState.selectedTab == MainTab.HOME && navigationState.topOverlay == null
                         )
                     }
-                    val ledgerViewModel = remember { LedgerViewModel(app.ledgerQueries) }
+                    val ledgerViewModel = remember { LedgerViewModel(app.ledgerQueries, initiallyActive = pageStarted && navigationState.selectedTab == MainTab.LEDGER && navigationState.topOverlay == null) }
                     val analyticsViewModel = remember {
                         AnalyticsViewModel(
                             app.ledgerQueries,
-                            currentDates = appCurrentDateClock.currentDate
+                            currentDates = appCurrentDateClock.currentDate,
+                            initiallyActive = pageStarted && navigationState.selectedTab == MainTab.REPORTS && navigationState.topOverlay == null
                         )
                     }
+                    androidx.compose.runtime.DisposableEffect(navigationState.selectedTab, navigationState.topOverlay, homeViewModel, ledgerViewModel, analyticsViewModel) {
+                        val binding = com.nanzhufeng.expensecapture.viewmodel.PageReadLifecycleBinding(lifecycle) { started ->
+                            homeViewModel.setActive(started && navigationState.selectedTab == MainTab.HOME && navigationState.topOverlay == null)
+                            ledgerViewModel.setSummaryActive(started && navigationState.selectedTab == MainTab.LEDGER && navigationState.topOverlay == null)
+                            analyticsViewModel.setActive(started && navigationState.selectedTab == MainTab.REPORTS && navigationState.topOverlay == null)
+                        }
+                        onDispose { binding.close() }
+                    }
+                    androidx.compose.runtime.DisposableEffect(homeViewModel, ledgerViewModel, analyticsViewModel) {
+                        onDispose {
+                            homeViewModel.setActive(false)
+                            analyticsViewModel.setActive(false)
+                            ledgerViewModel.stopReads()
+                        }
+                    }
                     val subscriptionDraftStore = remember { app.subscriptionEditorDraftStore }
+                    LaunchedEffect(viewModel) {
+                        viewModel.actionResults.collect { result ->
+                            if (result is com.nanzhufeng.expensecapture.domain.ledger.mutation.LedgerMutationResult.Rejected) {
+                                showIslandMessage(result.reason, IslandKind.ERROR)
+                            }
+                        }
+                    }
                     val captureState by viewModel.uiState.collectAsState()
+                    val pendingLedgerActions by viewModel.pendingActions.collectAsState()
                     val homeState by homeViewModel.uiState.collectAsState()
                     val ledgerState by ledgerViewModel.uiState.collectAsState()
                     val analyticsState by analyticsViewModel.uiState.collectAsState()
@@ -431,10 +468,12 @@ class MainActivity : ComponentActivity() {
                             }
                             val pendingReviews by reviewViewModel.pending.collectAsState()
                             val retryingReviews by reviewViewModel.retrying.collectAsState()
+                            val confirmingReviews by reviewViewModel.confirming.collectAsState()
                             com.nanzhufeng.expensecapture.ui.capture.review.CaptureReviewScreen(
                                 cases = pendingReviews,
                                 onRetry = { taskKey -> reviewViewModel.retry(taskKey) { showIslandMessage(it) } },
                                 retryingTaskKeys = retryingReviews,
+                                confirmingTaskKeys = confirmingReviews,
                                 onConfirm = { taskKey, draft -> reviewViewModel.confirm(taskKey, draft) { result ->
                                     showIslandMessage(captureReviewResultMessage(result))
                                 } },
@@ -581,6 +620,8 @@ class MainActivity : ComponentActivity() {
                             onBack = backAction,
                             onSelectL1 = categoryViewModel::selectL1,
                             onAddL2 = categoryViewModel::addL2,
+                            onAddL1 = categoryViewModel::addL1,
+                            onRenameL1 = categoryViewModel::renameL1,
                             onRenameL2 = categoryViewModel::renameL2,
                             onDisableL2 = categoryViewModel::disableL2,
                             onRestoreDefaults = categoryViewModel::restoreDefaults,
@@ -619,6 +660,7 @@ class MainActivity : ComponentActivity() {
                             onDuplicateExpense = { viewModel.duplicateExpense(it.id) },
                             onRefundExpense = { viewModel.markRefund(it.id) },
                             onDeleteExpense = { viewModel.deleteExpense(it.id) },
+                            pendingActionIds = pendingLedgerActions,
                             modifier = modalContentModifier
                             )
                         }
@@ -684,6 +726,7 @@ class MainActivity : ComponentActivity() {
                                     onDuplicateExpense = { viewModel.duplicateExpense(it.id) },
                                     onRefundExpense = { viewModel.markRefund(it.id) },
                                     onDeleteExpense = { viewModel.deleteExpense(it.id) },
+                            pendingActionIds = pendingLedgerActions,
                                     modifier = contentModifier
                                 )
 
@@ -985,6 +1028,7 @@ class MainActivity : ComponentActivity() {
 
     private fun forwardCaptureReviewIntent(intent: Intent?) {
         pendingCaptureReviewTaskKey = intent?.getStringExtra(EXTRA_CAPTURE_REVIEW_TASK_KEY)
+        pendingCaptureExpenseId = intent?.getLongExtra(EXTRA_CAPTURE_EXPENSE_ID, -1L)?.takeIf { it > 0L }
     }
 
     override fun onDestroy() {
@@ -1703,7 +1747,7 @@ private fun captureReviewResultMessage(
 ): String = when (result) {
     is com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewActionResult.Imported -> "已确认录入"
     is com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewActionResult.Duplicate -> "该流水已存在，未重复录入"
-    is com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewActionResult.NeedsFields -> "请先补充：${result.fields.joinToString("、")}"
+    is com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewActionResult.NeedsFields -> "请先补充：${result.fields.joinToString("、") { com.nanzhufeng.expensecapture.domain.capture.review.captureReviewFieldLabel(it) }}"
     com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewActionResult.RejectedByUser -> "已标记为不录入"
     is com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewActionResult.SystemFailure -> result.reason
 }
