@@ -33,6 +33,73 @@ import java.time.ZoneId
 
 class ScreenshotEvidenceCoordinatorTest {
     @Test
+    fun `learned valid category resolves earlier model category failure and imports automatically`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val reviews = FakeCaptureReviewRepository()
+        val coordinator = ScreenshotEvidenceCoordinator(store, modelRequired = true, reviewRepository = reviews,
+            personalPreferenceFor = { CategoryChoice(L1Category.MEMBERSHIP, "Apple") })
+        val feedback = coordinator.captureWithFeedback(candidate(9991L), emptyList(),
+            modelFailureReason = "DeepSeek 已返回结果，但缺少有效字段：分类；OpenRouter 已拒绝该 Key 的模型访问",
+            aiCandidate = com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate(
+                merchant = "Pockyt Shop", amount = 671.38, eventType = "EXPENSE",
+                productName = "账户充值", ledgerRemark = "Pockyt Shop 支付 $100（¥671.38）"))
+        assertEquals(feedback.toString(), ScreenshotCaptureDecision.IMPORTED, feedback.decision)
+        assertTrue(reviews.pending.isEmpty())
+        assertEquals("Apple", store.savedEvents.single().l2Category)
+        assertEquals(671.38, store.savedEvents.single().amount, 0.001)
+    }
+
+    @Test
+    fun `resolving category cannot hide another missing model field`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val reviews = FakeCaptureReviewRepository()
+        val coordinator = ScreenshotEvidenceCoordinator(store, modelRequired = true, reviewRepository = reviews,
+            personalPreferenceFor = { CategoryChoice(L1Category.MEMBERSHIP, "Apple") })
+        val feedback = coordinator.captureWithFeedback(candidate(9992L), emptyList(),
+            modelFailureReason = "模型未能确认分类和收支类型",
+            aiCandidate = com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate(
+                merchant = "Pockyt Shop", amount = 671.38, ledgerRemark = "账户充值"))
+        assertEquals(ScreenshotCaptureDecision.REQUIRES_REVIEW, feedback.decision)
+        assertTrue(store.savedEvents.isEmpty())
+        assertEquals(EventType.ABNORMAL, reviews.pending.single().draft.eventType)
+    }
+
+    @Test
+    fun `retry private window screenshot needs no media id and updates original evidence`() = runTest {
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store, modelRequired = true)
+        val evidence = coordinator.beginWindowCapture("private-window-image", 123456L)
+        assertEquals(null, evidence.mediaStoreId)
+        val result = coordinator.retryCaptureWithFeedback(evidence, emptyList(),
+            com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate(
+                merchant = "测试商店", amount = 12.5, eventType = "EXPENSE",
+                categoryHint = "饮食消费/零食水果", ledgerRemark = "零食"), null)
+        assertEquals(result.toString(), ScreenshotCaptureDecision.IMPORTED, result.decision)
+        assertEquals(1, store.evidenceRows.size)
+        assertEquals(evidence.id, store.evidenceRows.single().id)
+        assertNotNull(store.evidenceRows.single().linkedExpenseId)
+        assertEquals(1, store.savedEvents.size)
+    }
+
+    @Test
+    fun `partial model refund retains direction platform final remark and a usable timestamp`() = runTest {
+        val reviews = FakeCaptureReviewRepository()
+        val store = FakeScreenshotCapturePersistence()
+        val coordinator = ScreenshotEvidenceCoordinator(store, modelRequired = true, reviewRepository = reviews)
+        coordinator.captureWithFeedback(candidate(9990L), emptyList(), assetId = "partial-refund",
+            modelFailureReason = "模型未能确认分类",
+            aiCandidate = com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate(
+                merchant = "测试商店", amount = 12.5, eventType = "REFUND", platform = "支付宝",
+                productName = "退回货款", ledgerRemark = "测试商店退款"))
+        val draft = reviews.pending.single().draft
+        assertEquals(EventType.REFUND, draft.eventType)
+        assertEquals(SourceType.ALIPAY, draft.sourceType)
+        assertEquals("测试商店退款", draft.displayRemark)
+        assertNotNull(draft.timestamp)
+        assertTrue(store.savedEvents.isEmpty())
+    }
+
+    @Test
     fun `missing final remark retains known fields in review and never writes a ledger row`() = runTest {
         val store = FakeScreenshotCapturePersistence()
         val reviews = FakeCaptureReviewRepository()
@@ -178,7 +245,7 @@ class ScreenshotEvidenceCoordinatorTest {
             )
         )
 
-        assertEquals("饮料咖啡", store.savedEvents.single().l2Category)
+        assertEquals("烟酒茶", store.savedEvents.single().l2Category)
         assertEquals(listOf(CategoryChoice(L1Category.FOOD, "零食水果")), store.reconciledCategories)
         assertEquals("已按个人分类学习修正分类", store.updatedEvidence.last().decisionReason)
     }
@@ -528,12 +595,12 @@ class ScreenshotEvidenceCoordinatorTest {
         val coordinator = ScreenshotEvidenceCoordinator(
             persistence = store,
             modelRequired = true,
-            personalPreferenceFor = { CategoryChoice(L1Category.FOOD, "外卖聚餐") }
+            personalPreferenceFor = { CategoryChoice(L1Category.FOOD, "外卖") }
         )
 
         coordinator.revalidateAutomaticLedger()
 
-        assertEquals(listOf(CategoryChoice(L1Category.FOOD, "外卖聚餐")), store.reconciledCategories)
+        assertEquals(listOf(CategoryChoice(L1Category.FOOD, "外卖")), store.reconciledCategories)
         assertEquals(0, store.repairCalls)
         assertEquals("已按个人分类学习修正分类", store.updatedEvidence.single().decisionReason)
         assertEquals(35.6, store.updatedEvidence.single().parsedAmount ?: 0.0, 0.001)
@@ -1170,7 +1237,7 @@ class ScreenshotEvidenceCoordinatorTest {
         assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
         assertEquals(SourceType.MEITUAN_MONTHLY_PAY, store.savedEvents.single().sourceType)
         assertEquals(L1Category.FOOD, store.savedEvents.single().l1Category)
-        assertEquals("饮料咖啡", store.savedEvents.single().l2Category)
+        assertEquals("烟酒茶", store.savedEvents.single().l2Category)
     }
 
     @Test
@@ -1191,7 +1258,7 @@ class ScreenshotEvidenceCoordinatorTest {
         assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
         assertEquals(SourceType.MEITUAN_MONTHLY_PAY, store.savedEvents.single().sourceType)
         assertEquals(L1Category.FOOD, store.savedEvents.single().l1Category)
-        assertEquals("外卖聚餐", store.savedEvents.single().l2Category)
+        assertEquals("外卖", store.savedEvents.single().l2Category)
     }
 
     @Test
@@ -1236,7 +1303,7 @@ class ScreenshotEvidenceCoordinatorTest {
         assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
         assertEquals(41.1, store.savedEvents.single().amount, 0.001)
         assertEquals("牛约堡-牛内汉堡(高铁新城店)", store.savedEvents.single().merchant)
-        assertEquals("外卖聚餐", store.savedEvents.single().l2Category)
+        assertEquals("外卖", store.savedEvents.single().l2Category)
     }
 
     @Test
@@ -1816,7 +1883,7 @@ class ScreenshotEvidenceCoordinatorTest {
         assertEquals(listOf(24.8, 12.0), store.savedEvents.map(ParsedExpenseEvent::amount))
         assertEquals("南枫记·示例餐厅(星河中心店)", store.savedEvents.first().merchant)
         assertEquals(L1Category.FOOD, store.savedEvents.first().l1Category)
-        assertEquals("外卖聚餐", store.savedEvents.first().l2Category)
+        assertEquals("外卖", store.savedEvents.first().l2Category)
         assertEquals("神券包", store.savedEvents.last().merchant)
     }
 
@@ -1913,7 +1980,7 @@ class ScreenshotEvidenceCoordinatorTest {
         assertEquals(ScreenshotCaptureDecision.IMPORTED, decision)
         assertEquals(listOf(24.8, 12.0), store.savedEvents.map(ParsedExpenseEvent::amount))
         assertEquals(L1Category.FOOD, store.savedEvents.first().l1Category)
-        assertEquals("外卖聚餐", store.savedEvents.first().l2Category)
+        assertEquals("外卖", store.savedEvents.first().l2Category)
     }
 
     @Test
@@ -2166,7 +2233,7 @@ class ScreenshotEvidenceCoordinatorTest {
 
         assertEquals(ScreenshotCaptureDecision.DUPLICATE, replay)
         assertEquals(1, store.savedEvents.size)
-        assertEquals("饮料咖啡", store.savedEvents.single().l2Category)
+        assertEquals("烟酒茶", store.savedEvents.single().l2Category)
     }
 
     @Test
@@ -2219,6 +2286,7 @@ class ScreenshotEvidenceCoordinatorTest {
     )
 
     private class FakeScreenshotCapturePersistence : ScreenshotCapturePersistence {
+        override suspend fun findEvidenceById(id: Long): ScreenshotEvidenceEntity? = evidenceRows.firstOrNull { it.id == id }
         val evidenceRows = mutableListOf<ScreenshotEvidenceEntity>()
         val savedEvents = mutableListOf<ParsedExpenseEvent>()
         var forcedLedgerResult: NotificationLedgerWriteResult? = null
@@ -2232,7 +2300,7 @@ class ScreenshotEvidenceCoordinatorTest {
 
         override suspend fun insertEvidence(evidence: ScreenshotEvidenceEntity): Long {
             insertResult?.let { return it }
-            evidenceRows += evidence
+            evidenceRows += evidence.copy(id = evidenceRows.size.toLong() + 1)
             return evidenceRows.size.toLong()
         }
 

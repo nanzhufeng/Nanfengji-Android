@@ -16,11 +16,7 @@ data class ManagedCategoryGroup(
     val label: String,
     val l2Options: List<ManagedL2Category>
 ) {
-    fun defaultL2Name(): String {
-        val preferred = com.nanzhufeng.expensecapture.domain.model.CategoryCatalog.defaultL2(l1)
-        return l2Options.firstOrNull { it.enabled && it.name == preferred }?.name
-            ?: l2Options.firstOrNull { it.enabled }?.name.orEmpty()
-    }
+    fun defaultL2Name(): String = listOf(this).toRuntimeCategoryCatalog().defaultL2(l1)
 }
 
 interface CategoryRepository {
@@ -29,6 +25,8 @@ interface CategoryRepository {
     fun observeAllRows(): Flow<List<ManagedCategoryEntity>>
     suspend fun enabledGroupsSnapshot(): List<ManagedCategoryGroup>
     suspend fun ensureSeeded()
+    suspend fun addL1(name: String): L1Category
+    suspend fun renameL1(l1: L1Category, name: String)
     suspend fun addL2(l1: L1Category, name: String): ManagedCategoryEntity
     suspend fun renameL2(key: String, name: String)
     suspend fun disableL2(key: String)

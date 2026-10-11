@@ -194,6 +194,10 @@ class RoomLedgerMutationServiceTest {
                 createdAt = 1L,
                 updatedAt = 1L
             )
+            corrections += LedgerLearningCorrectionEntity(id = 1, expenseId = 10, evidenceId = 1,
+                originalL1 = L1Category.FOOD, originalL2 = "外卖聚餐", correctedL1 = L1Category.FOOD,
+                correctedL2 = "正餐", normalizedMerchant = "测试外卖", merchantSemantic = "测试外卖",
+                productSemantic = "午餐牛肉面", changedFields = "CATEGORY", createdAt = 1L)
         }
         val fixture = Fixture(now = 9_000L, ledgerLearningDao = rules)
 
@@ -218,7 +222,7 @@ class RoomLedgerMutationServiceTest {
         assertTrue(result is LedgerMutationResult.Created)
         val saved = fixture.expenses.inserted.single()
         assertEquals(L1Category.FOOD, saved.l1Category)
-        assertEquals("正餐", saved.l2Category)
+        assertEquals("早中晚餐", saved.l2Category)
     }
 
     @Test
@@ -234,6 +238,10 @@ class RoomLedgerMutationServiceTest {
                 createdAt = 1L,
                 updatedAt = 1L
             )
+            corrections += LedgerLearningCorrectionEntity(id = 1, expenseId = 10, evidenceId = 1,
+                originalL1 = L1Category.FOOD, originalL2 = "外卖聚餐", correctedL1 = L1Category.FOOD,
+                correctedL2 = "正餐", normalizedMerchant = "测试外卖", merchantSemantic = "测试外卖",
+                productSemantic = "午餐牛肉面", changedFields = "CATEGORY", createdAt = 1L)
         }
         val fixture = Fixture(now = 9_000L, ledgerLearningDao = rules)
 
@@ -258,7 +266,7 @@ class RoomLedgerMutationServiceTest {
         assertTrue(result is LedgerMutationResult.Created)
         val saved = fixture.expenses.inserted.single()
         assertEquals(L1Category.FOOD, saved.l1Category)
-        assertEquals("正餐", saved.l2Category)
+        assertEquals("早中晚餐", saved.l2Category)
     }
 
     @Test
@@ -327,7 +335,7 @@ class RoomLedgerMutationServiceTest {
         assertEquals(LedgerMutationResult.Updated(7L), result)
         val saved = fixture.expenses.existing.single { it.id == 7L }
         assertEquals(L1Category.FOOD, saved.l1Category)
-        assertEquals("正餐", saved.l2Category)
+        assertEquals("早中晚餐", saved.l2Category)
         assertTrue(saved.correctionLearningPending)
         assertEquals(L1Category.OTHER_ABNORMAL, saved.correctionLearningOriginalL1)
         assertEquals("其他消费", saved.correctionLearningOriginalL2)
@@ -506,7 +514,7 @@ class RoomLedgerMutationServiceTest {
         assertEquals(LedgerMutationResult.Updated(14_622L), result)
         val saved = fixture.expenses.existing.single { it.id == 14_622L }
         assertEquals("古茗科技集团有限公司", saved.merchant)
-        assertEquals("饮料咖啡", saved.l2Category)
+        assertEquals("烟酒茶", saved.l2Category)
         assertEquals("抹茶四季春", LedgerRemarkPolicy.resolve(saved))
         assertEquals(1_056_000L, saved.timestamp)
         assertEquals(SourceType.WECHAT_PAY, saved.source)
@@ -648,12 +656,12 @@ class RoomLedgerMutationServiceTest {
 
         val result = fixture.service.reconcileAutomaticCategory(
             7L,
-            CategoryChoice(L1Category.FOOD, "外卖聚餐")
+            CategoryChoice(L1Category.FOOD, "外卖")
         )
 
         assertEquals(LedgerMutationResult.Updated(7L), result)
         val saved = fixture.expenses.existing.single()
-        assertEquals("外卖聚餐", saved.l2Category)
+        assertEquals("外卖", saved.l2Category)
         assertEquals("PERSONAL_LEARNING_RECONCILED", saved.decisionSource)
         assertEquals(original.amount, saved.amount, 0.001)
         assertEquals(original.merchant, saved.merchant)
@@ -912,9 +920,11 @@ class RoomLedgerMutationServiceTest {
             maxAmount: Double,
             start: Long,
             end: Long,
-            eventType: EventType
+            eventType: EventType,
+            currencyCode: String
         ): ExpenseEntity? = existing.firstOrNull {
             it.normalizedMerchant == normalizedMerchant &&
+                it.currencyCode == currencyCode &&
                 it.amount in minAmount..maxAmount &&
                 it.timestamp in start..end &&
                 it.eventType == eventType
@@ -924,10 +934,13 @@ class RoomLedgerMutationServiceTest {
             maxAmount: Double,
             start: Long,
             end: Long,
-            targetTimestamp: Long
+            targetTimestamp: Long,
+            currencyCode: String,
+            eventType: EventType
         ): List<ExpenseEntity> = existing
             .filter {
                 !it.userCorrected && it.source == SourceType.IMAGE &&
+                    it.currencyCode == currencyCode && it.eventType == eventType &&
                     it.amount in minAmount..maxAmount && it.timestamp in start..end
             }
             .sortedBy { kotlin.math.abs(it.timestamp - targetTimestamp) }

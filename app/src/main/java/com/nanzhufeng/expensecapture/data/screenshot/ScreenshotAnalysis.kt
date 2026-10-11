@@ -51,7 +51,9 @@ internal object ScreenshotAnalysisEngine {
         categoryCatalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults(),
         personalPreference: CategoryChoice? = null,
         modelRequired: Boolean = false,
-        modelFailureReason: String? = null
+        modelFailureReason: String? = null,
+        personalEventType: com.nanzhufeng.expensecapture.domain.model.EventType? = null,
+        personalFields: com.nanzhufeng.expensecapture.data.repository.PersonalFieldPreference = com.nanzhufeng.expensecapture.data.repository.PersonalFieldPreference()
     ): ScreenshotAnalysisResult {
         val orderDecision = ScreenshotOrderDecisionCore.decide(
             ScreenshotOrderDecisionInput(
@@ -62,7 +64,9 @@ internal object ScreenshotAnalysisEngine {
                 categoryCatalog = categoryCatalog,
                 personalPreference = personalPreference,
                 modelRequired = modelRequired,
-                modelFailureReason = modelFailureReason
+                modelFailureReason = modelFailureReason,
+                personalEventType = personalEventType,
+                personalFields = personalFields
             )
         )
         val orderEvidence = ScreenshotOrderPageEvidenceExtractor.extract(candidates, capturedAt)

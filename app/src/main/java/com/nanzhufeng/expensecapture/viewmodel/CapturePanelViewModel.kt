@@ -121,26 +121,30 @@ class CapturePanelViewModel(
         notificationSourceSetupRepository.observeSources()
     ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CapturePanelUiState())
 
+    private val actions = LedgerActionRunner(viewModelScope)
+    val actionResults = actions.results
+    val pendingActions = actions.pending
+
     fun markNotificationSourceSettingsReturned(platform: NotificationSourcePlatform) {
         notificationSourceSetupRepository.markSettingsGuided(platform.name)
     }
 
     fun correctCategory(expenseId: Long, category: L1Category) {
-        viewModelScope.launch { mutations.correctCategory(expenseId, category) }
+        actions.run(expenseId) { mutations.correctCategory(expenseId, category) }
     }
 
     suspend fun saveExpense(draft: ExpenseEditorDraft): LedgerMutationResult =
         mutations.saveEditorDraft(draft)
 
     fun duplicateExpense(expenseId: Long) {
-        viewModelScope.launch { mutations.duplicate(expenseId) }
+        actions.run(expenseId) { mutations.duplicate(expenseId) }
     }
 
     fun markRefund(expenseId: Long) {
-        viewModelScope.launch { mutations.markFullRefund(expenseId) }
+        actions.run(expenseId) { mutations.markFullRefund(expenseId) }
     }
 
     fun deleteExpense(expenseId: Long) {
-        viewModelScope.launch { mutations.delete(expenseId) }
+        actions.run(expenseId) { mutations.delete(expenseId) }
     }
 }

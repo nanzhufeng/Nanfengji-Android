@@ -14,3 +14,5 @@ build/
 *.aab
 artifacts/
 verification/
+__pycache__/
+*.py[cod]

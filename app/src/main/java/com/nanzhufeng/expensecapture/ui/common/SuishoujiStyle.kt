@@ -300,7 +300,8 @@ fun categoryAccent(category: L1Category): Color = when (category) {
     L1Category.DIGITAL_SERVICE -> Color(0xFF5A67CC)
     L1Category.DONATION -> Color(0xFFC7834F)
     L1Category.INCOME -> Color(0xFF637E79)
-    L1Category.OTHER_ABNORMAL -> Color(0xFF8A7A70)
+    L1Category.FINANCE -> Color(0xFF536F7C)
+    else -> Color(0xFF8A7A70)
 }
 
 fun categoryMark(category: L1Category): String = when (category) {
@@ -316,7 +317,8 @@ fun categoryMark(category: L1Category): String = when (category) {
     L1Category.DIGITAL_SERVICE -> "网"
     L1Category.DONATION -> "捐"
     L1Category.INCOME -> "收"
-    L1Category.OTHER_ABNORMAL -> "杂"
+    L1Category.FINANCE -> "金"
+    else -> category.label.take(1)
 }
 
 fun sourceAccent(source: SourceType): Color = when (source) {

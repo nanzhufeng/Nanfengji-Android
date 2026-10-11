@@ -69,7 +69,8 @@ class HomeViewModel(
     private val zoneId: ZoneId = ZoneId.systemDefault(),
     currentDates: Flow<LocalDate> = currentDateFlow(zoneId),
     dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
-    initialDate: LocalDate = LocalDate.now(zoneId)
+    initialDate: LocalDate = LocalDate.now(zoneId),
+    initiallyActive: Boolean = true
 ) : ViewModel() {
     private val initialMonthStart = initialDate.withDayOfMonth(1)
     private val calendarRange = MutableStateFlow(
@@ -78,36 +79,42 @@ class HomeViewModel(
     private val _uiState = MutableStateFlow(HomeUiState(currentDate = initialDate))
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
+    private val active = MutableStateFlow(initiallyActive)
+    fun setActive(value: Boolean) { active.value = value }
+
     init {
         viewModelScope.launch(dispatcher) {
-            val baseReads = currentDates.distinctUntilChanged().flatMapLatest(::observeBaseRead)
-            val calendarReads = calendarRange.flatMapLatest { range ->
-                repository.observeBuckets(
-                    query = spendingQuery(range.startDate, range.endDate),
-                    dimension = LedgerBucketDimension.DAY,
-                    zoneId = zoneId
-                )
-            }
-            combine(baseReads, calendarReads, captureReviewRepository?.observePendingCount() ?: flowOf(0)) { base, calendarBuckets, pendingCount ->
-                HomeUiState(
-                    currentDate = base.currentDate,
-                    status = if (base.all.recordCount == 0) HomeReadStatus.EMPTY else HomeReadStatus.READY,
-                    todayTotal = base.today.spendingCny,
-                    weekTotal = base.week.spendingCny,
-                    monthTotal = base.currentMonthBuckets.sumOf { it.spendingCny },
-                    yearTotal = base.year.spendingCny,
-                    calendarDailyAmounts = calendarBuckets.toDailyAmounts(zoneId),
-                    currentMonthDailyAmounts = base.currentMonthBuckets.toDailyAmounts(zoneId),
-                    pendingReviewCount = pendingCount
-                )
-            }.catch { error ->
-                emit(
-                    HomeUiState(
-                        currentDate = _uiState.value.currentDate,
-                        status = HomeReadStatus.ERROR,
-                        errorMessage = error.message?.let { "读取失败：$it" } ?: "读取失败，请重试"
+            active.flatMapLatest { visible ->
+                if (!visible) return@flatMapLatest kotlinx.coroutines.flow.emptyFlow<HomeUiState>()
+                val baseReads = currentDates.distinctUntilChanged().flatMapLatest(::observeBaseRead)
+                val calendarReads = calendarRange.flatMapLatest { range ->
+                    repository.observeBuckets(
+                        query = spendingQuery(range.startDate, range.endDate),
+                        dimension = LedgerBucketDimension.DAY,
+                        zoneId = zoneId
                     )
-                )
+                }
+                combine(baseReads, calendarReads, captureReviewRepository?.observePendingCount() ?: flowOf(0)) { base, calendarBuckets, pendingCount ->
+                    HomeUiState(
+                        currentDate = base.currentDate,
+                        status = if (base.all.recordCount == 0) HomeReadStatus.EMPTY else HomeReadStatus.READY,
+                        todayTotal = base.today.spendingCny,
+                        weekTotal = base.week.spendingCny,
+                        monthTotal = base.currentMonthBuckets.sumOf { it.spendingCny },
+                        yearTotal = base.year.spendingCny,
+                        calendarDailyAmounts = calendarBuckets.toDailyAmounts(zoneId),
+                        currentMonthDailyAmounts = base.currentMonthBuckets.toDailyAmounts(zoneId),
+                        pendingReviewCount = pendingCount
+                    )
+                }.catch { error ->
+                    emit(
+                        _uiState.value.copy(
+                            currentDate = _uiState.value.currentDate,
+                            status = HomeReadStatus.ERROR,
+                            errorMessage = error.message?.let { "读取失败：$it" } ?: "读取失败，请重试"
+                        )
+                    )
+                }
             }.collect(_uiState)
         }
     }

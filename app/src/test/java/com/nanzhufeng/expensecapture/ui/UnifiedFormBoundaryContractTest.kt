@@ -38,8 +38,8 @@ class UnifiedFormBoundaryContractTest {
         assertFalse(editor.contains("label = \"商户 / 项目\""))
         assertTrue(editor.contains("merchant = savedMerchant"))
         assertTrue(editor.contains("value = note"))
-        assertTrue(review.contains("label = \"商户\""))
-        assertTrue(review.contains("placeholder = \"识别到的商户或商品\""))
+        assertFalse(review.contains("label = \"商户\""))
+        assertFalse(review.contains("placeholder = \"识别到的商户或商品\""))
     }
 
     @Test
@@ -54,7 +54,7 @@ class UnifiedFormBoundaryContractTest {
     @Test
     fun editorSaveReadsCurrentCategoryStateInsteadOfDisplaySnapshot() {
         assertTrue(editor.contains("val saveCategory = if (saveEntryType == EditEntryType.INCOME) L1Category.INCOME else category"))
-        assertTrue(editor.contains("val saveL2Category = l2Category.ifBlank"))
+        assertTrue(editor.contains("val saveL2Category = currentL2For(saveCategory, l2Category).ifBlank"))
         assertTrue(editor.contains("l1Category = saveCategory"))
         assertTrue(editor.contains("l2Category = saveL2Category"))
     }

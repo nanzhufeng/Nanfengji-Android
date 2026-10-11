@@ -177,6 +177,7 @@ private class CaptureReviewPromptOverlay(context: Context) {
         IslandNotice(
             title = "待核对",
             compactOnly = true,
+            expandable = true,
             detail = issue?.takeIf(String::isNotBlank) ?: "证据已保留，确认后再入账",
             kind = IslandKind.REVIEW,
             actions = listOf(

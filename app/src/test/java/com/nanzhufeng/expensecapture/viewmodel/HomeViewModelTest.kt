@@ -30,6 +30,28 @@ class HomeViewModelTest {
     private val today = LocalDate.of(2026, 7, 15)
 
     @Test
+    fun hiddenHomeDoesNotReadAndResumingReadsCurrentDateWithoutResettingCalendar() = runTest {
+        val repository = FakeHomeLedgerQueryRepository(today, zone)
+        val dates = MutableStateFlow(today)
+        val viewModel = HomeViewModel(repository, zoneId = zone, currentDates = dates,
+            dispatcher = StandardTestDispatcher(testScheduler), initiallyActive = false)
+        advanceUntilIdle()
+        assertTrue(repository.summaryQueries.isEmpty())
+        viewModel.setActive(true)
+        advanceUntilIdle()
+        assertTrue(repository.summaryQueries.isNotEmpty())
+        viewModel.setActive(false)
+        advanceUntilIdle()
+        val count = repository.summaryQueries.size
+        dates.value = today.plusDays(1)
+        advanceUntilIdle()
+        assertEquals(count, repository.summaryQueries.size)
+        viewModel.setActive(true)
+        advanceUntilIdle()
+        assertEquals(today.plusDays(1), viewModel.uiState.value.currentDate)
+    }
+
+    @Test
     fun stateCombinesTimeSummariesAndStructuredMonthlyBuckets() = runTest {
         val repository = FakeHomeLedgerQueryRepository(today, zone)
         val viewModel = HomeViewModel(

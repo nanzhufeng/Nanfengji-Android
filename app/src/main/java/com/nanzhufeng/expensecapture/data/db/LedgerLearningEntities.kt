@@ -1,5 +1,7 @@
 package com.nanzhufeng.expensecapture.data.db
 
+import com.nanzhufeng.expensecapture.domain.model.EventType
+
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -24,7 +26,15 @@ data class LedgerLearningCorrectionEntity(
     val changedFields: String,
     val state: String = "PENDING",
     val createdAt: Long,
-    val processedAt: Long? = null
+    val processedAt: Long? = null,
+    val originalEventType: EventType? = null,
+    val correctedEventType: EventType? = null,
+    val originalSource: com.nanzhufeng.expensecapture.domain.model.SourceType? = null,
+    val correctedSource: com.nanzhufeng.expensecapture.domain.model.SourceType? = null,
+    val originalCurrencyCode: String? = null,
+    val correctedCurrencyCode: String? = null,
+    val originalRemark: String? = null,
+    val correctedRemark: String? = null
 )
 
 /** 可清除的个人分类规则；运行时必须同时匹配商户和商品语义，不能退化为平台或商户兜底。 */
@@ -51,5 +61,13 @@ data class PersonalCategoryRuleEntity(
     val lastOverriddenAt: Long? = null,
     val version: Int = 1,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val originalEventType: EventType? = null,
+    val correctedEventType: EventType? = null,
+    val originalSource: com.nanzhufeng.expensecapture.domain.model.SourceType? = null,
+    val correctedSource: com.nanzhufeng.expensecapture.domain.model.SourceType? = null,
+    val originalCurrencyCode: String? = null,
+    val correctedCurrencyCode: String? = null,
+    val originalRemark: String? = null,
+    val correctedRemark: String? = null
 )

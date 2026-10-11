@@ -32,6 +32,38 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReportDetailViewModelTest {
     @Test
+    fun retryRefreshRestoresLiveRowsWithoutLosingWindow() = runTest {
+        val repository = FakeDetailRepository().apply { failNextWindow = true }
+        val viewModel = ReportDetailViewModel(repository, ReportDrilldown("明细", LedgerQuery()), StandardTestDispatcher(testScheduler))
+        advanceUntilIdle()
+        repository.pageFlows.single().emit(page(3 downTo 1))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.errorMessage!!.contains("刷新失败"))
+        viewModel.retry()
+        advanceUntilIdle()
+        assertEquals(listOf(3L, 2L, 1L), viewModel.uiState.value.window.items.map { it.id })
+        repository.windowFlows.single().emit(page(4 downTo 2))
+        advanceUntilIdle()
+        assertEquals(listOf(4L, 3L, 2L), viewModel.uiState.value.window.items.map { it.id })
+        org.junit.Assert.assertNull(viewModel.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun successfulRowsDoNotHideSummaryFailureAndRetryRestartsSummary() = runTest {
+        val repository = FakeDetailRepository().apply { failNextSummary = true }
+        val viewModel = ReportDetailViewModel(repository, ReportDrilldown("明细", LedgerQuery()), StandardTestDispatcher(testScheduler))
+        advanceUntilIdle()
+        repository.pageFlows.single().emit(page(3 downTo 1))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.errorMessage.orEmpty().contains("summary boom"))
+        viewModel.retry()
+        advanceUntilIdle()
+        assertEquals(13_077, viewModel.uiState.value.totalCount)
+        assertEquals(ReportDetailReadStatus.READY, viewModel.uiState.value.status)
+        org.junit.Assert.assertNull(viewModel.uiState.value.errorMessage)
+    }
+
+    @Test
     fun editorRoundTripsReuseReadersAndPoppingDetailReleasesThem() = runTest {
         val repository = FakeDetailRepository()
         val detail = ReportDrilldown("餐饮明细", LedgerQuery(effectiveCategory = L1Category.FOOD))
@@ -93,9 +125,15 @@ class ReportDetailViewModelTest {
         val pageRequests = mutableListOf<LedgerPageRequest>()
         val pageFlows = mutableListOf<MutableSharedFlow<LedgerPage>>()
         val windowFlows = mutableListOf<MutableSharedFlow<LedgerPage>>()
+        var failNextSummary = false
+        var failNextWindow = false
 
         override fun observeSummary(query: LedgerQuery): Flow<LedgerSummary> {
             summaryQuery = query
+            if (failNextSummary) {
+                failNextSummary = false
+                return kotlinx.coroutines.flow.flow { error("summary boom") }
+            }
             return flowOf(LedgerSummary(recordCount = 13_077, spendingCny = 99.0))
         }
 
@@ -104,8 +142,13 @@ class ReportDetailViewModelTest {
             return MutableSharedFlow<LedgerPage>(extraBufferCapacity = 1).also(pageFlows::add)
         }
 
-        override fun observeWindow(query: LedgerQuery, request: LedgerWindowRequest): Flow<LedgerPage> =
-            MutableSharedFlow<LedgerPage>(extraBufferCapacity = 1).also(windowFlows::add)
+        override fun observeWindow(query: LedgerQuery, request: LedgerWindowRequest): Flow<LedgerPage> {
+            if (failNextWindow) {
+                failNextWindow = false
+                return kotlinx.coroutines.flow.flow { error("window boom") }
+            }
+            return MutableSharedFlow<LedgerPage>(extraBufferCapacity = 1).also(windowFlows::add)
+        }
 
         override fun observeBuckets(query: LedgerQuery, dimension: LedgerBucketDimension, zoneId: ZoneId): Flow<List<LedgerBucket>> =
             flowOf(emptyList())

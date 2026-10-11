@@ -76,7 +76,7 @@ internal class OpenAiCompatibleScreenshotAiProvider(
                     put("role", "system")
                     put(
                         "content",
-                        "你是账单截图结构化助手。只返回 JSON，不得编造不存在的字段；输出一笔实际交易的唯一草稿，不得列出多个商户或多个金额。"
+                        "你是账单截图结构化助手。只返回 JSON，不得编造不存在的字段；输出整张订单或小票的一笔唯一草稿；金额取整单最终总额，不把单品、优惠、支付渠道拆成多笔。"
                     )
                 })
                 add(buildJsonObject {
@@ -213,7 +213,7 @@ internal class OpenAiCompatibleScreenshotAiProvider(
             if (ids.isEmpty() || merchant.isBlank() || keywords.isEmpty() || category.isBlank()) {
                 return@withContext Result.failure(IllegalStateException("${providerId.displayName} 学习规则字段不完整"))
             }
-            LedgerLearningAiProposal(ids, merchant, keywords, category, rationale)
+            LedgerLearningAiProposal(ids, merchant, keywords, category, rationale, rule.stringAt("eventType"), rule.stringAt("platform"), rule.stringAt("currencyCode"), rule["remark"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull })
         }
         val usageRoot = (root["usage"] as? JsonObject)
         val currency = when (providerId) {
@@ -263,7 +263,8 @@ internal class OpenAiCompatibleScreenshotAiProvider(
             ledgerRemark = candidateRoot.stringAt("ledgerRemark"),
             paymentMethod = candidateRoot.stringAt("paymentMethod"),
             rationale = candidateRoot.stringAt("rationale"),
-            eventType = candidateRoot.stringAt("eventType")?.trim()?.uppercase()
+            eventType = candidateRoot.stringAt("eventType")?.trim()?.uppercase(),
+            orderId = candidateRoot.stringAt("orderId")
         )
         // 字段不完整仍是有效的结构化响应；交给协调器判定待核对，保留字段及调用用量。
         if (
@@ -340,9 +341,9 @@ internal class OpenAiCompatibleScreenshotAiProvider(
     private fun promptFor(categorySchema: String, personalContext: String): String = """
         从所附支付/账单原图中提取一笔实际交易，输出唯一草稿。
         根据整页页面结构、状态、主金额、商品/收款方和交易时间综合判断。
-        merchant 是实际交易主体或收款方，不得使用广告、优惠、积分、按钮、支付方式、订单号、"收起"等 UI 文案。merchantAliases 填原图里与 merchant 指向同一商户的品牌名、门店名或并列名称；没有就返回空数组，绝不填平台或商品名。
+        merchant 只作为内部交易元数据，不是用户录入项。商品品牌不能冒充实际收款方；原图只显示商品品牌时填 null。明确停车、充电、缴费等服务但未显示收款主体时，可填写原图中的具体服务名称，不得使用车牌、平台或按钮作为名称。merchant 是实际交易主体或收款方，不得使用广告、优惠、积分、按钮、支付方式、订单号、"收起"等 UI 文案。merchantAliases 填原图里与 merchant 指向同一商户的品牌名、门店名或并列名称；没有就返回空数组，绝不填平台或商品名。
         platform 填订单所属平台（淘宝、京东、美团、拼多多、滴滴、高德、支付宝、微信、银行卡之一），不是付款方式；淘宝闪购属于淘宝。无法确认填 null。
-        amount 必须是实际扣款/实付金额；订单金额、折扣、立减、原价、外币面额都不是实付金额。
+        amount 优先取整单最终实付、付款或扣款总额；折扣、立减、原价、找零、单品价、外币面额不是整单金额。应付页存在明确最终应付金额时可以记录；是否已支付、已完成或有“立即支付”按钮不能将账单排除为 NOT_TRANSACTION。重复展示的合计、付款和支付渠道金额是同一笔，不要相加。
         categoryHint 必须从南枫记当前设备实际启用的分类目录中选择，并使用“一级分类/二级分类”：$categorySchema。
         merchant 和 productName 必须有原图中的明确来源；正常订单优先填写原图可见的 productName：商品订单填商品名，服务、转账、缴费、出行等填原图明确展示的服务名称。原图未展示时填 null，禁止编造或填无关文案。
         merchant 或商品/服务语义足以判断时不得输出“其他消费”；确实无法判断时 categoryHint 填 null。productName 只写简洁商品/服务语义，不复制广告或订单号。
@@ -351,19 +352,22 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         下方“用户修正学习规则”是分类最高优先级：先识别原图的商户和商品/服务，再匹配强制规则；匹配时 categoryHint 必须采用用户选择。
         未命中强制规则时，必须从修正样本归纳商品/服务语义与分类之间的规律，选取与原图最相近的用户分类直接填入 categoryHint；不能因为没有完全相同的商户或商品就要求用户重新选择。只有原图无法识别任何交易商品/服务语义时才可填 null；不匹配时不得生搬硬套。
         不要输出候选列表。确实无法确认的字段才填 null。
+        orderId 只填写原图明确显示的完整交易或支付订单号，不把门店编号、车牌、电话、优惠码当订单号；没有就填 null，不能因此拒绝录入。
         用户修正学习规则：
         $personalContext
         eventType 必须为 EXPENSE、INCOME、REFUND、TRANSFER、REPAYMENT 之一，无法确认填 null。非交易截图返回 NOT_TRANSACTION，其他字段填 null。
         只返回 JSON：
-        {"eventType":string|null,"merchant":string|null,"merchantAliases":array,"amount":number|null,"transactionTime":string|null,"platform":string|null,"categoryHint":string|null,"productName":string|null,"ledgerRemark":string|null,"paymentMethod":string|null,"rationale":string|null}
+        {"eventType":string|null,"merchant":string|null,"merchantAliases":array,"amount":number|null,"transactionTime":string|null,"platform":string|null,"categoryHint":string|null,"productName":string|null,"ledgerRemark":string|null,"orderId":string|null,"paymentMethod":string|null,"rationale":string|null}
     """.trimIndent()
 
     private fun learningPromptFor(request: LedgerLearningAiRequest): String = """
-        根据以下“自动分类 → 用户人工分类”的脱敏差异，生成极窄的个人分类规则。
+        根据以下分类和收支类型的人工修正差异，生成极窄的个人规则。
         允许分类目录：${request.categorySchema}
         每条规则必须只引用一个商户的 sourceCorrectionIds，requiredKeywords 必须逐字来自该条或这些修正的“商品语义”，且至少一个关键词；不要使用平台名、金额、日期、订单号或宽泛词。无法形成窄规则时返回空数组。
+        平台、币种、备注修正分别返回 platform（样本里的 SourceType 枚举名）、currencyCode（CNY/USD/HKD）、remark（脱敏人工备注原值，可为空串）；未修正填 null。不得生成样本未确认的平台、币种、备注；规则必须保留原平台、原币种和原备注的适用约束。
+        收支类型发生修正时必须返回 eventType，且与所引用样本的人工类型完全一致；没有类型修正时填 null，不得推测。仅支持 EXPENSE、INCOME、REFUND、TRANSFER、REPAYMENT。
         只返回 JSON：
-        {"rules":[{"sourceCorrectionIds":[number],"merchant":string,"requiredKeywords":[string],"categoryHint":"一级分类/二级分类","rationale":string}]}
+        {"rules":[{"sourceCorrectionIds":[number],"merchant":string,"requiredKeywords":[string],"categoryHint":"一级分类/二级分类","eventType":string|null,"platform":string|null,"currencyCode":string|null,"remark":string|null,"rationale":string}]}
         修正样本：
         ${request.correctionSamples}
     """.trimIndent()

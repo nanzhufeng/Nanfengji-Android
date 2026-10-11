@@ -36,6 +36,7 @@ class SecureScreenshotAiSettings(context: Context) : LedgerLearningSettings {
         migrateQwenSlotToZhipuGlmFlash()
         migrateThreeModelAutomaticFallback()
         migrateDeepSeekV41FlashApiAlias()
+        migrateOpenRouterTerraToLuna()
         if (!preferences.getBoolean("provider_save_routing_fixed_v1", false)) {
             preferences.edit().putString(MODEL_SELECTION, MODEL_SELECTION_AUTOMATIC)
                 .putBoolean("provider_save_routing_fixed_v1", true).commit()
@@ -263,6 +264,17 @@ class SecureScreenshotAiSettings(context: Context) : LedgerLearningSettings {
             .putString(MODEL_SELECTION, MODEL_SELECTION_AUTOMATIC)
             .putInt(MODEL_CATALOG_VERSION, THREE_MODEL_FALLBACK_VERSION)
             .apply()
+    }
+
+    /** Explicit product model replacement; credentials and user endpoint remain intact. */
+    private fun migrateOpenRouterTerraToLuna() {
+        if (preferences.getInt(MODEL_CATALOG_VERSION, 0) >= 6) return
+        preferences.edit().apply {
+            if (preferences.getString(key(ScreenshotAiProviderId.OPEN_ROUTER, "model"), null) == "openai/gpt-5.6-terra") {
+                putString(key(ScreenshotAiProviderId.OPEN_ROUTER, "model"), "openai/gpt-6-luna")
+            }
+            putInt(MODEL_CATALOG_VERSION, 6)
+        }.apply()
     }
 
     private fun readLedgerLearningStatus(): LedgerLearningStatus {

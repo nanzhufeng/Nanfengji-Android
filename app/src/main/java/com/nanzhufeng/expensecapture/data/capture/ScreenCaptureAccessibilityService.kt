@@ -46,14 +46,20 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
         captureJob = feedbackScope.launch {
             try {
                 probe.captureStatus(true, "采集中")
-                captureIsland.show(captureOwner, com.nanzhufeng.expensecapture.feedback.IslandNotice(
-                    "采集中", kind = com.nanzhufeng.expensecapture.feedback.IslandKind.PROCESSING,
-                    compactOnly = true), durationMillis = 0)
+                captureIsland.show(captureOwner, com.nanzhufeng.expensecapture.feedback.CaptureIslandFeedback.processing(
+                    CaptureProcessingStage.SAVING_EVIDENCE, ::cancelCapture), durationMillis = 0)
                 val capturedAt = System.currentTimeMillis()
                 val bytes = AccessibilityWindowCapture(this@ScreenCaptureAccessibilityService).capture(displayId, expectedTarget)
                 probe.windowCaptured()
                 ensureActive()
-                val result = app.oneShotCaptureProcessor.process(bytes, capturedAt, canCommit)
+                val result = app.oneShotCaptureProcessor.process(bytes, capturedAt,
+                    onStage = { stage -> withContext(Dispatchers.Main.immediate) {
+                        if (canCommit()) {
+                            val notice = com.nanzhufeng.expensecapture.feedback.CaptureIslandFeedback.processing(stage, ::cancelCapture)
+                            probe.captureStatus(true, notice.title)
+                            captureIsland.show(captureOwner, notice, durationMillis = 0)
+                        }
+                    } }, canCommit = canCommit)
                 ensureActive()
                 val message = when (result.decision) {
                     com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureDecision.IMPORTED -> "录入成功"
@@ -64,12 +70,16 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
                 probe.captureStatus(false, message)
                 if (result.reviewTaskKey != null) {
                     captureIsland.close()
-                    app.presentOneShotReview(result.reviewTaskKey)
+                    app.presentOneShotReview(result.reviewTaskKey, result.userFacingReason)
                 } else {
-                    captureIsland.show(captureOwner, com.nanzhufeng.expensecapture.feedback.IslandNotice(message,
-                        kind = if (result.decision == com.nanzhufeng.expensecapture.data.screenshot.ScreenshotCaptureDecision.IMPORTED)
-                            com.nanzhufeng.expensecapture.feedback.IslandKind.SUCCESS
-                        else com.nanzhufeng.expensecapture.feedback.IslandKind.INFO, compactOnly = true))
+                    captureIsland.show(captureOwner, com.nanzhufeng.expensecapture.feedback.CaptureIslandFeedback.completed(
+                        result, edit = { id ->
+                            captureIsland.dismiss(captureOwner)
+                            startActivity(android.content.Intent(this@ScreenCaptureAccessibilityService,
+                                com.nanzhufeng.expensecapture.MainActivity::class.java)
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                                .putExtra(com.nanzhufeng.expensecapture.MainActivity.EXTRA_CAPTURE_EXPENSE_ID, id))
+                        }, dismiss = { captureIsland.dismiss(captureOwner) }))
                 }
             } catch (cancelled: CancellationException) {
                 if (captureEpoch == epoch) probe.captureStatus(false, "采集已取消")
@@ -78,7 +88,9 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
                 val message = error.message?.takeIf { it.length <= 24 } ?: "采集未完成，请重试"
                 probe.captureStatus(false, message)
                 captureIsland.show(captureOwner, com.nanzhufeng.expensecapture.feedback.IslandNotice(message,
-                    kind = com.nanzhufeng.expensecapture.feedback.IslandKind.ERROR, compactOnly = true))
+                    detail = message, kind = com.nanzhufeng.expensecapture.feedback.IslandKind.ERROR,
+                    compactOnly = true, expandable = true,
+                    actions = listOf(com.nanzhufeng.expensecapture.feedback.IslandAction("收起") { captureIsland.dismiss(captureOwner) })))
             } finally {
                 if (captureEpoch == epoch) probe.captureStatus(false, probe.state.value.lastCaptureMessage ?: "采集已结束")
             }

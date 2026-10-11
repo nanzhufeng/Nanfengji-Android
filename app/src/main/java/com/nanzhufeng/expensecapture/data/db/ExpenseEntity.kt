@@ -71,5 +71,8 @@ data class ExpenseEntity(
     val correctionLearningPending: Boolean = false,
     val correctionLearningOriginalL1: L1Category? = null,
     val correctionLearningOriginalL2: String = "",
-    val correctionLearningOriginalSource: SourceType? = null
+    val correctionLearningOriginalSource: SourceType? = null,
+    val correctionLearningOriginalEventType: EventType? = null,
+    val correctionLearningOriginalCurrencyCode: String? = null,
+    val correctionLearningOriginalRemark: String? = null
 )

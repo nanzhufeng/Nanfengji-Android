@@ -26,6 +26,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.ensureActive
 
 interface ScreenshotCapturePersistence {
+    suspend fun recordedReceipt(expenseId: Long): CaptureReceipt? = null
     suspend fun insertEvidence(evidence: ScreenshotEvidenceEntity): Long
     suspend fun findEvidenceByMediaStoreId(mediaStoreId: Long): ScreenshotEvidenceEntity? = null
     suspend fun findEvidenceById(id: Long): ScreenshotEvidenceEntity? = null
@@ -49,12 +50,16 @@ interface ScreenshotCapturePersistence {
     ): Boolean = false
 }
 
+data class CaptureReceipt(val expenseId: Long, val amount: Double, val currencyCode: String,
+    val merchant: String, val category: String, val timestamp: Long)
+
 data class ScreenshotCaptureFeedback(
     val decision: ScreenshotCaptureDecision,
     val userFacingReason: String,
     val reviewTaskKey: String? = null,
     /** 仅审计分类由模型还是本地修正学习确定；不包含商户、商品或分类内容。 */
-    val categoryDecisionOrigin: String = "NOT_AVAILABLE"
+    val categoryDecisionOrigin: String = "NOT_AVAILABLE",
+    val receipt: CaptureReceipt? = null
 )
 
 /** 不含订单内容的运行诊断；仅由 Android 入口决定是否写入日志。 */
@@ -70,6 +75,8 @@ data class ScreenshotDecisionDiagnostic(
     val eventCount: Int
 )
 
+data class LearnedCaptureFields(val category: CategoryChoice? = null, val eventType: EventType? = null, val fields: com.nanzhufeng.expensecapture.data.repository.PersonalFieldPreference = com.nanzhufeng.expensecapture.data.repository.PersonalFieldPreference())
+
 class ScreenshotEvidenceCoordinator(
     private val persistence: ScreenshotCapturePersistence,
     private val nowMillis: () -> Long = System::currentTimeMillis,
@@ -78,21 +85,28 @@ class ScreenshotEvidenceCoordinator(
     private val categoryCatalogProvider: suspend () -> CategoryRuntimeCatalog = { CategoryRuntimeCatalog.defaults() },
     private val personalPreferenceFor: suspend (ParsedExpenseEvent) -> CategoryChoice? = { null },
     private val modelRequired: Boolean = false,
-    private val onDecisionDiagnostic: (ScreenshotDecisionDiagnostic) -> Unit = {}
+    private val onDecisionDiagnostic: (ScreenshotDecisionDiagnostic) -> Unit = {},
+    private val personalEventTypeFor: suspend (ParsedExpenseEvent) -> EventType? = { null },
+    private val learnedFieldsFor: (suspend (ParsedExpenseEvent) -> LearnedCaptureFields)? = null
 ) {
+    private suspend fun categoryPreferenceFor(event: ParsedExpenseEvent): CategoryChoice? =
+        if (learnedFieldsFor != null) learnedFieldsFor.invoke(event).category else personalPreferenceFor(event)
+
     internal fun analyze(
         candidates: List<OcrTextCandidate>,
         capturedAt: Long,
         historicalOrders: List<HistoricalOrderFacts> = emptyList(),
         aiCandidate: ScreenshotAiFieldCandidate? = null,
-        categoryCatalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults()
+        categoryCatalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults(),
+        modelFailureReason: String? = null
     ): ScreenshotAnalysisResult = ScreenshotAnalysisEngine.analyze(
         candidates,
         capturedAt,
         historicalOrders,
         aiCandidate,
         categoryCatalog,
-        modelRequired = modelRequired
+        modelRequired = modelRequired,
+        modelFailureReason = modelFailureReason
     )
 
     /**
@@ -104,15 +118,20 @@ class ScreenshotEvidenceCoordinator(
         capturedAt: Long,
         historicalOrders: List<HistoricalOrderFacts>,
         aiCandidate: ScreenshotAiFieldCandidate?,
-        categoryCatalog: CategoryRuntimeCatalog
+        categoryCatalog: CategoryRuntimeCatalog,
+        modelFailureReason: String? = null
     ): ScreenshotAnalysisResult {
-        val firstPass = analyze(candidates, capturedAt, historicalOrders, aiCandidate, categoryCatalog)
+        val firstPass = analyze(candidates, capturedAt, historicalOrders, aiCandidate, categoryCatalog, modelFailureReason)
         // 模型先从原图取得商户、商品、金额等交易事实；随后用这些事实匹配用户已修正的分类。
         // 命中后必须重新进入同一个裁决核心，让修正学习成为最终分类的最高优先级，绝不只当提示词参考。
         val preferenceProbe = firstPass.orderDecision.eventDecisions.singleOrNull()?.event
             ?: firstPass.orderDecision.reviewSuggestion?.draft?.toPreferenceProbe(capturedAt)
             ?: return firstPass
-        val preference = personalPreferenceFor(preferenceProbe) ?: return firstPass
+        val learned = learnedFieldsFor?.invoke(preferenceProbe)
+            ?: LearnedCaptureFields(categoryPreferenceFor(preferenceProbe), personalEventTypeFor(preferenceProbe))
+        val preference = learned.category
+        val learnedType = learned.eventType
+        if (preference == null && learnedType == null && learned.fields.isEmpty) return firstPass
         return ScreenshotAnalysisEngine.analyze(
             candidates = candidates,
             capturedAt = capturedAt,
@@ -120,9 +139,24 @@ class ScreenshotEvidenceCoordinator(
             aiCandidate = aiCandidate,
             categoryCatalog = categoryCatalog,
             personalPreference = preference,
-            modelRequired = modelRequired
+            modelRequired = modelRequired,
+            modelFailureReason = modelFailureReason,
+            personalEventType = learnedType,
+            personalFields = learned.fields
         )
     }
+
+    /** 只使用同一裁决核心检查已确认分类偏好，不写账、不跳过去重。 */
+    suspend fun canResolveModelFields(
+        candidate: ScreenshotAiFieldCandidate,
+        catalog: CategoryRuntimeCatalog
+    ): Boolean = analyzeAutomaticCapture(
+        candidates = emptyList(),
+        capturedAt = nowMillis(),
+        historicalOrders = emptyList(),
+        aiCandidate = candidate,
+        categoryCatalog = catalog
+    ).decision == ScreenshotAnalysisDecision.READY_TO_WRITE
 
     private fun CaptureReviewDraft.toPreferenceProbe(capturedAt: Long): ParsedExpenseEvent? {
         val resolvedMerchant = merchant?.trim()?.takeIf(String::isNotBlank) ?: return null
@@ -138,7 +172,8 @@ class ScreenshotEvidenceCoordinator(
             sourceType = sourceType,
             eventType = eventType,
             confidence = 0.0,
-            ledgerNote = ledgerNote
+            ledgerNote = ledgerNote,
+            userRemark = userRemark
         )
     }
 
@@ -205,7 +240,7 @@ class ScreenshotEvidenceCoordinator(
             ?: summary?.merchant?.trim()?.takeIf(String::isNotBlank)
             ?: return
         if (!ScreenshotMerchantTextRoleClassifier.canBecomeMerchant(merchant)) return
-        val category = personalPreferenceFor(
+        val category = categoryPreferenceFor(
             ParsedExpenseEvent(
                 amount = evidence.parsedAmount ?: summary?.settlementAmount ?: 0.0,
                 merchant = merchant,
@@ -275,6 +310,24 @@ class ScreenshotEvidenceCoordinator(
         captureEvidence(null, "", evidence.capturedAt, "window:${evidence.id}", recognized,
             evidence.assetId, EvidenceAssetSource.ONE_SHOT_WINDOW, ai, failure, evidence.id, canCommit)
 
+    /** 待核对页重试使用原证据身份，不再要求私有截图拥有相册编号。 */
+    suspend fun retryCaptureWithFeedback(
+        evidence: ScreenshotEvidenceEntity,
+        recognized: List<OcrTextCandidate>,
+        ai: ScreenshotAiFieldCandidate?,
+        failure: String?
+    ): ScreenshotCaptureFeedback {
+        if (evidence.sourceKind == EvidenceAssetSource.ONE_SHOT_WINDOW) {
+            return finishWindowCapture(evidence, recognized, ai, failure)
+        }
+        val mediaId = evidence.mediaStoreId ?: return ScreenshotCaptureFeedback(
+            ScreenshotCaptureDecision.REQUIRES_REVIEW, "请在图片导入页面重新分析这张图片")
+        return captureWithFeedback(
+            ScreenshotMediaCandidate(mediaId, evidence.contentUri, "", evidence.capturedAt),
+            recognized, evidence.assetId, evidence.sourceKind, ai, failure, evidence.id
+        )
+    }
+
     suspend fun retainWindowReview(evidenceId: Long, reason: String): String? = mutationGate.withWritePermit {
         val evidence = persistence.findEvidenceById(evidenceId) ?: return@withWritePermit null
         if (evidence.sourceKind != EvidenceAssetSource.ONE_SHOT_WINDOW ||
@@ -317,7 +370,8 @@ class ScreenshotEvidenceCoordinator(
                 capturedAt,
                 historicalOrders,
                 aiCandidate,
-                categoryCatalog
+                categoryCatalog,
+                modelFailureReason
             )
         } else {
             analyze(
@@ -325,7 +379,8 @@ class ScreenshotEvidenceCoordinator(
                 capturedAt,
                 historicalOrders,
                 aiCandidate,
-                categoryCatalog
+                categoryCatalog,
+                modelFailureReason
             )
         }
         val hasAiStructuredFields = recognizedCandidates.any { recognized ->
@@ -400,7 +455,9 @@ class ScreenshotEvidenceCoordinator(
             }
         }
 
-        if (!modelFailureReason.isNullOrBlank() || analysis.decision != ScreenshotAnalysisDecision.READY_TO_WRITE || eventDecisions.isEmpty()) {
+        // 模型字段和个人分类已经在唯一裁决核心重新校验；历史某次调用失败不能否决完整最终结果。
+        if ((!modelRequired && !modelFailureReason.isNullOrBlank()) ||
+            analysis.decision != ScreenshotAnalysisDecision.READY_TO_WRITE || eventDecisions.isEmpty()) {
             val reviewReason = modelFailureReason?.takeIf { it.isNotBlank() } ?: analysis.reason
             val originalSuggestion = analysis.orderDecision.reviewSuggestion
             val suggestion = if (!modelFailureReason.isNullOrBlank()) CaptureReviewSuggestion(
@@ -540,7 +597,7 @@ class ScreenshotEvidenceCoordinator(
         // 保存服务是最后一道门：模型先写入交易事实后，再用当前个人学习复核分类。
         // 这样即使截图分析开始到落库之间学习记录刚完成，也不能把模型旧分类留在流水中。
         val reconciledAfterWrite = if (finalDecision == ScreenshotCaptureDecision.IMPORTED && ledgerResult.inserted) {
-            personalPreferenceFor(event)?.let { preference ->
+            categoryPreferenceFor(event)?.let { preference ->
                 persistence.reconcileLinkedAutomaticCategory(linkedEvidence, preference)
             } == true
         } else {
@@ -563,7 +620,8 @@ class ScreenshotEvidenceCoordinator(
         return@withWritePermit ScreenshotCaptureFeedback(
             finalDecision,
             reason,
-            categoryDecisionOrigin = analysis.categoryDecisionOrigin()
+            categoryDecisionOrigin = analysis.categoryDecisionOrigin(),
+            receipt = runCatching { persistence.recordedReceipt(ledgerResult.expenseId) }.getOrNull()
         )
     }
 

@@ -59,13 +59,14 @@ fun ExpenseCard(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
     selected: Boolean? = null,
-    onLongClick: (() -> Unit)? = null
+    onLongClick: (() -> Unit)? = null,
+    busy: Boolean = false
 ) {
     val colors = LocalAppSkinTokens.current
     val density = LocalDensity.current
     var offsetX by remember(expense.id) { mutableFloatStateOf(0f) }
     val maxOffset = with(density) { 198.dp.toPx() }
-    LaunchedEffect(selected) { if (selected != null) offsetX = 0f }
+    LaunchedEffect(selected, busy) { if (selected != null || busy) offsetX = 0f }
     val presentation = remember(expense) { expense.toLedgerItemPresentation() }
     val iconAccent = colors.readableAccent(expense.eventType.entryAccentColor())
     val accent = if (expense.eventType == EventType.INCOME) {
@@ -100,8 +101,8 @@ fun ExpenseCard(
                 .fillMaxWidth()
                 .whiteCardShadow(RoundedCornerShape(16.dp))
                 .offset { IntOffset(offsetX.roundToInt(), 0) }
-                .pointerInput(expense.id, selected != null) {
-                    if (selected == null) detectHorizontalDragGestures(
+                .pointerInput(expense.id, selected != null, busy) {
+                    if (selected == null && !busy) detectHorizontalDragGestures(
                         onHorizontalDrag = { _, dragAmount ->
                             offsetX = (offsetX + dragAmount).coerceIn(-maxOffset, 0f)
                         },
@@ -111,7 +112,7 @@ fun ExpenseCard(
                     )
                 }
                 .clip(RoundedCornerShape(16.dp))
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+                .combinedClickable(enabled = !busy, onClick = onClick, onLongClick = onLongClick),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = colors.surface),
             border = BorderStroke(if (selected == true) 2.dp else 1.dp, if (selected == true) colors.primaryAccent else colors.outline.copy(alpha = 0.72f)),
@@ -145,7 +146,7 @@ fun ExpenseCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = presentation.metaLine,
+                        text = if (busy) "正在处理…" else presentation.metaLine,
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 13.sp),
                         color = colors.textSecondary.copy(alpha = 0.78f),
                         maxLines = 1,

@@ -97,7 +97,7 @@ Android 当前公开的 TouchInteractionController 是输入接管接口，不�
 | v3 拒收包 | `20260918_Nanfengji-Android_v1.0.15_CompatibilityUpdate-v3.apk`；SHA-256 `8014732383dbea6be209552176f5a906b3dc3abcd9343b44e1e4babee11ed045`，用户实际点击再次失败。 |
 | 当前工作区 | 已移除服务中的 v3 输入接管与合成点击；设置页/导航有新的实现和回归测试。仍须完成真实设备交互验收，不能用构建通过直接宣布解决。 |
 
-产物目录：`<local-artifacts>/nanfengji-gesture-overlay-20260918/`。均为 1.0.15/code17，不能用版本号辨认。历史 Android Debug 证书兼容签名不能称生产签名。回滚前后 CE/DE inode、首次安装时间连续，只证明这些元数据未变，不冒称数据库全量内容校验。
+产物目录：`/Users/nanzhufeng/.codex/artifacts/nanfengji-gesture-overlay-20260918/`。均为 1.0.15/code17，不能用版本号辨认。历史 Android Debug 证书兼容签名不能称生产签名。回滚前后 CE/DE inode、首次安装时间连续，只证明这些元数据未变，不冒称数据库全量内容校验。
 
 ## 平台证据入口
 

@@ -1,6 +1,6 @@
 # 南枫记架构宪章与规则所有权地图
 
-> 本文是长期稳定架构入口，记录“什么必须统一”和“当前由谁负责”。动态进度、验证结果和下一任务仍写入 `docs/CURRENT_HANDOFF.md`。
+> 本文是长期稳定架构入口，记录“什么必须统一”和“当前由谁负责”。全项目状态与验证摘要见 `docs/PROJECT_STATUS.md`，任务接续见 `docs/CURRENT_HANDOFF.md`。
 
 ## 顶部动态提示（2026-09-18）
 
@@ -44,7 +44,8 @@
 |---|---|---|---|---|
 | 用户备注 | `ExpenseEntity.userRemark`、`LedgerRemarkPolicy.resolve/withUserRemark` | 列表、两个编辑入口、手工记录、导出、备份恢复 | 页面直接拼接 `merchant/rawText` 作为另一套备注；保存备注时改写原始证据 | 已统一 |
 | 模型最终备注 | `ModelLedgerRemarkRules` → `ScreenshotAiFieldCandidate.ledgerRemark` → 统一裁决/待核对的 `userRemark` → `LedgerMutationService` | 后续模型录入、待核对编辑与确认、既有统一备注读取 | 把商品语义当最终备注再拼商户；本地硬编码店铺或删词补模型；批量重写历史备注 | [备注合同](screenshot-model-recording-contract.md#43-最终备注与商品语义分离2026-09-19)；12 组本地响应夹具覆盖解析至写入/展示，真实模型生成待验 |
-| 分类目录、默认值和显示顺序 | `CategoryCatalog`、`CategoryRepository` | 记一笔、编辑、分类管理、导入、自动分类 | 页面保存私有分类顺序；只改新安装默认值而忽略旧数据库展示 | 已统一 |
+| 分类目录、默认值和显示顺序 | `CategoryCatalog` / `CategoryRuntimeCatalog` / `CategoryRepository` | 编辑、管理、自动保存、学习、导入、默认初始化与兼容迁移 | 用视觉顺序推断存储槽位；静态别名覆盖真实自建名称；恢复默认目录顺带改旧账 | 规则与测试见 [分类体系](category-system.md) |
+| 分类事故修正 | `VerifiedCategoryRecovery` → `LedgerMutationService` / Room事务；只读取证与私有修正记录 | 经明确授权的逐笔纠错工具 | 缺证据全局反转、重复逆变换、改金额/日期/备注、重跑分类 | 保留原始审计；证明条件与69条缺口见 [复查](category-second-audit-2026-10-10.md) |
 | 来源协议值与公开展示名 | `SourceType` 保留协议身份；`SourceType.displayLabel/displayMark` 唯一输出公开名称与字标 | 流水、筛选、编辑、图表、录入来源状态、设置来源、展示型导出 | 页面、ViewModel 或输入适配器直接展示枚举名、历史产品名或自行维护来源标签；为改展示名重写旧账和备份协议 | 已统一：`JD_BAITIAO` 及“京东白条/白条支付”继续作为协议与输入兼容值，所有 App 展示统一为“京东 / 京” |
 | 截图提示资格、低延迟通道、会话、实际挂载与媒体发现进度 | `ScreenshotTransactionRoleClassifier`、`ScreenshotPromptEvidencePolicy`、`ScreenshotFeedbackCoordinator`、`ScreenshotCaptureLatencyPolicy`、`ScreenshotCaptureLatencyTrace`、`:screenshot_capture` 独立进程、`ScreenshotCaptureOverlay`、`ScreenshotCapturePreferences`、`ScreenshotCaptureCommitPolicy` | FileObserver、MediaStore、前台补扫、复核浮层、最终结果 | 让补扫绕过快速提示；在发现截图前执行历史维护；用同一把长锁包住扫描、完整 OCR、写账和终态；把不变的启用时间长期当查询游标而每轮遍历全部历史；让已处理集合兼任发现水位线；用 WakeLock、通知权限或更频繁轮询掩盖 OEM 冻结；要求金额先出现才提示配送中的真实订单；让预判调用完整订单分析；用平台词、按钮或金额标签单独触发；无关截图关闭当前提示；迟到进度/旧终态覆盖新会话；把调用 `show` 当成用户已看到；在终态挂载前标记已处理或删除外部截图 | 已统一：截图前台服务、内容 Job 和健康 Job 位于独立 `:screenshot_capture` 进程，主 UI 退后台不再冻结截图信号；截图进程只初始化必要依赖并显式初始化 ML Kit，Room 使用多进程失效同步。具体 MediaStore URI 只处理当下图片；集合事件和 1.5 秒补扫走持久化增量游标；有序已处理历史只承担幂等。短扫描锁只负责媒体 ID 发现与原子认领；预提示仅消费九类页面角色的交叉印证，完整处理另行串行。阶段轨迹直接报告系统信号、文件就绪、OCR 排队/执行和浮层挂载瓶颈，处理中与终态以 `WindowManager` 实际挂载为提交边界 |
 | 截图字段、平台身份、订单身份、去重和最终动作 | `ScreenshotTransactionRoleClassifier`、`ScreenshotOrderPageEvidence`、`ScreenshotActiveOrderRegionResolver`、`ScreenshotMerchantEvidenceResolver`、`ScreenshotSettlementEvidenceResolver`、`ScreenshotPlatformEvidenceClassifier`、`ScreenshotOrderDecisionCore`、`ScreenshotEvidenceDao.listDedupHistory` | 截图分析、商城/支付/行程适配器、证据执行、删除后重新录入 | 平台适配器用整页固定模板同时输出商家和金额；任一标签缺失时清空全部字段；按来源优先级强选冲突字段；从另一 OCR 候选借标签后默认取多金额行第一个数；品牌词、订单号、联系商家、合计、售后或付款工具等单条/通用词组合直接决定平台；把顶部推荐当成整页尾部边界；页面状态参与去重；让已删除流水的孤立证据永久阻止重新录入 | 已统一：平台适配器只贡献平台、商品或专属角色语境；商家、结算额、平台分别由唯一字段裁决器独立收敛，已成立字段不因其他字段缺失而消失，真实冲突继续复核。当前订单主体区由结算与订单结构共同定位，推荐、履约、商品和支付方式不能跨角色竞争。平台不存在单证据 `STRONG` 等级，显式品牌也须与独立订单结构交叉确认，支付宝/微信支付/花呗/白条/银行卡等付款工具不决定消费平台；去重历史必须联表确认关联流水仍存在，删除后证据继续保留审计但立即退出去重；订单身份、字段冲突、去重和最终动作由同一核心裁决 |

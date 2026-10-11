@@ -29,7 +29,7 @@ class ImageImportAnalyzerTest {
             aiCandidate = com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiFieldCandidate(
                 merchant = "湘当有饭", amount = 35.6, categoryHint = "饮食消费/外卖聚餐", eventType = "EXPENSE"))
         val event = result.report.pendingImageEvents.single()
-        org.junit.Assert.assertEquals("外卖聚餐", event.l2Category)
+        org.junit.Assert.assertEquals("外卖", event.l2Category)
         org.junit.Assert.assertEquals("", event.ledgerNote)
         org.junit.Assert.assertTrue(event.modelAuthoritative)
     }

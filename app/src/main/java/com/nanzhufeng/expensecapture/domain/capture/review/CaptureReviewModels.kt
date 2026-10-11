@@ -1,6 +1,7 @@
 package com.nanzhufeng.expensecapture.domain.capture.review
 
 import com.nanzhufeng.expensecapture.domain.model.EventType
+import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
 import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.Region
 import com.nanzhufeng.expensecapture.domain.model.SourceType
@@ -27,8 +28,16 @@ data class CaptureReviewDraft(
     fun withUserRemark(input: String): CaptureReviewDraft = copy(userRemark = input.trim())
 
     val canConfirmDirectly: Boolean
-        get() = amount != null && amount > 0.0 && !merchant.isNullOrBlank() &&
-            timestamp != null && l1Category != null && !l2Category.isNullOrBlank()
+        get() = missingRequiredFields().isEmpty()
+
+    /** 表单提示、按钮和写入入口使用同一份校验；目录传入时同时检查分类是否仍启用。 */
+    fun missingRequiredFields(catalog: CategoryRuntimeCatalog? = null): Set<String> = buildSet {
+        if (amount == null || !amount.isFinite() || amount <= 0.0) add("amount")
+        if (timestamp == null) add("timestamp")
+        if (l1Category == null || l2Category.isNullOrBlank() ||
+            (catalog != null && l2Category !in catalog.l2OptionsFor(l1Category))) add("category")
+        if (eventType == EventType.ABNORMAL) add("eventType")
+    }
 }
 
 @Serializable

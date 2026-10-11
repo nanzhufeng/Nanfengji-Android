@@ -2108,15 +2108,15 @@ internal object ImageTextExpenseParsingEngine {
             Regex("""支出\s*[:：]?\s*[¥￥Y]?\s*\d""").containsMatchIn(this) ||
             Regex("""收入\s*[:：]?\s*[¥￥Y]?\s*[O0]""").containsMatchIn(this)
 
-    private val knownCategoryLabels = setOf(
+    private val knownCategoryLabels = (
+        CategoryCatalog.expenseL1Categories.map { it.label } +
+            CategoryCatalog.expenseL2Options.values.flatten() + CategoryCatalog.incomeGroups.values.flatten()
+        ).toSet().minus(CategoryCatalog.membershipQuickChoices.map { it.label }.toSet()) + setOf(
+        // 品牌会员叶项也可能是收款方（京东、Apple 等），不能仅凭品牌名把商户排除。
+        // 仅保留旧账单/第三方表格的输入别名与 OCR 误字，不作为最终分类输出。
         "购物", "餐饮", "出行", "居住", "娱乐", "学习", "会员", "日用", "数码", "正餐", "早餐", "零食", "交通", "通讯", "服饰",
         "家居", "住房", "旅行", "美容", "医疗", "教育", "公益", "缴费", "其他", "转账", "正常", "烟酒",
-        "早午晚餐", "饮料咖啡", "零食水果", "外卖聚餐", "打车公交", "地铁高铁", "飞机出行", "加油停车", "共享出行",
-        "房租房贷", "水电燃气", "物业维修", "家居家电", "生活杂费", "衣物鞋包", "数码硬件", "个护清洁", "日用百货",
-        "电商购物", "AI", "其他会员", "休闲玩乐", "游戏充值", "电影演出", "旅游度假", "数字内容",
-        "课程培训", "书籍资料", "考试证书", "专业资料", "学习工具", "红包礼金", "礼物", "聚会", "组织会费",
-        "社交往来", "药品", "门诊医院", "体检", "保险", "健康用品", "手机话费", "宽带网络", "网络服务",
-        "公益捐赠", "寺庙香火", "其他捐赠", "其他消费",
+        "早午晚餐", "饮料咖啡", "外卖聚餐", "加油停车",
         "船食", "好食", "安食", "正養", "正脊", "正者", "正料", "正答", "交遥", "交逼", "衣通"
     )
 

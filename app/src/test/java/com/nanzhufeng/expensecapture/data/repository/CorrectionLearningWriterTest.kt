@@ -22,10 +22,60 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CorrectionLearningWriterTest {
+    @Test fun correctingOneMerchantDoesNotDisableAnUnrelatedRuleWithACollidingLegacyId() = runTest {
+        val before = expense("餐厅", "午饭餐食")
+        val dao = FakeCorrectionLearningDao().apply {
+            events += correctionEvent("餐厅", "零食水果", "午饭餐食").copy(id = 1, expenseId = before.id)
+        }
+        val unrelated = PersonalCategoryRuleEntity(id = 9, normalizedMerchant = "其他店", requiredKeywords = "咖啡",
+            l1Category = L1Category.FOOD, l2Category = "烟酒茶", rationale = "旧表来源", sourceCorrectionIds = "1", createdAt = 1, updatedAt = 1)
+        val changed = mutableListOf<PersonalCategoryRuleEntity>()
+        val rules = java.lang.reflect.Proxy.newProxyInstance(com.nanzhufeng.expensecapture.data.db.LedgerLearningDao::class.java.classLoader,
+            arrayOf(com.nanzhufeng.expensecapture.data.db.LedgerLearningDao::class.java)) { _, method, args ->
+            when (method.name) { "listAllRules" -> listOf(unrelated); "insertRule" -> { changed += args[0] as PersonalCategoryRuleEntity; 1L }
+                else -> error("Unexpected rule DAO call: ${method.name}") }
+        } as com.nanzhufeng.expensecapture.data.db.LedgerLearningDao
+        val writer = RoomCorrectionLearningWriter(dao, importedEvidenceForExpense = { null }, aiLearningEnabled = { false },
+            ruleDao = rules, nowMillis = { 100L })
+        assertTrue(writer.recordSavedAutomaticCorrection(before, before.copy(l1Category = L1Category.FOOD, l2Category = "外卖")))
+        assertTrue(changed.isEmpty())
+    }
+
+    @Test
+    fun `editing one expense never loads the complete correction archive`() = runTest {
+        val dao = FakeCorrectionLearningDao(refuseArchiveRead = true)
+        val writer = RoomCorrectionLearningWriter(dao, { null }, { false })
+        val before = expense("测试商店", "咖啡订单")
+        assertTrue(writer.recordSavedAutomaticCorrection(before, before.copy(userRemark = "新的备注")))
+        assertEquals("新的备注", dao.events.single().correctedRemark)
+    }
+
+    @Test
+    fun `type only correction is recorded without changing category`() = runTest {
+        val dao = FakeCorrectionLearningDao()
+        val writer = RoomCorrectionLearningWriter(dao, { null }, { false })
+        val before = expense("测试商店", "咖啡订单退款")
+        assertTrue(writer.recordSavedAutomaticCorrection(before, before.copy(eventType = EventType.REFUND)))
+        assertEquals(1, dao.events.size)
+        assertEquals(EventType.EXPENSE, dao.events.single().originalEventType)
+        assertEquals(EventType.REFUND, dao.events.single().correctedEventType)
+        fun incoming(note: String, type: EventType = EventType.EXPENSE) = ParsedExpenseEvent(
+            amount = 12.0, merchant = "测试商店", normalizedMerchant = "测试商店", rawText = note,
+            l1Category = L1Category.FOOD, l2Category = "饮料咖啡", region = Region.CN,
+            timestamp = 100L, sourceType = SourceType.WECHAT_PAY, eventType = type, confidence = .9,
+            ledgerNote = note)
+        assertEquals(EventType.REFUND, resolvePersonalEventTypePreference(incoming("咖啡订单退款"), dao))
+        assertEquals(null, resolvePersonalEventTypePreference(incoming("咖啡订单购买"), dao))
+        assertEquals(null, resolvePersonalEventTypePreference(incoming(""), dao))
+        assertEquals(null, resolvePersonalEventTypePreference(incoming("咖啡订单退款", EventType.INCOME), dao))
+        dao.events[0] = dao.events[0].copy(status = "SUPERSEDED")
+        assertEquals(null, resolvePersonalEventTypePreference(incoming("咖啡订单退款"), dao))
+    }
+
     @Test
     fun `collapsed product list still applies unanimous merchant memory`() {
         val memories = listOf(memory("鱼香肉丝米饭", L1Category.FOOD, "外卖聚餐"))
-        assertEquals("外卖聚餐", resolvePersonalCategoryMemory("", memories)?.choice?.l2)
+        assertEquals("外卖", resolvePersonalCategoryMemory("", memories)?.choice?.l2)
         assertEquals(null, resolvePersonalCategoryMemory("", memories + memory("奶茶饮料", L1Category.FOOD, "饮料咖啡")))
         assertEquals(null, resolvePersonalCategoryMemory("", memories.map { it.copy(enabled = false) }))
         assertEquals(null, resolvePersonalCategoryMemory("", memories.map { it.copy(normalizedMerchant = "支付宝") }))
@@ -36,7 +86,7 @@ class CorrectionLearningWriterTest {
         val group = ManagedCategoryGroup(L1Category.FOOD, "饮食消费", listOf(
             ManagedL2Category("breakfast", "早餐", true, true),
             ManagedL2Category("takeaway", "外卖聚餐", true, true)))
-        assertEquals("外卖聚餐", group.defaultL2Name())
+        assertEquals("外卖", group.defaultL2Name())
     }
 
     @Test
@@ -160,7 +210,7 @@ class CorrectionLearningWriterTest {
             confidence = 0.9, modelAuthoritative = true, merchantAliases = listOf("湘当有饭", "湖南下饭菜")
         )
 
-        assertEquals("外卖聚餐", resolvePersonalCategoryPreference(event, dao)?.choice?.l2)
+        assertEquals("外卖", resolvePersonalCategoryPreference(event, dao)?.choice?.l2)
     }
 
     @Test
@@ -189,7 +239,7 @@ class CorrectionLearningWriterTest {
             confidence = 0.9, modelAuthoritative = true
         )
 
-        assertEquals("外卖聚餐", applyPersonalCategoryRuleHit(event, listOf(rule))?.event?.l2Category)
+        assertEquals("外卖", applyPersonalCategoryRuleHit(event, listOf(rule))?.event?.l2Category)
     }
 
     @Test
@@ -279,10 +329,11 @@ class CorrectionLearningWriterTest {
         updatedAt = 10L
     )
 
-    private class FakeCorrectionLearningDao : CorrectionLearningDao {
+    private class FakeCorrectionLearningDao(val refuseArchiveRead: Boolean = false) : CorrectionLearningDao {
         val events = mutableListOf<CorrectionLearningEventEntity>()
         val memories = mutableListOf<PersonalCategoryMemoryEntity>()
-        override suspend fun listAllEvents(): List<CorrectionLearningEventEntity> = events
+        override suspend fun eventsForExpense(expenseId: Long): List<CorrectionLearningEventEntity> = events.filter { it.expenseId == expenseId }
+        override suspend fun listAllEvents(): List<CorrectionLearningEventEntity> = if (refuseArchiveRead) error("编辑不应读取全部修正历史") else events
         override suspend fun eventsForMerchant(merchant: String) = events.filter { it.normalizedMerchant == merchant && it.status !in setOf("SUPERSEDED", "LOCAL_MEMORY_DISABLED") }
         override suspend fun listAllMemories(): List<PersonalCategoryMemoryEntity> = memories
         override suspend fun listAllJobs(): List<LearningJobEntity> = emptyList()

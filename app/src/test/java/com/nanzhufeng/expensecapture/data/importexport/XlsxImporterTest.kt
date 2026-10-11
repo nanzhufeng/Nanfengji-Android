@@ -10,6 +10,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class XlsxImporterTest {
+    @Test fun portableXlsxKeepsAnExplicitSavedCategoryInsteadOfGuessingItsMeaning() {
+        val saved = com.nanzhufeng.expensecapture.data.db.ExpenseEntity(amount = 12.5, merchant = "fixture",
+            normalizedMerchant = "fixture", rawText = "保存事实", l1Category = com.nanzhufeng.expensecapture.domain.model.L1Category.FOOD,
+            l2Category = "饮料", region = com.nanzhufeng.expensecapture.domain.model.Region.CN, timestamp = 1000,
+            source = com.nanzhufeng.expensecapture.domain.model.SourceType.CSV, confidence = 1.0,
+            eventType = com.nanzhufeng.expensecapture.domain.model.EventType.EXPENSE, includedInSpending = true, dedupGroupId = "fixture")
+        val bytes = workbookWithSheets(listOf(row(*PortableLedgerFormat.headers.toTypedArray()),
+            row(*PortableLedgerFormat.row(saved).toTypedArray())), emptyList())
+        assertEquals("饮料", XlsxImporter.parse(bytes).single().l2Category)
+    }
+
     @Test
     fun importsSuishoujiWorkbookWithRefundSheet() {
         val bytes = suishoujiWorkbook()

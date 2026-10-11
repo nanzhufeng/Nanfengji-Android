@@ -2,13 +2,91 @@ package com.nanzhufeng.expensecapture.data.cloud
 
 import java.util.Base64
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class NanfengCloudSyncCoordinatorTest {
     private val session = CloudSession("user-1", "me@example.com", "access", "refresh", Long.MAX_VALUE)
     private val vaultKey = ByteArray(32) { it.toByte() }
+
+    @Test
+    fun `failed readback does not advance last verified sync metadata`() = runTest {
+        val store = MemoryCredentialStore(credentials(CloudSyncMetadata()))
+        val gateway = FakeGateway().apply { corruptReadback = true }
+        val bridge = FakeBridge(CloudSnapshotFacts("local".encodeToByteArray(), "a".repeat(64), 1))
+        val coordinator = NanfengCloudSyncCoordinator(gateway, store, bridge)
+        coordinator.syncNow()
+        assertTrue(coordinator.state.value is CloudSyncState.Failure)
+        assertEquals(CloudSyncMetadata(), store.read()!!.syncMetadata)
+    }
+
+    @Test
+    fun `canceled remote preview clears decrypted snapshot`() = runTest {
+        val store = MemoryCredentialStore(credentials(CloudSyncMetadata()))
+        val gateway = FakeGateway().apply { remote = document(4, "remote") }
+        val bridge = FakeBridge(CloudSnapshotFacts("empty".encodeToByteArray(), "a".repeat(64), 0))
+        var decrypted: ByteArray? = null
+        bridge.beforePreview = { bytes -> decrypted = bytes; throw kotlinx.coroutines.CancellationException("preview canceled") }
+        val coordinator = NanfengCloudSyncCoordinator(gateway, store, bridge)
+        val sync = launch { coordinator.syncNow() }
+        sync.join()
+        assertTrue(sync.isCancelled)
+        assertTrue(requireNotNull(decrypted).all { it == 0.toByte() })
+    }
+
+    @Test
+    fun `overlapping remote confirmations restore once and retain completed state`() = runTest {
+        val store = MemoryCredentialStore(credentials(CloudSyncMetadata(4, "a".repeat(64), 100)))
+        val gateway = FakeGateway().apply { remote = document(5, "remote") }
+        val bridge = FakeBridge(CloudSnapshotFacts("local".encodeToByteArray(), "a".repeat(64), 1), targetIsEmpty = false)
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        bridge.beforeRestore = { entered.complete(Unit); release.await() }
+        val coordinator = NanfengCloudSyncCoordinator(gateway, store, bridge)
+        coordinator.syncNow()
+        val first = launch { coordinator.applyRemote(false) }
+        entered.await()
+        val second = launch { coordinator.applyRemote(false) }
+        runCurrent()
+        release.complete(Unit)
+        first.join(); second.join()
+        assertEquals(1, bridge.restoreCalls)
+        assertTrue(coordinator.state.value is CloudSyncState.Ready)
+        assertEquals(5, store.read()!!.syncMetadata.remoteRevision)
+    }
+
+    @Test
+    fun `late upload after signout cannot resurrect credentials or signed in state`() = runTest {
+        val store = MemoryCredentialStore(credentials(CloudSyncMetadata()))
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val gateway = FakeGateway().apply { beforeCommit = { entered.complete(Unit); release.await() } }
+        val bridge = FakeBridge(CloudSnapshotFacts("local".encodeToByteArray(), "a".repeat(64), 1))
+        val coordinator = NanfengCloudSyncCoordinator(gateway, store, bridge)
+        val sync = launch { coordinator.syncNow() }
+        entered.await()
+        coordinator.signOut()
+        release.complete(Unit)
+        sync.join()
+        org.junit.Assert.assertNull(store.read())
+        assertEquals(CloudSyncState.SignedOut, coordinator.state.value)
+    }
+
+    @Test
+    fun `restored local snapshot plaintext is cleared after metadata update`() = runTest {
+        val store = MemoryCredentialStore(credentials(CloudSyncMetadata()))
+        val gateway = FakeGateway().apply { remote = document(4, "remote") }
+        val bridge = FakeBridge(CloudSnapshotFacts("local".encodeToByteArray(), "a".repeat(64), 0))
+        val coordinator = NanfengCloudSyncCoordinator(gateway, store, bridge)
+        coordinator.syncNow()
+        assertEquals(2, bridge.capturedPayloads.size)
+        assertTrue(bridge.capturedPayloads.all { bytes -> bytes.all { it == 0.toByte() } })
+    }
 
     @Test
     fun `first sync uploads and verifies committed revision`() = runTest {
@@ -322,14 +400,21 @@ class NanfengCloudSyncCoordinatorTest {
         private val targetIsEmpty: Boolean = true
     ) : NanfengCloudSnapshotBridge {
         var restoreCalls = 0
-        override suspend fun capture() = facts.copy(payload = facts.payload.copyOf())
-        override suspend fun preview(payload: ByteArray) = CloudRemotePreview(
+        val capturedPayloads = mutableListOf<ByteArray>()
+        var beforePreview: suspend (ByteArray) -> Unit = {}
+        var beforeRestore: suspend () -> Unit = {}
+        override suspend fun capture() = facts.copy(payload = facts.payload.copyOf().also(capturedPayloads::add))
+        override suspend fun preview(payload: ByteArray): CloudRemotePreview {
+            beforePreview(payload)
+            return CloudRemotePreview(
             targetIsEmpty = targetIsEmpty,
             counts = mapOf("expenses" to 7),
             canMerge = false
-        )
+            )
+        }
         override suspend fun restore(payload: ByteArray, merge: Boolean): CloudRemoteRestoreResult {
             restoreCalls++
+            beforeRestore()
             return CloudRemoteRestoreResult.Success(mapOf("expenses" to 7), 0)
         }
     }
@@ -339,6 +424,8 @@ class NanfengCloudSyncCoordinatorTest {
         override val phoneAuthEnabled = true
         var remote: CloudSyncDocument? = null
         var commitCalls = 0
+        var beforeCommit: suspend () -> Unit = {}
+        var corruptReadback = false
         var signUpResult: CloudSignUpResult = CloudSignUpResult.AwaitingEmailVerification(session.email)
         var phoneSignUpResult: CloudSignUpResult = CloudSignUpResult.AwaitingPhoneVerification("+8613800138000")
         var googleSession: CloudSession = session.copy(authMethod = CloudAuthMethod.GOOGLE)
@@ -375,7 +462,8 @@ class NanfengCloudSyncCoordinatorTest {
             accountKey = envelope
             updatedAccountKey = envelope
         }
-        override suspend fun readDocument(session: CloudSession, appId: String, documentId: String) = remote
+        override suspend fun readDocument(session: CloudSession, appId: String, documentId: String) =
+            remote?.let { if (corruptReadback && commitCalls > 0) it.copy(ciphertextSha256 = "0".repeat(64)) else it }
         override suspend fun commitDocument(
             session: CloudSession,
             appId: String,
@@ -383,6 +471,7 @@ class NanfengCloudSyncCoordinatorTest {
             expectedRevision: Long,
             commit: CloudDocumentCommit
         ): CloudCommitResult {
+            beforeCommit()
             commitCalls++
             val revision = expectedRevision + 1
             remote = CloudSyncDocument(

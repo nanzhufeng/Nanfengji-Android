@@ -23,12 +23,13 @@ object CategoryCatalog {
         L1Category.HEALTH,
         L1Category.DIGITAL_SERVICE,
         L1Category.DONATION,
+        L1Category.FINANCE,
         L1Category.OTHER_ABNORMAL
     )
 
     val expenseL2Options: Map<L1Category, List<String>> = mapOf(
-        L1Category.FOOD to listOf("外卖聚餐", "饮料咖啡", "零食水果", "早餐", "正餐"),
-        L1Category.TRANSPORT to listOf("打车公交", "地铁高铁", "飞机出行", "加油停车", "共享出行"),
+        L1Category.FOOD to listOf("外卖", "烟酒茶", "零食水果", "早中晚餐"),
+        L1Category.TRANSPORT to listOf("打车公交", "地铁高铁", "飞机出行", "充电加油停车", "共享出行"),
         L1Category.LIVING to listOf("房租房贷", "水电燃气", "物业维修", "家居家电", "生活杂费"),
         L1Category.SHOPPING to listOf("衣物鞋包", "数码硬件", "个护清洁", "日用百货", "电商购物"),
         L1Category.MEMBERSHIP to listOf("AI", "OpenRouter", "ChatGPT", "Claude", "Apple", "酷狗", "知识星球", "京东", "其他会员"),
@@ -38,7 +39,8 @@ object CategoryCatalog {
         L1Category.HEALTH to listOf("药品", "门诊医院", "体检", "保险", "健康用品"),
         L1Category.DIGITAL_SERVICE to listOf("手机话费", "宽带网络", "网络服务"),
         L1Category.DONATION to listOf("公益捐赠", "寺庙香火", "其他捐赠"),
-        L1Category.OTHER_ABNORMAL to listOf("其他消费")
+        L1Category.FINANCE to listOf("投资亏损", "赔偿罚款", "缴税", "贷款"),
+        L1Category.OTHER_ABNORMAL to listOf("其他消费", "意外损失")
     )
 
     val incomeGroups: Map<String, List<String>> = mapOf(
@@ -78,6 +80,7 @@ object CategoryCatalog {
     fun recognizedLabelChoice(label: String): CategoryChoice? {
         val normalized = label.trim().replace(Regex("""\s+"""), "")
         if (normalized.isBlank()) return null
+        legacyL2Aliases.forEach { (l1, aliases) -> aliases[normalized]?.let { return CategoryChoice(l1, it) } }
         expenseL2Options.forEach { (l1, options) ->
             options.firstOrNull { it.replace(" ", "") == normalized }?.let { l2 ->
                 return CategoryChoice(l1, l2)
@@ -92,7 +95,7 @@ object CategoryCatalog {
             return CategoryChoice(l1, defaultL2(l1))
         }
         return when (normalized) {
-            "餐饮", "饮食", "餐" -> CategoryChoice(L1Category.FOOD, "正餐")
+            "餐饮", "饮食", "餐" -> CategoryChoice(L1Category.FOOD, "早中晚餐")
             "交通", "出行" -> CategoryChoice(L1Category.TRANSPORT, "打车公交")
             "家居", "家电" -> CategoryChoice(L1Category.LIVING, "家居家电")
             "居住", "住房" -> CategoryChoice(L1Category.LIVING, "房租房贷")
@@ -116,18 +119,27 @@ object CategoryCatalog {
         }
         if (l1 != L1Category.FOOD) return storedSortOrder
         return when (name) {
-            "外卖聚餐" -> 0
-            "饮料咖啡" -> 100
+            "外卖" -> 0
+            "烟酒茶" -> 100
             "零食水果" -> 200
-            "早餐" -> 10_000
-            "正餐" -> 20_000
+            "早中晚餐" -> 10_000
             else -> (if (builtIn) 500 else 1_000) + storedSortOrder.coerceAtLeast(0)
         }
     }
 
-    /** 保留旧会员内建分类的主键位置，同时允许八项按新的视觉顺序排列。 */
+    /** 饮食与会员沿用已发布的主键位置；视觉顺序不改变持久身份。 */
     fun builtInStorageIndex(l1: L1Category, name: String, displayIndex: Int): Int =
-        if (l1 == L1Category.MEMBERSHIP) {
+        if (l1 == L1Category.FOOD) {
+            // 首个已发布目录：早餐0、正餐1、饮料咖啡2、零食水果3、外卖聚餐4。
+            // 视觉顺序不能改变这些持久标识；合并餐类沿用早餐0，正餐1保留停用。
+            when (name) {
+                "外卖" -> 4
+                "烟酒茶" -> 2
+                "零食水果" -> 3
+                "早中晚餐" -> 0
+                else -> displayIndex
+            }
+        } else if (l1 == L1Category.MEMBERSHIP) {
             when (name) {
                 "AI" -> 0
                 "其他会员" -> 1
@@ -149,21 +161,29 @@ object CategoryCatalog {
             ?: incomeGroups.keys.first()
 
     private val legacyL2Aliases = mapOf(
+        L1Category.FOOD to mapOf("外卖聚餐" to "外卖", "早餐" to "早中晚餐", "正餐" to "早中晚餐", "饮料咖啡" to "烟酒茶", "饮料" to "烟酒茶"),
+        L1Category.TRANSPORT to mapOf("加油停车" to "充电加油停车"),
         L1Category.MEMBERSHIP to mapOf(
             "AI 工具会员" to "AI",
             "数字平台会员" to "其他会员"
         )
     )
 
-    /** 便携账本边界只输出当前目录允许的 L1/L2 组合。 */
+    /** 已知旧名称只作为兼容输入；用户管理的二级分类不能被静态默认项覆盖。 */
+    fun legacyLabelsFor(l1: L1Category, l2: String): Set<String> =
+        legacyL2Aliases[l1].orEmpty().filterValues { it == l2 }.keys
+
+    /** 明确退役名称的精确对应表；不依据持久槽位或识别内容。 */
+    fun retiredL2Renames(l1: L1Category): Map<String, String> = legacyL2Aliases[l1].orEmpty()
+
+    fun canonicalL2Name(l1: L1Category, l2: String): String = legacyL2Aliases[l1]?.get(l2) ?: l2
+
     fun normalizeStoredChoice(l1: L1Category, l2: String): CategoryChoice {
-        val canonicalL2 = legacyL2Aliases[l1]?.get(l2) ?: l2
-        val allowedL2 = if (l1 == L1Category.INCOME) {
-            incomeGroups.values.flatten()
-        } else {
-            l2OptionsFor(l1)
-        }
-        return CategoryChoice(l1, canonicalL2.takeIf { it in allowedL2 } ?: defaultL2(l1))
+        if (l1.name.startsWith("CUSTOM:")) return CategoryChoice(l1, l2)
+        val canonicalL2 = canonicalL2Name(l1, l2)
+        // 存量/便携数据可含用户管理的二级分类；静态默认目录不能把它改成第一项。
+        // 自动录入的启用/停用校验由当前 CategoryRuntimeCatalog 所有。
+        return CategoryChoice(l1, canonicalL2.ifBlank { defaultL2(l1) })
     }
 
     fun isMembershipQuickLabel(label: String): Boolean =
@@ -267,7 +287,7 @@ object CategoryClassifier {
             // 商户本身是明确饮品品牌时，优先于整页 OCR 末尾混入的其他餐饮广告。
             // 只看商户字段，不能把广告中的“汉堡”等词反向覆盖真实订单品类。
             merchant.isExplicitBeverageMerchant() ->
-                CategoryChoice(L1Category.FOOD, "饮料咖啡")
+                CategoryChoice(L1Category.FOOD, "烟酒茶")
 
             // 美团的“商品费用”是页面固定字段，不能单独视为电商。只有明确的现制餐食
             // 语义才归外卖；饮料、零食、闪购日用品仍按各自商品语义继续裁决。
@@ -278,8 +298,8 @@ object CategoryClassifier {
                 "冒菜", "黄焖鸡", "猪脚饭", "烧鸭饭", "快餐", "套餐", "小吃", "卤味", "烤串", "串串",
                 "烧烤", "烤肉", "火锅", "披萨", "炸鸡", "烫饭", "肥肠", "小酥肉"
             ) ->
-                CategoryChoice(L1Category.FOOD, "外卖聚餐")
-            hasAny(text, "早餐") -> CategoryChoice(L1Category.FOOD, "早餐")
+                CategoryChoice(L1Category.FOOD, "外卖")
+            hasAny(text, "早餐") -> CategoryChoice(L1Category.FOOD, "早中晚餐")
             hasAny(
                 text,
                 "午餐", "晚餐", "中餐", "早午晚餐", "米饭", "炒饭", "餐饮", "餐厅", "餐馆", "饭店", "菜馆",
@@ -287,15 +307,15 @@ object CategoryClassifier {
                 "冒菜", "黄焖鸡", "猪脚饭", "烧鸭饭", "快餐", "套餐", "小吃", "卤味", "烧烤", "烤肉",
                 "火锅", "披萨", "炸鸡"
             ) ->
-                CategoryChoice(L1Category.FOOD, "正餐")
+                CategoryChoice(L1Category.FOOD, "早中晚餐")
             hasAny(text, "牛肉", "羊肉", "鸡肉", "鸡皮", "香肠", "老醋", "尖椒", "炭烤", "烤串", "串串", "烫饭", "肥肠", "小酥肉") ->
-                CategoryChoice(L1Category.FOOD, "正餐")
-            hasAny(text, "饮料", "奶茶", "酸奶", "茶饮", "柠茶", "咖啡", "星巴克", "瑞幸", "喜茶") ->
-                CategoryChoice(L1Category.FOOD, "饮料咖啡")
+                CategoryChoice(L1Category.FOOD, "早中晚餐")
+            hasAny(text, "饮料", "奶茶", "酸奶", "茶饮", "柠茶", "咖啡", "星巴克", "瑞幸", "喜茶", "香烟", "烟草", "白酒", "啤酒", "红酒", "酒水") ->
+                CategoryChoice(L1Category.FOOD, "烟酒茶")
             hasAny(text, "零食", "水果") ->
                 CategoryChoice(L1Category.FOOD, "零食水果")
             hasAny(text, "食品", "酒水", "外卖", "聚餐") ->
-                CategoryChoice(L1Category.FOOD, "外卖聚餐")
+                CategoryChoice(L1Category.FOOD, "外卖")
 
             hasAny(text, "打车", "公交", "滴滴", "网约车", "出租车", "特快服务", "快车服务", "出行-经济型", "旅程-经济型") ->
                 CategoryChoice(L1Category.TRANSPORT, "打车公交")
@@ -305,10 +325,10 @@ object CategoryClassifier {
                 CategoryChoice(L1Category.TRANSPORT, "地铁高铁")
             hasAny(text, "飞机", "机票") ->
                 CategoryChoice(L1Category.TRANSPORT, "飞机出行")
-            hasAny(text, "加油", "停车") ->
-                CategoryChoice(L1Category.TRANSPORT, "加油停车")
+            hasAny(text, "加油", "停车", "充电桩", "充电站", "汽车充电", "充电服务费") ->
+                CategoryChoice(L1Category.TRANSPORT, "充电加油停车")
             merchantAndNote.hasMallVehiclePlateEvidence() ->
-                CategoryChoice(L1Category.TRANSPORT, "加油停车")
+                CategoryChoice(L1Category.TRANSPORT, "充电加油停车")
             hasAny(text, "共享单车", "共享出行") ->
                 CategoryChoice(L1Category.TRANSPORT, "共享出行")
 

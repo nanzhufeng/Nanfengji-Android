@@ -291,7 +291,7 @@ private fun ReviewOrderCard(
     val selectedL1 = runCatching { L1Category.valueOf(selectedL1Name) }.getOrDefault(initialEvent.l1Category)
     val amount = amountText.toDoubleOrNull()?.takeIf { it > 0.0 }
     val time = runCatching { LocalTime.parse(timeText) }.getOrNull()
-    val canConfirm = amount != null && merchant.isNotBlank() && time != null
+    val canConfirm = amount != null && time != null
     val datePickerState = rememberAppDatePickerState()
     val datePickerColors = appDatePickerColors()
     AppDatePickerHost(datePickerState, datePickerColors)
@@ -317,7 +317,7 @@ private fun ReviewOrderCard(
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        merchant.ifBlank { "待确认商户" },
+                        (initialEvent.userRemark ?: initialEvent.ledgerNote).ifBlank { "待确认记录" },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
@@ -368,12 +368,6 @@ private fun ReviewOrderCard(
                     onValueChange = { amountText = it },
                     inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL,
                     isError = amountText.isNotBlank() && amount == null
-                )
-                NativeFormTextField(
-                    label = "商户",
-                    value = merchant,
-                    onValueChange = { merchant = it },
-                    placeholder = "识别到的商户或商品"
                 )
                 OutlinedButton(
                     onClick = {

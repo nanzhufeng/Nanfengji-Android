@@ -249,7 +249,7 @@ private fun RestorePreviewCard(state: BackupRestoreUiState, onRestore: (RestoreM
 @Composable
 private fun LegacyPortableCard(state: BackupRestoreUiState, onRestoreLegacy: () -> Unit) {
     SettingSurface("旧版便携账本", state.primaryMessage) {
-        Text("它不会进入完整恢复流程，也不包含完整分类、商户学习、完整配置和原始截图。", style = MaterialTheme.typography.bodySmall, color = SuishoujiColors.DustyRed)
+        Text("它不会进入完整恢复流程，也不包含完整分类、修正学习、完整配置和原始截图。", style = MaterialTheme.typography.bodySmall, color = SuishoujiColors.DustyRed)
         OutlinedButton(onClick = onRestoreLegacy, modifier = Modifier.fillMaxWidth()) { Text("按旧版兼容方式导入") }
     }
 }

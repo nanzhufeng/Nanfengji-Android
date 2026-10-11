@@ -37,12 +37,27 @@ class RoomCorrectionLearningWriter(
 ) : CorrectionLearningWriter {
     override suspend fun recordSavedAutomaticCorrection(before: ExpenseEntity, after: ExpenseEntity): Boolean {
         if (before.id <= 0 || !before.source.isAutomaticLearningSource()) return false
-        if (before.l1Category == after.l1Category && before.l2Category == after.l2Category) return false
+        if (before.l1Category == after.l1Category && before.l2Category == after.l2Category && before.eventType == after.eventType && before.source == after.source && before.currencyCode == after.currencyCode && before.userRemark.orEmpty() == after.userRemark.orEmpty()) return false
 
+        val history = dao.eventsForExpense(before.id)
+        val previous = history.filter { it.expenseId == before.id && it.status !in setOf("SUPERSEDED", "LOCAL_MEMORY_DISABLED") }
+            .maxByOrNull { it.revision }
+        val originalType = if (previous?.correctedEventType == before.eventType)
+            previous.originalEventType ?: before.eventType else before.eventType
+        val originalSource = if (previous?.correctedSource == before.source) previous.originalSource ?: before.source else before.source
+        val originalCurrency = if (previous?.correctedCurrencyCode == before.currencyCode) previous.originalCurrencyCode ?: before.currencyCode else before.currencyCode
+        val originalRemark = if (previous?.correctedRemark == before.userRemark.orEmpty()) previous.originalRemark ?: before.userRemark.orEmpty() else before.userRemark.orEmpty()
         val now = nowMillis()
-        // 用户备注是编辑页唯一可修改的项目语义；为空时才退回自动原始文字。
-        val semantic = after.userRemark.orEmpty().trim()
-            .ifBlank { before.rawText }
+        // Re-editing an example invalidates every derived rule that cited its earlier revisions.
+        val priorIds = history.filter { it.expenseId == before.id }.map { it.id }.toSet()
+        val priorMerchants = history.filter { it.expenseId == before.id }.map { it.normalizedMerchant }.toSet()
+        ruleDao?.let { rules ->
+            rules.listAllRules().filter { rule -> rule.enabled && rule.normalizedMerchant in priorMerchants &&
+                rule.sourceCorrectionIds.split(',').mapNotNull { it.trim().toLongOrNull() }.any { it in priorIds } }
+                .forEach { rule -> rules.insertRule(rule.copy(enabled = false, status = "DISABLED", disabledReason = "SOURCE_REVISED", updatedAt = now)) }
+        }
+        // 匹配自动识别的原始商品语义，不能把修正后的备注当作下一笔输入条件。
+        val semantic = before.rawText.trim().ifBlank { before.userRemark.orEmpty() }
             .toExternalProductSemantic()
             .toFingerprint()
         val evidence = importedEvidenceForExpense(before.id)
@@ -55,6 +70,14 @@ class RoomCorrectionLearningWriter(
                 expenseId = before.id,
                 revision = dao.latestRevision(before.id) + 1,
                 sourceType = before.source,
+                originalEventType = originalType,
+                correctedEventType = after.eventType,
+                originalSource = originalSource,
+                correctedSource = after.source,
+                originalCurrencyCode = originalCurrency,
+                correctedCurrencyCode = after.currencyCode,
+                originalRemark = originalRemark,
+                correctedRemark = after.userRemark.orEmpty(),
                 originalL1 = before.l1Category,
                 originalL2 = before.l2Category,
                 correctedL1 = after.l1Category,
@@ -103,7 +126,7 @@ class RoomCorrectionLearningWriter(
         if (aiEnabled && semantic.hasEnoughLearningKeywords()) {
             val jobId = dao.insertJob(
                 LearningJobEntity(
-                    idempotencyKey = "correction-event:$eventId:ledger-learning-v3",
+                    idempotencyKey = "correction-event:$eventId:ledger-learning-v4",
                     status = "QUEUED",
                     createdAt = now,
                     updatedAt = now
@@ -270,25 +293,122 @@ internal fun matchingLearningRules(
 /** 截图裁决与最终持久化共用同一个本地偏好查询，缺商品明细不等于没有修正历史。 */
 internal suspend fun resolvePersonalCategoryPreference(
     event: com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent,
-    dao: CorrectionLearningDao
+    dao: CorrectionLearningDao,
+    knownEvents: List<CorrectionLearningEventEntity>? = null,
+    categoryCatalog: com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog? = null,
+    currentExpenseCategory: (suspend (Long) -> CategoryChoice?)? = null
 ): PersonalCategoryPreference? {
     val merchant = event.normalizedMerchant
     if (!com.nanzhufeng.expensecapture.data.screenshot.ScreenshotMerchantTextRoleClassifier.canBecomeMerchant(merchant)) return null
-    val learningEvents = dao.listAllEvents()
+    val learningEvents = knownEvents ?: dao.listAllEvents()
+    fun current(choice: CategoryChoice): CategoryChoice? = if (categoryCatalog != null && choice.l1 != L1Category.INCOME)
+        categoryCatalog.canonicalChoice(choice) else CategoryCatalog.normalizeStoredChoice(choice.l1, choice.l2)
     val learningMerchant = resolveLearningMerchantIdentity(merchant, learningEvents, event.merchantAliases) ?: return null
     // 商家是个人分类的首要锚点：同一商家所有已保存修正一致时，不需要商品词参与判断。
     // 商品/服务名只在同一商家确实存在多种人工分类时用于区分。
-    val merchantHistory = learningEvents
-        .filter { it.normalizedMerchant == learningMerchant && it.status !in setOf("SUPERSEDED", "LOCAL_MEMORY_DISABLED") }
-        .filter { it.originalL1 != it.correctedL1 || it.originalL2 != it.correctedL2 }
-        .groupBy { it.expenseId }.values.map { revisions -> revisions.maxBy { it.revision } }
+    val latestByExpense = learningEvents.groupBy { it.expenseId }.mapValues { (_, revisions) -> revisions.maxBy { it.revision } }
+    val merchantHistory = learningEvents.groupBy { it.expenseId }.values.mapNotNull { revisions ->
+        val latest = revisions.maxBy { it.revision }
+        latest.takeIf { it.normalizedMerchant == learningMerchant && it.status !in setOf("SUPERSEDED", "LOCAL_MEMORY_DISABLED") &&
+            revisions.any { prior -> prior.originalL1 != prior.correctedL1 || prior.originalL2 != prior.correctedL2 } }
+    }
     val merchantChoice = merchantHistory
-        .map { CategoryCatalog.normalizeStoredChoice(it.correctedL1, it.correctedL2) }
+        .map { current(CategoryChoice(it.correctedL1, it.correctedL2)) }
         .distinct().singleOrNull()?.takeUnless { it.l1 == L1Category.OTHER_ABNORMAL }
     if (merchantChoice != null) return PersonalCategoryPreference(merchantChoice)
     val semantic = event.ledgerNote.toExternalProductSemantic().toFingerprint()
-    resolvePersonalCategoryMemory(semantic, dao.activeMemoriesForMerchant(learningMerchant))?.let {
+    val authored = mutableListOf<PersonalCategoryMemoryEntity>()
+    val byId = learningEvents.associateBy { it.id }
+    for (memory in dao.activeMemoriesForMerchant(learningMerchant)) {
+        val source = byId[memory.eventId]
+        if (source != null && latestByExpense[source.expenseId]?.id != source.id) continue
+        if (source == null && currentExpenseCategory != null) continue // 无原始来源的缓存不能自动覆盖账单。
+        if (source?.status in setOf("SUPERSEDED", "LOCAL_MEMORY_DISABLED")) continue
+        val projected = projectPersonalMemoryFromSource(memory, source)
+        val activeChoice = current(CategoryChoice(projected.l1Category, projected.l2Category)) ?: continue
+        if (source?.decisionSource == "HISTORICAL_BACKFILL" && currentExpenseCategory != null) {
+            val saved = currentExpenseCategory(memory.expenseId)
+            if (saved != null && current(saved) != current(CategoryChoice(projected.l1Category, projected.l2Category))) continue
+        }
+        authored += projected.copy(l1Category = activeChoice.l1, l2Category = activeChoice.l2)
+    }
+    resolvePersonalCategoryMemory(semantic, authored)?.let {
         return PersonalCategoryPreference(it.choice, it.memory.id)
     }
     return null
+}
+
+
+/** 收支方向只复用同一商户、相同原类型且商品语义相符的人工修正，不作商户级兜底。 */
+internal suspend fun resolvePersonalEventTypePreference(
+    event: com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent,
+    dao: CorrectionLearningDao,
+    knownEvents: List<CorrectionLearningEventEntity>? = null
+): com.nanzhufeng.expensecapture.domain.model.EventType? {
+    val events = (knownEvents ?: dao.listAllEvents()).filter {
+        it.status !in setOf("SUPERSEDED", "LOCAL_MEMORY_DISABLED") &&
+            it.originalEventType != null && it.correctedEventType != null &&
+            it.originalEventType != it.correctedEventType &&
+            it.correctedEventType != com.nanzhufeng.expensecapture.domain.model.EventType.ABNORMAL
+    }
+    val merchant = resolveLearningMerchantIdentity(event.normalizedMerchant, events, event.merchantAliases) ?: return null
+    val incomingSemantic = event.ledgerNote.ifBlank { event.userRemark.orEmpty() }
+    val keywords = incomingSemantic.toLearningKeywords()
+    if (keywords.size < 2) return null
+    val matches = events.filter {
+        it.normalizedMerchant == merchant &&
+            (event.eventType == it.originalEventType || event.eventType == com.nanzhufeng.expensecapture.domain.model.EventType.ABNORMAL)
+    }.mapNotNull { correction ->
+        if (!compatibleTypeLearningSemantics(incomingSemantic, correction.safeProductSemantic)) return@mapNotNull null
+        val overlap = keywords.intersect(correction.safeProductSemantic.toLearningKeywords()).size
+        if (overlap < 2) null else correction to overlap
+    }
+    val bestScore = matches.maxOfOrNull { it.second } ?: return null
+    return matches.filter { it.second == bestScore }.mapNotNull { it.first.correctedEventType }.distinct().singleOrNull()
+}
+
+/** 这些词只用于排除交易场景冲突，永不直接生成收支类型。 */
+internal fun compatibleTypeLearningSemantics(incoming: String, learned: String): Boolean {
+    return typeLearningMarkers(incoming) == typeLearningMarkers(learned)
+}
+
+private val TYPE_LEARNING_MARKERS = listOf(
+    listOf("退款", "退回", "退货", "返款", "refund"),
+    listOf("还款", "偿还", "repayment"),
+    listOf("转账", "充值", "储值", "储蓄", "礼品卡", "gift card"),
+    listOf("工资", "薪资", "奖金", "salary")
+)
+private fun typeLearningMarkers(text: String) = TYPE_LEARNING_MARKERS.indices.filter { index ->
+    TYPE_LEARNING_MARKERS[index].any { text.contains(it, ignoreCase = true) }
+}.toSet()
+internal fun typeLearningMarkerScore(text: String): Int = typeLearningMarkers(text).size
+
+/** 派生缓存不能覆盖未被迁移改写的原始修正事实；保留旗标、来源和权重。 */
+internal fun projectPersonalMemoryFromSource(memory: PersonalCategoryMemoryEntity, source: CorrectionLearningEventEntity?): PersonalCategoryMemoryEntity =
+    if (source == null) memory else memory.copy(l1Category = source.correctedL1, l2Category = source.correctedL2)
+
+internal fun projectPersonalRulesFromSources(
+    rules: List<PersonalCategoryRuleEntity>, sources: List<com.nanzhufeng.expensecapture.data.db.LedgerLearningCorrectionEntity>,
+    currentEvents: List<CorrectionLearningEventEntity> = emptyList()
+): List<PersonalCategoryRuleEntity> {
+    val legacyById = sources.associateBy { it.id }
+    val currentById = currentEvents.associateBy { it.id }
+    return rules.mapNotNull { rule ->
+        val tokens = rule.sourceCorrectionIds.split(',').map(String::trim)
+        if (tokens.any { it.toLongOrNull() == null }) return@mapNotNull null
+        val ids = tokens.map(String::toLong).distinct()
+        if (ids.isEmpty()) return@mapNotNull null
+        val candidates = mutableListOf<CategoryChoice>()
+        val legacy = ids.mapNotNull(legacyById::get)
+        if (legacy.size == ids.size && legacy.all { it.normalizedMerchant == rule.normalizedMerchant && it.createdAt <= rule.createdAt })
+            legacy.last().let { candidates += CategoryChoice(it.correctedL1, it.correctedL2) }
+        val modern = ids.mapNotNull(currentById::get)
+        if (modern.size == ids.size && modern.all { it.normalizedMerchant == rule.normalizedMerchant && it.createdAt <= rule.createdAt }) {
+            if (modern.any { it.status in setOf("SUPERSEDED", "LOCAL_MEMORY_DISABLED") }) return@mapNotNull null
+            modern.last().let { candidates += CategoryChoice(it.correctedL1, it.correctedL2) }
+        }
+        // 两套表的数字ID会重合；缺来源或候选目标冲突时不猜测规则归属。
+        val choice = candidates.distinct().singleOrNull() ?: return@mapNotNull null
+        rule.copy(l1Category = choice.l1, l2Category = choice.l2)
+    }
 }

@@ -170,14 +170,14 @@ class RoomFullBackupRestoreStore(
     }
 
     override suspend fun replace(snapshot: FullBackupSnapshot, generation: RestoreEvidenceGeneration) {
-        daoBundle.runInTransaction { replaceAllTables(snapshot) }
+        daoBundle.runInTransaction { replaceAllTables(snapshot.withCurrentCategoryNames()) }
         pendingGeneration = generation
         pendingMode = RestoreMode.REPLACE
         expectedTableCounts = snapshot.tableCounts()
     }
 
     override suspend fun merge(snapshot: FullBackupSnapshot, generation: RestoreEvidenceGeneration): RestoreConflictReport =
-        daoBundle.runInTransaction { mergeTables(snapshot, generation) }
+        daoBundle.runInTransaction { mergeTables(snapshot.withCurrentCategoryNames(daoBundle.categoryDao.listAll()), generation) }
 
     override suspend fun commitSettings(snapshot: FullBackupSnapshot): Boolean {
         val settingsCommitted = if (pendingMode == RestoreMode.REPLACE) {
@@ -732,7 +732,10 @@ class RoomFullBackupRestoreStore(
         correctionLearningPending = correctionLearningPending,
         correctionLearningOriginalL1 = correctionLearningOriginalL1?.let { parseEnum<L1Category>(it) },
         correctionLearningOriginalL2 = correctionLearningOriginalL2,
-        correctionLearningOriginalSource = correctionLearningOriginalSource?.let { parseEnum<SourceType>(it) }
+        correctionLearningOriginalSource = correctionLearningOriginalSource?.let { parseEnum<SourceType>(it) },
+        correctionLearningOriginalEventType = correctionLearningOriginalEventType?.let { parseEnum<EventType>(it) },
+        correctionLearningOriginalCurrencyCode = correctionLearningOriginalCurrencyCode,
+        correctionLearningOriginalRemark = correctionLearningOriginalRemark
     )
 
     private fun BackupCorrectionLearningEvent.toEntity(
@@ -741,6 +744,12 @@ class RoomFullBackupRestoreStore(
         evidenceId: Long?,
         jobId: Long?
     ) = CorrectionLearningEventEntity(
+        originalEventType = originalEventType?.let { parseEnum<EventType>(it) },
+        correctedEventType = correctedEventType?.let { parseEnum<EventType>(it) },
+        originalSource = originalSource?.let { parseEnum<SourceType>(it) },
+        correctedSource = correctedSource?.let { parseEnum<SourceType>(it) },
+        originalCurrencyCode = originalCurrencyCode, correctedCurrencyCode = correctedCurrencyCode,
+        originalRemark = originalRemark, correctedRemark = correctedRemark,
         expenseId = expenseId, revision = revision, sourceType = parseEnum(sourceType),
         originalL1 = parseEnum(originalL1), originalL2 = originalL2,
         correctedL1 = parseEnum(correctedL1), correctedL2 = correctedL2,
@@ -768,6 +777,12 @@ class RoomFullBackupRestoreStore(
     )
 
     private fun BackupPersonalCategoryRule.toEntity(sourceIds: List<Long>) = PersonalCategoryRuleEntity(
+        originalEventType = originalEventType?.let { parseEnum<EventType>(it) },
+        correctedEventType = correctedEventType?.let { parseEnum<EventType>(it) },
+        originalSource = originalSource?.let { parseEnum<SourceType>(it) },
+        correctedSource = correctedSource?.let { parseEnum<SourceType>(it) },
+        originalCurrencyCode = originalCurrencyCode, correctedCurrencyCode = correctedCurrencyCode,
+        originalRemark = originalRemark, correctedRemark = correctedRemark,
         normalizedMerchant = normalizedMerchant, requiredKeywords = requiredKeywords,
         l1Category = parseEnum(l1Category), l2Category = l2Category, rationale = rationale,
         sourceCorrectionIds = sourceIds.joinToString(","), enabled = enabled, status = status,
@@ -777,6 +792,12 @@ class RoomFullBackupRestoreStore(
     )
 
     private fun BackupLedgerLearningCorrection.toEntity(expenseId: Long, evidenceId: Long) = LedgerLearningCorrectionEntity(
+        originalEventType = originalEventType?.let { parseEnum<EventType>(it) },
+        correctedEventType = correctedEventType?.let { parseEnum<EventType>(it) },
+        originalSource = originalSource?.let { parseEnum<SourceType>(it) },
+        correctedSource = correctedSource?.let { parseEnum<SourceType>(it) },
+        originalCurrencyCode = originalCurrencyCode, correctedCurrencyCode = correctedCurrencyCode,
+        originalRemark = originalRemark, correctedRemark = correctedRemark,
         expenseId = expenseId, evidenceId = evidenceId, originalL1 = parseEnum(originalL1), originalL2 = originalL2,
         correctedL1 = parseEnum(correctedL1), correctedL2 = correctedL2, normalizedMerchant = normalizedMerchant,
         merchantSemantic = merchantSemantic, productSemantic = productSemantic, changedFields = changedFields,
@@ -842,7 +863,9 @@ class RoomFullBackupRestoreStore(
         digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private inline fun <reified T : Enum<T>> parseEnum(value: String): T = enumValueOf<T>(value)
+    private inline fun <reified T> parseEnum(value: String): T =
+        if (T::class == L1Category::class) L1Category.valueOf(value.trim()) as T
+        else T::class.java.enumConstants.first { (it as Enum<*>).name == value.trim() }
 
     private companion object {
         const val SAFE_SPACE_MARGIN_BYTES = 32L * 1024 * 1024

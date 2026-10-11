@@ -48,7 +48,7 @@ object LedgerRemarkPolicy {
 
     fun title(expense: ExpenseEntity, category: CategoryChoice = displayCategoryFor(expense)): String =
         when (expense.eventType) {
-            EventType.TRANSFER -> "储值转移"
+            EventType.TRANSFER -> "储蓄转移"
             EventType.REPAYMENT -> "还款"
             EventType.REFUND -> "退款"
             EventType.INCOME -> "收入"

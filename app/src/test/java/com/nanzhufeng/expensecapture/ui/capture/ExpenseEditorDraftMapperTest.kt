@@ -9,16 +9,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ExpenseEditorDraftMapperTest {
+    @Test fun editingWithoutDirectoryContextMustPreserveTheStoredCategory() {
+        assertEquals("饮料", expense(userRemark = "备注").copy(l2Category = "饮料").toEditorDraft().l2Category)
+    }
+
     @Test
     fun persistedExpenseMapsOnlyEditableValuesAndResolvedRemark() {
-        val draft = expense(userRemark = " 最终备注 ").toEditorDraft()
+        val draft = expense(userRemark = " 最终备注 ").toEditorDraft(com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog.defaults())
 
         assertEquals(9L, draft.expenseId)
         assertEquals(18.8, draft.amount, 0.0)
         assertEquals("测试商户", draft.merchant)
         assertEquals("最终备注", draft.userRemark)
         assertEquals(L1Category.FOOD, draft.l1Category)
-        assertEquals("外卖聚餐", draft.l2Category)
+        assertEquals("外卖", draft.l2Category)
         assertEquals(1_234L, draft.timestamp)
     }
 

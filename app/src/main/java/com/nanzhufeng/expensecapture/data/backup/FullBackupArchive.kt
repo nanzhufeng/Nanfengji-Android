@@ -529,6 +529,8 @@ object FullBackupArchive {
             requireFinite("退款金额", it.refundAmount)
             requireProbability("流水置信度", it.confidence)
             requireEnum("一级分类", it.l1Category, L1_CATEGORIES)
+            it.correctionLearningOriginalEventType?.let { value -> requireEnum("学习原收支类型", value, EVENT_TYPES) }
+            it.correctionLearningOriginalCurrencyCode?.let { value -> require(currencyPattern.matches(value)) { "学习原币种非法" } }
             requireEnum("地区", it.region, REGIONS)
             requireEnum("流水来源", it.source, SOURCES)
             requireEnum("事件类型", it.eventType, EVENT_TYPES)
@@ -558,6 +560,12 @@ object FullBackupArchive {
             requireEnum("修正学习来源", it.sourceType, SOURCES)
             requireEnum("修正前分类", it.originalL1, L1_CATEGORIES)
             requireEnum("修正后分类", it.correctedL1, L1_CATEGORIES)
+            it.originalEventType?.let { value -> requireEnum("原收支类型", value, EVENT_TYPES) }
+            it.originalSource?.let { value -> requireEnum("原平台", value, SOURCES) }
+            it.correctedSource?.let { value -> requireEnum("修正平台", value, SOURCES) }
+            it.originalCurrencyCode?.let { value -> require(currencyPattern.matches(value)) { "原币种非法" } }
+            it.correctedCurrencyCode?.let { value -> require(currencyPattern.matches(value)) { "修正币种非法" } }
+            it.correctedEventType?.let { value -> requireEnum("修正后收支类型", value, EVENT_TYPES) }
             it.correctedRuleId?.let { ruleId -> require(ruleId in ruleIds) { "修正学习事件存在悬空规则引用：${it.id}" } }
             it.jobId?.let { jobId -> require(jobId in jobIds) { "修正学习事件存在悬空任务引用：${it.id}" } }
             it.evidenceId?.let { evidenceId -> require(evidenceId in screenshotIds) { "修正学习事件存在悬空截图引用：${it.id}" } }
@@ -576,6 +584,12 @@ object FullBackupArchive {
         snapshot.personalCategoryRules.forEach {
             require(it.normalizedMerchant.isNotBlank() && it.requiredKeywords.isNotBlank()) { "个人分类规则字段非法：${it.id}" }
             requireEnum("个人规则分类", it.l1Category, L1_CATEGORIES)
+            it.originalEventType?.let { value -> requireEnum("原收支类型", value, EVENT_TYPES) }
+            it.originalSource?.let { value -> requireEnum("原平台", value, SOURCES) }
+            it.correctedSource?.let { value -> requireEnum("修正平台", value, SOURCES) }
+            it.originalCurrencyCode?.let { value -> require(currencyPattern.matches(value)) { "原币种非法" } }
+            it.correctedCurrencyCode?.let { value -> require(currencyPattern.matches(value)) { "修正币种非法" } }
+            it.correctedEventType?.let { value -> requireEnum("修正后收支类型", value, EVENT_TYPES) }
             require(it.sourceCorrectionIds.all { source -> source in legacyCorrectionIds }) { "个人分类规则存在悬空来源修正：${it.id}" }
             require(it.evidenceCount >= 0 && it.appliedCount >= 0 && it.overriddenCount >= 0 && it.version > 0) { "个人分类规则统计非法" }
         }
@@ -584,6 +598,12 @@ object FullBackupArchive {
             it.evidenceId?.let { evidenceId -> require(evidenceId in screenshotIds) { "旧修正学习记录存在悬空截图引用：${it.id}" } }
             requireEnum("旧修正前分类", it.originalL1, L1_CATEGORIES)
             requireEnum("旧修正后分类", it.correctedL1, L1_CATEGORIES)
+            it.originalEventType?.let { value -> requireEnum("原收支类型", value, EVENT_TYPES) }
+            it.originalSource?.let { value -> requireEnum("原平台", value, SOURCES) }
+            it.correctedSource?.let { value -> requireEnum("修正平台", value, SOURCES) }
+            it.originalCurrencyCode?.let { value -> require(currencyPattern.matches(value)) { "原币种非法" } }
+            it.correctedCurrencyCode?.let { value -> require(currencyPattern.matches(value)) { "修正币种非法" } }
+            it.correctedEventType?.let { value -> requireEnum("修正后收支类型", value, EVENT_TYPES) }
             require(it.createdAt >= 0 && (it.processedAt ?: 0) >= 0) { "旧修正学习时间非法" }
         }
         val planKeys = snapshot.subscriptionPlans.associate { it.id to it.planKey }
@@ -720,7 +740,9 @@ object FullBackupArchive {
     }
 
     private fun requireEnum(label: String, value: String, allowed: Set<String>) =
-        require(value in allowed) { "$label 枚举非法：$value" }
+        require(value in allowed || (allowed === L1_CATEGORIES && runCatching {
+            com.nanzhufeng.expensecapture.domain.model.L1Category.valueOf(value)
+        }.isSuccess)) { "$label 枚举非法：$value" }
 
     private fun requireFinite(label: String, value: Double) = require(value.isFinite()) { "$label 非法" }
     private fun requireProbability(label: String, value: Double) = require(value.isFinite() && value in 0.0..1.0) { "$label 非法" }
@@ -759,7 +781,7 @@ object FullBackupArchive {
 
     private fun ByteArray.hex(): String = joinToString("") { "%02x".format(it) }
 
-    private val L1_CATEGORIES = setOf("FOOD", "TRANSPORT", "LIVING", "SHOPPING", "MEMBERSHIP", "ENTERTAINMENT", "LEARNING", "SOCIAL", "HEALTH", "DIGITAL_SERVICE", "DONATION", "INCOME", "OTHER_ABNORMAL")
+    private val L1_CATEGORIES = com.nanzhufeng.expensecapture.domain.model.L1Category.entries.map { it.name }.toSet()
     private val REGIONS = setOf("CN", "US", "HK")
     private val SOURCES = setOf("ALIPAY", "WECHAT_PAY", "BANK_CARD", "CREDIT_CARD", "JD_BAITIAO", "MEITUAN_MONTHLY_PAY", "TAOBAO", "PINDUODUO", "CSV", "XLSX", "IMAGE", "MANUAL", "SUBSCRIPTION_PLAN", "UNKNOWN")
     private val EVENT_TYPES = setOf("EXPENSE", "REPAYMENT", "REFUND", "TRANSFER", "INCOME", "ABNORMAL")

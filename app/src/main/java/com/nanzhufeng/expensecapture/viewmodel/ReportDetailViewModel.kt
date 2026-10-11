@@ -39,24 +39,32 @@ class ReportDetailViewModel(
     private var pageJob: Job? = null
     private var windowJob: Job? = null
     private var failedRequest: Pair<LedgerPageRequest, LedgerPageDirection>? = null
+    private var summaryJob: Job? = null
+    private var summaryError: String? = null
+    private var pageError: String? = null
+    private var windowError: String? = null
+    private var hasSummary = false
 
     init {
-        viewModelScope.launch(dispatcher) {
+        observeSummary()
+        executePage(LedgerPageRequest(), LedgerPageDirection.OLDER, initial = true)
+    }
+
+    private fun observeSummary() {
+        summaryJob?.cancel()
+        summaryJob = viewModelScope.launch(dispatcher) {
             repository.observeSummary(detail.query)
                 .catch { error ->
-                    _uiState.value = _uiState.value.copy(
-                        status = ReportDetailReadStatus.ERROR,
-                        errorMessage = "读取失败：${error.message ?: error.javaClass.simpleName}"
-                    )
+                    summaryError = "读取失败，可重试：${error.message ?: error.javaClass.simpleName}"
+                    publishReadStatus()
                 }
                 .collect { summary ->
-                    _uiState.value = _uiState.value.copy(
-                        totalCount = summary.recordCount,
-                        status = if (summary.recordCount == 0) ReportDetailReadStatus.EMPTY else ReportDetailReadStatus.READY
-                    )
+                    hasSummary = true
+                    summaryError = null
+                    _uiState.value = _uiState.value.copy(totalCount = summary.recordCount)
+                    publishReadStatus()
                 }
         }
-        executePage(LedgerPageRequest(), LedgerPageDirection.OLDER, initial = true)
     }
 
     fun loadMore(direction: LedgerPageDirection) {
@@ -72,8 +80,13 @@ class ReportDetailViewModel(
     }
 
     fun retry() {
-        val failed = failedRequest ?: return
-        executePage(failed.first, failed.second, initial = _uiState.value.window.items.isEmpty())
+        if (summaryError != null) observeSummary()
+        val failed = failedRequest
+        if (failed != null) {
+            executePage(failed.first, failed.second, initial = _uiState.value.window.items.isEmpty())
+        } else if (windowError != null) {
+            observeVisibleWindow(_uiState.value.window)
+        }
     }
 
     private fun executePage(
@@ -81,7 +94,10 @@ class ReportDetailViewModel(
         direction: LedgerPageDirection,
         initial: Boolean
     ) {
-        _uiState.value = _uiState.value.copy(loadingDirection = direction, errorMessage = null)
+        pageError = null
+        windowError = null
+        _uiState.value = _uiState.value.copy(loadingDirection = direction)
+        publishReadStatus()
         val flow = repository.observePage(detail.query, request)
         windowJob?.cancel()
         windowJob = null
@@ -100,9 +116,10 @@ class ReportDetailViewModel(
                                     failedRequest = null
                                     _uiState.value = _uiState.value.copy(
                                         window = window,
-                                        loadingDirection = null,
-                                        errorMessage = null
+                                        loadingDirection = null
                                     )
+                                    pageError = null
+                                    publishReadStatus()
                                     observeVisibleWindow(window)
                                 },
                                 onFailure = { applyPageFailure(request, direction, it) }
@@ -120,15 +137,16 @@ class ReportDetailViewModel(
         error: Throwable
     ) {
         failedRequest = request to direction
+        pageError = "加载失败，可重试：${error.message ?: error.javaClass.simpleName}"
         _uiState.value = _uiState.value.copy(
-            loadingDirection = null,
-            status = if (_uiState.value.window.items.isEmpty()) ReportDetailReadStatus.ERROR else _uiState.value.status,
-            errorMessage = "加载失败，可重试：${error.message ?: error.javaClass.simpleName}"
+            loadingDirection = null
         )
+        publishReadStatus()
     }
 
     private fun observeVisibleWindow(window: LedgerWindow) {
         windowJob?.cancel()
+        windowError = null
         val request = LedgerWindowRequest(
             anchor = if (window.newerEndReached) null else window.newerCursor,
             limit = window.items.size.coerceAtLeast(LedgerPageRequest.DEFAULT_PAGE_SIZE)
@@ -136,9 +154,8 @@ class ReportDetailViewModel(
         windowJob = viewModelScope.launch(dispatcher) {
             repository.observeWindow(detail.query, request)
                 .catch { error ->
-                    _uiState.value = _uiState.value.copy(
-                        errorMessage = "刷新失败，可重试：${error.message ?: error.javaClass.simpleName}"
-                    )
+                    windowError = "刷新失败，可重试：${error.message ?: error.javaClass.simpleName}"
+                    publishReadStatus()
                 }
                 .collect { page ->
                     _uiState.value = _uiState.value.copy(
@@ -146,10 +163,24 @@ class ReportDetailViewModel(
                             page = page,
                             maxItems = window.maxItems,
                             newerEndReached = request.anchor == null
-                        ),
-                        errorMessage = null
+                        )
                     )
+                    windowError = null
+                    publishReadStatus()
                 }
         }
+    }
+
+    private fun publishReadStatus() {
+        val state = _uiState.value
+        _uiState.value = state.copy(
+            status = when {
+                summaryError != null || (pageError != null && state.window.items.isEmpty()) -> ReportDetailReadStatus.ERROR
+                !hasSummary -> ReportDetailReadStatus.LOADING
+                state.totalCount == 0 -> ReportDetailReadStatus.EMPTY
+                else -> ReportDetailReadStatus.READY
+            },
+            errorMessage = pageError ?: windowError ?: summaryError
+        )
     }
 }

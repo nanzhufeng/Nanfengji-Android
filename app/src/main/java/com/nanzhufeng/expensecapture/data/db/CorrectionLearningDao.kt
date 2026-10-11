@@ -12,6 +12,9 @@ interface CorrectionLearningDao {
     @Query("SELECT * FROM correction_learning_events ORDER BY id")
     suspend fun listAllEvents(): List<CorrectionLearningEventEntity>
 
+    @Query("SELECT * FROM correction_learning_events WHERE expenseId = :expenseId ORDER BY revision DESC, id DESC")
+    suspend fun eventsForExpense(expenseId: Long): List<CorrectionLearningEventEntity>
+
     @Query("SELECT * FROM correction_learning_events WHERE normalizedMerchant = :merchant AND status NOT IN ('SUPERSEDED', 'LOCAL_MEMORY_DISABLED') ORDER BY createdAt DESC, id DESC")
     suspend fun eventsForMerchant(merchant: String): List<CorrectionLearningEventEntity>
 
@@ -64,7 +67,7 @@ interface CorrectionLearningDao {
      * 这不受模型队列、是否允许外发或历史回填状态影响；这些状态只能限制网络请求，
      * 不能阻断用户自己的两条同商户同目标分类规则。
      */
-    @Query("SELECT * FROM correction_learning_events WHERE status NOT IN ('ANALYZED', 'SUPERSEDED', 'LOCAL_MEMORY_DISABLED', 'BLOCKED_NEEDS_SEMANTIC', 'BACKFILLED_NEEDS_SEMANTIC', 'RECOVERED_NEEDS_SEMANTIC') AND (originalL1 <> correctedL1 OR originalL2 <> correctedL2) AND TRIM(safeProductSemantic) <> '' ORDER BY createdAt, id")
+    @Query("SELECT * FROM correction_learning_events WHERE status NOT IN ('ANALYZED', 'SUPERSEDED', 'LOCAL_MEMORY_DISABLED', 'BLOCKED_NEEDS_SEMANTIC', 'BACKFILLED_NEEDS_SEMANTIC', 'RECOVERED_NEEDS_SEMANTIC') AND (originalL1 <> correctedL1 OR originalL2 <> correctedL2 OR originalEventType <> correctedEventType OR originalSource <> correctedSource OR originalCurrencyCode <> correctedCurrencyCode OR originalRemark <> correctedRemark) AND TRIM(safeProductSemantic) <> '' ORDER BY createdAt, id")
     suspend fun listAllAiRuleEvidence(): List<CorrectionLearningEventEntity>
 
     @Query("SELECT COUNT(*) FROM correction_learning_events WHERE status = 'QUEUED' AND excludedFromAi = 0")

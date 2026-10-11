@@ -114,14 +114,17 @@ class ExpenseRepositoryImplTest {
             maxAmount: Double,
             start: Long,
             end: Long,
-            eventType: EventType
+            eventType: EventType,
+            currencyCode: String
         ): ExpenseEntity? = null
         override suspend fun findUncorrectedAmountTimeCandidates(
             minAmount: Double,
             maxAmount: Double,
             start: Long,
             end: Long,
-            targetTimestamp: Long
+            targetTimestamp: Long,
+            currencyCode: String,
+            eventType: EventType
         ): List<ExpenseEntity> = emptyList()
         override suspend fun findAutomaticImageCandidatesByMerchantEvidence(
             source: SourceType,

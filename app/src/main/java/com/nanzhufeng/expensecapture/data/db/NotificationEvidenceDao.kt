@@ -18,6 +18,12 @@ interface NotificationEvidenceDao {
     suspend fun findById(evidenceId: Long): NotificationEvidenceEntity? =
         listAll().firstOrNull { it.id == evidenceId }
 
+    /** Detach only this row's links without loading unrelated evidence bodies. */
+    @Query("""UPDATE notification_evidence SET linkedExpenseId = NULL, decision = 'REQUIRES_REVIEW',
+        decisionReason = CASE WHEN decisionReason = '' THEN :reason ELSE decisionReason || '；' || :reason END
+        WHERE linkedExpenseId = :expenseId""")
+    suspend fun detachExpense(expenseId: Long, reason: String): Int
+
     @Query("DELETE FROM notification_evidence")
     suspend fun deleteAll(): Int
 

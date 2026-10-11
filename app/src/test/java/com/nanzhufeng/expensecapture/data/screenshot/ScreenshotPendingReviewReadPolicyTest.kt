@@ -74,7 +74,7 @@ class ScreenshotPendingReviewReadPolicyTest {
         assertEquals(38.90, current.draft.amount!!, 0.001)
         assertEquals(SourceType.TAOBAO, current.draft.sourceType)
         assertEquals(L1Category.FOOD, current.draft.l1Category)
-        assertEquals("外卖聚餐", current.draft.l2Category)
+        assertEquals("外卖", current.draft.l2Category)
         assertEquals(true, current.draft.canConfirmDirectly)
         assertFalse(current.issues.any { it.code == CaptureReviewIssueCode.MISSING_MERCHANT })
         assertEquals(original.createdAt, current.createdAt)

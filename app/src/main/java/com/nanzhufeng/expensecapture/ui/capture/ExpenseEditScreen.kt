@@ -1,6 +1,5 @@
 package com.nanzhufeng.expensecapture.ui.capture
 
-import android.util.Log
 import android.content.Context
 import android.text.Editable
 import android.text.InputType
@@ -99,6 +98,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.nanzhufeng.expensecapture.data.repository.ManagedCategoryGroup
+import com.nanzhufeng.expensecapture.data.repository.toRuntimeCategoryCatalog
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.ExpenseEditorDraft
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.LedgerMutationResult
 import com.nanzhufeng.expensecapture.domain.model.CategoryCatalog
@@ -154,7 +154,7 @@ fun ExpenseEditScreen(
     val draftKey = draft.expenseId ?: -1L
     var amountText by rememberSaveable(draftKey) { mutableStateOf(ExpenseAmountInputPolicy.format(draft.amount)) }
     var note by rememberSaveable(draftKey, draft.userRemark) { mutableStateOf(draft.userRemark) }
-    var category by rememberSaveable(draftKey) { mutableStateOf(draft.l1Category) }
+    var category by rememberSaveable(draftKey, stateSaver = com.nanzhufeng.expensecapture.ui.common.L1CategoryStateSaver) { mutableStateOf(draft.l1Category) }
     var l2Category by rememberSaveable(draftKey) {
         mutableStateOf(draft.l2Category.ifBlank { CategoryCatalog.defaultL2(draft.l1Category) })
     }
@@ -168,7 +168,7 @@ fun ExpenseEditScreen(
     }
     var entryType by rememberSaveable(draftKey) { mutableStateOf(draft.eventType.toEditEntryType()) }
     var activeSheet by rememberSaveable(draftKey) { mutableStateOf<EditSheet?>(null) }
-    var saveInProgress by rememberSaveable(draftKey) { mutableStateOf(false) }
+    var saveInProgress by remember(draftKey) { mutableStateOf(false) }
     var saveError by rememberSaveable(draftKey) { mutableStateOf<String?>(null) }
     var hiddenFromDefaultViews by rememberSaveable(draftKey) { mutableStateOf(draft.hiddenFromDefaultViews) }
     var overflowMenuVisible by rememberSaveable(draftKey) { mutableStateOf(false) }
@@ -191,12 +191,19 @@ fun ExpenseEditScreen(
     val isNew = draft.expenseId == null
     var amountPadVisible by rememberSaveable(draftKey) { mutableStateOf(isNew || draft.amount == 0.0) }
     val managedGroups = categoryGroups.ifEmpty { fallbackManagedCategoryGroups() }
+    val currentCategories = remember(managedGroups) {
+        managedGroups.toRuntimeCategoryCatalog()
+    }
+    fun currentL2For(l1: L1Category, value: String): String = if (categoryGroups.isEmpty()) value
+    else currentCategories.canonicalChoice(
+        com.nanzhufeng.expensecapture.domain.model.CategoryChoice(l1, value)
+    )?.l2 ?: value
     fun defaultL2For(l1: L1Category): String =
         managedGroups.firstOrNull { it.l1 == l1 }?.defaultL2Name()
             .takeUnless { it.isNullOrBlank() }
             ?: CategoryCatalog.defaultL2(l1)
     val effectiveCategory = if (entryType == EditEntryType.INCOME) L1Category.INCOME else category
-    val effectiveL2 = l2Category.ifBlank {
+    val effectiveL2 = currentL2For(effectiveCategory, l2Category).ifBlank {
         if (entryType == EditEntryType.INCOME) {
             CategoryCatalog.incomeGroups[incomeGroup]?.firstOrNull().orEmpty()
         } else {
@@ -220,7 +227,7 @@ fun ExpenseEditScreen(
         // 不能复用上方仅供展示的 effectiveCategory / effectiveL2 快照。
         val saveEntryType = entryType
         val saveCategory = if (saveEntryType == EditEntryType.INCOME) L1Category.INCOME else category
-        val saveL2Category = l2Category.ifBlank {
+        val saveL2Category = currentL2For(saveCategory, l2Category).ifBlank {
             if (saveEntryType == EditEntryType.INCOME) {
                 CategoryCatalog.incomeGroups[incomeGroup]?.firstOrNull().orEmpty()
             } else {
@@ -246,15 +253,9 @@ fun ExpenseEditScreen(
             hiddenFromDefaultViews = hiddenFromDefaultViews,
             timestamp = saveTimestamp
         )
-        runCatching {
-            Log.i(
-                "NZF_SAVE",
-                "B draft id=${updatedDraft.expenseId} l1=${updatedDraft.l1Category} l2=${updatedDraft.l2Category}"
-            )
-        }
+        saveInProgress = true
+        saveError = null
         sheetScope.launch {
-            saveInProgress = true
-            saveError = null
             runCatching { onSave(updatedDraft) }
                 .onSuccess { result ->
                     val failure = ExpenseEditInteractionPolicy.saveFailure(result)
@@ -531,12 +532,6 @@ fun ExpenseEditScreen(
                             l2Category = CategoryCatalog.incomeGroups[it]?.firstOrNull().orEmpty()
                         },
                         onL2 = {
-                            runCatching {
-                                Log.i(
-                                    "NZF_SAVE",
-                                    "A pick id=${draft.expenseId} l1=$category l2=$it"
-                                )
-                            }
                             haptics.perform(AppHapticEvent.CONFIRM)
                             l2Category = it
                             closeSheet()
@@ -548,9 +543,6 @@ fun ExpenseEditScreen(
                         selectedL2 = effectiveL2,
                         categoryGroups = managedGroups,
                         onCategory = {
-                            runCatching {
-                                Log.i("NZF_SAVE", "A l1 id=${draft.expenseId} l1=$it")
-                            }
                             if (category != it) haptics.perform(AppHapticEvent.SELECTION)
                             category = it
                             val availableOptions = managedGroups
@@ -563,7 +555,8 @@ fun ExpenseEditScreen(
                                 l1 = it,
                                 availableOptions = availableOptions,
                                 merchant = draft.merchant,
-                                note = note
+                                note = note,
+                                currentCatalog = currentCategories
                             )
                             // 切换一级分类后保留当前弹层，让用户直接选择对应的二级分类。
                         },
@@ -857,14 +850,14 @@ private enum class EditSheet {
     DATE
 }
 
-private enum class EditEntryType(val label: String, val eventType: EventType, val defaultMerchant: String) {
+internal enum class EditEntryType(val label: String, val eventType: EventType, val defaultMerchant: String) {
     EXPENSE("支出", EventType.EXPENSE, "手动消费"),
     INCOME("收入", EventType.INCOME, "手动收入"),
     BALANCE("余额", EventType.TRANSFER, "余额调整"),
     REFUND("退款", EventType.REFUND, "手动退款")
 }
 
-private fun EventType.toEditEntryType(): EditEntryType = when (this) {
+internal fun EventType.toEditEntryType(): EditEntryType = when (this) {
     EventType.INCOME -> EditEntryType.INCOME
     EventType.TRANSFER, EventType.REPAYMENT -> EditEntryType.BALANCE
     EventType.REFUND -> EditEntryType.REFUND
@@ -888,8 +881,8 @@ private fun fallbackManagedCategoryGroups(): List<ManagedCategoryGroup> =
     }
 
 @Composable
-private fun EntryTypeTabs(
-    selected: EditEntryType,
+internal fun EntryTypeTabs(
+    selected: EditEntryType?,
     onSelect: (EditEntryType) -> Unit
 ) {
     val colors = LocalAppSkinTokens.current
@@ -1100,14 +1093,16 @@ internal fun ExpenseCategoryPicker(
 ) {
     val colors = LocalAppSkinTokens.current
     val availableGroups = categoryGroups.ifEmpty { fallbackManagedCategoryGroups() }
-    val availableL1 = availableGroups.map { it.l1 }
+    // 兜底分类始终放在最后，其余分类保留用户已有的相对顺序。
+    val availableL1 = availableGroups.map { it.l1 }.sortedBy { it == L1Category.OTHER_ABNORMAL }
     val l2Options = availableGroups.firstOrNull { it.l1 == category }?.l2Options.orEmpty()
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .fillMaxHeight()
             .background(colors.entryBackground)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(horizontal = 18.dp)
+            .padding(top = 12.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {

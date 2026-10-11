@@ -1,0 +1,45 @@
+{
+  "verifiedAt": "2026-10-11T12:52:28+08:00",
+  "verificationScope": "COMMIT: all 716 verified source/build inputs match committed blobs",
+  "baseHead": "57e7a1c73e9f3db810286f222d41ed8b35527715",
+  "sourceInputFiles": 716,
+  "changedInputs": 0,
+  "jvmCommand": ":app:testDebugUnitTest --rerun-tasks",
+  "jvm": {
+    "suites": 276,
+    "tests": 1592,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "scriptCommand": "python3 -m unittest discover -s scripts -p test_category_migration_recovery.py",
+  "scriptTests": 13,
+  "scriptResult": "PASS",
+  "releaseBuildAndLint": "Reused 2026-10-10 validated identical inputs; not rebuilt",
+  "frozenApkSha256": "cf6375dca89f6185dee7de8186e3939add83f0ca12bb4661e2509f6c353ae6d1",
+  "deviceVerification": "Reused 2026-10-10 21:32:06 installation and exact data comparison; no device action in checkpoint",
+  "unresolvedCategories": 69,
+  "privateRawEvidenceExcluded": true,
+  "codeCheckpoint": "5eb1410de5ecaf7ef615c753d31093b461db7bcf",
+  "committedInputFiles": 716,
+  "documentationChecks": {
+    "experienceAuditAndContext": "PASS:38 local links, no placeholders or secret patterns",
+    "canonicalLinks": "PASS:12 canonical files",
+    "stagedCoreSecretScanFiles": 693,
+    "documentationSecretScanFiles": 218,
+    "secretPatternFindings": 0,
+    "gitWhitespace": "PASS",
+    "skillQuickValidate": "PASS: isolated validation environment with PyYAML 6.0.3; no system Python change",
+    "workflowHardErrors": 0,
+    "retainedPreexistingWarnings": [
+      "global AGENTS exceeds 4KB soft target",
+      "8 GSAP skills lack UI metadata; unchanged"
+    ]
+  },
+  "sharedReferenceUpdate": {
+    "scope": "existing functional-product-contract.md section 9",
+    "sha256": "92476b3320738c8f55c262141e970a850ae65ae5b0405026cb7c7835462179d3",
+    "separateFromProjectCommit": true,
+    "longTermMemoryChanged": false
+  }
+}

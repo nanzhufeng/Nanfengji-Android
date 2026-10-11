@@ -76,6 +76,11 @@
             android:exported="true"
             android:grantUriPermissions="false" />
 
+        <receiver android:name=".data.recovery.CategoryRecoveryReceiver"
+            android:exported="true" android:permission="android.permission.DUMP">
+            <intent-filter><action android:name="com.nanzhufeng.expensecapture.CATEGORY_MIGRATION_RECOVERY" /></intent-filter>
+        </receiver>
+
         <receiver
             android:name=".ui.capture.review.CaptureReviewPromptReceiver"
             android:exported="false" />

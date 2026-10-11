@@ -2,6 +2,7 @@ package com.nanzhufeng.expensecapture.data.cloud
 
 import java.util.Base64
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -100,6 +101,7 @@ class NanfengCloudSyncCoordinator(
                 is CloudSignUpResult.SignedIn -> bootstrapSignedIn(result.session, password)
             }
         } catch (error: Exception) {
+            if (error is CancellationException) throw error
             showFailure(error)
         }
     }
@@ -113,6 +115,7 @@ class NanfengCloudSyncCoordinator(
         try {
             bootstrapSignedIn(gateway.signIn(email, password), password)
         } catch (error: Exception) {
+            if (error is CancellationException) throw error
             showFailure(error)
         }
     }
@@ -135,6 +138,7 @@ class NanfengCloudSyncCoordinator(
                 is CloudSignUpResult.AwaitingEmailVerification -> error("手机号注册返回了邮箱验证状态")
             }
         } catch (error: Exception) {
+            if (error is CancellationException) throw error
             showFailure(error)
         }
     }
@@ -149,6 +153,7 @@ class NanfengCloudSyncCoordinator(
         try {
             bootstrapSignedIn(gateway.signInWithPhone(phone, password), password)
         } catch (error: Exception) {
+            if (error is CancellationException) throw error
             showFailure(error)
         }
     }
@@ -164,6 +169,7 @@ class NanfengCloudSyncCoordinator(
             gateway.sendPhoneOtp(phone)
             mutableState.value = CloudSyncState.AwaitingPhoneVerification(phone, isRegistration = false)
         } catch (error: Exception) {
+            if (error is CancellationException) throw error
             showFailure(error)
         }
     }
@@ -180,6 +186,7 @@ class NanfengCloudSyncCoordinator(
                 clearPendingPhonePassword()
             }
         } catch (error: Exception) {
+            if (error is CancellationException) throw error
             val registration = pendingPhonePassword != null
             mutableState.value = CloudSyncState.AwaitingPhoneVerification(
                 phone,
@@ -206,6 +213,8 @@ class NanfengCloudSyncCoordinator(
                 "验证码未通过或已失效，请检查后重试"
             )
         } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            ensureCurrentOwner(stored)
             showFailure(error, stored.session.email)
         } finally {
             stored.vaultKey.fill(0)
@@ -248,10 +257,12 @@ class NanfengCloudSyncCoordinator(
                 authMethod = stored.session.authMethod,
                 hasGoogleIdentity = stored.session.hasGoogleIdentity || linked.hasGoogleIdentity
             )
+            ensureCurrentOwner(stored)
             credentialStore.write(stored.copy(session = savedSession))
             clearPendingPhoneLink()
             mutableState.value = readyState(stored.copy(session = savedSession), "手机号已绑定，可用密码或验证码登录")
         } catch (error: Exception) {
+            if (error is CancellationException) throw error
             mutableState.value = CloudSyncState.AwaitingPhoneLinkVerification(phone)
         } finally {
             stored.vaultKey.fill(0)
@@ -271,9 +282,12 @@ class NanfengCloudSyncCoordinator(
                 hasGoogleIdentity = true
             )
             check(linked.userId == stored.session.userId) { "Google 绑定结果不属于当前账号" }
+            ensureCurrentOwner(stored)
             credentialStore.write(stored.copy(session = linked))
             mutableState.value = readyState(stored.copy(session = linked), "Google 账号已绑定")
         } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            ensureCurrentOwner(stored)
             showFailure(error, stored.session.email)
         } finally {
             stored.vaultKey.fill(0)
@@ -328,6 +342,7 @@ class NanfengCloudSyncCoordinator(
                 current?.vaultKey?.fill(0)
             }
         } catch (error: Exception) {
+            if (error is CancellationException) throw error
             showFailure(error)
         }
     }
@@ -378,8 +393,10 @@ class NanfengCloudSyncCoordinator(
         }
     }
 
-    suspend fun syncNow() = syncMutex.withLock {
-        if (pendingAccountSession != null) return@withLock
+    suspend fun syncNow() = syncMutex.withLock { syncNowLocked() }
+
+    private suspend fun syncNowLocked() {
+        if (pendingAccountSession != null) return
         clearPendingRemote()
         val stored = runCatching { credentialStore.read() }.getOrElse {
             showFailure(it)
@@ -392,12 +409,14 @@ class NanfengCloudSyncCoordinator(
         try {
             val credentials = refreshIfNeeded(stored)
             val local = snapshotBridge.capture()
-            val remote = gateway.readDocument(
-                credentials.session,
-                NANFENGJI_CLOUD_APP_ID,
-                NANFENGJI_STRUCTURED_DOCUMENT_ID
-            )
             try {
+                ensureCurrentOwner(credentials)
+                val remote = gateway.readDocument(
+                    credentials.session,
+                    NANFENGJI_CLOUD_APP_ID,
+                    NANFENGJI_STRUCTURED_DOCUMENT_ID
+                )
+                ensureCurrentOwner(credentials)
                 when (
                     NanfengCloudSyncPolicy.decide(
                         credentials.syncMetadata,
@@ -428,24 +447,33 @@ class NanfengCloudSyncCoordinator(
                 local.payload.fill(0)
             }
         } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            ensureCurrentOwner(stored)
             showFailure(error, stored.session.email)
         } finally {
             stored.vaultKey.fill(0)
         }
     }
 
-    suspend fun applyRemote(merge: Boolean) {
-        val encryptedPayload = pendingRemotePayload ?: run {
+    suspend fun applyRemote(merge: Boolean) = syncMutex.withLock {
+        // A second queued confirmation has no work after the first consumes the same preview.
+        if (pendingRemotePayload != null) applyRemoteLocked(merge)
+    }
+
+    private suspend fun applyRemoteLocked(merge: Boolean) {
+        val encryptedPayload = pendingRemotePayload?.copyOf() ?: run {
             mutableState.value = CloudSyncState.Failure("没有可恢复的云端数据", "pending remote payload missing")
             return
         }
         val stored = credentialStore.read() ?: run {
+            encryptedPayload.fill(0)
             mutableState.value = CloudSyncState.SignedOut
             return
         }
         mutableState.value = CloudSyncState.Working(if (merge) "正在安全合并云端数据…" else "正在恢复云端数据…")
         try {
-            when (val result = snapshotBridge.restore(encryptedPayload, merge)) {
+            ensureCurrentOwner(stored)
+            when (val result = snapshotBridge.restore(encryptedPayload, merge).also { ensureCurrentOwner(stored) }) {
                 is CloudRemoteRestoreResult.Rejected -> mutableState.value = CloudSyncState.Failure(
                     message = "云端数据没有写入：${result.reason}",
                     technicalDetail = result.reason,
@@ -453,36 +481,46 @@ class NanfengCloudSyncCoordinator(
                 )
                 is CloudRemoteRestoreResult.Success -> {
                     val local = snapshotBridge.capture()
-                    val metadata = CloudSyncMetadata(
-                        remoteRevision = pendingRemoteRevision,
-                        localFingerprint = if (merge) "remote-merge-pending-upload" else local.fingerprint,
-                        lastSyncedAt = nowMillis()
-                    )
-                    credentialStore.write(stored.copy(syncMetadata = metadata))
-                    clearPendingRemote()
-                    if (merge) {
-                        syncNow()
-                    } else {
-                        mutableState.value = CloudSyncState.Ready(
-                            email = stored.session.email,
-                            remoteRevision = metadata.remoteRevision,
-                            lastSyncedAt = metadata.lastSyncedAt,
-                            message = "云端数据已恢复到本机",
-                            authMethod = stored.session.authMethod,
-                            displayName = stored.session.displayName,
-                            avatarUrl = stored.session.avatarUrl
+                    try {
+                        ensureCurrentOwner(stored)
+                        val metadata = CloudSyncMetadata(
+                            remoteRevision = pendingRemoteRevision,
+                            localFingerprint = if (merge) "remote-merge-pending-upload" else local.fingerprint,
+                            lastSyncedAt = nowMillis()
                         )
+                        credentialStore.write(stored.copy(syncMetadata = metadata))
+                        clearPendingRemote()
+                        if (merge) {
+                            syncNowLocked()
+                        } else {
+                            mutableState.value = CloudSyncState.Ready(
+                                email = stored.session.email,
+                                remoteRevision = metadata.remoteRevision,
+                                lastSyncedAt = metadata.lastSyncedAt,
+                                message = "云端数据已恢复到本机",
+                                authMethod = stored.session.authMethod,
+                                displayName = stored.session.displayName,
+                                avatarUrl = stored.session.avatarUrl
+                            )
+                        }
+                    } finally {
+                        local.payload.fill(0)
                     }
                 }
             }
         } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            ensureCurrentOwner(stored)
             showFailure(error, stored.session.email)
         } finally {
+            encryptedPayload.fill(0)
             stored.vaultKey.fill(0)
         }
     }
 
-    suspend fun reviewRemoteForConflict() {
+    suspend fun reviewRemoteForConflict() = syncMutex.withLock { reviewRemoteForConflictLocked() }
+
+    private suspend fun reviewRemoteForConflictLocked() {
         clearPendingRemote()
         val stored = credentialStore.read() ?: run {
             mutableState.value = CloudSyncState.SignedOut
@@ -498,13 +536,17 @@ class NanfengCloudSyncCoordinator(
             ) ?: error("云端冲突版本已不存在，请重新同步")
             prepareRemote(credentials, remote)
         } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            ensureCurrentOwner(stored)
             showFailure(error, stored.session.email)
         } finally {
             stored.vaultKey.fill(0)
         }
     }
 
-    suspend fun overwriteRemoteWithLocal() {
+    suspend fun overwriteRemoteWithLocal() = syncMutex.withLock { overwriteRemoteWithLocalLocked() }
+
+    private suspend fun overwriteRemoteWithLocalLocked() {
         clearPendingRemote()
         val stored = credentialStore.read() ?: run {
             mutableState.value = CloudSyncState.SignedOut
@@ -525,6 +567,8 @@ class NanfengCloudSyncCoordinator(
                 local.payload.fill(0)
             }
         } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            ensureCurrentOwner(stored)
             showFailure(error, stored.session.email)
         } finally {
             stored.vaultKey.fill(0)
@@ -535,7 +579,6 @@ class NanfengCloudSyncCoordinator(
         val stored = runCatching { credentialStore.read() }.getOrNull()
         mutableState.value = CloudSyncState.Working("正在退出南枫账号…")
         try {
-            if (stored != null) runCatching { gateway.signOut(stored.session) }
             credentialStore.clear()
             onSignedOut()
             clearPendingRemote()
@@ -544,7 +587,12 @@ class NanfengCloudSyncCoordinator(
             clearPendingPhonePassword()
             clearPendingPhoneLink()
             mutableState.value = CloudSyncState.SignedOut
+            if (stored != null) {
+                try { gateway.signOut(stored.session) }
+                catch (error: Exception) { if (error is CancellationException) throw error }
+            }
         } catch (error: Exception) {
+            if (error is CancellationException) throw error
             showFailure(error, stored?.session?.email)
         } finally {
             stored?.vaultKey?.fill(0)
@@ -608,6 +656,7 @@ class NanfengCloudSyncCoordinator(
                 vaultKey.fill(0)
             }
         } catch (error: Exception) {
+            if (error is CancellationException) throw error
             mutableState.value = CloudSyncState.RecoveryCodeRequired(session.email, session.authMethod)
         }
     }
@@ -734,6 +783,7 @@ class NanfengCloudSyncCoordinator(
         local: CloudSnapshotFacts,
         expectedRevision: Long
     ) {
+        ensureCurrentOwner(credentials)
         mutableState.value = CloudSyncState.Working("正在上传端到端加密数据…")
         val encrypted = NanfengCloudCrypto.encryptPayload(
             local.payload,
@@ -759,7 +809,7 @@ class NanfengCloudSyncCoordinator(
                     byteSize = byteSize,
                     deviceId = credentials.deviceId
                 )
-            )
+            ).also { ensureCurrentOwner(credentials) }
         ) {
             is CloudCommitResult.Conflict -> mutableState.value = CloudSyncState.Conflict(
                 credentials.session.email,
@@ -767,16 +817,18 @@ class NanfengCloudSyncCoordinator(
                 result.remoteRevision
             )
             is CloudCommitResult.Committed -> {
+                ensureCurrentOwner(credentials)
                 val metadata = CloudSyncMetadata(result.revision, local.fingerprint, nowMillis())
-                credentialStore.write(credentials.copy(syncMetadata = metadata))
                 val readBack = gateway.readDocument(
                     credentials.session,
                     NANFENGJI_CLOUD_APP_ID,
                     NANFENGJI_STRUCTURED_DOCUMENT_ID
                 )
+                ensureCurrentOwner(credentials)
                 check(readBack?.revision == result.revision && readBack.ciphertextSha256 == encrypted.sha256) {
                     "云端回读版本或密文哈希不一致"
                 }
+                credentialStore.write(credentials.copy(syncMetadata = metadata))
                 mutableState.value = CloudSyncState.Ready(
                     email = credentials.session.email,
                     remoteRevision = result.revision,
@@ -795,6 +847,7 @@ class NanfengCloudSyncCoordinator(
         remote: CloudSyncDocument,
         replaceImmediately: Boolean = false
     ) {
+        ensureCurrentOwner(credentials)
         mutableState.value = CloudSyncState.Working("正在下载并校验云端数据…")
         val decrypted = NanfengCloudCrypto.decryptPayload(
             EncryptedCloudPayload(remote.ciphertext, remote.nonce, remote.ciphertextSha256, remote.byteSize),
@@ -803,7 +856,7 @@ class NanfengCloudSyncCoordinator(
             remote.schemaVersion
         )
         val preview = try {
-            snapshotBridge.preview(decrypted)
+            snapshotBridge.preview(decrypted).also { ensureCurrentOwner(credentials) }
         } catch (error: Exception) {
             decrypted.fill(0)
             throw error
@@ -811,7 +864,7 @@ class NanfengCloudSyncCoordinator(
         pendingRemotePayload = decrypted
         pendingRemoteRevision = remote.revision
         if (replaceImmediately || preview.targetIsEmpty) {
-            applyRemote(merge = false)
+            applyRemoteLocked(merge = false)
             return
         }
         mutableState.value = CloudSyncState.RemoteUpdateAvailable(
@@ -837,7 +890,9 @@ class NanfengCloudSyncCoordinator(
         }
     }
 
-    private suspend fun replaceLocalWithRemote() {
+    private suspend fun replaceLocalWithRemote() = syncMutex.withLock { replaceLocalWithRemoteLocked() }
+
+    private suspend fun replaceLocalWithRemoteLocked() {
         clearPendingRemote()
         val stored = credentialStore.read() ?: run {
             mutableState.value = CloudSyncState.SignedOut
@@ -853,6 +908,8 @@ class NanfengCloudSyncCoordinator(
             ) ?: error("新账号没有可覆盖到本机的云端数据")
             prepareRemote(credentials, remote, replaceImmediately = true)
         } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            ensureCurrentOwner(stored)
             showFailure(error, stored.session.email)
         } finally {
             stored.vaultKey.fill(0)
@@ -860,9 +917,24 @@ class NanfengCloudSyncCoordinator(
     }
 
     private suspend fun refreshIfNeeded(credentials: StoredCloudCredentials): StoredCloudCredentials {
+        ensureCurrentOwner(credentials)
         if (credentials.session.expiresAtEpochSeconds > nowEpochSeconds() + 60) return credentials
         val refreshed = gateway.refresh(credentials.session)
+        ensureCurrentOwner(credentials)
         return credentials.copy(session = refreshed).also(credentialStore::write)
+    }
+
+    /** A suspended request must not restore credentials belonging to a logged-out/switched account. */
+    private fun ensureCurrentOwner(credentials: StoredCloudCredentials) {
+        val current = credentialStore.read()
+        try {
+            if (current == null || current.session.userId != credentials.session.userId ||
+                current.deviceId != credentials.deviceId) {
+                throw CancellationException("Cloud account session changed")
+            }
+        } finally {
+            current?.vaultKey?.fill(0)
+        }
     }
 
     private fun initialState(): CloudSyncState {

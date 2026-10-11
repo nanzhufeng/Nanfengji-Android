@@ -93,7 +93,7 @@ internal fun heroCardWidthFor(screenWidth: Dp, contentWidth: Dp): Dp =
     if (isExpandedScreenWidth(screenWidth)) minOf(contentWidth, HeroExpandedMaxWidth) else contentWidth
 
 internal fun heroCardHeightFor(screenWidth: Dp, cardWidth: Dp): Dp =
-    if (isExpandedScreenWidth(screenWidth)) cardWidth / HeroArtworkAspectRatio else HeroCardHeight
+    if (isExpandedScreenWidth(screenWidth)) cardWidth / HeroArtworkAspectRatio * (2f / 3f) else HeroCardHeight
 
 @Composable
 fun HomeScreen(

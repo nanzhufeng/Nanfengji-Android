@@ -2,7 +2,7 @@ package com.nanzhufeng.expensecapture.data.importexport
 
 import com.nanzhufeng.expensecapture.data.db.ExpenseEntity
 import com.nanzhufeng.expensecapture.domain.finance.netAmount
-import com.nanzhufeng.expensecapture.domain.model.CategoryCatalog
+import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import java.util.Locale
 
 object PortableLedgerFormat {
@@ -22,7 +22,7 @@ object PortableLedgerFormat {
     fun supports(version: String): Boolean = version in setOf(legacySchemaVersion, remarkSchemaVersion, schemaVersion)
 
     fun row(expense: ExpenseEntity): List<String> {
-        val category = CategoryCatalog.normalizeStoredChoice(expense.l1Category, expense.l2Category)
+        val category = CategoryChoice(expense.l1Category, expense.l2Category)
         val userRemark = OptionalTextFieldContract.encode(expense.userRemark)
         return listOf(
             schemaVersion,
@@ -36,7 +36,7 @@ object PortableLedgerFormat {
         expense.merchant,
         expense.normalizedMerchant,
         expense.rawText,
-        category.l1.label,
+        if (category.l1.label != category.l1.defaultLabel || category.l1.name.startsWith("CUSTOM:")) category.l1.name else category.l1.label,
         category.l2,
         expense.region.name,
         expense.source.name,

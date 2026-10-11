@@ -29,6 +29,6 @@ data class ManagedCategoryEntity(
 
         fun defaultL2Key(l1: L1Category, index: Int): String = "l2:${l1.name}:default:$index"
 
-        fun customL2Key(l1: L1Category, timestamp: Long): String = "l2:${l1.name}:custom:$timestamp"
+        fun customL2Key(l1: L1Category, timestamp: Long): String = "l2:${l1.name}:custom:$timestamp:${java.util.UUID.randomUUID()}"
     }
 }

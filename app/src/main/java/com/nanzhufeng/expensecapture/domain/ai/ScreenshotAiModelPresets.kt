@@ -16,9 +16,9 @@ data class ScreenshotAiModelPreset(
 object ScreenshotAiModelPresets {
     /** 只有实际存在且允许用户配置的外部服务才进入设置入口。 */
     val configurableProviderIds: List<ScreenshotAiProviderId> = listOf(
-        ScreenshotAiProviderId.OPEN_ROUTER,
         ScreenshotAiProviderId.DEEPSEEK,
-        ScreenshotAiProviderId.QWEN
+        ScreenshotAiProviderId.QWEN,
+        ScreenshotAiProviderId.OPEN_ROUTER
     )
 
     /**
@@ -26,9 +26,9 @@ object ScreenshotAiModelPresets {
      * 不是把请求交给第三方的「auto」模型，因此不在这里作为一个外部模型出现。
      */
     val selectableModels: List<ScreenshotAiModelPreset> = listOf(
-        preset("gpt-5-6-terra", "OpenAI · GPT-5.6 Terra", "复杂截图核对、疑难交易字段整理", "openai/gpt-5.6-terra", OPEN_ROUTER_BASE_URL, ScreenshotAiInputMode.OCR_TEXT_AND_IMAGE),
         preset("deepseek-v4.1-flash", "DeepSeek · V4.1 Flash（API: deepseek-flash）", "软件默认优先：直接读取截图并结构化分类", "deepseek-flash", DEEPSEEK_BASE_URL, ScreenshotAiInputMode.OCR_TEXT_AND_IMAGE),
-        preset("glm-5v-turbo", "智谱 · GLM-5V Turbo", "图文截图理解与结构化分类", "glm-5v-turbo", ZHIPU_BASE_URL, ScreenshotAiInputMode.OCR_TEXT_AND_IMAGE)
+        preset("glm-5v-turbo", "智谱 · GLM-5V Turbo", "图文截图理解与结构化分类", "glm-5v-turbo", ZHIPU_BASE_URL, ScreenshotAiInputMode.OCR_TEXT_AND_IMAGE),
+        preset("gpt-6-luna", "OpenAI · GPT-6 Luna", "快速截图核对、交易字段整理", "openai/gpt-6-luna", OPEN_ROUTER_BASE_URL, ScreenshotAiInputMode.OCR_TEXT_AND_IMAGE)
     )
 
     fun forProvider(providerId: ScreenshotAiProviderId): List<ScreenshotAiModelPreset> =

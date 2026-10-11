@@ -5,6 +5,11 @@ import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
 
 interface LedgerMutationService {
+    suspend fun repairCategoryMigration(batch: CategoryMigrationRecoveryBatch): CategoryMigrationRecoveryResult =
+        CategoryMigrationRecoveryResult.Rejected("分类迁移恢复尚未就绪")
+    suspend fun undoCategoryMigrationRepair(batchId: String): CategoryMigrationRecoveryResult =
+        CategoryMigrationRecoveryResult.Rejected("分类迁移恢复撤销尚未就绪")
+
     suspend fun changeCategories(expenseIds: Set<Long>, category: CategoryChoice): BatchCategoryResult =
         BatchCategoryResult.Rejected("批量分类尚未就绪")
 

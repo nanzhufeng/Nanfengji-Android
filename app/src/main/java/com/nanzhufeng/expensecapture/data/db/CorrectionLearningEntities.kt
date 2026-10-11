@@ -1,5 +1,7 @@
 package com.nanzhufeng.expensecapture.data.db
 
+import com.nanzhufeng.expensecapture.domain.model.EventType
+
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -43,7 +45,15 @@ data class CorrectionLearningEventEntity(
     val jobId: Long? = null,
     val usageId: Long? = null,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val originalEventType: EventType? = null,
+    val correctedEventType: EventType? = null,
+    val originalSource: com.nanzhufeng.expensecapture.domain.model.SourceType? = null,
+    val correctedSource: com.nanzhufeng.expensecapture.domain.model.SourceType? = null,
+    val originalCurrencyCode: String? = null,
+    val correctedCurrencyCode: String? = null,
+    val originalRemark: String? = null,
+    val correctedRemark: String? = null
 )
 
 /**

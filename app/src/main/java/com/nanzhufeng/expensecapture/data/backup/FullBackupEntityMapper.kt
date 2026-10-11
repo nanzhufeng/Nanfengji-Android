@@ -22,7 +22,10 @@ internal object FullBackupEntityMapper {
         correctionLearningPending = entity.correctionLearningPending,
         correctionLearningOriginalL1 = entity.correctionLearningOriginalL1?.name,
         correctionLearningOriginalL2 = entity.correctionLearningOriginalL2,
-        correctionLearningOriginalSource = entity.correctionLearningOriginalSource?.name
+        correctionLearningOriginalSource = entity.correctionLearningOriginalSource?.name,
+        correctionLearningOriginalEventType = entity.correctionLearningOriginalEventType?.name,
+        correctionLearningOriginalCurrencyCode = entity.correctionLearningOriginalCurrencyCode,
+        correctionLearningOriginalRemark = entity.correctionLearningOriginalRemark
     )
 
     fun notification(entity: NotificationEvidenceEntity) = BackupNotificationEvidence(
@@ -86,6 +89,10 @@ internal object FullBackupEntityMapper {
     )
 
     fun correctionEvent(entity: CorrectionLearningEventEntity) = BackupCorrectionLearningEvent(
+        originalEventType = entity.originalEventType?.name, correctedEventType = entity.correctedEventType?.name,
+        originalSource = entity.originalSource?.name, correctedSource = entity.correctedSource?.name,
+        originalCurrencyCode = entity.originalCurrencyCode, correctedCurrencyCode = entity.correctedCurrencyCode,
+        originalRemark = entity.originalRemark, correctedRemark = entity.correctedRemark,
         id = correctionEventId(entity.id), expenseId = expenseId(entity.expenseId), revision = entity.revision,
         sourceType = entity.sourceType.name, originalL1 = entity.originalL1.name, originalL2 = entity.originalL2,
         correctedL1 = entity.correctedL1.name, correctedL2 = entity.correctedL2,
@@ -113,6 +120,10 @@ internal object FullBackupEntityMapper {
     )
 
     fun rule(entity: PersonalCategoryRuleEntity) = BackupPersonalCategoryRule(
+        originalEventType = entity.originalEventType?.name, correctedEventType = entity.correctedEventType?.name,
+        originalSource = entity.originalSource?.name, correctedSource = entity.correctedSource?.name,
+        originalCurrencyCode = entity.originalCurrencyCode, correctedCurrencyCode = entity.correctedCurrencyCode,
+        originalRemark = entity.originalRemark, correctedRemark = entity.correctedRemark,
         id = ruleId(entity.id), normalizedMerchant = entity.normalizedMerchant, requiredKeywords = entity.requiredKeywords,
         l1Category = entity.l1Category.name, l2Category = entity.l2Category, rationale = entity.rationale,
         sourceCorrectionIds = entity.sourceCorrectionIds.split(',').mapNotNull(String::toLongOrNull).map(::legacyCorrectionId),
@@ -123,6 +134,10 @@ internal object FullBackupEntityMapper {
     )
 
     fun legacyCorrection(entity: LedgerLearningCorrectionEntity) = BackupLedgerLearningCorrection(
+        originalEventType = entity.originalEventType?.name, correctedEventType = entity.correctedEventType?.name,
+        originalSource = entity.originalSource?.name, correctedSource = entity.correctedSource?.name,
+        originalCurrencyCode = entity.originalCurrencyCode, correctedCurrencyCode = entity.correctedCurrencyCode,
+        originalRemark = entity.originalRemark, correctedRemark = entity.correctedRemark,
         id = legacyCorrectionId(entity.id), expenseId = expenseId(entity.expenseId), evidenceId = screenshotId(entity.evidenceId),
         originalL1 = entity.originalL1.name, originalL2 = entity.originalL2, correctedL1 = entity.correctedL1.name,
         correctedL2 = entity.correctedL2, normalizedMerchant = entity.normalizedMerchant,

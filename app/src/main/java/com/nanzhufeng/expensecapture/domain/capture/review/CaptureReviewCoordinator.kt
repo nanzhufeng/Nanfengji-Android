@@ -22,7 +22,10 @@ class CaptureReviewCoordinator(
     private val repository: CaptureReviewRepository,
     private val mutations: LedgerMutationService,
     private val nowMillis: () -> Long = System::currentTimeMillis,
-    private val writeGate: CaptureReviewWriteGate = CaptureReviewWriteGate { it() }
+    private val writeGate: CaptureReviewWriteGate = CaptureReviewWriteGate { it() },
+    private val categoryCatalogProvider: suspend () -> com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog = {
+        com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog.defaults()
+    }
 ) {
     suspend fun confirm(taskKey: String, editedDraft: CaptureReviewDraft? = null): CaptureReviewActionResult =
         writeGate.run {
@@ -32,7 +35,7 @@ class CaptureReviewCoordinator(
                 return@run case.completedResult()
             }
             val draft = editedDraft ?: case.draft
-            val missing = draft.missingRequiredFields()
+            val missing = draft.missingRequiredFields(categoryCatalogProvider())
             if (missing.isNotEmpty()) return@run CaptureReviewActionResult.NeedsFields(missing)
             when (val result = mutations.recordAutomaticEvent(draft.toParsedExpenseEvent(), case.automaticPolicy())) {
                 is LedgerMutationResult.Created -> complete(case, result.expenseId, editedDraft != null, false)
@@ -72,19 +75,12 @@ class CaptureReviewCoordinator(
     }
 }
 
-private fun CaptureReviewDraft.missingRequiredFields(): Set<String> = buildSet {
-    if (amount == null || amount <= 0.0) add("amount")
-    if (merchant.isNullOrBlank()) add("merchant")
-    if (timestamp == null) add("timestamp")
-    if (l1Category == null || l2Category.isNullOrBlank()) add("category")
-}
-
 private fun CaptureReviewDraft.toParsedExpenseEvent(): ParsedExpenseEvent = ParsedExpenseEvent(
-    amount = requireNotNull(amount), merchant = requireNotNull(merchant),
-    normalizedMerchant = MerchantNormalizer.normalize(requireNotNull(merchant)), rawText = rawText,
+    amount = requireNotNull(amount), merchant = merchant.orEmpty(),
+    normalizedMerchant = MerchantNormalizer.normalize(merchant.orEmpty()), rawText = rawText,
     l1Category = requireNotNull(l1Category), l2Category = requireNotNull(l2Category), region = region,
     timestamp = requireNotNull(timestamp), sourceType = sourceType, eventType = eventType,
-    confidence = 1.0, ledgerNote = ledgerNote, userRemark = userRemark
+    confidence = 1.0, ledgerNote = ledgerNote, userRemark = userRemark, manuallyConfirmed = true
 )
 
 private fun CaptureReviewCase.automaticPolicy(): AutomaticEventPolicy = when (sourceKind) {

@@ -1,6 +1,5 @@
 package com.nanzhufeng.expensecapture.viewmodel
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nanzhufeng.expensecapture.data.repository.LedgerBucket
@@ -24,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.take
@@ -114,7 +114,8 @@ private sealed interface LedgerBaseRead {
 class LedgerViewModel(
     private val repository: LedgerQueryRepository,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
-    private val zoneId: ZoneId = ZoneId.systemDefault()
+    private val zoneId: ZoneId = ZoneId.systemDefault(),
+    initiallyActive: Boolean = true
 ) : ViewModel() {
     private val filters = MutableStateFlow(LedgerFilterState())
     private val baseRevision = MutableStateFlow(0L)
@@ -125,13 +126,24 @@ class LedgerViewModel(
     private var windowGeneration = 0L
     private var flatInitialWindowGeneration: Long? = null
     private var failedPageRequest: Pair<LedgerPageRequest, LedgerPageDirection>? = null
+    private var failedWindowRead: Triple<LedgerQuery, LedgerWindow, Long>? = null
     private var hasSuccessfulBaseRead = false
+
+    private val summaryActive = MutableStateFlow(initiallyActive)
+    fun setSummaryActive(value: Boolean) { summaryActive.value = value }
+    /** Composition disposal is final for this remembered reader; release DAO observers. */
+    fun stopReads() {
+        summaryActive.value = false
+        pageJob?.cancel()
+        windowJob?.cancel()
+    }
 
     init {
         viewModelScope.launch(dispatcher) {
-            combine(filters, baseRevision) { filter, _ -> filter }
-                .flatMapLatest(::observeBaseRead)
-                .collect(::applyBaseRead)
+            summaryActive.flatMapLatest { visible ->
+                if (visible) combine(filters, baseRevision) { filter, _ -> filter }.flatMapLatest(::observeBaseRead)
+                else kotlinx.coroutines.flow.emptyFlow()
+            }.collect(::applyBaseRead)
         }
     }
 
@@ -169,6 +181,7 @@ class LedgerViewModel(
             presentationMode = entry.presentationMode
         )
         filters.value = next
+        if (usesUngroupedWindow(next)) loadInitialFlatWindow(next)
     }
 
     fun expandGroup(key: String) {
@@ -214,6 +227,10 @@ class LedgerViewModel(
     }
 
     fun retryPage() {
+        failedWindowRead?.let { (query, window, generation) ->
+            if (generation == windowGeneration) observeVisibleWindow(query, window, generation)
+            return
+        }
         val failed = failedPageRequest ?: return
         executeCurrentGroupPage(failed.first, failed.second)
     }
@@ -256,12 +273,6 @@ class LedgerViewModel(
                     if (generation != windowGeneration) return@collect
                     result.fold(
                         onSuccess = { page ->
-                            runCatching {
-                                Log.i(
-                                    "NZF_SAVE",
-                                    "D gen=$generation src=page items=${page.items.joinToString { "${it.id}/${it.l2Category}" }}"
-                                )
-                            }
                             val next = runCatching {
                                 if (initial) LedgerWindow.fromPage(page) else _uiState.value.window.merge(page, direction)
                             }
@@ -301,8 +312,9 @@ class LedgerViewModel(
         if (next == filters.value) return
         clearExpandedWindow()
         hasSuccessfulBaseRead = false
-        _uiState.value = LedgerUiState(filters = next)
+        _uiState.value = LedgerUiState(filters = next, presentationMode = _uiState.value.presentationMode)
         filters.value = next
+        if (usesUngroupedWindow(next)) loadInitialFlatWindow(next)
     }
 
     private fun clearExpandedWindow() {
@@ -313,6 +325,7 @@ class LedgerViewModel(
         windowJob?.cancel()
         windowJob = null
         failedPageRequest = null
+        failedWindowRead = null
         _uiState.value = _uiState.value.copy(
             expandedGroupKey = null,
             window = LedgerWindow.empty(),
@@ -328,7 +341,7 @@ class LedgerViewModel(
             repository.observeBuckets(query, filter.groupMode.bucketDimension, zoneId)
         ) { summary, groups ->
             LedgerBaseRead.Success(filter, summary, groups) as LedgerBaseRead
-        }.catch { error ->
+        }.distinctUntilChanged().catch { error ->
             emit(LedgerBaseRead.Failure(filter, error))
         }
     }
@@ -391,7 +404,7 @@ class LedgerViewModel(
      */
     private fun reloadVisibleWindowAfterLedgerMutation(filter: LedgerFilterState) {
         if (usesUngroupedWindow(filter)) {
-            if (_uiState.value.window.items.isNotEmpty() || pageJob?.isActive == true) return
+            if (_uiState.value.window.items.isNotEmpty() || pageJob?.isActive == true || windowJob?.isActive == true) return
             flatInitialWindowGeneration = null
             loadInitialFlatWindow(filter)
             return
@@ -401,7 +414,7 @@ class LedgerViewModel(
             clearExpandedWindow()
             return
         }
-        if (_uiState.value.window.items.isNotEmpty() || pageJob?.isActive == true) return
+        if (_uiState.value.window.items.isNotEmpty() || pageJob?.isActive == true || windowJob?.isActive == true) return
 
         // 仅在首次分页尚未建立（例如上一次读取失败）时补发初始读取。
         windowGeneration += 1
@@ -435,6 +448,7 @@ class LedgerViewModel(
         generation: Long
     ) {
         windowJob?.cancel()
+        failedWindowRead = null
         val request = LedgerWindowRequest(
             anchor = if (window.newerEndReached) null else window.newerCursor,
             limit = window.items.size.coerceAtLeast(LedgerPageRequest.DEFAULT_PAGE_SIZE)
@@ -443,6 +457,7 @@ class LedgerViewModel(
             repository.observeWindow(query, request)
                 .catch { error ->
                     if (generation == windowGeneration) {
+                        failedWindowRead = Triple(query, _uiState.value.window, generation)
                         _uiState.value = _uiState.value.copy(
                             pageError = "刷新失败，可重试：${error.message ?: error.javaClass.simpleName}"
                         )
@@ -450,12 +465,6 @@ class LedgerViewModel(
                 }
                 .collect { page ->
                     if (generation != windowGeneration) return@collect
-                    runCatching {
-                        Log.i(
-                            "NZF_SAVE",
-                            "D gen=$generation src=window items=${page.items.joinToString { "${it.id}/${it.l2Category}" }}"
-                        )
-                    }
                     _uiState.value = _uiState.value.copy(
                         window = LedgerWindow.fromPage(
                             page = page,

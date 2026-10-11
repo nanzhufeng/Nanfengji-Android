@@ -8,7 +8,7 @@
 - 定向 JVM：`AboutScreenContractTest`、`SettingsRootInteractionContractTest` 通过；`JAVA_HOME=Android Studio JBR ./gradlew :app:lintRelease` 通过。
 - `emulator-5592` 非本任务所有，未占用。`lintDebug` 仍被既有 `src/debug/.../OcrDiagnosticActivity.kt:266` 的 `UnrememberedMutableState` 阻断，与本增量无关。
 - GitHub 源码 PR #18 已合并到 `main`（`631e00bbeab917d0963b7869aa8930651a200f10`）；[v1.0.14 兼容更新预发布包](https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.14) 已发布。附件 `20260917_Nanfengji-Android_v1.0.14_CompatibilityUpdate.apk` 为 119,211,994 bytes，SHA-256=`a105efa20189cf72e60e3d96da8d5899f60c9278fe6270af22c6fdcb76e67cfd`；GitHub 下载回读与本地一致。包为 `com.nanzhufeng.expensecapture` / `1.0.14` / code `16`，沿用兼容证书 `0f89bc92…fdf3`，故仅标为预发布兼容更新包。
-- OPPO `<OPPO-device>` 已从 `1.0.13` / code `15` 以 `pm install -r --user 0` 同证书保数据覆盖为 `1.0.14` / code `16`。安装前后首装时间均为 `2026-07-09 00:49:35`，`ceDataInode=1663076`、`deDataInode=1153036` 未变；设备实际 base.apk 与 GitHub 附件 SHA-256 均为 `a105efa20189cf72e60e3d96da8d5899f60c9278fe6270af22c6fdcb76e67cfd`。未卸载、清数据、启动 App 或运行 connectedAndroidTest，设备临时安装文件已删除。
+- OPPO `3B157F009E800000` 已从 `1.0.13` / code `15` 以 `pm install -r --user 0` 同证书保数据覆盖为 `1.0.14` / code `16`。安装前后首装时间均为 `2026-07-09 00:49:35`，`ceDataInode=1663076`、`deDataInode=1153036` 未变；设备实际 base.apk 与 GitHub 附件 SHA-256 均为 `a105efa20189cf72e60e3d96da8d5899f60c9278fe6270af22c6fdcb76e67cfd`。未卸载、清数据、启动 App 或运行 connectedAndroidTest，设备临时安装文件已删除。
 
 ## 2026-09-13 自动截图双重筛选与动态模型配置
 
@@ -25,7 +25,7 @@
 - 来源门禁回归先红：未启用门禁时名单外信号仍进入 OCR/提示；页面回归先红：模型模式普通页面无条件放行；修复后均绿。
 - 来源政策、Android UsageStats / AppOps Robolectric、延迟扫描按截图时刻判定、分屏/自身/名单外排除、首页聊天推荐拒绝、订单银行支付页面放行均通过定向测试。
 - 最终强制回归：`JAVA_HOME=Android Studio JBR ./gradlew :app:testDebugUnitTest :app:assembleRelease --rerun-tasks -Pnanfengji.compatibilityUpdateCertificateSha256=…`，1288 tests / 0 failures / 0 errors / 1 skipped；Release 签名校验和 lintVital 通过。模型补漏先红：旧指定智谱路由跳过 DeepSeek、已有 DeepSeek/智谱新型号在升级中被旧预设覆写；修复后绿。更新旧 UI 文案合同以匹配待授权和 13 应用交易页状态。
-- OPPO <OPPO-device> 已从 1.0.8 / 10 同签名保数据覆盖为 1.0.9 / 11。候选不可调试；历史兼容签名证书 SHA-256=0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3，证书 DN 是 Android Debug，仍仅称兼容更新包，不称独立正式签名。
+- OPPO 3B157F009E800000 已从 1.0.8 / 10 同签名保数据覆盖为 1.0.9 / 11。候选不可调试；历史兼容签名证书 SHA-256=0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3，证书 DN 是 Android Debug，仍仅称兼容更新包，不称独立正式签名。
 - 候选与已安装 base.apk SHA-256 一致：41de926c2b96868b4bb2327062c41e9429a4b86458b963b5bf5f8734f6c89721。firstInstallTime=2026-07-09 00:49:35、ceDataInode=1663076、deDataInode=1153036 保持一致，已启动 stopped=false。无卸载/清数据/仪器测试/connectedAndroidTest/force-stop。
 - APK /tmp/nfj-0913-install/Nanfengji-1.0.9-compatible.apk；安装证据同目录，手机设置页已实看“待授权”。手机当前显示当日 36.50 元，未在本轮修改流水。
 - OPPO 已从 1.0.9 / 11 同签名保数据覆盖为 1.0.10 / 12；Release APK SHA-256=2ef01a272eb9acb70c6051115cfc5177dc95a53721f40e6f8270a1b94fa8a579，证书 SHA-256 与 1.0.9 相同。firstInstallTime=2026-07-09 00:49:35、ceDataInode=1663076、deDataInode=1153036 仍保持一致，stopped=false。临时设备 APK 已删除。
@@ -40,7 +40,7 @@
 - 当前分支 `fix/screenshot-cold-start-audit` 已提交 `9bc0c0e`、`c330344`。Room 已升到 v28，新增仅存状态码与时间的 `screenshot_pipeline_stage`；不存截图、OCR 全文、商户、账号或 API Key。所有候选会记录发现、来源、预判、浮层、OCR、模型、终态；五分钟无终态会写 `TERMINAL_DEADLINE_EXCEEDED`。Release 可只读查询 `content://com.nanzhufeng.expensecapture.audit/stage`。
 - 独立截图进程不再把本地 SharedPreferences 缓存当作开关真值；它每次读设置时会向默认进程私有 Provider 取得最新启用/水位线快照，启用、关闭和游标写入使用同步提交。AI 配置和 Keystore 密钥原本已通过另一私有 Provider 从默认进程读取。
 - 全量本地单测：`JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' ./gradlew :app:testDebugUnitTest` 已通过（1294 项，1 项跳过）。未执行 connectedAndroidTest、未在模拟器或主设备部署 Debug 包。
-- OPPO `<OPPO-device>` 当前未出现在 adb 设备列表，所以尚未基于本增量做同签名覆盖，也不能声称冷态问题已修复。候选 Release 必须用现装证书 `0f89bc92…fdf3` 做 `adb install -r --user 0` 覆盖；不卸载、清数据、强启应用或修改 AppOps。覆盖后清空 logcat、只在淘宝订单页截图且不打开南枫记，再读取 Provider、Job/Service/进程和日志，才能判断恢复广播、Content Job、FGS 或候选管线实际卡点。
+- OPPO `3B157F009E800000` 当前未出现在 adb 设备列表，所以尚未基于本增量做同签名覆盖，也不能声称冷态问题已修复。候选 Release 必须用现装证书 `0f89bc92…fdf3` 做 `adb install -r --user 0` 覆盖；不卸载、清数据、强启应用或修改 AppOps。覆盖后清空 logcat、只在淘宝订单页截图且不打开南枫记，再读取 Provider、Job/Service/进程和日志，才能判断恢复广播、Content Job、FGS 或候选管线实际卡点。
 - 旧的 `is_trashed=1` 归因与“已确认冷态监听正常”的表述已经过时，不能再据此关闭本问题。名单内真实订单页的端到端模型和字段质量也仍须在此次冷态链路恢复后实测；模型失败必须停在待核对，不能由本地规则补写。
 
 ## 2026-09-13 模型直送与修正学习优先级闭环
@@ -51,7 +51,7 @@
 - 模型响应仍只负责交易事实（商户、商品/服务、金额、时间等）；自动截图最终分类会再次进入同一分类核心，并记录 `personal-category-learning` 审计证据。模型提示身份升级为 `screenshot-transaction-v11-learning-authoritative`，旧缓存不会作为新规则结果复用。
 - 模型设置仅显示当前可接收图片的模型；DeepSeek 当前选择为 `deepseek-flash`，按已保存配置动态刷新。原有白底供应商选择面已保留，未再暴露任意模型标识文本输入。
 - 验证：`JAVA_HOME=Android Studio JBR ./gradlew :app:testDebugUnitTest :app:assembleRelease -Pnanfengji.compatibilityUpdateCertificateSha256=…` 实测 1300 tests / 0 failures / 0 errors / 1 skipped；Release 签名校验通过。
-- OPPO `<OPPO-device>` 已同签名保数据覆盖当前 Release：证书 SHA-256 `0f89bc92…fdf3`，`ceDataInode=1663076`、`deDataInode=1153036` 未变，未卸载、清数据、启动应用或运行仪器测试。真实外部模型响应会在用户正常使用截图录入时进入现有调用审计；构建与安装不替代该服务验证。
+- OPPO `3B157F009E800000` 已同签名保数据覆盖当前 Release：证书 SHA-256 `0f89bc92…fdf3`，`ceDataInode=1663076`、`deDataInode=1153036` 未变，未卸载、清数据、启动应用或运行仪器测试。真实外部模型响应会在用户正常使用截图录入时进入现有调用审计；构建与安装不替代该服务验证。
 
 ## 2026-09-13 截图处理提示提前
 
@@ -67,7 +67,7 @@
 - 自动截图模型路径仍为 `modelFirst`：本地 OCR 不执行，原图直接按 DeepSeek → 智谱 → OpenRouter 的当前配置调用；无有效模型结果保留待核对。
 - 提示延迟根因是 `ScreenshotSourceAppAccess` 过去每张图扫描 24 小时 UsageEvents 才允许挂“正在识别”。现改为只读取截图前后 10 秒的前台切换，来源仍限定白名单应用；允许来源在模型请求前立刻显示“正在识别”，模型结束后原位更新终态。
 - 验证：全量 `JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' ./gradlew :app:testDebugUnitTest` 通过，1307 项、0 失败、1 跳过；Release 签名门禁通过，APK 证书 SHA-256 为 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`。
-- OPPO `<OPPO-device>` 已同签名保数据覆盖该 Release，安装后版本仍为 `1.0.13` / code 15，`ceDataInode=1663076`、`deDataInode=1153036` 保持不变；未启动、卸载、清数据或运行 connectedAndroidTest。实际模型服务和提示时延须在用户正常完成下一张允许应用的交易页截图时由现有无前端只读审计确认，不能用构建或覆盖安装冒充真实外部调用验收。
+- OPPO `3B157F009E800000` 已同签名保数据覆盖该 Release，安装后版本仍为 `1.0.13` / code 15，`ceDataInode=1663076`、`deDataInode=1153036` 保持不变；未启动、卸载、清数据或运行 connectedAndroidTest。实际模型服务和提示时延须在用户正常完成下一张允许应用的交易页截图时由现有无前端只读审计确认，不能用构建或覆盖安装冒充真实外部调用验收。
 
 ## 2026-09-13 历史错误分类安全回填
 

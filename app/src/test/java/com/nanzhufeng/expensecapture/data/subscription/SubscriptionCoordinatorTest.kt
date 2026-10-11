@@ -24,6 +24,32 @@ import org.junit.Test
 
 class SubscriptionCoordinatorTest {
     @Test
+    fun capturedMatchUsesExplicitCurrencyAndPersistedBillFacts() = runBlocking {
+        val plan = SubscriptionPlanEntity(
+            id = 7, planKey = "plan", displayName = "订阅", merchant = "店", normalizedMerchant = "店",
+            amount = 20.0, l1Category = L1Category.MEMBERSHIP, region = Region.CN, currencyCode = "CNY", accountName = "", l2Category = "订阅会员", note = "",
+            cadence = SubscriptionCadence.MONTHLY, billingMonth = null, billingDay = 5, effectiveStartEpochDay = 0)
+        val plans = FakeSubscriptionDao(plan)
+        plans.occurrences += SubscriptionOccurrenceEntity(id = 1, planId = 7, periodKey = "1970-01", scheduledAt = 1_000, expenseId = 9)
+        val row = ExpenseEntity(id = 9, amount = 20.0, merchant = "店", normalizedMerchant = "店", rawText = "",
+            l1Category = L1Category.MEMBERSHIP, region = Region.CN, currencyCode = "CNY", timestamp = 1_000,
+            source = SourceType.SUBSCRIPTION_PLAN, confidence = 1.0, eventType = EventType.EXPENSE,
+            includedInSpending = true, dedupGroupId = "plan:1970-01")
+        val repository = FakeExpenseRepository(row)
+        val coordinator = SubscriptionCoordinator(plans, repository, RecordingLedgerMutationService())
+        val event = com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent(
+            amount = 20.0, merchant = "店", normalizedMerchant = "店", rawText = "",
+            l1Category = L1Category.MEMBERSHIP, region = Region.CN, currencyCode = "USD", timestamp = 1_000,
+            sourceType = SourceType.IMAGE, eventType = EventType.EXPENSE, confidence = 1.0)
+        org.junit.Assert.assertNull(coordinator.findCapturedMatch(event))
+        assertEquals(9L, coordinator.findCapturedMatch(event.copy(currencyCode = "CNY")))
+        repository.row = row.copy(amount = 35.0)
+        org.junit.Assert.assertNull(coordinator.findCapturedMatch(event.copy(currencyCode = "CNY")))
+        repository.row = row
+        plans.plan = plan.copy(amount = 50.0, merchant = "改名后的计划", normalizedMerchant = "新主体", currencyCode = "USD")
+        assertEquals(9L, coordinator.findCapturedMatch(event.copy(currencyCode = "CNY", l1Category = L1Category.DIGITAL_SERVICE)))
+    }
+    @Test
     fun reconcileTwiceCreatesOneExpenseForEachDuePeriod() = runBlocking {
         val plans = FakeSubscriptionDao(
             plan = SubscriptionPlanEntity(
@@ -65,7 +91,7 @@ class SubscriptionCoordinatorTest {
     }
 
     private class FakeSubscriptionDao(
-        private val plan: SubscriptionPlanEntity
+        var plan: SubscriptionPlanEntity
     ) : SubscriptionDao {
         val occurrences = mutableListOf<SubscriptionOccurrenceEntity>()
 
@@ -95,9 +121,9 @@ class SubscriptionCoordinatorTest {
         override suspend fun deleteAllPlans(): Int = 1
     }
 
-    private class FakeExpenseRepository : ExpenseRepository {
+    private class FakeExpenseRepository(var row: ExpenseEntity? = null) : ExpenseRepository {
         override fun observeRecentExpenses(limit: Int): Flow<List<ExpenseEntity>> = flowOf(emptyList())
         override suspend fun listAll(): List<ExpenseEntity> = emptyList()
-        override suspend fun findExpense(id: Long): ExpenseEntity? = null
+        override suspend fun findExpense(id: Long): ExpenseEntity? = row?.takeIf { it.id == id }
     }
 }

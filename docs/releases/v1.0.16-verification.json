@@ -1,0 +1,31 @@
+{
+  "versionName": "1.0.16",
+  "versionCode": 18,
+  "debuggable": false,
+  "assetName": "20261011_Nanfengji-Android_v1.0.16_CompatibilityUpdate.apk",
+  "sha256": "5d5c3cd245466a6e688f238aa288f016352097e0542c9429e84c8d618807a03b",
+  "bytes": 119779403,
+  "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+  "signingClass": "legacy compatibility certificate",
+  "suites": 276,
+  "unitTests": {
+    "tests": 1592,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "testSourceCompilation": "PASS",
+  "lintRelease": "PASS",
+  "assembleRelease": "PASS",
+  "sourceInputsUnchanged": 716,
+  "buildSourceCommit": "1495d7baa12b5b1163c9f3af0d0930a01d096e41",
+  "mainDeviceInstall": "NOT RUN",
+  "syntheticUi": {
+    "rows": 3,
+    "totalCny": "46.80",
+    "signedIn": false,
+    "pages": 4,
+    "mainDeviceTouched": false
+  },
+  "sourceInputsFile": "v1.0.16-source-inputs.json"
+}

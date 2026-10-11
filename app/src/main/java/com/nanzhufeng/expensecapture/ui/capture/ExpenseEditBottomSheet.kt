@@ -67,12 +67,6 @@ fun ExpenseEditBottomSheet(
             )
 
             NativeFormTextField(
-                label = "商户 / 项目",
-                value = merchant,
-                onValueChange = { merchant = it },
-                modifier = Modifier.fillMaxWidth()
-            )
-            NativeFormTextField(
                 label = "金额",
                 value = amountText,
                 onValueChange = { amountText = it },
@@ -104,7 +98,7 @@ fun ExpenseEditBottomSheet(
                 }
             }
             Button(
-                enabled = parsedAmount != null && merchant.isNotBlank(),
+                enabled = parsedAmount != null,
                 onClick = {
                     onConfirm(
                         LedgerRemarkPolicy.withUserRemark(expense, note).copy(

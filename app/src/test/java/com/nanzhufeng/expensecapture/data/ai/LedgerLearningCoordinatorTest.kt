@@ -37,6 +37,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LedgerLearningCoordinatorTest {
+    @Test fun `current custom drinks and tea corrections do not merge into one local rule`() = runBlocking {
+        val legacy = FakeLearningDao(emptyList())
+        val durable = FakeDurableLearningDao(mutableListOf(durableEvent().copy(correctedL2 = "饮料"),
+            durableEvent().copy(id = 72, expenseId = 11, correctedL2 = "烟酒茶")))
+        val catalog = CategoryRuntimeCatalog.from(listOf(
+            com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeOption("tea", com.nanzhufeng.expensecapture.domain.model.CategoryChoice(L1Category.FOOD, "烟酒茶"), setOf("饮料")),
+            com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeOption("custom", com.nanzhufeng.expensecapture.domain.model.CategoryChoice(L1Category.FOOD, "饮料"))))
+        val runner = coordinator(FakeSettings(hasModel = false), legacy, FakeUsageDao(), emptyList(), durable = durable, catalog = catalog)
+        runner.processPending()
+        assertTrue(legacy.rules.isEmpty())
+    }
+
     @Test
     fun `learning follows updated model in saved provider configuration`() = runBlocking {
         val settings = FakeSettings()
@@ -184,6 +196,47 @@ class LedgerLearningCoordinatorTest {
     }
 
     @Test
+    fun `type only corrections generate a narrow rule without another model call`() = runBlocking {
+        val legacy = FakeLearningDao(emptyList())
+        val original = durableEvent().copy(originalL1 = L1Category.FOOD, correctedL1 = L1Category.FOOD,
+            originalL2 = "饮料咖啡", correctedL2 = "饮料咖啡", safeProductSemantic = "咖啡订单退款",
+            originalEventType = EventType.EXPENSE, correctedEventType = EventType.REFUND)
+        val durable = FakeDurableLearningDao(mutableListOf(original, original.copy(id = 72, expenseId = 11)))
+        val runner = coordinator(FakeSettings(), legacy, FakeUsageDao(), emptyList(), durable = durable)
+        assertEquals(LedgerLearningRunResult.Applied(1), runner.processPending())
+        val rule = legacy.rules.single()
+        assertEquals(EventType.EXPENSE, rule.originalEventType)
+        assertEquals(EventType.REFUND, rule.correctedEventType)
+        assertTrue(rule.requiredKeywords.contains("退款"))
+    }
+
+    @Test
+    fun `platform currency and remark corrections form a usable scoped rule locally`() = runBlocking {
+        val legacy = FakeLearningDao(emptyList())
+        val original = durableEvent().copy(originalL1 = L1Category.FOOD, correctedL1 = L1Category.FOOD,
+            originalL2 = "饮料咖啡", correctedL2 = "饮料咖啡", safeProductSemantic = "咖啡月卡会员",
+            originalSource = SourceType.IMAGE, correctedSource = SourceType.TAOBAO,
+            originalCurrencyCode = "CNY", correctedCurrencyCode = "USD",
+            originalRemark = "咖啡月卡会员", correctedRemark = "咖啡订阅")
+        val durable = FakeDurableLearningDao(mutableListOf(original, original.copy(id = 72, expenseId = 11)))
+        val usage = FakeUsageDao()
+        val runner = coordinator(FakeSettings(), legacy, usage, emptyList(), durable = durable)
+        assertEquals(LedgerLearningRunResult.Applied(1), runner.processPending())
+        val rule = legacy.rules.single()
+        val incoming = com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent(
+            20.0, original.normalizedMerchant, original.normalizedMerchant, "咖啡月卡会员",
+            L1Category.FOOD, "饮料咖啡", com.nanzhufeng.expensecapture.domain.model.Region.CN,
+            1234, SourceType.IMAGE, EventType.EXPENSE, .9, userRemark = "咖啡月卡会员")
+        val result = com.nanzhufeng.expensecapture.data.repository.applyPersonalCategoryRules(incoming, listOf(rule))
+        assertEquals(SourceType.TAOBAO, result.sourceType)
+        assertEquals("USD", result.currencyCode)
+        assertEquals("咖啡订阅", result.userRemark)
+        val other = incoming.copy(sourceType = SourceType.ALIPAY)
+        assertEquals(other, com.nanzhufeng.expensecapture.data.repository.applyPersonalCategoryRules(other, listOf(rule)))
+        assertTrue(usage.records.isEmpty())
+    }
+
+    @Test
     fun `two matching corrections are not starved by twelve retained historical samples`() = runBlocking {
         val historicalSamples = (1L..12L).map { index ->
             durableEvent().copy(
@@ -303,12 +356,13 @@ class LedgerLearningCoordinatorTest {
         usage: FakeUsageDao,
         proposals: List<LedgerLearningAiProposal>,
         durable: CorrectionLearningDao? = null,
-        tokenUsage: ScreenshotAiUsage = ScreenshotAiUsage()
+        tokenUsage: ScreenshotAiUsage = ScreenshotAiUsage(),
+        catalog: CategoryRuntimeCatalog = CategoryRuntimeCatalog.defaults()
     ): LedgerLearningCoordinator = LedgerLearningCoordinator(
         settings = settings,
         registry = ScreenshotAiProviderRegistry(),
         dao = corrections,
-        categoryCatalog = { CategoryRuntimeCatalog.defaults() },
+        categoryCatalog = { catalog },
         usageDao = usage,
         correctionLearningDao = durable,
         providerFor = { FakeProvider(proposals, tokenUsage) },
@@ -408,6 +462,7 @@ class LedgerLearningCoordinatorTest {
     }
 
     private class FakeDurableLearningDao(val events: MutableList<CorrectionLearningEventEntity>) : CorrectionLearningDao {
+        override suspend fun eventsForExpense(expenseId: Long): List<CorrectionLearningEventEntity> = events.filter { it.expenseId == expenseId }
         override suspend fun listAllEvents(): List<CorrectionLearningEventEntity> = events
         override suspend fun eventsForMerchant(merchant: String) = events.filter { it.normalizedMerchant == merchant && it.status !in setOf("SUPERSEDED", "LOCAL_MEMORY_DISABLED") }
         override suspend fun listAllMemories(): List<PersonalCategoryMemoryEntity> = emptyList()

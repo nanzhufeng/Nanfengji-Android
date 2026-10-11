@@ -2,6 +2,7 @@ package com.nanzhufeng.expensecapture.ui.capture
 
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.CategoryCatalog
+import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
 import com.nanzhufeng.expensecapture.domain.model.CategoryClassifier
 import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.LedgerMutationResult
@@ -29,10 +30,13 @@ internal object ExpenseEditInteractionPolicy {
         l1: L1Category,
         availableOptions: List<String>,
         merchant: String,
-        note: String
+        note: String,
+        currentCatalog: CategoryRuntimeCatalog? = null
     ): String {
         val inferred = CategoryClassifier.classifyExpense(merchant = merchant, note = note)
-        return inferred.l2.takeIf { inferred.l1 == l1 && it in availableOptions }
+        val current = currentCatalog?.canonicalChoice(inferred) ?: inferred
+        return current.l2.takeIf { current.l1 == l1 && it in availableOptions }
+            ?: currentCatalog?.defaultL2(l1)?.takeIf { it in availableOptions }
             ?: availableOptions.firstOrNull()
             ?: CategoryCatalog.defaultL2(l1)
     }

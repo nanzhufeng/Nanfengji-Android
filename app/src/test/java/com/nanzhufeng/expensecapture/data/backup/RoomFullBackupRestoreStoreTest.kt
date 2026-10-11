@@ -1,5 +1,8 @@
 package com.nanzhufeng.expensecapture.data.backup
 
+import com.nanzhufeng.expensecapture.domain.model.SourceType
+import com.nanzhufeng.expensecapture.domain.model.EventType
+
 import com.nanzhufeng.expensecapture.data.db.*
 import com.nanzhufeng.expensecapture.data.subscription.SubscriptionEditorDraft
 import com.nanzhufeng.expensecapture.data.subscription.SubscriptionEditorDraftStore
@@ -15,6 +18,41 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RoomFullBackupRestoreStoreTest {
+    @Test fun `retired names merge exactly and custom names remain intact`() {
+        val base = snapshot()
+        val input = base.copy(expenses = listOf("饮料", "饮料咖啡", "早餐", "正餐", "零食水果", "外卖")
+            .map { base.expenses.single().copy(l2Category = it) })
+        assertEquals(listOf("烟酒茶", "烟酒茶", "早中晚餐", "早中晚餐", "零食水果", "外卖"),
+            input.withCurrentCategoryNames().expenses.map { it.l2Category })
+        val custom = BackupManagedCategory("custom-drinks", 2, "l1:FOOD", "FOOD", "饮料", 0, true, false, 1, 1)
+        val protected = input.copy(managedCategories = listOf(custom))
+        assertEquals("饮料", protected.withCurrentCategoryNames().expenses.first().l2Category)
+        assertEquals("烟酒茶", protected.withCurrentCategoryNames().expenses[1].l2Category)
+    }
+
+    @Test fun `backup compatibility must preserve all saved categories regardless of directory positions`() {
+        val input = snapshot().copy(expenses = listOf("早中晚餐", "烟酒茶", "零食水果", "外卖", "公司午餐")
+            .map { snapshot().expenses.single().copy(l2Category = it) })
+        assertEquals(input, input.withCurrentCategoryNames())
+    }
+
+    @Test
+    fun `old backup only normalizes retired takeaway without deriving categories from directory slots`() = runTest {
+        val recording = RecordingBundle()
+        val root = BackupManagedCategory("l1:FOOD", 1, "", "FOOD", "饮食消费", 0, true, true, 1, 1)
+        val leaf = BackupManagedCategory("l2:FOOD:default:4", 2, "l1:FOOD", "FOOD", "配送餐食", 0, true, true, 1, 1)
+        val input = snapshot().copy(
+            expenses = snapshot().expenses.map { it.copy(l2Category = "外卖聚餐") },
+            subscriptionPlans = snapshot().subscriptionPlans.map { it.copy(l1Category = "FOOD", l2Category = "外卖聚餐") },
+            managedCategories = listOf(root, leaf)
+        )
+        restoreStore(recording).replace(input, RestoreEvidenceGeneration("category-upgrade"))
+        val expense = recording.expenseDao.listAll().single()
+        assertEquals("外卖", expense.l2Category)
+        assertEquals(1.0, expense.amount, 0.0)
+        assertEquals("外卖", recording.subscriptionDao.allPlans().single().l2Category)
+    }
+
     @Test
     fun `restore preserves deleted expense learning without attaching it to a live row`() = runTest {
         val recording = RecordingBundle()
@@ -84,7 +122,7 @@ class RoomFullBackupRestoreStoreTest {
             ledgerLearningCorrections = listOf(BackupLedgerLearningCorrection("legacy-correction:1", "e", "screenshot:1", "FOOD", "", "SHOPPING", "咖啡", "m", "m", "拿铁", "CATEGORY", "PENDING", 1)),
             personalCategoryRules = listOf(BackupPersonalCategoryRule("personal-rule:1", "m", "拿铁,咖啡", "SHOPPING", "咖啡", "用户修正", listOf("legacy-correction:1"), true, "ACTIVE", 1, 0, 0, "", null, null, 1, 1, 1)),
             learningJobs = listOf(BackupLearningJob("learning-job:1", "event:1", "QUEUED", attempt = 0, createdAt = 1, updatedAt = 1)),
-            correctionLearningEvents = listOf(BackupCorrectionLearningEvent("correction-event:1", "e", 1, "MANUAL", "FOOD", "", "SHOPPING", "咖啡", "AI_PERSONAL_RULE", "personal-rule:1", "m", "拿铁", "screenshot:1", "PRESENT", true, true, false, "QUEUED", jobId = "learning-job:1", createdAt = 1, updatedAt = 1)),
+            correctionLearningEvents = listOf(BackupCorrectionLearningEvent("correction-event:1", "e", 1, "MANUAL", "FOOD", "", "SHOPPING", "咖啡", "AI_PERSONAL_RULE", "personal-rule:1", "m", "拿铁", "screenshot:1", "PRESENT", true, true, false, "QUEUED", jobId = "learning-job:1", createdAt = 1, updatedAt = 1, originalEventType = "EXPENSE", correctedEventType = "REFUND", originalSource = "IMAGE", correctedSource = "TAOBAO", originalCurrencyCode = "CNY", correctedCurrencyCode = "USD", originalRemark = "抽纸会员", correctedRemark = "")),
             personalCategoryMemories = listOf(BackupPersonalCategoryMemory("personal-memory:1", "correction-event:1", "e", "m", "拿铁", "SHOPPING", "咖啡", "MERCHANT_PRODUCT", true, false, 1, 1)),
             expenses = snapshot().expenses.map { it.copy(appliedRuleId = 1, appliedMemoryId = 1) }
         )
@@ -93,6 +131,10 @@ class RoomFullBackupRestoreStoreTest {
 
         assertEquals(101L, recording.restoredLearningEventExpenseId)
         assertEquals(701L, recording.restoredLearningEventRuleId)
+        assertEquals(EventType.REFUND, recording.restoredEventType)
+        assertEquals(SourceType.TAOBAO, recording.restoredFields?.correctedSource)
+        assertEquals("USD", recording.restoredFields?.correctedCurrencyCode)
+        assertEquals("", recording.restoredFields?.correctedRemark)
         assertEquals(801L, recording.restoredLearningEventJobId)
         assertEquals(901L, recording.restoredMemoryEventId)
         assertEquals(101L, recording.restoredMemoryExpenseId)
@@ -164,6 +206,8 @@ private class RecordingBundle : RoomRestoreDaoBundle {
     var screenshotMediaStoreId: Long? = -1; var screenshotContentUri = "x"
     var occurrencePlanId: Long? = null; var occurrenceExpenseId: Long? = null
     var restoredExpenseUserRemark: String? = null
+    var restoredFields: CorrectionLearningEventEntity? = null
+    var restoredEventType: EventType? = null
     var restoredLearningEventExpenseId: Long? = null; var restoredLearningEventRuleId: Long? = null; var restoredLearningEventJobId: Long? = null
     var restoredMemoryEventId: Long? = null; var restoredMemoryExpenseId: Long? = null
     var restoredExpenseRuleId: Long? = null; var restoredExpenseMemoryId: Long? = null
@@ -177,7 +221,7 @@ private class RecordingBundle : RoomRestoreDaoBundle {
     override val merchantLearningDao = proxy<MerchantLearningDao> { name, args -> when (name) { "deleteProfiles" -> { calls += "learning.deleteProfiles"; profiles.clear(); 1 }; "deleteWeights" -> { calls += "learning.deleteWeights"; weights.clear(); 1 }; "upsertProfile" -> { calls += "profile.insert"; profiles += args!![0] as MerchantProfileEntity; Unit }; "upsertWeights" -> { calls += "weight.insert"; weights += (args!![0] as? List<*>)?.filterIsInstance<MerchantCategoryWeightEntity>().orEmpty(); Unit }; "listProfiles" -> profiles.toList(); "listWeights" -> weights.toList(); else -> unexpected(name) } }
     override val categoryDao = proxy<CategoryDao> { name, args -> when (name) { "deleteAll" -> { calls += "category.deleteAll"; categories.clear(); 1 }; "upsertAll" -> { calls += "category.insert"; categories += (args!![0] as? List<*>)?.filterIsInstance<ManagedCategoryEntity>().orEmpty(); Unit }; "listAll" -> categories.toList(); else -> unexpected(name) } }
     override val captureReviewDao = proxy<com.nanzhufeng.expensecapture.data.db.CaptureReviewDao> { name, args -> when (name) { "deleteAll" -> { calls += "review.deleteAll"; reviews.clear(); 1 }; "insertIgnore" -> { calls += "review.insert"; val row=args!![0] as com.nanzhufeng.expensecapture.data.db.CaptureReviewEntity; reviewTaskKey=row.taskKey; reviewSourceEvidenceId=row.sourceEvidenceId; reviews += row; 1L }; "listAll" -> reviews.toList(); else -> unexpected(name) } }
-    override val correctionLearningDao = proxy<com.nanzhufeng.expensecapture.data.db.CorrectionLearningDao> { name, args -> when (name) { "deleteMemories", "deleteEvents", "deleteJobs" -> 0; "insertJob" -> 801L; "insertEvent" -> { val row=args!![0] as CorrectionLearningEventEntity; restoredLearningEventExpenseId=row.expenseId; restoredLearningEventRuleId=row.correctedRuleId; restoredLearningEventJobId=row.jobId; 901L }; "insertMemory" -> { val row=args!![0] as PersonalCategoryMemoryEntity; restoredMemoryEventId=row.eventId; restoredMemoryExpenseId=row.expenseId; 1001L }; "listAllEvents", "listAllMemories", "listAllJobs" -> emptyList<Any>(); else -> unexpected(name) } }
+    override val correctionLearningDao = proxy<com.nanzhufeng.expensecapture.data.db.CorrectionLearningDao> { name, args -> when (name) { "deleteMemories", "deleteEvents", "deleteJobs" -> 0; "insertJob" -> 801L; "insertEvent" -> { val row=args!![0] as CorrectionLearningEventEntity; restoredLearningEventExpenseId=row.expenseId; restoredFields=row; restoredEventType=row.correctedEventType; restoredLearningEventRuleId=row.correctedRuleId; restoredLearningEventJobId=row.jobId; 901L }; "insertMemory" -> { val row=args!![0] as PersonalCategoryMemoryEntity; restoredMemoryEventId=row.eventId; restoredMemoryExpenseId=row.expenseId; 1001L }; "listAllEvents", "listAllMemories", "listAllJobs" -> emptyList<Any>(); else -> unexpected(name) } }
     override val ledgerLearningDao = proxy<com.nanzhufeng.expensecapture.data.db.LedgerLearningDao> { name, _ -> when (name) { "deleteCorrections", "deleteRules" -> 0; "insertCorrection" -> 601L; "insertRule" -> 701L; "listAllCorrections", "listAllRules" -> emptyList<Any>(); else -> unexpected(name) } }
     override suspend fun <T> runInTransaction(block: suspend () -> T): T { transactions++; return block() }
 }

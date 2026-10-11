@@ -7,7 +7,7 @@
 - 511 项采集/备份/设置/P0 定向回归通过；Release 构建、Lint 和 git diff --check 通过。
 - 已同签名保数据覆盖 OPPO，版本 1.0.14 / 16，不可调试 Release 兼容更新包。安装回拉字节相同，appId、首次安装时间和数据目录 inode 不变；未卸载/清数据或启动 Activity。
 - 真机只读回查旧 Job 34111/34112/34113 均不存在，旧截图前台服务为空。实际业务数据库未逐项比对。
-- 最新 APK SHA-256：`f0cdb7f4534de97ac250cc68e06306bb2e9fa8eb0304ba01769b8ebd3d6d55c1`。证据与产物 `<local-artifacts>/nanfengji-retire-legacy-20260918`。签名边界仍是历史 Android Debug 证书。
+- 最新 APK SHA-256：`f0cdb7f4534de97ac250cc68e06306bb2e9fa8eb0304ba01769b8ebd3d6d55c1`。证据与产物 `/Users/nanzhufeng/.codex/artifacts/nanfengji-retire-legacy-20260918`。签名边界仍是历史 Android Debug 证书。
 - [详细记录](legacy-capture-retirement.md)，[上一交接](archive/2026-09-18-before-retire-legacy-capture-handoff.md)。当前修改未提交或上传 GitHub。
 
 ## 持续边界

@@ -6,6 +6,8 @@ import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.*
 import androidx.compose.animation.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,6 +21,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
@@ -34,9 +38,12 @@ import com.nanzhufeng.expensecapture.feedback.*
 
 /** Islet's animated black capsule, adapted to app-owned transaction feedback. */
 @Composable
-fun IsletIsland(notice: IslandNotice, geometry: CutoutGeometry, visible: Boolean, motion: Boolean, onCollapsed: () -> Unit = {}) {
+fun IsletIsland(notice: IslandNotice, geometry: CutoutGeometry, visible: Boolean, motion: Boolean,
+    onExpansionChanged: (Boolean) -> Unit = {}, onCollapsed: () -> Unit = {}) {
     var expanded by remember { mutableStateOf(false) }
-    LaunchedEffect(notice.title, notice.detail, notice.kind, notice.compactOnly) { expanded = false }
+    LaunchedEffect(expanded) { onExpansionChanged(expanded) }
+    LaunchedEffect(if (notice.expandable) null else notice.title,
+        if (notice.expandable) null else notice.detail, notice.kind, notice.compactOnly) { expanded = false }
     val density = LocalDensity.current
     val label = notice.compactLabel
     val labelStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium)
@@ -45,11 +52,17 @@ fun IsletIsland(notice: IslandNotice, geometry: CutoutGeometry, visible: Boolean
     val restingHeight = maxOf(geometry.heightDp() + 6f, 30f).dp
     val restingWidth = (if (geometry.detected) maxOf(geometry.widthDp(), geometry.heightDp()) else 12f).dp
     val compactAction = !notice.hasDetails && notice.actions.isNotEmpty()
-    val compactWidth = IslandLayoutPolicy.compactWidthDp(
+    val compactWidth = (if (notice.compactOnly) IslandLayoutPolicy.captureWidthDp(
+        if (geometry.detected) geometry.widthDp() else 0f, geometry.displayWidth / geometry.density
+    ) else IslandLayoutPolicy.compactWidthDp(
         textWidth, if (geometry.detected) geometry.widthDp() else 0f,
         geometry.displayWidth / geometry.density
+    )).dp
+    val compactHeight = IslandLayoutPolicy.compactHeightDp(
+        capture = notice.compactOnly,
+        cameraHeightDp = if (geometry.detected) geometry.heightDp() else 0f,
+        fontScale = density.fontScale
     ).dp
-    val compactHeight = maxOf(IslandLayoutPolicy.compactHeightDp, 18f * density.fontScale + 12f).dp
     // Detailed content is available only after an explicit tap; transient feedback stays one line.
     val available = geometry.displayWidth / geometry.density
     val expandedWidth = minOf(available - 32f, 280f).dp
@@ -65,10 +78,11 @@ fun IsletIsland(notice: IslandNotice, geometry: CutoutGeometry, visible: Boolean
     val contentOpacity by animateFloatAsState(if (visible) 1f else 0f,
         if (!motion) snap() else if (visible) tween(140, delayMillis = 100) else tween(70), label = "isletContentVisibility")
     val accent = when (notice.kind) {
-        IslandKind.SUCCESS -> Color(0xFFFFD08A)
+        IslandKind.SUCCESS -> Color(0xFF39F5A5)
         IslandKind.ERROR -> Color(0xFFFFAAA8)
         IslandKind.REVIEW -> Color(0xFFFFD08A)
         IslandKind.DUPLICATE -> Color(0xFFB5CBF6)
+        IslandKind.PROCESSING -> if (notice.phase == IslandPhase.RECOGNIZING) Color(0xFFC6A3F7) else Color(0xFF9ACBEE)
         else -> Color(0xFFCBD5E1)
     }
     val actionInteraction = remember { MutableInteractionSource() }
@@ -80,7 +94,8 @@ fun IsletIsland(notice: IslandNotice, geometry: CutoutGeometry, visible: Boolean
         Modifier.width(maxOf(compactWidth, if (expanded) expandedWidth else compactWidth) + 24.dp)
             .defaultMinSize(minHeight = IslandLayoutPolicy.interactiveHeightDp.dp)
             .padding(2.dp)
-            .clickable(interactionSource = actionInteraction, indication = null, enabled = compactAction || notice.hasDetails, onClickLabel = notice.actions.firstOrNull()?.label) {
+            .clickable(interactionSource = actionInteraction, indication = null, enabled = compactAction || notice.hasDetails,
+                onClickLabel = if (compactAction) notice.actions.firstOrNull()?.label else if (expanded) "收回短岛" else "查看详情") {
                 if (compactAction) notice.actions.firstOrNull()?.invoke?.invoke() else if (notice.hasDetails) expanded = !expanded
             },
         contentAlignment = Alignment.Center
@@ -129,6 +144,23 @@ fun IsletIsland(notice: IslandNotice, geometry: CutoutGeometry, visible: Boolean
                             }
                         }
                         Spacer(Modifier.height(14.dp))
+                        if (notice.expandable) {
+                            TextButton(onClick = { expanded = false }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                                Text("收回短岛", color = Color(0xFFB9BDC5), fontSize = 12.sp)
+                            }
+                        }
+                    }
+                } else if (notice.compactOnly) {
+                    Row(
+                        Modifier.size(compactWidth, compactHeight).padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Image(painterResource(R.drawable.ic_launcher_art), contentDescription = null,
+                            modifier = Modifier.size(16.dp).clip(RoundedCornerShape(5.dp)))
+                        // 两侧等宽小图标，中间保留空白，外屏实际镜头不会覆盖状态内容。
+                        if (notice.kind == IslandKind.PROCESSING) ActivityBars(motion, accent)
+                        else NoticeIcon(notice, accent, motion, 16.dp)
                     }
                 } else {
                     Row(
@@ -163,13 +195,44 @@ fun IsletIsland(notice: IslandNotice, geometry: CutoutGeometry, visible: Boolean
 private fun NoticeIcon(notice: IslandNotice, accent: Color, motion: Boolean, size: Dp) {
     if (notice.kind == IslandKind.PROCESSING && motion && ValueAnimator.areAnimatorsEnabled()) {
         CircularProgressIndicator(Modifier.size(size), color = accent, strokeWidth = 1.8.dp)
+    } else if (notice.kind == IslandKind.SUCCESS) {
+        val scale = remember { Animatable(if (motion) .78f else 1f) }
+        LaunchedEffect(motion) {
+            if (motion && ValueAnimator.areAnimatorsEnabled()) scale.animateTo(1f, spring(dampingRatio = .6f, stiffness = 420f))
+            else scale.snapTo(1f)
+        }
+        // The success mark owns two reference colours: a mint ring and a pale tick.
+        // Do not apply the shared Icon tint, which would flatten the two layers.
+        Image(painter = painterResource(R.drawable.ic_island_check), contentDescription = null,
+            modifier = Modifier.size(size).graphicsLayer { scaleX = scale.value; scaleY = scale.value })
     } else {
         Icon(painterResource(when(notice.kind) {
-            IslandKind.SUCCESS -> R.drawable.ic_island_check
             IslandKind.ERROR -> R.drawable.ic_island_error
             IslandKind.REVIEW -> R.drawable.ic_island_review
             IslandKind.DUPLICATE -> R.drawable.ic_island_duplicate
             else -> R.drawable.ic_island_info
         }), contentDescription = null, tint = accent, modifier = Modifier.size(size))
+    }
+}
+
+/** 不表示音量或模型百分比，只表示采集仍在处理；关闭系统动画时保持静态。 */
+@Composable
+private fun ActivityBars(motion: Boolean, accent: Color) {
+    val animate = motion && ValueAnimator.areAnimatorsEnabled()
+    val phase = if (animate) {
+        val transition = rememberInfiniteTransition(label = "captureActivity")
+        transition.animateFloat(0f, (2 * Math.PI).toFloat(),
+            infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "activityPhase").value
+    } else 0f
+    Canvas(Modifier.size(16.dp)) {
+        val stroke = 1.5.dp.toPx()
+        repeat(5) { index ->
+            val fraction = if (animate) .3f + .7f * ((kotlin.math.sin(phase + index * .9f) + 1f) / 2f)
+                else listOf(.35f, .65f, 1f, .75f, .45f)[index]
+            val barHeight = 12.dp.toPx() * fraction
+            val x = stroke / 2 + index * (size.width - stroke) / 4
+            drawLine(accent, Offset(x, (size.height - barHeight) / 2),
+                Offset(x, (size.height + barHeight) / 2), stroke, StrokeCap.Round)
+        }
     }
 }

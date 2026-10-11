@@ -8,7 +8,7 @@
 - 更新既有导航合同中已被用户废弃的球体材质断言，保留几何、点击、防穿透和导航玻璃相关断言。
 - 55 项导航/流水 UI 相关既有回归通过，0 失败/跳过；Release Kotlin 编译、lintRelease、git diff --check 通过。验证命令：`:app:testDebugUnitTest --tests '*ui.navigation.*' --tests '*ui.capture.*' :app:compileReleaseKotlin :app:lintRelease`，Android Studio JBR，max-workers=2。
 - 本次只改代码和验证，没有生成交付包、没有模拟器或主设备安装，也没有真机视觉验收。当前设备仍是前一轮图标配色版本，不能把新代码说成已上手机。
-- 验证证据：`<local-artifacts>/nanfengji-flat-surfaces-20260918`。[上一交接](archive/2026-09-18-before-flat-surfaces-handoff.md)。当前工作区未提交/上传。
+- 验证证据：`/Users/nanzhufeng/.codex/artifacts/nanfengji-flat-surfaces-20260918`。[上一交接](archive/2026-09-18-before-flat-surfaces-handoff.md)。当前工作区未提交/上传。
 
 ## 持续边界
 

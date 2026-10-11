@@ -13,6 +13,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CategoryRepositoryImplTest {
+    @Test fun renamedDefaultKeepsItsDisplayOrderAndDefaultSelection() = runTest {
+        val repository = CategoryRepositoryImpl(FakeCategoryDao(), nowProvider = { 1000L })
+        repository.ensureSeeded()
+        repository.renameL2(ManagedCategoryEntity.defaultL2Key(L1Category.FOOD, 4), "配送餐食")
+        val food = repository.enabledGroupsSnapshot().first { it.l1 == L1Category.FOOD }
+        assertEquals("配送餐食", food.l2Options.first().name)
+        assertEquals("配送餐食", food.defaultL2Name())
+    }
+
     @Test
     fun ensureSeededCreatesDefaultExpenseCategoryTree() = runTest {
         val dao = FakeCategoryDao()
@@ -101,7 +110,7 @@ class CategoryRepositoryImplTest {
         val dao = FakeCategoryDao()
         val repository = CategoryRepositoryImpl(dao, nowProvider = { 2500L })
         repository.ensureSeeded()
-        val key = ManagedCategoryEntity.defaultL2Key(L1Category.FOOD, 1)
+        val key = ManagedCategoryEntity.defaultL2Key(L1Category.FOOD, 2)
         val restored = requireNotNull(dao.findByKey(key)).copy(
             name = "日常用餐",
             enabled = false,
@@ -144,7 +153,7 @@ class CategoryRepositoryImplTest {
         val repository = CategoryRepositoryImpl(dao, nowProvider = { 4000L })
         repository.ensureSeeded()
         val parentKey = ManagedCategoryEntity.l1Key(L1Category.FOOD)
-        listOf("早餐", "正餐", "饮料咖啡", "零食水果", "外卖聚餐")
+        listOf("早中晚餐", "烟酒茶", "零食水果", "外卖")
             .forEachIndexed { index, name ->
                 val row = requireNotNull(dao.findByParentAndName(parentKey, name))
                 dao.upsert(row.copy(sortOrder = index))
@@ -157,16 +166,52 @@ class CategoryRepositoryImplTest {
             .map { it.name }
 
         assertEquals(
-            listOf("外卖聚餐", "饮料咖啡", "零食水果", "夜宵", "早餐", "正餐"),
+            listOf("外卖", "烟酒茶", "零食水果", "夜宵", "早中晚餐"),
             foodOptions
         )
         assertEquals(
-            listOf("打车公交", "地铁高铁", "飞机出行", "加油停车", "共享出行"),
+            listOf("打车公交", "地铁高铁", "飞机出行", "充电加油停车", "共享出行"),
             repository.enabledGroupsSnapshot()
                 .first { it.l1 == L1Category.TRANSPORT }
                 .l2Options
                 .map { it.name }
         )
+    }
+
+    @Test fun customPrimaryCanBeAddedRenamedAndReloadedWithoutChangingIdentity() = runTest {
+        val dao = FakeCategoryDao()
+        val repository = CategoryRepositoryImpl(dao, nowProvider = { 5000L })
+        repository.ensureSeeded()
+        val l1 = repository.addL1("宠物生活")
+        val identity = l1.name
+        repository.addL2(l1, "宠物医疗")
+        repository.renameL1(l1, "宠物开销")
+        val reloaded = CategoryRepositoryImpl(dao).enabledGroupsSnapshot().first { it.l1 == l1 }
+        assertEquals(identity, reloaded.l1.name)
+        assertEquals("宠物开销", reloaded.label)
+        assertEquals("宠物开销", L1Category.valueOf(identity).label)
+        assertEquals(listOf("其他消费", "宠物医疗"), reloaded.l2Options.map { it.name })
+        assertTrue(runCatching { repository.addL1("宠物开销") }.isFailure)
+        assertTrue(runCatching { repository.renameL1(l1, "饮食消费") }.isFailure)
+    }
+
+    @Test fun legacyMealsMergeOnceAndUserRenamedDefaultsArePreserved() = runTest {
+        val dao = FakeCategoryDao()
+        val parent = ManagedCategoryEntity.l1Key(L1Category.FOOD)
+        dao.upsert(ManagedCategoryEntity(parent, 1, "", L1Category.FOOD, "饮食消费", 0, builtIn = true))
+        listOf("早餐", "正餐", "饮料咖啡", "零食水果", "外卖聚餐").forEachIndexed { index, name ->
+            dao.upsert(ManagedCategoryEntity(ManagedCategoryEntity.defaultL2Key(L1Category.FOOD, index),
+                2, parent, L1Category.FOOD, name, index, builtIn = true))
+        }
+        val repository = CategoryRepositoryImpl(dao)
+        repository.ensureSeeded()
+        repository.ensureSeeded()
+        assertEquals(listOf("外卖", "烟酒茶", "零食水果", "早中晚餐"),
+            repository.enabledGroupsSnapshot().first { it.l1 == L1Category.FOOD }.l2Options.map { it.name })
+        repository.renameL1(L1Category.FOOD, "吃饭开销")
+        repository.ensureSeeded()
+        assertEquals("吃饭开销", repository.enabledGroupsSnapshot().first { it.l1 == L1Category.FOOD }.label)
+        repository.renameL1(L1Category.FOOD, "饮食消费")
     }
 
     private class FakeCategoryDao : CategoryDao {
@@ -208,6 +253,11 @@ class CategoryRepositoryImplTest {
         override suspend fun upsertAll(categories: List<ManagedCategoryEntity>) {
             categories.forEach { upsert(it) }
         }
+
+        override suspend fun renameExpenseReferences(l1: L1Category, oldName: String, newName: String) = Unit
+        override suspend fun renameSubscriptionReferences(l1: L1Category, oldName: String, newName: String) = Unit
+        override suspend fun renameMemoryReferences(l1: L1Category, oldName: String, newName: String) = Unit
+        override suspend fun renameRuleReferences(l1: L1Category, oldName: String, newName: String) = Unit
 
         private fun listAllSorted(): List<ManagedCategoryEntity> =
             rows.values.sortedWith(

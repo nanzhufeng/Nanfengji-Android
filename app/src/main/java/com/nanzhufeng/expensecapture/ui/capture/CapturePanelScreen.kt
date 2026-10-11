@@ -117,7 +117,8 @@ fun CapturePanelScreen(
     onDuplicateExpense: (ExpenseEntity) -> Unit,
     onRefundExpense: (ExpenseEntity) -> Unit,
     onDeleteExpense: (ExpenseEntity) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pendingActionIds: Set<Long> = emptySet()
 ) {
     val colors = LocalAppSkinTokens.current
     val groupMode = interactionState.groupMode
@@ -170,7 +171,9 @@ fun CapturePanelScreen(
                 groupMode = if (isFlatDailySpending) LedgerGroupMode.DAY else groupMode,
                 total = state.summary.recordCount,
                 visible = state.window.items.size,
-                summary = state.summary
+                summary = state.summary,
+                summaryAvailable = state.status == LedgerReadStatus.READY || state.status == LedgerReadStatus.EMPTY,
+                summaryError = state.errorMessage
             )
 
             if (!isFlatDailySpending) {
@@ -200,7 +203,8 @@ fun CapturePanelScreen(
                         onOpenEditor = onOpenEditor,
                         onDuplicateExpense = onDuplicateExpense,
                         onRefundExpense = onRefundExpense,
-                        onDeleteExpense = onDeleteExpense
+                        onDeleteExpense = onDeleteExpense,
+                        pendingActionIds = pendingActionIds
                     )
                 } else if (isFlatDailySpending) {
                     flatDailySpendingContent(
@@ -213,7 +217,8 @@ fun CapturePanelScreen(
                         onOpenEditor = onOpenEditor,
                         onDuplicateExpense = onDuplicateExpense,
                         onRefundExpense = onRefundExpense,
-                        onDeleteExpense = onDeleteExpense
+                        onDeleteExpense = onDeleteExpense,
+                        pendingActionIds = pendingActionIds
                     )
                 } else {
                 if (groups.isEmpty() || state.status == LedgerReadStatus.ERROR) {
@@ -275,6 +280,7 @@ fun CapturePanelScreen(
                                     onCopy = { onDuplicateExpense(expense) },
                                     onRefund = { onRefundExpense(expense) },
                                     onDelete = { onDeleteExpense(expense) },
+                                    busy = expense.id in pendingActionIds,
                                     modifier = Modifier.padding(vertical = 0.5.dp)
                                 )
                             }
@@ -394,7 +400,7 @@ private fun LedgerSearchField(
                 Box(modifier = Modifier.weight(1f)) {
                     if (query.isBlank()) {
                         Text(
-                            "搜索商户、备注或分类",
+                            "搜索备注或分类",
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.textSecondary.copy(alpha = 0.72f)
                         )
@@ -455,7 +461,9 @@ private fun LedgerHeader(
     groupMode: LedgerGroupMode,
     total: Int,
     visible: Int,
-    summary: LedgerSummary
+    summary: LedgerSummary,
+    summaryAvailable: Boolean,
+    summaryError: String?
 ) {
     val colors = LocalAppSkinTokens.current
     val income = summary.incomeCny
@@ -474,7 +482,7 @@ private fun LedgerHeader(
             color = colors.textPrimary
         )
         Text(
-            text = "已显示 $visible 条 / 共 $total 条",
+            text = if (summaryAvailable) "已显示 $visible 条 / 共 $total 条" else "已显示 $visible 条 · ${if (summaryError == null) "汇总读取中" else "汇总读取失败"}",
             style = MaterialTheme.typography.bodySmall,
             color = colors.textSecondary
         )
@@ -496,20 +504,20 @@ private fun LedgerHeader(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("折算支出", color = colors.textOnHeavy.copy(alpha = 0.72f), style = MaterialTheme.typography.labelSmall)
                 Text(
-                    text = MoneyText.cny(expense),
+                    text = if (summaryAvailable) MoneyText.cny(expense) else "—",
                     color = colors.textOnHeavy,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     Text(
-                        "收入 ${MoneyText.plain(income)}",
+                        if (summaryAvailable) "收入 ${MoneyText.plain(income)}" else "收入 —",
                         color = colors.textOnHeavy,
                         style = MaterialTheme.typography.labelSmall.copy(shadow = statShadow),
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "结余 ${MoneyText.plain(balance)}",
+                        if (summaryAvailable) "结余 ${MoneyText.plain(balance)}" else "结余 —",
                         color = colors.textOnHeavy.copy(alpha = 0.90f),
                         style = MaterialTheme.typography.labelSmall.copy(shadow = statShadow),
                         fontWeight = FontWeight.Bold
@@ -653,13 +661,18 @@ private fun LazyListScope.flatDailySpendingContent(
     onOpenEditor: (ExpenseEntity) -> Unit,
     onDuplicateExpense: (ExpenseEntity) -> Unit,
     onRefundExpense: (ExpenseEntity) -> Unit,
-    onDeleteExpense: (ExpenseEntity) -> Unit
+    onDeleteExpense: (ExpenseEntity) -> Unit,
+    pendingActionIds: Set<Long>
 ) {
     if (state.status == LedgerReadStatus.ERROR) {
         item { LedgerReadStateHint(state.errorMessage ?: "读取失败，可重试", onClick = onRetryRead) }
+        if (state.window.items.isEmpty()) return
+    }
+    if (state.window.items.isEmpty() && state.pageError != null) {
+        item { LedgerReadStateHint(state.pageError, onClick = onRetryPage) }
         return
     }
-    if (state.status == LedgerReadStatus.LOADING && state.groups.isEmpty()) {
+    if (state.window.items.isEmpty() && state.loadingDirection != null) {
         item { LedgerReadStateHint("正在读取消费明细…") }
         return
     }
@@ -677,7 +690,7 @@ private fun LazyListScope.flatDailySpendingContent(
     dates.forEach { date ->
         val rows = rowsByDay[date.format(DateTimeFormatter.ISO_LOCAL_DATE)].orEmpty()
         item(key = "flat-day-$date") {
-            FlatDailySectionHeader(date, dailySpending[date] ?: 0.0)
+            FlatDailySectionHeader(date, dailySpending[date])
         }
         items(rows, key = { expenseStableKey("flat-$date", it) }) { expense ->
             LedgerWindowLoadTrigger(
@@ -691,6 +704,7 @@ private fun LazyListScope.flatDailySpendingContent(
                 onCopy = { onDuplicateExpense(expense) },
                 onRefund = { onRefundExpense(expense) },
                 onDelete = { onDeleteExpense(expense) },
+                                    busy = expense.id in pendingActionIds,
                 modifier = Modifier.padding(vertical = 0.5.dp)
             )
         }
@@ -715,12 +729,13 @@ private fun LazyListScope.searchResultContent(
     onOpenEditor: (ExpenseEntity) -> Unit,
     onDuplicateExpense: (ExpenseEntity) -> Unit,
     onRefundExpense: (ExpenseEntity) -> Unit,
-    onDeleteExpense: (ExpenseEntity) -> Unit
+    onDeleteExpense: (ExpenseEntity) -> Unit,
+    pendingActionIds: Set<Long>
 ) {
     when {
         state.status == LedgerReadStatus.ERROR -> {
             item { LedgerReadStateHint(state.errorMessage ?: "搜索失败，可重试", onClick = onRetryRead) }
-            return
+            if (state.window.items.isEmpty()) return
         }
         state.status == LedgerReadStatus.EMPTY -> {
             item { LedgerReadStateHint("没有找到“${state.filters.searchText.trim()}”，换个关键词试试") }
@@ -761,6 +776,7 @@ private fun LazyListScope.searchResultContent(
                     onCopy = { onDuplicateExpense(expense) },
                     onRefund = { onRefundExpense(expense) },
                     onDelete = { onDeleteExpense(expense) },
+                                    busy = expense.id in pendingActionIds,
                     modifier = Modifier.padding(vertical = 0.5.dp)
                 )
             }
@@ -778,8 +794,8 @@ private fun LazyListScope.searchResultContent(
 }
 
 @Composable
-private fun FlatDailySectionHeader(date: LocalDate, expense: Double) {
-    LedgerDateSeparator(date = date, expenseLabel = "支出 ${MoneyText.plain(expense)}")
+private fun FlatDailySectionHeader(date: LocalDate, expense: Double?) {
+    LedgerDateSeparator(date = date, expenseLabel = expense?.let { "支出 ${MoneyText.plain(it)}" } ?: "统计中")
 }
 
 internal fun flatDailyDates(state: LedgerUiState): List<LocalDate> {

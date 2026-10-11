@@ -20,7 +20,7 @@ class CategoryRuntimeCatalog private constructor(
     val fingerprint: String = options
         .sortedBy(CategoryRuntimeOption::stableKey)
         .joinToString("\n") { option ->
-            "${option.stableKey}|${option.choice.l1.name}|${option.choice.l2}|${option.aliases.sorted().joinToString(",")}"
+            "${option.stableKey}|${option.choice.l1.name}|${option.choice.l1.label}|${option.choice.l2}|${option.aliases.sorted().joinToString(",")}"
         }
         .sha256()
 
@@ -49,26 +49,40 @@ class CategoryRuntimeCatalog private constructor(
     fun resolveLabel(label: String): CategoryChoice? {
         val normalized = label.normalizedCategoryLabel()
         if (normalized.isBlank()) return null
-        val l1Hint = L1Category.entries.firstOrNull { l1 ->
+        fun currentMatches(candidates: List<CategoryRuntimeOption>, value: String) = candidates
+            .filter { it.choice.l2.normalizedCategoryLabel() == value }.map { it.choice }.distinct()
+        fun aliasMatches(candidates: List<CategoryRuntimeOption>, value: String) = candidates
+            .filter { option -> option.aliases.any { it.normalizedCategoryLabel() == value } }.map { it.choice }.distinct()
+        val exact = currentMatches(options, normalized)
+        if (exact.isNotEmpty()) return exact.singleOrNull()
+        val aliases = aliasMatches(options, normalized)
+        if (aliases.isNotEmpty()) return aliases.singleOrNull()
+        val l1Hint = enabledL1Categories().firstOrNull { l1 ->
             normalized.startsWith(l1.label.normalizedCategoryLabel() + "/") ||
                 normalized.startsWith(l1.name.normalizedCategoryLabel() + "/")
         }
-        val l2Only = normalized.substringAfterLast('/')
-        return options.firstOrNull { option ->
-            (l1Hint == null || option.choice.l1 == l1Hint) &&
-                (option.choice.l2.normalizedCategoryLabel() == l2Only ||
-                    option.aliases.any { it.normalizedCategoryLabel() == l2Only })
-        }?.choice
+        val scoped = options.filter { l1Hint == null || it.choice.l1 == l1Hint }
+        val l2Only = normalized.substringAfter('/')
+        val scopedExact = currentMatches(scoped, l2Only)
+        if (scopedExact.isNotEmpty()) return scopedExact.singleOrNull()
+        return aliasMatches(scoped, l2Only).singleOrNull()
     }
 
     /** 自动裁决不允许把“其他消费”当作具体答案。 */
     fun canonicalAutomaticChoice(choice: CategoryChoice?): CategoryChoice? {
         if (choice == null || choice.l1 == L1Category.OTHER_ABNORMAL) return null
-        return options.firstOrNull { option ->
+        return canonicalChoice(choice)
+    }
+
+    /** 保存/恢复边界允许明确的“其他”，但也必须映射到当前实际启用的分类。 */
+    fun canonicalChoice(choice: CategoryChoice): CategoryChoice? {
+        options.firstOrNull {
+            it.choice.l1 == choice.l1 && it.choice.l2.normalizedCategoryLabel() == choice.l2.normalizedCategoryLabel()
+        }?.let { return it.choice }
+        return options.filter { option ->
             option.choice.l1 == choice.l1 &&
-                (option.choice.l2.normalizedCategoryLabel() == choice.l2.normalizedCategoryLabel() ||
-                    option.aliases.any { it.normalizedCategoryLabel() == choice.l2.normalizedCategoryLabel() })
-        }?.choice
+                option.aliases.any { it.normalizedCategoryLabel() == choice.l2.normalizedCategoryLabel() }
+        }.map { it.choice }.distinct().singleOrNull()
     }
 
     companion object {
@@ -80,7 +94,8 @@ class CategoryRuntimeCatalog private constructor(
                 CategoryCatalog.l2OptionsFor(l1).mapIndexed { index, l2 ->
                     CategoryRuntimeOption(
                         stableKey = "default:${l1.name}:$index",
-                        choice = CategoryChoice(l1, l2)
+                        choice = CategoryChoice(l1, l2),
+                        aliases = CategoryCatalog.legacyLabelsFor(l1, l2)
                     )
                 }
             }
@@ -89,7 +104,7 @@ class CategoryRuntimeCatalog private constructor(
 }
 
 private fun String.normalizedCategoryLabel(): String =
-    trim().replace('／', '/').replace(Regex("\\s+"), "")
+    trim().replace(Regex("[／:：·>＞]"), "/").replace(Regex("\\s+"), "")
 
 private fun String.sha256(): String = MessageDigest.getInstance("SHA-256")
     .digest(toByteArray(Charsets.UTF_8))

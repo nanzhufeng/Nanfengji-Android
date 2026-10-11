@@ -5,9 +5,7 @@ import com.nanzhufeng.expensecapture.data.repository.ExpenseRepository
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.LedgerMutationResult
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.LedgerMutationService
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.SubscriptionOccurrenceDraft
-import com.nanzhufeng.expensecapture.domain.finance.Money
 import com.nanzhufeng.expensecapture.domain.model.EventType
-import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
 import com.nanzhufeng.expensecapture.domain.model.SourceType
 import com.nanzhufeng.expensecapture.domain.subscription.SubscriptionSchedule
@@ -61,21 +59,26 @@ class SubscriptionCoordinator(
     }
 
     suspend fun findCapturedMatch(event: ParsedExpenseEvent): Long? {
-        if (event.eventType != EventType.EXPENSE || event.l1Category != L1Category.MEMBERSHIP) return null
+        if (event.eventType != EventType.EXPENSE) return null
         if (event.normalizedMerchant.isBlank()) return null
-        val eventCurrency = Money.currencyCode(event.region)
+        val eventCurrency = event.currencyCode
         val plansById = mutableMapOf<Long, com.nanzhufeng.expensecapture.data.db.SubscriptionPlanEntity?>()
         return subscriptionDao.allOccurrences().firstNotNullOfOrNull { occurrence ->
-            val plan = plansById.getOrPut(occurrence.planId) { subscriptionDao.findPlanById(occurrence.planId) }
-                ?: return@firstNotNullOfOrNull null
-            if (plan.normalizedMerchant != event.normalizedMerchant || plan.region != event.region || plan.currencyCode != eventCurrency) {
+            if (plansById.getOrPut(occurrence.planId) { subscriptionDao.findPlanById(occurrence.planId) } == null) {
                 return@firstNotNullOfOrNull null
             }
-            if (abs(plan.amount - event.amount) > AMOUNT_TOLERANCE || abs(occurrence.scheduledAt - event.timestamp) > MATCH_WINDOW_MS) {
+            // A plan can change after billing; the persisted occurrence row owns past payment facts.
+            if (abs(occurrence.scheduledAt - event.timestamp) > MATCH_WINDOW_MS) {
                 return@firstNotNullOfOrNull null
             }
             expenseRepository.findExpense(occurrence.expenseId)
-                ?.takeIf { it.source == SourceType.SUBSCRIPTION_PLAN }
+                ?.takeIf {
+                    it.source == SourceType.SUBSCRIPTION_PLAN && !it.hiddenFromDefaultViews &&
+                        it.eventType == event.eventType && it.currencyCode == eventCurrency &&
+                        it.normalizedMerchant == event.normalizedMerchant &&
+                        abs(it.amount - event.amount) <= AMOUNT_TOLERANCE &&
+                        abs(it.timestamp - event.timestamp) <= MATCH_WINDOW_MS
+                }
                 ?.id
         }
     }

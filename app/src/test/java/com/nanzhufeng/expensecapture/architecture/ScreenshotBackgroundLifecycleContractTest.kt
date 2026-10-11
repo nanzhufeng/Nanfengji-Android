@@ -239,7 +239,7 @@ class ScreenshotBackgroundLifecycleContractTest {
         assertTrue(settings.contains("ScreenshotAiSettingsProvider.requestSnapshot"))
         assertTrue(provider.contains("默认进程是 AI 配置与 Keystore 密钥的唯一读取所有者"))
         assertTrue(provider.contains("METHOD_SNAPSHOT"))
-        assertTrue(coordinator.contains("settings.captureSnapshot(providerId)"))
+        assertTrue(coordinator.contains("settings.captureSnapshot(it)"))
         assertFalse(coordinator.contains("CONFIG_BRIDGE_UNAVAILABLE"))
         assertTrue(coordinator.contains("ScreenshotAiProviderRouting.providersFor(ScreenshotAiTask.SCREENSHOT_IMPORT)"))
         assertFalse(coordinator.contains(".map(settings::config)"))
@@ -255,7 +255,7 @@ class ScreenshotBackgroundLifecycleContractTest {
         ).readText()
 
         assertFalse(mutations.contains("if (event.modelAuthoritative) return PersonalCategoryApplication"))
-        assertTrue(mutations.contains("resolvePersonalCategoryPreference(event, dao)"))
+        assertTrue(mutations.contains("resolvePersonalCategoryPreference(event, it, knownCorrections, catalog)"))
         assertTrue(coordinator.contains("reconciledAfterWrite"))
         assertTrue(coordinator.contains("persistence.reconcileLinkedAutomaticCategory(linkedEvidence, preference)"))
     }

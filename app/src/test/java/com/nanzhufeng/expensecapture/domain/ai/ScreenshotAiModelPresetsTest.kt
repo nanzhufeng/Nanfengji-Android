@@ -9,13 +9,13 @@ class ScreenshotAiModelPresetsTest {
     @Test
     fun publicProvidersOfferOnlyTheCuratedUsefulModelChoices() {
         assertEquals(
-            listOf("gpt-5-6-terra", "deepseek-v4.1-flash", "glm-5v-turbo"),
+            listOf("deepseek-v4.1-flash", "glm-5v-turbo", "gpt-6-luna"),
             ScreenshotAiModelPresets.selectableModels.map { it.id }
         )
         assertEquals(
-            "openai/gpt-5.6-terra",
+            "openai/gpt-6-luna",
             ScreenshotAiModelPresets.forProvider(ScreenshotAiProviderId.OPEN_ROUTER)
-                .first { it.id == "gpt-5-6-terra" }
+                .first { it.id == "gpt-6-luna" }
                 .model
         )
         assertEquals(
@@ -34,7 +34,7 @@ class ScreenshotAiModelPresetsTest {
     fun presetSelectionProvidesTheModelEndpointAndInputModeTogether() {
         val openRouter = ScreenshotAiModelPresets.forProvider(ScreenshotAiProviderId.OPEN_ROUTER).first()
 
-        assertEquals("openai/gpt-5.6-terra", openRouter.model)
+        assertEquals("openai/gpt-6-luna", openRouter.model)
         assertEquals(ScreenshotAiModelPresets.OPEN_ROUTER_BASE_URL, openRouter.baseUrl)
         assertEquals(ScreenshotAiInputMode.OCR_TEXT_AND_IMAGE, openRouter.inputMode)
         assertTrue(
@@ -48,9 +48,9 @@ class ScreenshotAiModelPresetsTest {
     fun onlyActualExternalServicesAppearInTheConfigurableProviderList() {
         assertEquals(
             listOf(
-                ScreenshotAiProviderId.OPEN_ROUTER,
                 ScreenshotAiProviderId.DEEPSEEK,
-                ScreenshotAiProviderId.QWEN
+                ScreenshotAiProviderId.QWEN,
+                ScreenshotAiProviderId.OPEN_ROUTER
             ),
             ScreenshotAiModelPresets.configurableProviderIds
         )

@@ -22,6 +22,25 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CaptureReviewViewModelTest {
+    @Test fun confirmationReportsBusyImmediatelyAndRejectsDuplicateTapWhileStoreIsDelayed() = runTest {
+        val repository = FakeRepository()
+        repository.rows.value = listOf(case("screenshot:1"))
+        val released = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val coordinator = CaptureReviewCoordinator(repository, RecordingLedgerMutationService(),
+            writeGate = com.nanzhufeng.expensecapture.domain.capture.review.CaptureReviewWriteGate { block -> released.await(); block() })
+        val vm = CaptureReviewViewModel(repository, coordinator, scope = backgroundScope,
+            confirmationDispatcher = StandardTestDispatcher(testScheduler))
+        var results = 0
+        vm.confirm("screenshot:1") { results++ }
+        assertEquals(setOf("screenshot:1"), vm.confirming.value)
+        assertEquals(null, vm.confirm("screenshot:1") { results++ })
+        runCurrent()
+        assertEquals(0, results)
+        released.complete(Unit)
+        runCurrent()
+        assertEquals(1, results)
+        assertEquals(emptySet<String>(), vm.confirming.value)
+    }
     @Test
     fun retryDoesNotDoubleCallModelAndReleasesBusyState() = runTest {
         val repository = FakeRepository()
