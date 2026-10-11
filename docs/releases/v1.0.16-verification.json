@@ -27,5 +27,20 @@
     "pages": 4,
     "mainDeviceTouched": false
   },
-  "sourceInputsFile": "v1.0.16-source-inputs.json"
+  "sourceInputsFile": "v1.0.16-source-inputs.json",
+  "githubDelivery": {
+    "releaseUrl": "https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.16",
+    "downloadUrl": "https://github.com/nanzhufeng/Nanfengji-Android/releases/download/v1.0.16/20261011_Nanfengji-Android_v1.0.16_CompatibilityUpdate.apk",
+    "tag": "v1.0.16",
+    "tagCommit": "849e04a2ca000b326b74e16571602b99ec521c1f",
+    "releaseTargetCommit": "849e04a2ca000b326b74e16571602b99ec521c1f",
+    "downloadBytes": 119779403,
+    "downloadSha256": "5d5c3cd245466a6e688f238aa288f016352097e0542c9429e84c8d618807a03b",
+    "serverDigest": "sha256:5d5c3cd245466a6e688f238aa288f016352097e0542c9429e84c8d618807a03b",
+    "matched": true,
+    "readmeAndImagesRemoteReadback": "PASS",
+    "privateFilesExcluded": "PASS",
+    "mainDeviceInstall": "NOT RUN"
+  },
+  "localEquivalentCodeCheckpoint": "727124a7fc8d2259a2dc4c1f78ea007667887325"
 }
