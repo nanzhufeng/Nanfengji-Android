@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # 通用 Android 截图记账调试 Skill 设计
 
 日期：2026-07-11

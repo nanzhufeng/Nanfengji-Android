@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: reference -->
+> 领域参考：不覆盖当前领域合同；[合同索引](../contracts/README.md)。
+
 # 数据、自动化与恢复参考
 
 > 旧相册自动截图入口已退役，一键采集已接通系统快捷入口、窗口取图、模型与唯一账本写入；实现与真实验收范围见 [实施记录](../one-shot-capture-implementation.md) 及 [项目状态](../PROJECT_STATUS.md)。下文旧发现机制只作历史方法参考。

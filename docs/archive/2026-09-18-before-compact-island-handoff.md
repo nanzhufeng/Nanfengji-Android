@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 当前交接：南枫记
 
 ## 当前增量：批量分类选择记忆（2026-09-18）
@@ -8,7 +11,7 @@
 - 新 BatchCategoryPreferenceStoreTest 6 项覆盖首次打开、新 store 恢复/切换、稳定 key 改名、删除/停用、空分类目录、无效选择不覆盖。
 - 实际验证：17 项相关测试通过，0 失败/错误/跳过；Release Kotlin 编译、lintRelease、git diff --check 通过。命令：`:app:testDebugUnitTest --tests '*BatchCategory*' --tests '*ReportDetail*' :app:compileReleaseKotlin :app:lintRelease`，Android Studio JBR，max-workers=2。
 - 证据：`/Users/nanzhufeng/.codex/artifacts/nanfengji-batch-category-memory-20260918`。未生成交付包、未安装、未真机验证；未提交/上传。
-- [上一交接](archive/2026-09-18-before-batch-category-memory-handoff.md)：暗色按钮、纯色＋和月份汇总平面化也尚未安装。继续遵守“先统一改效果，用户再次明确要求时才覆盖安装”。
+- [上一交接](2026-09-18-before-batch-category-memory-handoff.md)：暗色按钮、纯色＋和月份汇总平面化也尚未安装。继续遵守“先统一改效果，用户再次明确要求时才覆盖安装”。
 
 ## 持续边界
 

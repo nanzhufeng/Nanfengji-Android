@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # 统一平台通知自动捕获标准
 
 更新：2026-07-11

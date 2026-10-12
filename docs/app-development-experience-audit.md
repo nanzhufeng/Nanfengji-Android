@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: reference -->
+> 领域参考：不覆盖当前领域合同；[合同索引](contracts/README.md)。
+
 # 南枫记 App 开发经验正式审计
 
 ## 0.3 2026-10-11 分类保真与当前代码增量固化

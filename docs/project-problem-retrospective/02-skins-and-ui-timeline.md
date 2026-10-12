@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 六皮肤与 UI 设计问题复盘
 
 > 时间范围：2026-07-11 至 2026-07-23。本文重点记录六皮肤、图表、分类面板、弹层和底部主导航的反复设计问题。最终视觉事实以 [当前交接](../CURRENT_HANDOFF.md) 和 [Design QA](../../design-qa.md) 为准。

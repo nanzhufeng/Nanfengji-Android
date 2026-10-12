@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: reference -->
+> 领域参考：不覆盖当前领域合同；[合同索引](../contracts/README.md)。
+
 # 产品与架构参考
 
 ## 1. 从真实任务定义产品

@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # 南枫记子项目 B：统一只读查询与大账本性能设计
 
 > 日期：2026-07-15（Asia/Shanghai）

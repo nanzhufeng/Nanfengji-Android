@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # 南枫记缓存生命周期与长期稳定治理规格（D 阶段）
 
 ## 1. 结论

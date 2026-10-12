@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # Schedule Simplification and Exchange-Rate Snapshot Plan
 
 **Goal:** Simplify recurring-plan dates, restore stock Android text selection, and replace fixed foreign-currency constants with persisted daily CNY reference-rate snapshots.

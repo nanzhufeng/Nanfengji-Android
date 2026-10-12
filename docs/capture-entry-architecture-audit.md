@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: reference -->
+> 领域参考：不覆盖当前领域合同；[合同索引](contracts/README.md)。
+
 # 采集入口架构复核（2026-09-18）
 
 > 2026-09-19 用户已放弃 Shizuku 路线，暂用现有系统底部双指上划与上下音量键。本页保留失败分析和隔离实验作为历史证据，不再授权继续宽范围输入接管研究或部署；当前入口以 [模型录入合同](screenshot-model-recording-contract.md#2-允许来源与提示资格) 为准。未交付的 Shizuku Debug 依赖与接入已移除并备份，未更改手机权限或卸载已安装的软件。

@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: reference -->
+> 领域参考：不覆盖当前领域合同；[合同索引](docs/contracts/README.md)。
+
 # 南枫记-Android
 
 南枫记的 Android 独立源码仓库。支持手工记账、主动一键采集与模型识别、图片导入、流水搜索与统计、六套视觉皮肤、导出及完整备份。
@@ -50,7 +53,7 @@ app/build/outputs/apk/nanfeng/日期_南枫记-Android_v1.0.16_兼容更新版.a
 
 ## GitHub 发布
 
-正式发布必须同时包含源码、README 当前界面截图和 GitHub Release APK。默认流程为“任务分支 → PR → 合并 `main` → 核验源码与冻结产物 → 新版本 Release”；已有同版本 Release 时必须升级版本，不覆盖旧标签或资产。已经安装并完成回读的冻结 APK 使用原文件发布；确认对应源码一致后，不为发布再次重签或生成不同字节。兼容包须在说明中如实披露历史签名，不冒充独立正式签名。仅在已合并且本地与远端 `main` 同一提交时执行：
+正式发布必须同时包含源码、README 当前界面截图和 GitHub Release APK。默认流程为“任务分支 → PR → 合并 `main` → 核验源码与冻结产物 → 新版本 Release”；已有同版本 Release 时必须升级版本，不覆盖旧标签或资产。已经安装并完成回读的冻结 APK 使用原文件发布；确认对应源码一致后，不为发布再次重签或生成不同字节。兼容包须在说明中如实披露历史签名，不冒充独立正式签名。脚本存在不等于可直接重放本次发布。先按[交付合同](docs/contracts/build-and-delivery.md)核对快照过滤、兼容签名和冻结产物；仅在已合并且本地与远端 `main` 同一提交时才考虑执行：
 
 ```bash
 ./scripts/publish-github-release.sh
@@ -62,9 +65,11 @@ app/build/outputs/apk/nanfeng/日期_南枫记-Android_v1.0.16_兼容更新版.a
 ./scripts/prepare-github-draft-pr.sh
 ```
 
-该脚本只同步代码、脱敏截图与项目文档，保留本机 `verification/`、`artifacts/`、构建输出和私密配置；使用 HTTP/1.1 与可见进度上传。每个本地 checkpoint 默认生成唯一发布分支，避免 squash 合并后复用旧分支造成冲突。正式 Release 脚本会拒绝缺少截图、README 未引用截图或正式 APK 不存在的发布，并在上传与下载回读时强制 HTTP/1.1，避免本机代理将大文件 HTTP/2 传输限速；随后重新下载 APK 核对 SHA-256。正式安装包见 [GitHub Releases](https://github.com/nanzhufeng/Nanfengji-Android/releases/latest)。
+该脚本显式排除部分验收、构建及配置路径，但未完整防护未跟踪缓存；不得据此保证全目录同步安全，须先检查候选清单。使用 HTTP/1.1 与可见进度上传。每个本地 checkpoint 默认生成唯一发布分支，避免 squash 合并后复用旧分支造成冲突。正式 Release 脚本会拒绝缺少截图、README 未引用截图或正式 APK 不存在的发布，并在上传与下载回读时强制 HTTP/1.1，具体传输效果需按当前网络核验，不保证比其他协议更快；随后重新下载 APK 核对 SHA-256。正式安装包见 [GitHub Releases](https://github.com/nanzhufeng/Nanfengji-Android/releases/latest)。
 
 ## 项目文档
+
+- [当前合同统一入口](docs/contracts/README.md)：领域权威正文、历史边界和维护检查。
 
 - [`docs/development-reference/README.md`](docs/development-reference/README.md)：跨项目复用南枫记开发经验的唯一入口。
 - [`docs/CURRENT_HANDOFF.md`](docs/CURRENT_HANDOFF.md)：当前实现、实际验证、风险与下一步。

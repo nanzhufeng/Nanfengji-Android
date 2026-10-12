@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](contracts/README.md)。
+
 # 最终 checkpoint · 2026-09-18
 
 ## 冻结与范围

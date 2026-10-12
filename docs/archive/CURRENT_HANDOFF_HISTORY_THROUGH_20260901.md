@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 当前交接：南枫记
 
 ## 2026-08-29 费用与用量增加逐条及累计金额估算（代码/定向 JVM/Release Kotlin/OPPO 覆盖已验证）
@@ -249,7 +252,7 @@
 
 ## 2026-08-24 修正学习五层核心链路落地（JVM / Debug 构建通过；未触发真实模型、未安装设备）
 
-- 以 [修正学习方案审阅与实施裁决.md](修正学习方案审阅与实施裁决.md) 为约束，Room 升至 `25 → 26`：`expenses` 保存自动决策来源及应用的 rule/memory ID；新增 append-only `correction_learning_events`、可撤销 `personal_category_memories` 与 durable `learning_jobs`。编辑自动流水保存时，流水、修正事件、旧中间态折叠、记忆贡献和 AI job 在同一 Room transaction 中提交；无截图证据、第二/第三次修正、未配模型或关闭 AI 均不再静默丢失用户真实选择。
+- 以 [修正学习方案审阅与实施裁决.md](../修正学习方案审阅与实施裁决.md) 为约束，Room 升至 `25 → 26`：`expenses` 保存自动决策来源及应用的 rule/memory ID；新增 append-only `correction_learning_events`、可撤销 `personal_category_memories` 与 durable `learning_jobs`。编辑自动流水保存时，流水、修正事件、旧中间态折叠、记忆贡献和 AI job 在同一 Room transaction 中提交；无截图证据、第二/第三次修正、未配模型或关闭 AI 均不再静默丢失用户真实选择。
 - L0 已接入实际自动截图写入路径：仅“非聚合规范商户 + 安全商品指纹”的记忆会作用于后续 `recordAutomaticEvent`，并在流水上留 `PERSONAL_MEMORY` / memory ID provenance；微信支付、支付宝、美团、淘宝、京东等聚合商户绝不因一次修正变成商户级自动覆盖。个人记忆和 AI 外发为两个独立开关；关闭本地记忆不会阻断已明确同意的 AI 归纳。
 - L2/L3 已接线：事件与 job 关联，job 具备 CAS 领取、10 分钟 lease 恢复、失败退避和真实 `ai_usage_records` 关联。设置内“学习与调用记录”明确分为“修正学习记录（本地）”与“AI 调用记录（真实外发）”，未外发事件不会伪造调用。AI 输出只能生成经过本地分类、商户、关键词与来源集校验的规则；低于两条独立来源的规则为 `SHADOW`，不自动改写流水。
 - L4 已实现最小反向纠错：规则记录 evidence/applied/overridden 计数、状态、禁用原因与版本；用户修改由规则自动分类的流水会回写该 rule，低证据规则立即 `DISABLED`，高证据规则降为 `SHADOW` 复审。个人偏好在核心裁决中仅位于强语义之后、模型猜测之前，避免压过组织会费等确定事实。
@@ -268,19 +271,19 @@
 
 ## 2026-08-21 ChatGPT 项目上下文与长期建议路由（文档/记忆更新待应用）
 
-- [chatgpt-project-context.md](chatgpt-project-context.md) 已从过期的 Windows/Debug 历史说明重写为当前项目理解入口：明确源码/交接优先级、产品定位、核心所有者、修正学习闭环、OPPO 安全门禁、验证等级、真实服务缺口和建议方式。它只保存稳定理解与文档路由；版本、哈希、设备状态、测试数和下一任务仍只看本交接顶部。
+- [chatgpt-project-context.md](../chatgpt-project-context.md) 已从过期的 Windows/Debug 历史说明重写为当前项目理解入口：明确源码/交接优先级、产品定位、核心所有者、修正学习闭环、OPPO 安全门禁、验证等级、真实服务缺口和建议方式。它只保存稳定理解与文档路由；版本、哈希、设备状态、测试数和下一任务仍只看本交接顶部。
 - 已按南烛枫明确授权写入一份个人长期记忆更新说明，沉淀“建议先读当前项目事实、分层陈述证据、一个最小可验收增量、真实设备隔离”的跨项目工作方式。记忆系统状态为“待应用”，所以当前对话可引用该说明，但不得宣称 `MEMORY.md` / 摘要已经完成合并。
 - 本项只改项目说明文档与记忆更新说明；未改生产代码，未运行 App 构建、测试、模拟器、OPPO 或外部模型调用。
 
 ## 2026-08-24 修正学习产品合同复核（文档；未改生产代码）
 
-- 新增 [南枫记完整开发档案.md](南枫记完整开发档案.md)，供 Claude 或后续开发者接手。源码复核结论：当前实现确实具备“首次、关联截图证据仍存在的自动分类修正 → 模型归纳 → 规则应用”的窄链，但不满足“编辑流水保存的真实分类选择都必须可追溯学习并改善后续截图录入”的产品合同。
+- 新增 [南枫记完整开发档案.md](../南枫记完整开发档案.md)，供 Claude 或后续开发者接手。源码复核结论：当前实现确实具备“首次、关联截图证据仍存在的自动分类修正 → 模型归纳 → 规则应用”的窄链，但不满足“编辑流水保存的真实分类选择都必须可追溯学习并改善后续截图录入”的产品合同。
 - 根因不是简单漏写调用历史：第二次修正、缺少 imported evidence、学习关闭/同意时间截断等情况会静默不建样本；没有实际 HTTP 请求时 `ai_usage_records` 正确地不会产生伪调用行。改造必须引入事务性 learning event/outbox、可见阻塞状态、与真实调用的关联、规则 provenance 和反向纠错，不能仅扩大调用记录 UI。
 - 本项仅新增文档并核对源码；未运行构建、测试、模拟器、OPPO 或真实模型服务。
 
 ## 2026-08-24 修正学习五层方案裁决（文档；未改生产代码）
 
-- 已审阅用户提供的漏洞清单与五层方案，完整裁决见 [修正学习方案审阅与实施裁决.md](修正学习方案审阅与实施裁决.md)。L0 本地记忆、事务事件/outbox、逐笔状态与真实调用关联、AI 受约束泛化、规则 provenance/反向纠错均为后续实现的绑定合同。
+- 已审阅用户提供的漏洞清单与五层方案，完整裁决见 [修正学习方案审阅与实施裁决.md](../修正学习方案审阅与实施裁决.md)。L0 本地记忆、事务事件/outbox、逐笔状态与真实调用关联、AI 受约束泛化、规则 provenance/反向纠错均为后续实现的绑定合同。
 - 两项安全修订同样是绑定合同：首次修正必须立即被本地记住，但不得以单一聚合商户一次修正全局改写；多次编辑保留 append-only 审计但本地聚合只使用当前有效最终修正，不能累计中间态。真实调用要可恢复幂等，不能伪称网络请求 exactly-once。
 - 实施从“数据基础 + L0”开始，而非先补 UI；在同一 Room transaction 中写流水、事件、有效贡献和 provenance 后，才可发布第一个离线即时生效增量。未运行构建、测试、模拟器、OPPO 或真实模型服务。
 
@@ -290,7 +293,7 @@
 - 未发起模型请求的事实不再伪装成调用记录：修正学习设置内新增“功能审阅”状态，明确显示关闭、未配置可用模型、等待合格的自动截图首次分类修正、处理中、已生成规则、样本保留或网络重试。状态只保存诊断与规则数，不保存账单、样本、模型原文或密钥。
 - 模型无可用提案时，待学习修正保留为 `PENDING`，不会再被静默标记为 `ANALYZED`；只有实际生成规则所引用的修正才标记完成。下一笔修正会携带保留样本再次归纳。运行时规则仍只覆盖后续自动录入，要求规范商户和商品语义唯一命中，手工/CSV/XLSX 不会被静默覆盖。
 - `RoomLedgerMutationServiceTest` 锁定首个自动截图账单的分类修正会调用学习记录器、持久化截图证据关联并调度学习；同一测试还锁定已学习规则在真正的 `recordAutomaticEvent` 截图录入路径生效。`LedgerLearningCoordinatorTest` 锁定“样本 → 模型规则 → 调用记录 → 下一笔自动录入命中”、无规则保留、未配置模型不伪造调用记录；隐私与 AI 设置展示契约同步回归。
-- 实际执行 `JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' ./gradlew :app:testDebugUnitTest :app:lintRelease --rerun-tasks --no-daemon` 通过（1198 tests、0 failures、0 errors，Release lint 通过），并在不重打正式产物的前提下复核 `:app:assembleRelease` 通过；未执行任何 `connected*AndroidTest`，未读写账本、未触发外部模型。Release `app/build/outputs/apk/release/app-release.apk`（1.0.1 / versionCode 3）v2 签名证书 SHA-256 为 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`，候选与 OPPO `PKH120` 实际 `base.apk` SHA-256 同为 `18e4747475fe12761f80be4eb131f045e4c26b796819bf7df974ecce5473537b`；已用 `pm install -r --user 0` 同签名覆盖，安装前后 `ceDataInode=1663076`、`stopped=false`，已启动主界面并移除设备临时安装包。未卸载、未清数据、未修改账本或配置。正式增量审计已更新至 [app-development-experience-audit.md](app-development-experience-audit.md)。真实验收仍需在隔离环境以可外发的非敏感截图完成“首次自动录入 → 人工改分类 → 规则生成 → 同类再次自动录入”。
+- 实际执行 `JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' ./gradlew :app:testDebugUnitTest :app:lintRelease --rerun-tasks --no-daemon` 通过（1198 tests、0 failures、0 errors，Release lint 通过），并在不重打正式产物的前提下复核 `:app:assembleRelease` 通过；未执行任何 `connected*AndroidTest`，未读写账本、未触发外部模型。Release `app/build/outputs/apk/release/app-release.apk`（1.0.1 / versionCode 3）v2 签名证书 SHA-256 为 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`，候选与 OPPO `PKH120` 实际 `base.apk` SHA-256 同为 `18e4747475fe12761f80be4eb131f045e4c26b796819bf7df974ecce5473537b`；已用 `pm install -r --user 0` 同签名覆盖，安装前后 `ceDataInode=1663076`、`stopped=false`，已启动主界面并移除设备临时安装包。未卸载、未清数据、未修改账本或配置。正式增量审计已更新至 [app-development-experience-audit.md](../app-development-experience-audit.md)。真实验收仍需在隔离环境以可外发的非敏感截图完成“首次自动录入 → 人工改分类 → 规则生成 → 同类再次自动录入”。
 
 ## 2026-08-20 显示偏好扁平验证、完整显示关闭与皮肤卡边缘（Debug / OPPO 已覆盖）
 
@@ -335,7 +338,7 @@
 - AI 模型预设与“截图录入模型”不再使用两套底层菜单：`NanfengWhiteSelectionPopup` 是当前设置页的唯一选择面承载，拥有白色内容面、圆角、外点关闭、阴影缓冲和滚动上限。浅色 App 内容面固定纯白；灰色只属于外部 scrim。短 DeepSeek / 千问列表按内容收紧并从触发框下方悬浮，长 OpenRouter 列表居中限高滚动。
 - 已修复直连 DeepSeek / 千问模型名未带聚合渠道斜杠时误落入金色兜底的问题；当前蓝卡深蓝字、紫卡深紫字的回归由 `NanfengAiSettingsPresentationContractTest` 覆盖。该测试同时禁止重新引入 `DropdownMenu` / `DropdownMenuItem` 作为第二套 AI 选择面。
 - `:app:testDebugUnitTest --tests com.nanzhufeng.expensecapture.ui.settings.NanfengAiSettingsPresentationContractTest` 与 `:app:assembleRelease` 已通过。`20260812_南枫记-Android_v1.0.0_正式版.apk` 与 OPPO `PKH120` `base.apk` SHA-256 均为 `8ae6952d8871bdb8ac8206d09fa415d44c7700249b40348e6c29f91d4400a76b`；覆盖前后 `ceDataInode=1663076`、`stopped=false`。未卸载、未清数据、未保存设置、未调用真实模型服务。
-- 最新共享选择面尚缺 OPPO 同视口实看截图：分别打开 DeepSeek、千问短列表和 OpenRouter 长列表，确认锚点、白底、阴影自然淡出、色差和外点关闭。完成前不得报“视觉完成”。完整审计见 [AI 模型服务与选择面经验审计](ai-model-service-experience-audit-20260812.md)。
+- 最新共享选择面尚缺 OPPO 同视口实看截图：分别打开 DeepSeek、千问短列表和 OpenRouter 长列表，确认锚点、白底、阴影自然淡出、色差和外点关闭。完成前不得报“视觉完成”。完整审计见 [AI 模型服务与选择面经验审计](../ai-model-service-experience-audit-20260812.md)。
 
 ## 2026-08-12 截图模型主备顺序（Release 与 OPPO 实看已验证）
 
@@ -364,7 +367,7 @@
 
 ## 2026-08-11 App 开发经验正式沉淀（当前事实）
 
-- 已将 [正式经验审计](app-development-experience-audit.md) 的唯一最终基准更新为 8 月 11 日正式 APK、OPPO 同签名数据保留覆盖和 GitHub `v1.0.0` 远端资产。旧 APK、设计对比图、失败实验及早期统计均明确排除；远端资产本轮只做名称与大小复核，历史 SHA-256 下载核验保留为冻结记录。
+- 已将 [正式经验审计](../app-development-experience-audit.md) 的唯一最终基准更新为 8 月 11 日正式 APK、OPPO 同签名数据保留覆盖和 GitHub `v1.0.0` 远端资产。旧 APK、设计对比图、失败实验及早期统计均明确排除；远端资产本轮只做名称与大小复核，历史 SHA-256 下载核验保留为冻结记录。
 - 当前本地分支的手机号认证增量（10 个已修改受跟踪文件、1 个未跟踪契约测试）仍未在本机编译、模拟器、OPPO 或真实短信服务中验证。它保持默认关闭，不进入正式版本、交付或完成声明；后续需依次完成短信供应商 / 成本边界、构建、隔离模拟器、真实账号和 OPPO 验收。
 - 本轮只更新审计、项目参考、决策与共享沉淀规则；未改生产功能、未安装 APK、未操作真实账号或账本。审计结构、链接、占位符和疑似秘密扫描已通过。
 
@@ -771,7 +774,7 @@
 
 - 本轮只固化上次 checkpoint `6f0b436` 之后新增的 Android 底部系统手势所有权修复；此前完成的玻璃导航材质、截图录入、支付宝裁决、导入导出、皮肤、中心球、筛选承托与触觉规则不重复改写。
 - 新增经验链为：根窗口隐藏导航栏并使用 transient-bar 行为导致首次底边上滑只召回黑条；把系统安全距直接加入 App 布局又错误抬高主导航。最终由 `SystemGestureNavigationPolicy` 恢复透明可用系统栏与默认系统行为，App 保持原导航/筛选/内容几何，不自造退出手势或手势排除区。
-- 项目 [context](context.md)、[经验审计](app-development-experience-audit.md)、[架构所有权](architecture-governance.md)、[决策记录](decision-log.md)、[Design QA](../design-qa.md) 与 [持久验证证据](../verification/system-gesture-20260722/) 已增量更新。共享南枫记 UI 平台适配/QA 与产品反馈 SOP 只新增系统手势规则，没有创建竞争 Skill；长期记忆只新增一条跨项目偏好。
+- 项目 [context](../context.md)、[经验审计](../app-development-experience-audit.md)、[架构所有权](../architecture-governance.md)、[决策记录](../decision-log.md)、[Design QA](../../design-qa.md) 与 [持久验证证据](../../verification/system-gesture-20260722) 已增量更新。共享南枫记 UI 平台适配/QA 与产品反馈 SOP 只新增系统手势规则，没有创建竞争 Skill；长期记忆只新增一条跨项目偏好。
 - 最终自动门禁、冻结正式 APK 哈希与 checkpoint 精确提交号以本节完成后的最终报告为准；文档不自引用提交哈希。本轮不推送远端，不清理或覆盖项目外文件。OPPO 在最终冻结构建前断开连接，因此设备证据与冻结产物证据分层记录，不冒充精确同包复验。
 
 ## 2026-07-22 底部系统上滑手势所有权修复（当前事实）
@@ -784,7 +787,7 @@
 ## 2026-07-22 第三次增量正式沉淀与本地 checkpoint（当前事实）
 
 - 本轮只固化上次 checkpoint `025352c` 之后新增且已验收的内容：全页面皮肤渐变/姓名水印、截图有序历史与单会话提示、支付宝详情页结构化商户/实扣裁决、卡片同色环图中心球、四页中央圆球稳定底材、流水全高内容边界及流水/图表共享紧凑筛选承托板。此前已完成的 OCR 总体架构、批量导入、导出、分类、响应式、触觉、皮肤滚筒和液态玻璃折射不重复沉淀。
-- 项目 [context](context.md)、[经验审计](app-development-experience-audit.md)、[架构所有权](architecture-governance.md)、[决策记录](decision-log.md) 与 [Design QA](../design-qa.md) 已只更新受影响事实。共享 `design-apps-with-nanfengji-ui` 增补页面背景/水印、同色中心材质和紧凑筛选承托规则；`develop-apps-with-nanfeng-product-standards` 的诊断规则增补操作身份、终态防倒灌和有序历史。没有创建第二个竞争 Skill，也没有重复复制旧章节。
+- 项目 [context](../context.md)、[经验审计](../app-development-experience-audit.md)、[架构所有权](../architecture-governance.md)、[决策记录](../decision-log.md) 与 [Design QA](../../design-qa.md) 已只更新受影响事实。共享 `design-apps-with-nanfengji-ui` 增补页面背景/水印、同色中心材质和紧凑筛选承托规则；`develop-apps-with-nanfeng-product-standards` 的诊断规则增补操作身份、终态防倒灌和有序历史。没有创建第二个竞争 Skill，也没有重复复制旧章节。
 - JVM 953 项已使用 `--rerun-tasks` 强制重跑，结果为 0 失败、0 错误、1 条件跳过；Android 测试源码、Release lint/build、六皮肤基线 19/19、经验沉淀校验、两个共享 Skill 校验与 `git diff --check` 均通过。测试源码仍有既有 `ExperimentalCoroutinesApi` opt-in 编译警告，不影响本轮门禁，未借 checkpoint 顺手扩大清理。
 - 当前正式产物为 `app/build/outputs/apk/nanfeng/20260722_南枫记-Android_v1.0.0_正式版.apk`，SHA-256 为 `7c3cf07af7a70f0469a38b908766e13f28de21f8133b8c6eaceb0919f13510e4`，与 Release 原始产物一致。OPPO 当前安装的是生产代码一致的上一轮视觉验收包 `58f8994d…0111baf`，`stopped=false`、截图前台服务运行，13,868 条流水只读验收未改数据；沉淀阶段没有为纯文档/Skill 固化重复安装，也没有再次触发截图、导出或写账。
 - checkpoint 只包含 `ExpenseCaptureSystem` 当前成果；Git 根目录外层未跟踪 `.DS_Store` 明确排除，不删除、不提交。文档不嵌入自引用提交号，精确 commit 由本轮最终报告给出。
@@ -913,7 +916,7 @@
 ## 2026-07-19 App 开发经验正式沉淀（当前事实）
 
 - 已冻结正式基准为提交 `6cff33afeccb87670e5747f6936a089b676cba6b` 与 `20260719_南枫记_v1.0.0_正式版.apk`；当前代码和最新 OPPO/模拟器证据优先于历史统计、早期截图与旧说明。旧 `740/41`、`744/44`、系统日期弹窗、低分辨率 AVD、早期环图和设计对比拼图均明确排除为最终真相。
-- 新增 [项目 context](context.md)，整理项目身份、技术栈、目录结构、核心数据流、唯一所有者、构建入口、安装边界和当前风险；新增 [App 开发经验正式审计](app-development-experience-audit.md)，用“反馈—原因—实现—自动测试—模拟器/集成—真机/真实服务—风险”矩阵覆盖后台截图、OCR 裁决、批量导入、人工复核、分类目录、折叠屏、导出、模态、图表、性能和交付。
+- 新增 [项目 context](../context.md)，整理项目身份、技术栈、目录结构、核心数据流、唯一所有者、构建入口、安装边界和当前风险；新增 [App 开发经验正式审计](../app-development-experience-audit.md)，用“反馈—原因—实现—自动测试—模拟器/集成—真机/真实服务—风险”矩阵覆盖后台截图、OCR 裁决、批量导入、人工复核、分类目录、折叠屏、导出、模态、图表、性能和交付。
 - 跨项目经验没有新建竞争 Skill，而是更新现有 `develop-apps-with-nanfeng-product-standards`：增加正式沉淀 SOP、经验审计模板和自动校验脚本；`design-apps-with-nanfengji-ui` 仅吸收中性模态、同步退出、真实光影、固定语义槽位和展开态分布等通用规则。
 - 项目安装规则已纠正：OPPO 只允许核对签名后通过设备临时目录执行 `pm install -r --user 0` 覆盖正式包，禁止把模拟器 `adb install -r` 路径推广到用户真机，也禁止安装测试辅助包。
 - 本轮只修改文档、共享 Skill、模板、校验脚本和经授权的长期偏好，不修改生产代码、不安装设备、不写入账本。验证等级必须分别报告，历史真机证据不会被文档整理冒充为本轮重跑。

@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # 图片导入复核草稿持久化 Implementation Plan
 
 > **For agentic workers:** 当前会话内联执行；用户要求单主代理，禁止新增子代理。每项只跑定向测试。

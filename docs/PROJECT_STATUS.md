@@ -1,13 +1,16 @@
+<!-- nanfengji-contract-role: state -->
+> 状态快照：按记录时间和范围读取；[合同索引](contracts/README.md)。
+
 # Project Status
 
 > 工程事实以当前代码与适用验证为准。独立GitHub仓库与本地monorepo历史不同，代码等价由逐文件输入证明。
 
 ## Verified
 
-- Last verified: 2026-10-11 13:40 +08:00
-- Verified branch: main（GitHub独立源码仓库）
-- Code baseline: 1495d7baa12b5b1163c9f3af0d0930a01d096e41
-- Verification scope: COMMIT；716个源码与构建输入与v1.0.16最终APK精确匹配，发布后的文档提交不改变这些输入。[输入摘要](releases/v1.0.16-source-inputs.json)。
+- Last verified: 2026-10-12 12:11 +08:00（合同/维护工具及业务输入复核；历史业务测试时间不变）
+- Verified branch: fix/screenshot-cold-start-audit（本地monorepo）
+- Code baseline: 727124a7fc8d2259a2dc4c1f78ea007667887325
+- Verification scope: COMMIT（业务）/ WORKTREE（本轮文档、合同和Skills）；本地727124a与独立源码构建1495d7b的716个输入逐文件一致；发布后的文档提交不改变这些输入。[输入摘要](releases/v1.0.16-source-inputs.json)。
 - Verified by: Codex
 - Status: Active
 
@@ -18,9 +21,13 @@
 - 同一最终Release包在独立Android15模拟器实际安装；3条合成CSV通过现有UI导入，首页、流水及统计均46.80元，未登录、未调用模型服务。
 - 主设备仍此前v1.0.15/cf6375dc；10月10日10086条证据还原与14070条安装保留事实继续作为历史证据，本轮未覆盖或写账。
 
+- 完整开发档案与可迁移经验已生成；长期AGENTS剥离临时设备信息，五个项目Skills分别沉淀开发/排错/测试/审查/文档流程。[复盘档案](南枫记完整开发档案.md)、[扫描范围](复盘证据/2026-10-11/README.md)。本轮未改业务代码。
+
+- 当前合同统一入口为[合同索引](contracts/README.md)，13个领域正文与233份文档角色已登记；历史口径不产生当前操作授权。
+
 ## In Progress
 
-- 无新的业务实现任务。发布与回读完成，最终状态文档同步到main。
+- 无。合同统一与维护门禁完成，文档/工具为本地未提交成果，功能和业务输入保持。
 
 ## Blocked
 
@@ -35,7 +42,9 @@
 | 分类纠错脚本 | PASS（既有证据复用） | 2026-10-11 / 本地checkpoint | 13项，源码未变 |
 | 模拟器UI与合成导入 | PASS（定向） | 当前APK / 独立Android15、1140×2616/442dpi | 实际导入3行及四页一致；不代替全皮肤或真机 |
 | GitHub源码、标签、APK | PASS | 2026-10-11 13:40 +08:00 | main/四图/标签/正式附件元数据与下载SHA核验 |
+| 文档/Skill复核 | PASS | 2026-10-11 14:34 +08:00 / WORKTREE | 五个Skill格式通过、链接检查通过、716个业务输入未变；[本轮验证](复盘证据/2026-10-11/文档验证.json) |
 | 主设备v1.0.16 / 真实模型 / 云同步 | NOT RUN | 本轮未执行 | 旧包安装证据不冒充新版本验收 |
+| 合同注册与维护工具 | PASS | 2026-10-12 12:11 +08:00 / WORKTREE | 233文档/13领域登记、四类负例及全量目标链接检查；[本轮记录](contracts/verification-2026-10-12.json) |
 
 ## Verification Gaps
 
@@ -45,12 +54,12 @@
 
 ## Sync & Safety
 
-- Sync checked at: 2026-10-11 13:40 +08:00；最终状态文件提交前的观察。
-- Code / docs sync: OK（本次发布范围）；旧checkpoint单独保留为历史。
-- Git working tree: DIRTY（仅最终状态/发布证据文档，准备独立提交；716构建输入未变）。
-- Remote sync: PUSHED；构建源码 `1495d7baa12b5b1163c9f3af0d0930a01d096e41` 与发布提交 `849e04a2ca000b326b74e16571602b99ec521c1f` 已在main，v1.0.16附件及下载已核验；本状态摘要以随后文档提交同步，不递归改自身SHA。
-- Rollback point: 1495d7baa12b5b1163c9f3af0d0930a01d096e41（源码基准；不替代真实账本逐笔纠错）。
-- Secrets/config risk: NONE（本次源码快照及秘密模式检查范围）；验收目录、原始账单、APK、配置与凭据未进Git。
+- Sync checked at: 2026-10-12 12:11 +08:00；本轮合同收尾观察。
+- Code / docs sync: OK（本轮合同范围）；旧P0/相册/签名/字段/发布口径已统一，历史正文标角色保留，不声称所有自然语言矛盾或业务缺口已消失。716业务输入未变。
+- Git working tree: DIRTY（本轮项目文档、AGENTS和维护工具；原有复盘WIP及父仓库成果保持）。
+- Remote sync: LOCAL ONLY（复盘及合同/工具成果未提交/推送）；此前v1.0.16已发布并回读，独立GitHub文档HEAD `43f7810b65f9f0a0ddaaf9af2e5d118aa606d0f4`。本地monorepo历史未直接推送。
+- Rollback point: 727124a7fc8d2259a2dc4c1f78ea007667887325（源码基准；不替代真实账本逐笔纠错）。
+- Secrets/config risk: 本轮仅记录脱敏文件/结构/历史元数据，不读取真实账单或私密配置值；既有已跟踪验收目录仍存在，发布须显式排除。此前Release快照排除证据保留。
 
 ## Next
 

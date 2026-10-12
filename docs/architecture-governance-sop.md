@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: process -->
+> 维护流程：不另立业务规则；[合同索引](contracts/README.md)。
+
 # 南枫记架构治理 SOP
 
 ## 适用范围

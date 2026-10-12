@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 当前交接：南枫记
 
 ## 当前增量：状态栏灵动岛（2026-09-18）
@@ -7,7 +10,7 @@
 - 共用反馈覆盖 MainActivity、采集浮层、前后台待核对和文件操作状态；设置功能审阅已同步。确认、授权、编辑等决策对话框保留。
 - 最新动效：从镜头中心圆点向两侧展开、回缩至中心；36dp 真胶囊，弹簧阻尼 0.66 / 刚度 480，文字先淡出再收拢。外层固定宽度并保留 24dp 回弹空间，消除窗口逐帧重新定位造成的中心漂移。新提示会取消旧退出回调。
 - 最终验证：53 项定向测试全部通过，Debug 组装 / Release Kotlin 编译 / Release Lint 通过；隔离模拟器状态栏点击响应及动画中心固定已验证。录屏缺帧，完整弹性观感和真机帧率未验收；模拟器新安装首次启动 ANR 仍未收敛。临时无障碍设置已恢复，服务浮层回读为 0。详见动态提示实施记录。
-- 源码及验收边界：[动态提示实施记录](dynamic-island-feedback.md)。GitHub 记账交互候选：[交互参考](github-interaction-references.md)，除灵动岛外尚未修改流水页。
+- 源码及验收边界：[动态提示实施记录](../dynamic-island-feedback.md)。GitHub 记账交互候选：[交互参考](../github-interaction-references.md)，除灵动岛外尚未修改流水页。
 - 本轮仅在隔离 emulator-5594 使用 Debug 预览，未部署 OPPO 主设备；未签发正式 APK、未提交或发布。旧的状态栏下方自绘胶囊预览已被用户否定，不可作为新效果交付证据。
 
 ## 持续任务：一键采集 P0（2026-09-18）
@@ -18,7 +21,7 @@
 - 唯一状态所有者 `ShortcutProbe`，由 Application 延迟装配；设置意愿仅本机 SharedPreferences，不进入完整备份。连接和回调事实不持久化，进程重启不会恢复虚假的在线/已验证状态。
 - 设置入口及说明改为“一键采集”，功能审阅已列出去留及入口建议。旧监听操作暂标“旧相册自动收录 / 旧原图清理”，仍按原开关运行；不会把旧能力改名当成新入口。用户追加允许删除退役后多余设置；真正停用普通截图发现、旧清理隔离、旧设置删除和全链路术语替换留到 P3；历史原始证据名称须保持可解释。
 - 验证：6 组定向 JVM / Robolectric 测试共 27 tests，0 failures / 0 errors；Release Kotlin 编译和 Release Lint 通过。未执行渲染视觉 QA、未产出或验签 APK。未安装/启动/改授权/读取账本/操作第三方 App，未发布。
-- 现状、P0 合同与真机记录模板：[一键采集实施记录](one-shot-capture-implementation.md)。原模型裁决合同仍为 [截图模型录入规则合同](screenshot-model-recording-contract.md)，仅保留其模型/裁决/数据边界；当前已明确的输入方向变化见 decision-log 最新条目。
+- 现状、P0 合同与真机记录模板：[一键采集实施记录](../one-shot-capture-implementation.md)。原模型裁决合同仍为 [截图模型录入规则合同](../screenshot-model-recording-contract.md)，仅保留其模型/裁决/数据边界；当前已明确的输入方向变化见 decision-log 最新条目。
 - 初始 HEAD `6e459e367094c899ad59ca0679b93475f300c62c`，分支 `fix/screenshot-cold-start-audit`；项目外既有 AGENTS.md 和未跟踪成果受保护。本轮前置备份 `/Users/nanzhufeng/.codex/backups/nanfengji-shortcut-p0-20260918-003511`。未创建提交。
 
 ## 下一步
@@ -29,4 +32,4 @@
 
 ## 历史基线
 
-- [上一交接：v1.0.14 兼容发布、安装及旧链路事实](archive/2026-09-17-before-one-shot-capture-handoff.md)。历史安装/Provider 结果不代表本轮验收。
+- [上一交接：v1.0.14 兼容发布、安装及旧链路事实](2026-09-17-before-one-shot-capture-handoff.md)。历史安装/Provider 结果不代表本轮验收。

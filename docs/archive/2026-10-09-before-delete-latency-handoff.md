@@ -1,8 +1,11 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 当前交接：历史反馈全量核对与遗漏修复
 
 ## 当前结果（2026-10-09）
 
-- 用户要求检查本聊天所有反馈遗漏风险并修复；逐项结果见 [核对清单](feedback-audit-2026-10-09.md)。本轮为 Android 当前 checkout 审计，保护已有 WIP，无设备操作或外发账单。
+- 用户要求检查本聊天所有反馈遗漏风险并修复；逐项结果见 [核对清单](../feedback-audit-2026-10-09.md)。本轮为 Android 当前 checkout 审计，保护已有 WIP，无设备操作或外发账单。
 - 全量回归捕获餐饮行业回退影响旧配送分类，已限定到缺有效分类的结构化模型路径。保留可用交易内容门槛，商户仍非必填。
 - 新一级分类对象不能用默认 Compose 状态保存：流水编辑、统计批量选择改用稳定 ID Saver；待核对金额、分类、备注和类型保存恢复。自定义分类状态回归先红后绿，恢复引用注册表当前对象及标签。
 - 旧分类名称、数据库最新版、已删除商户界面与调用边界测试同步到当前合同。无放宽金额/类型/交易内容校验。
@@ -12,5 +15,5 @@
 
 ## 历史指针
 
-- 本轮之前的实现和证据：[归档](archive/2026-10-09-before-feedback-audit-handoff.md)。
+- 本轮之前的实现和证据：[归档](2026-10-09-before-feedback-audit-handoff.md)。
 - 规则：screenshot-model-recording-contract.md、one-shot-capture-implementation.md、dynamic-island-feedback.md。

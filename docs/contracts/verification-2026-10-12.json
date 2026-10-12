@@ -1,0 +1,36 @@
+{
+  "registered_documents": 233,
+  "domains": 13,
+  "contract_registry": {
+    "registered_documents": 233,
+    "domains": 13,
+    "errors": []
+  },
+  "negative_cases_passed": [
+    "unregistered document",
+    "missing authority",
+    "wrong role marker",
+    "known stale wording"
+  ],
+  "local_links_checked": 803,
+  "missing_links": [],
+  "business_inputs_checked": 716,
+  "business_inputs_changed": [],
+  "business_tests": "NOT RUN; documentation-only",
+  "device_external_service": "NOT RUN",
+  "skills_validated": [
+    "debug-nanfengji",
+    "develop-nanfengji",
+    "review-nanfengji-code",
+    "sync-nanfengji-docs",
+    "test-nanfengji"
+  ],
+  "git_diff_check": "PASS",
+  "link_repairs": 112,
+  "workflow_hard_errors": [],
+  "limitations": [
+    "No natural-language proof of all possible conflicts",
+    "Local inline link target existence only; no anchor or external-link verification",
+    "Historical business tests retained; no new business/device/service execution"
+  ]
+}

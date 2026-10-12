@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](contracts/README.md)。
+
 # 南枫记全盘修复包保数据覆盖安装（2026-10-10）
 
 - 当前用户明确授权“覆盖安装”；目标为已连接的 OPPO PKH120 主设备，仅安装主 APK，未运行 connected Android 测试、Debug/仪器部署、卸载、清数据或主动启动。

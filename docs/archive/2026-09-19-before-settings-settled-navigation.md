@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 当前交接：采用系统底部双指上划与上下音量键；Shizuku 路线已放弃
 
 - **2026-09-19 开关真实状态与直观命名（13:43:57 已获准保数据覆盖）：** 用户明确正常进入返回不能显示“重试”，开关应直接显示真实是否开启，并将“快捷方式”改为更直观名称。现按钮为“采集开关 · 已开启/未开启”和“手势与按键”；删除导航失败派生文案和临时 requested/failed 状态，正常返回/导航取消不会污染开关。系统总开关、本服务选中、应用同意/启用共同决定状态，旧连接回调不能覆盖系统关闭；共用监听在前台观察配置，onResume 强制回读，后台/销毁注销。保留上一增量的向后导航取消。
@@ -31,10 +34,10 @@
 
 以下为此前实现和验收记录；其中“继续 Shizuku”“全部双指独占”及宽范围开发计划已由上面的用户决定撤销，不作为后续任务。
 
-- 2026-09-19 最新备注增量：用户给出 12 组正确结果。已确认旧模型只输出 productName，自动写账不写 userRemark，读取策略因而重复拼接商户。新增模型最终字段 ledgerRemark，经统一裁决/待核对传入既有 userRemark；商品语义保留供分类，人工编辑/清空不再污染它。通用规则及版本见 [唯一合同](screenshot-model-recording-contract.md#43-最终备注与商品语义分离2026-09-19)，实际私有样本只在本地测试，不写进正式请求。旧缓存身份已升级；新交易响应缺最终备注按不完整处理。
+- 2026-09-19 最新备注增量：用户给出 12 组正确结果。已确认旧模型只输出 productName，自动写账不写 userRemark，读取策略因而重复拼接商户。新增模型最终字段 ledgerRemark，经统一裁决/待核对传入既有 userRemark；商品语义保留供分类，人工编辑/清空不再污染它。通用规则及版本见 [唯一合同](../screenshot-model-recording-contract.md#43-最终备注与商品语义分离2026-09-19)，实际私有样本只在本地测试，不写进正式请求。旧缓存身份已升级；新交易响应缺最终备注按不完整处理。
 - 备注验证：12 样本在真实 Provider 解析→裁决→写入口→统一展示的本地 HTTP 响应夹具中先红后绿；231 项定向回归通过。冻结代码后的 `:app:testDebugUnitTest :app:lintRelease` 49 秒成功（包含 Release 编译），255 suites / 1435 tests，1434 通过、1 既有历史回放样本缺失跳过、0 失败。最终日志 `/tmp/nanfengji-model-remark-final.log`，初始红灯 `/tmp/nanfengji-model-remark-red.log`。没有真实模型联网生成验证、手机安装、历史流水改写或数据库迁移；不将夹具预设的正确模型响应称为模型准确率验证。
 
-- 2026-09-19 最新插入需求：内屏灵动岛固定在整个屏幕顶部系统栏居中，不跟随右侧摄像头；外屏规则不变。已修改共享 CutoutGeometry，使用全显示器度量与展开大屏中心锚点，内屏取消摄像头图文空槽；20 项相关回归及 Release Kotlin 编译通过。未覆盖手机、未做真机视觉验收；详见 [位置合同与验证](dynamic-island-feedback.md#最后增量)。
+- 2026-09-19 最新插入需求：内屏灵动岛固定在整个屏幕顶部系统栏居中，不跟随右侧摄像头；外屏规则不变。已修改共享 CutoutGeometry，使用全显示器度量与展开大屏中心锚点，内屏取消摄像头图文空槽；20 项相关回归及 Release Kotlin 编译通过。未覆盖手机、未做真机视觉验收；详见 [位置合同与验证](../dynamic-island-feedback.md#最后增量)。
 - Shizuku 安装授权已执行：OPPO 经 ADB 5039 安装官方 13.6.0/code1086，pm install 成功，现装包 SHA-256 与官方来源下载文件一致、签名验证通过。未覆盖南枫记、未启动 Shizuku、无线调试仍为 0；暂存 APK 已精确清理。证据 `/Users/nanzhufeng/.codex/artifacts/nanfengji-shizuku-install-20260919.bNOVkg/verification.md`。此前仅查 5037 而判断手机断开不准确。
 - 手势适配已发现并修正原型写死模拟器 32767 坐标的问题：OPPO 内外屏真实轴参数 fixture 先出现 2 个行为失败，改为 native 私有管道传 GEOMETRY，21 项定向测试全绿；仅隔离 5596 更新后，真实模拟双指经 Shizuku 触发 capture accepted/captured 各 +1、原页面未移动。随后接收端回归会话被打断，结果未取得，不宣称该次通过；最新 5596 已不在 ADB 5039/5037 列表。生产接入、OPPO 独占能力与完整输入保真仍未通过。
 
@@ -44,7 +47,7 @@
 - 重启前提纠正：官方 Shizuku BootCompleteReceiver 已有 Android 13+、WRITE_SECURE_SETTINGS 条件下的手机端恢复代码，不是“一定要每次连电脑”。但该实现会开启无线/USB 调试并关闭授权超时；Android 16 AOSP 要求连接已信任 Wi-Fi。不能承诺任意网络下无感恢复，也不在手机照抄这些全局设置。
 - 最新链路绿灯：官方 Shizuku 的 UserService 确认 uid=2000，通过三处非底边双指不滚动、实际 ACTION_CANCEL、错开落指零误点、后续单指按钮回归。再以真实模拟触屏触发 Settings 页宽手势，经 private pipe 的同一识别器及 Binder 回调接现有 capture gate，accepted/captured 各 +1、原 Apps 行位置不变，脚本 exit=0；不是只读计数、content 注入手势或入账通过。新 Debug 构建与 14 项定向测试通过，仅安装 5596。OPPO 当前 ADB 已断开，已请用户重连以只读核对能力；未以此跳过生产化与手机验收。
 - Shizuku 版键盘 `qqq` 同场基线/独占通过。退出测试发现 native 子进程可能残留，已加父进程死亡信号及精确强制释放；复跑 Shizuku server 终止、南枫记被 force-stop 两条红灯均通过，虚拟设备消失、原页面物理点击恢复。最后构建 5 秒通过，仅 Debug；回读没有实验触屏进程或虚拟设备。不得宣称宽手势正式版已完成。
-- 新的独占能力隔离验证已推进到输入层：专用 `emulator-5596`、普通 shell、SELinux Enforcing 下 EVIOCGRAB/uinput 可用；本地有硬生命周期的原型通过三处非底边双指不滚原页、错开落指不误点、随后单指打开系统 Apps、进程被精确终止后物理触屏恢复。第一次 SYN_DROPPED 取消失败导致误点，改用虚拟触点拒绝后同一测试 exit=0，失败证据保留。详见 [双指独占实验](capture-entry-architecture-audit.md#双指独占输入的隔离验证2026-09-18未交付)。不代表 OPPO、所有双指情形或实际采集链路通过。
+- 新的独占能力隔离验证已推进到输入层：专用 `emulator-5596`、普通 shell、SELinux Enforcing 下 EVIOCGRAB/uinput 可用；本地有硬生命周期的原型通过三处非底边双指不滚原页、错开落指不误点、随后单指打开系统 Apps、进程被精确终止后物理触屏恢复。第一次 SYN_DROPPED 取消失败导致误点，改用虚拟触点拒绝后同一测试 exit=0，失败证据保留。详见 [双指独占实验](../capture-entry-architecture-audit.md#双指独占输入的隔离验证2026-09-18未交付)。不代表 OPPO、所有双指情形或实际采集链路通过。
 - 本轮独占原型只在 `verification/capture/`（现有 gitignore 忽略）执行，没有进入正式 APK；主设备未再写入。键盘回归遇到界面读取空节点/超时，尚未通过；已重启本任务专用 AVD 恢复观测，其他设备不动。上一旁路 debug JNI 及接纳门的 14 项测试保留，实际采集桥仍是 0；研究 NDK 构建改为显式 `-Pnanfengji.rawTouchProbe=true`，不阻断普通 Debug 构建。下一步先取得键盘及完整输入保真证据，不能用内核能独占直接进入真机部署。
 - 新增同一 Debug APK 内的受控接收页 `InputIsolationPreviewActivity`，记录实际接收到的动作数/取消数/位移及固定测试文字布尔值；已修正该夹具的系统栏遮挡。最新 `:app:assembleDebug` 5 秒通过、仅安装 5596；键盘断言仍未通过，不能归因成主设备键盘新故障，也不称输入原型已保真。当前所有主设备状态继续以此前安全修订包验收为准。
 - 停止时已核对专用 AVD 名并正常关闭 5596、停止仅本任务使用的 ADB 5039；没有常驻实验输入接管。最后一次延迟回读显示受控基线 editorFocused=true、imeVisible=true、textLength=0（尚未执行到有效键盘验证），不能从中声称键盘损坏或通过。其他模拟器与 OPPO 保留。
@@ -60,10 +63,10 @@
 - 当前源码与冻结 SettingsRevision APK（SHA-256 仍为 b4d8db9bff96ac05cbf01f5b3a75224be7619268c1dbf2c172555e9a0ca26d73）已核对：打包后的 res/X6.xml 中 canRequestTouchExplorationMode=false、canPerformGestures=false、flags=0x150；不是仅源码口头结论。本轮服务/Manifest 定向 JVM 测试成功（9 秒）。尚未覆盖主设备，未证明开启修复包服务后键盘/主导航都正常。任何覆盖仍需当前明确授权，不能将此安全修订包宣传为宽范围手势完成。
 - 宽手势实验因主设备键盘报告暂停：本轮只向专用 emulator-5596 安装 Debug 南枫记。新增 debug-only RawTouchProbe / ObservedTouchRecognizer 和 testDebug 7 项，先红后绿；辅助进程从同一 APK 以 shell 启动，PPID=1，关闭专用 ADB 5039 后 3 次非底边上划计数通过、系统 Apps 页点击通过、进程到期退出。验证脚本最后把 ps 无进程的退出码 1 当异常，因此整个脚本尚未绿；另有宿主 gRPC/fork 警告待清理，不隐瞒。未接采集/IPC，不进入 Release，不依赖额外 App。用户报告后专用模拟器及 ADB 5039 已停止，其他模拟器和主设备连接未停止。
 
-- 最新进展：用户要求找 GitHub 实现；已核对 MultiFingerGestureX / three-finger-swipe（Root / Xposed 路线）和 adb-event-mirror（Apache-2.0，读取侧 getevent，回放侧需 su，不采用回放）。具体证据见 [GitHub 复用与只读实验](capture-entry-architecture-audit.md#github-复用调查与只读输入实验2026-09-18)。OPPO 只读 shell 能查询内外屏多点触摸设备；专用 emulator-5596 在非底边双指上划时读到两条完整内核轨迹，并发读取时普通点击仍进入系统 Apps 设置。仅输入通道的隔离可行性，不是功能验收；未改生产功能、未安装 APK、未改主设备授权。
+- 最新进展：用户要求找 GitHub 实现；已核对 MultiFingerGestureX / three-finger-swipe（Root / Xposed 路线）和 adb-event-mirror（Apache-2.0，读取侧 getevent，回放侧需 su，不采用回放）。具体证据见 [GitHub 复用与只读实验](../capture-entry-architecture-audit.md#github-复用调查与只读输入实验2026-09-18)。OPPO 只读 shell 能查询内外屏多点触摸设备；专用 emulator-5596 在非底边双指上划时读到两条完整内核轨迹，并发读取时普通点击仍进入系统 Apps 设置。仅输入通道的隔离可行性，不是功能验收；未改生产功能、未安装 APK、未改主设备授权。
 - 下一步边界：需要额外授权的 shell 后端，不把 ADB 读取直接等同 Shizuku 已可用。未获用户同意不得部署主设备常驻全局输入读取；脱离电脑、进程恢复、折叠/旋转、原页面双指滚动与稳定截图仍待验证。保留两卡片/两按钮 UI 和音量键，不以 Root 或屏幕按钮替代核心要求。临时实验 `/tmp/nanfengji-gesture-reuse.H0bo0M/probe_grpc_touch.py`。emulator-5594 现被其他任务使用，不再操作；本轮只控制新建专用 5596。
 
-- 当前最高优先级：用户明确要求重新检查代码、合同、架构，重点是宽范围双指上划，不是设置页或安装。第二轮审查完成，结论与具体重新设计见 [入口架构复核的第二轮审查](capture-entry-architecture-audit.md#第二轮审查与重新设计)。核心仍未修复；不得将下述设置修订包作为宽手势修复交付，不继续催用户试装。
+- 当前最高优先级：用户明确要求重新检查代码、合同、架构，重点是宽范围双指上划，不是设置页或安装。第二轮审查完成，结论与具体重新设计见 [入口架构复核的第二轮审查](../capture-entry-architecture-audit.md#第二轮审查与重新设计)。核心仍未修复；不得将下述设置修订包作为宽手势修复交付，不继续催用户试装。
 - 本轮新确认：宽手势算法在生产服务中没有引用，7 个纯算法测试仍全绿；服务测试的 Application 没有采集 owner，startCapture 实际早退；稳定架构文档还停在 P0 无截图阶段（本轮已更正）。OPPO 只读现场仍开启 touch exploration，ColorOS 对应代码将原生快捷手指数切成 3。系统更多选项只改按钮/手势模式，未提供宽范围区域设置。
 - 公共 onMotionEvent 会消费订阅的触摸来源；可透传观察的 observed setter 是 hidden/TestApi，公开 Android 36 android.jar 无此接口。没有已验证普通权限后端。重新设计先证明输入观察/仲裁、原点击保真与目标页面稳定，再接采集；系统特权/Root/厂商集成是新的部署安全前提，未获授权不引入、不声称 Shizuku 已解决。
 - 本轮定向 JVM 14 项通过、0 失败（算法 7 / 服务 4 / Manifest 3），15 秒；它们不覆盖物理输入，不能当宽手势绿灯。本轮仅修改审查、架构文档和交接，未改功能代码、未构建/安装 APK、未变更系统授权、未运行 connected AndroidTest。文档修改前快照位于 `/Users/nanzhufeng/.codex/artifacts/nanfengji-input-architecture-audit-20260918/`。
@@ -75,7 +78,7 @@
 - 隔离模拟器 emulator-5594 / NanfengjiIsland20260918，1140×2616/442dpi：新 Debug 包已安装，实际导航到目标页并截图确认居中标题、两卡片和两按钮。外部未绑定状态正确显示未设置。证据 `/tmp/nanfengji-capture-two-cards-centered.png`。启动期间出现历史冷启动/字体加载 ANR，AOT 后本次启动成功，但不宣称性能根因已修复。临时 XML 已删除，adb root 已还原，自己的 scrcpy 已结束；未操作其他模拟器。
 - OPPO 仍是先前 19:26 回滚的 v2；本轮未覆盖、未改系统授权。最新只读现场手势/音量键目标仍为本服务，touch exploration=true。先前提出的设置包覆盖不是核心问题的下一步；没有新安装授权。未来安装必须另按门禁，且不能以 shell 直达或 UiAutomation 暂时压制服务的开关状态验收。
 - 冻结非 debuggable 兼容签名 APK：`/Users/nanzhufeng/.codex/artifacts/nanfengji-capture-settings-20260918/20260918_Nanfengji-Android_v1.0.15_SettingsRevision.apk`，SHA-256 `b4d8db9bff96ac05cbf01f5b3a75224be7619268c1dbf2c172555e9a0ca26d73`，1.0.15/code17。证书 SHA-256 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`，历史 Android Debug 兼容证书，不能称生产签名。恢复 v2/拒收 v3 包仍在 `nanfengji-gesture-overlay-20260918` 目录，不能按版本号辨认。
-- 全部历史缺陷、当前更正和边界见 [入口架构复核](capture-entry-architecture-audit.md)；既有真实淘宝订单取图/模型/入账/去重证据保留于 [实施记录](one-shot-capture-implementation.md)，不重复冒充本轮宽手势成功。
+- 全部历史缺陷、当前更正和边界见 [入口架构复核](../capture-entry-architecture-audit.md)；既有真实淘宝订单取图/模型/入账/去重证据保留于 [实施记录](../one-shot-capture-implementation.md)，不重复冒充本轮宽手势成功。
 - 上一 checkpoint 代码 a08fc9e / 文档57e7a1c；本轮没有提交/推送。所有无关 WIP（含“关于”页面）保留，没有 reset/restore/stash/clean。
 
-历史交接见 [复核前快照](archive/2026-09-18-before-input-architecture-audit.md)。
+历史交接见 [复核前快照](2026-09-18-before-input-architecture-audit.md)。

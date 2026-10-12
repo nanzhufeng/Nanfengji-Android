@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # Ledger Live Window Refresh Implementation Plan
 
 > **状态（2026-07-15）：** 已在本地检查点 `72735ad` 完成。下方未勾选清单保留为历史实施轨迹，不是下一轮待办；当前验证等级见 `docs/CURRENT_HANDOFF.md`。

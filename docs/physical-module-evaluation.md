@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: reference -->
+> 领域参考：不覆盖当前领域合同；[合同索引](contracts/README.md)。
+
 # 南枫记物理模块评估
 
 > 初评日期：2026-07-15；最新复评：2026-07-19。本文记录物理 Gradle 模块决策；业务所有权仍以 `docs/architecture-governance.md` 为准。

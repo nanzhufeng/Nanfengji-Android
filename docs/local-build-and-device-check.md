@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: reference -->
+> 领域参考：不覆盖当前领域合同；[合同索引](contracts/README.md)。
+
 # Local Build And Device Check
 
 > **文档状态（2026-07-14）**：本文是历史构建与设备方法库，不代表当前装机包。当前装机哈希、服务状态、唯一任务和验证边界只看 `docs/CURRENT_HANDOFF.md`。尤其不要直接安装原工作区现存的旧 APK；需要安装时必须从当前源码重新构建并核对产物。

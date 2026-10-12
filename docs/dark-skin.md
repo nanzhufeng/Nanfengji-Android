@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: contract -->
+> 当前领域合同：适用范围以合同索引为准；[合同索引](contracts/README.md)。
+
 # 墨夜静谧暗色皮肤（2026-09-18）
 
 ## 使用方式

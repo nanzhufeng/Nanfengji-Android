@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # OPPO 截图录入回放与平台验收 Implementation Plan
 
 > **当前执行边界（2026-07-14 20:29）**：Task 1/2 已被现有 `ScreenshotOrderDecisionCore` 架构吸收，不得重新执行；下方“`ScreenshotAnalysisEngine` 唯一生成事件”的描述是历史设计，最终字段、事件、订单身份和去重只由 `ScreenshotOrderDecisionCore` 裁决。现在只继续 Task 3：先完成同一“艾炒酸奶”美团订单的第二张真机截图去重，再切支付宝。动态事实和验收 ID 只看 `docs/CURRENT_HANDOFF.md`。

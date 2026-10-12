@@ -1,0 +1,1199 @@
+{
+  "schema": 1,
+  "scope": [
+    "docs/**/*.md",
+    "*.md",
+    ".agents/skills/*/SKILL.md"
+  ],
+  "roles": [
+    "contract",
+    "rule",
+    "reference",
+    "history",
+    "state",
+    "process",
+    "index"
+  ],
+  "owners": {
+    "product": "docs/product-brief.md",
+    "architecture": "docs/architecture-governance.md",
+    "capture": "docs/one-shot-capture-implementation.md",
+    "model-and-learning": "docs/screenshot-model-recording-contract.md",
+    "category": "docs/category-system.md",
+    "feedback": "docs/dynamic-island-feedback.md",
+    "batch-category": "docs/batch-category-editing.md",
+    "theme": "docs/dark-skin.md",
+    "shared-ui": "docs/development-reference/02-ui-design-reference.md",
+    "files-and-backup": "docs/contracts/data-transfer-and-backup.md",
+    "accounts-and-sync": "docs/contracts/accounts-and-sync.md",
+    "build-and-delivery": "docs/contracts/build-and-delivery.md",
+    "workflow": "AGENTS.md"
+  },
+  "documents": [
+    {
+      "path": ".agents/skills/debug-nanfengji/SKILL.md",
+      "role": "process",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": ".agents/skills/develop-nanfengji/SKILL.md",
+      "role": "process",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": ".agents/skills/review-nanfengji-code/SKILL.md",
+      "role": "process",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": ".agents/skills/sync-nanfengji-docs/SKILL.md",
+      "role": "process",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": ".agents/skills/test-nanfengji/SKILL.md",
+      "role": "process",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "AGENTS.md",
+      "role": "rule",
+      "authority": "AGENTS.md"
+    },
+    {
+      "path": "README.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "design-qa.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/CURRENT_HANDOFF.md",
+      "role": "state",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/Claude-截图自动录入阻塞交接-2026-09-13.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/PROJECT_STATUS.md",
+      "role": "state",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/ai-model-service-experience-audit-20260812.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/app-development-experience-audit.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/architecture-governance-sop.md",
+      "role": "process",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/architecture-governance.md",
+      "role": "contract",
+      "authority": "docs/architecture-governance.md"
+    },
+    {
+      "path": "docs/archive/2026-09-12-before-model-authoritative-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-12-model-routing-retry-verified.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-17-before-one-shot-capture-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-audit-overlay-install-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-batch-category-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-batch-category-memory-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-capture-audit-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-capture-setup-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-compact-island-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-complete-capture-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-consolidated-install-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-dark-controls-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-dark-skin-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-final-checkpoint-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-flat-surfaces-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-input-architecture-audit.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-ledger-icon-colors-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-muted-colors-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-remove-auto-remark-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-remove-feature-review-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-retire-legacy-capture-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-one-shot-p0-history.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-19-before-personal-field-learning.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-19-before-review-field-state-fix.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-09-19-before-settings-settled-navigation.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-09-before-delete-latency-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-09-before-feedback-audit-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-09-before-operation-responsiveness-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-09-before-read-refresh-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-09-before-refresh-edge-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-capture-entry-restoration-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-corruption-investigation-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-picker-overlay-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-picker-spacing-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-second-audit-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-synchronization-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-synchronization-overlay-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-full-audit-overlay-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-full-risk-audit-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-11-before-full-retrospective-learning-archive.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-12-before-contract-unification-context.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-12-before-contract-unification-product-brief.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-12-before-contract-unification-user-preference-rules.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/batch-category-editing.md",
+      "role": "contract",
+      "authority": "docs/batch-category-editing.md"
+    },
+    {
+      "path": "docs/capture-audit-2026-09-18.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/capture-entry-architecture-audit.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/capture-entry-restoration-2026-10-10.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/category-migration-incident-2026-10-10.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/category-second-audit-2026-10-10.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/category-synchronization-audit-2026-10-10.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/category-system.md",
+      "role": "contract",
+      "authority": "docs/category-system.md"
+    },
+    {
+      "path": "docs/chatgpt-project-context.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/context.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/contracts/README.md",
+      "role": "index",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/contracts/accounts-and-sync.md",
+      "role": "contract",
+      "authority": "docs/contracts/accounts-and-sync.md"
+    },
+    {
+      "path": "docs/contracts/audit-2026-10-12.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/contracts/build-and-delivery.md",
+      "role": "contract",
+      "authority": "docs/contracts/build-and-delivery.md"
+    },
+    {
+      "path": "docs/contracts/data-transfer-and-backup.md",
+      "role": "contract",
+      "authority": "docs/contracts/data-transfer-and-backup.md"
+    },
+    {
+      "path": "docs/dark-skin.md",
+      "role": "contract",
+      "authority": "docs/dark-skin.md"
+    },
+    {
+      "path": "docs/decision-log.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/dev-handoff.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/development-reference/01-product-and-architecture-reference.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/development-reference/02-ui-design-reference.md",
+      "role": "contract",
+      "authority": "docs/development-reference/02-ui-design-reference.md"
+    },
+    {
+      "path": "docs/development-reference/03-data-automation-reference.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/development-reference/04-quality-and-delivery-reference.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/development-reference/README.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/dynamic-island-feedback.md",
+      "role": "contract",
+      "authority": "docs/dynamic-island-feedback.md"
+    },
+    {
+      "path": "docs/feedback-audit-2026-10-09.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/final-checkpoint-2026-09-18.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/final-checkpoint-2026-10-11.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/full-risk-audit-2026-10-10.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/github-interaction-references.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/legacy-capture-retirement.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/legacy-screenshot-device-qa.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/local-build-and-device-check.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/muted-functional-colors.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/next-codex-prompt.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/one-shot-capture-implementation.md",
+      "role": "contract",
+      "authority": "docs/one-shot-capture-implementation.md"
+    },
+    {
+      "path": "docs/operation-responsiveness-audit-2026-10-09.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/overlay-install-2026-09-18.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/overlay-install-2026-10-10-category-picker.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/overlay-install-2026-10-10-category-synchronization.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/overlay-install-2026-10-10-full-audit.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/physical-module-evaluation.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/product-brief.md",
+      "role": "contract",
+      "authority": "docs/product-brief.md"
+    },
+    {
+      "path": "docs/project-problem-retrospective/01-screenshot-capture-ocr-timeline.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/project-problem-retrospective/02-skins-and-ui-timeline.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/project-problem-retrospective/03-import-ledger-and-data-timeline.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/project-problem-retrospective/04-export-backup-and-delivery-timeline.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/project-problem-retrospective/05-engineering-device-and-quality-timeline.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/project-problem-retrospective/README.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/read-refresh-audit-2026-10-09.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/releases/v1.0.15.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/releases/v1.0.16.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/screenshot-model-recording-contract.md",
+      "role": "contract",
+      "authority": "docs/screenshot-model-recording-contract.md"
+    },
+    {
+      "path": "docs/screenshots/README.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/skill-draft.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/design-qa/2026-07-14-spending-calendar-design-qa.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/design-qa/2026-07-15-home-summary-panel.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/design-qa/2026-07-15-ledger-query-performance.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/design-qa/2026-07-15-shared-interaction-pages.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-10-import-note-category-evidence.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-10-ledger-import-roundtrip-and-personalization.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-10-portable-category-normalization.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-10-settings-export-and-icon-unification.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-11-debugging-android-screenshot-ledgers.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-11-export-card-and-import-consolidation.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-11-find-n5-expanded-page-audit.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-11-image-candidate-evidence-arbitration.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-11-notification-source-setup.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-11-recurring-membership-and-surface-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-11-schedule-and-rate-snapshots.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-11-screenshot-evidence-capture.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-11-screenshot-first-capture.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-11-source-layout-and-record-methods.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-11-spending-calendar-and-treemap.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-11-subscription-draft-copy-and-visibility.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-11-subscription-form-unification.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-11-unified-notification-capture.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-12-full-backup-restore.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-12-image-import-day-review.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-12-image-import-dry-run-unification.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-12-image-import-review-draft-persistence.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-12-ocr-diagnostics-and-sample-baseline.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-13-daily-rate-snapshot-implementation.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-13-ledger-note-evidence-unification.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-13-meituan-category-boundary-implementation.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-13-meituan-screenshot-time-evidence.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-13-platform-evidence-classifier-phase-1.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-13-record-source-entry-consolidation.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-13-screenshot-order-evidence-phase-1.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-13-screenshot-unified-analysis-implementation.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-14-calendar-date-picker.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-14-category-catalog-ai-consolidation.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-14-foldable-calendar-category.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-14-ledger-remark-single-source.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-14-modal-white-surface.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-14-oppo-screenshot-replay-and-platform-rollout.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-14-screenshot-feedback-coordinator.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-14-screenshot-order-decision-core-v2.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-14-screenshot-order-decision-core.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-15-app-navigation-state.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-15-daily-rate-snapshot-current-architecture.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-15-home-spending-drilldown.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-15-ledger-live-window-refresh.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-15-ledger-mutation-boundary.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-15-module-boundary-evaluation.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-15-nanfengji-architecture-governance.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-15-nanfengji-cache-lifecycle-implementation.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-15-nanfengji-composite-evidence-and-review.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-15-nanfengji-ledger-query-performance.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-15-nanfengji-screenshot-source-coordinate-evidence.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-15-nanfengji-shared-interaction-home-pilot.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-15-nanfengji-shared-interaction-pages.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-15-portable-text-contract.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-15-presentation-policy.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-15-responsibility-split.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-07-16-nanfengji-six-skins.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-10-import-note-category-evidence-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-10-ledger-import-roundtrip-and-personalization-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-10-settings-export-and-icon-unification-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-11-debugging-android-screenshot-ledgers-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-11-export-card-and-import-consolidation-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-11-find-n5-expanded-page-audit-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-11-image-candidate-evidence-arbitration-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-11-notification-source-setup-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-11-recurring-membership-and-surface-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-11-screenshot-evidence-capture-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-11-screenshot-first-capture-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-11-source-layout-and-record-methods-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-11-spending-calendar-and-treemap-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-11-subscription-form-unification-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-11-unified-notification-capture-standard.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-12-full-backup-restore-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-12-image-import-day-review-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-12-image-import-dry-run-diagnostics-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-12-image-import-review-draft-persistence.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-12-ocr-stability-and-diagnostics-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-13-daily-rate-snapshot-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-13-ledger-note-evidence-unification-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-13-meituan-category-boundary-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-13-platform-evidence-classification-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-13-rate-backup-ui-and-platform-regression-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-13-record-source-entry-consolidation-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-13-screenshot-order-evidence-engine-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-13-screenshot-order-sample-baseline.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-13-screenshot-unified-analysis-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-14-calendar-date-picker-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-14-foldable-calendar-category-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-14-ledger-remark-single-source-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-14-modal-white-surface-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-14-screenshot-feedback-coordinator-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-14-screenshot-order-decision-core-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-15-app-navigation-state-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-15-home-spending-drilldown-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-15-ledger-mutation-boundary-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-15-module-boundary-evaluation-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-15-nanfengji-architecture-governance-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-15-nanfengji-cache-lifecycle-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-15-nanfengji-composite-evidence-and-review-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-15-nanfengji-ledger-query-performance-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-15-nanfengji-shared-interaction-pages-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-15-nanfengji-unified-ux-performance-stability-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-15-portable-text-contract-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-15-presentation-policy-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-15-responsibility-split-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-15-screenshot-source-coordinate-evidence-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-16-nanfengji-six-skins-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-07-17-tiered-composite-image-import.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-08-09-nanfeng-cloud-account-sync-design.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/user-preference-rules.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/validation-notification-samples.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/修正学习方案审阅与实施裁决.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/南枫记-分类保存与修正学习问题开发档案.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/南枫记完整开发档案.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/可迁移开发经验.md",
+      "role": "reference",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/复盘证据/2026-10-11/README.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    }
+  ]
+}

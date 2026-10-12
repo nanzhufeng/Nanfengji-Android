@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # 交易日人民币参考汇率快照实施计划
 
 > **执行方式：** 本计划按单主代理、一次一任务执行；执行前使用 `superpowers:executing-plans`。不得派发子代理、不得在未完成整条闭环前安装到 Find N5。

@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # 截图订单唯一判定核心 Implementation Plan
 
 > **已废止，禁止执行。** 本计划仍包含完成状态门槛、分散判定和已被真机反证的旧假设。唯一有效设计入口为 `docs/superpowers/specs/2026-07-14-screenshot-order-decision-core-design.md` V2；须等待南烛枫完成书面复核后重写实施计划。

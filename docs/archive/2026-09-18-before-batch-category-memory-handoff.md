@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 当前交接：南枫记
 
 ## 当前增量：暗色导航与按钮统一（2026-09-18）
@@ -11,7 +14,7 @@
 - 208 项相关 UI/主题/导航/设置回归通过，0 失败/错误/跳过；Release Kotlin 编译、lintRelease、git diff --check 通过。验证命令：`:app:testDebugUnitTest --tests '*ui.theme.*' --tests '*ui.navigation.*' --tests '*ui.common.*' --tests '*ui.capture.*' --tests '*ui.settings.*' :app:compileReleaseKotlin :app:lintRelease`，Android Studio JBR，max-workers=2。
 - 首轮发现 UiPolishSourceContractTest 仍要求上轮已删除的月份渐变/阴影，已按用户的平面化要求更新；最终回归通过。技能基础检查 19/19。
 - 证据：`/Users/nanzhufeng/.codex/artifacts/nanfengji-dark-controls-20260918`。本次没有生成交付包、模拟器或主设备安装，没有真机/渲染视觉验收，不能宣称新效果已上手机。当前工作区未提交/上传。
-- [上一交接](archive/2026-09-18-before-dark-controls-handoff.md)：中央＋与月份汇总平面化也尚未覆盖安装。
+- [上一交接](2026-09-18-before-dark-controls-handoff.md)：中央＋与月份汇总平面化也尚未覆盖安装。
 
 ## 持续边界
 

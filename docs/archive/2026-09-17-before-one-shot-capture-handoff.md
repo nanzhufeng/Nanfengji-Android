@@ -1,6 +1,9 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 当前交接：南枫记
 
-> 截图录入长期规则的唯一正文已固化为 [截图模型录入规则合同](screenshot-model-recording-contract.md)。本文件只记录当轮事实、验证和未完成项。
+> 截图录入长期规则的唯一正文已固化为 [截图模型录入规则合同](../screenshot-model-recording-contract.md)。本文件只记录当轮事实、验证和未完成项。
 
 ## 2026-09-15 设置“关于”页
 
@@ -77,7 +80,7 @@
 
 ## 2026-09-13 截图模型录入最终固化与 checkpoint
 
-- 长期规则唯一正文：[截图模型录入规则合同](screenshot-model-recording-contract.md)。开发参考、项目 Context 与本交接只链接该合同；后续涉及来源、页面筛选、原图模型、修正学习、费用或审计的变更必须同时更新合同和对应回归。
+- 长期规则唯一正文：[截图模型录入规则合同](../screenshot-model-recording-contract.md)。开发参考、项目 Context 与本交接只链接该合同；后续涉及来源、页面筛选、原图模型、修正学习、费用或审计的变更必须同时更新合同和对应回归。
 - 实机只读回读：最新截图模型调用为 `DEEPSEEK/deepseek-flash`，状态成功，输入与输出 token 均存在，服务端未返回实际费用但本地估算可用；最新自动截图的学习分类与保存分类均为 `FOOD/零食水果`。截图前台服务处于运行状态。
 - 最终回归已执行：`JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' ./gradlew :app:testDebugUnitTest :app:packageRelease :app:verifyReleaseSigningIdentity -Pnanfengji.compatibilityUpdateCertificateSha256=0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`，通过。当前候选 Release SHA-256：`0fd3d0cb03436bcc6c5847ec19e6b0c7cda6f7db1e527407e1b56b1d161764a6`；签名证书 SHA-256 与已安装版本一致。
 - 本轮 checkpoints：`fe8ffb8`（学习保存与费用估算）、`e44a218`（调用金额诊断）、`92fbfb9`（规则合同）；本条交接更新与其后 checkpoint 共同构成最终可回滚状态。

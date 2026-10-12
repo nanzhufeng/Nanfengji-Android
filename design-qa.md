@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: reference -->
+> 领域参考：不覆盖当前领域合同；[合同索引](docs/contracts/README.md)。
+
 # 2026-07-23 消费日历周期与筛选边界根因修复 Design QA
 
 - [x] 年视图按尾数 7–6 的十年段展示；月视图按 2 月至次年 1 月展示。范围、格子、标题、查询和翻页均消费 `SpendingCalendarCyclePolicy`，没有页面与聚合器双算。

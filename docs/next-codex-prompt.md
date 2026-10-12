@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](contracts/README.md)。
+
 # 下一 Codex 接手提示
 
 继续 Android App「南枫记」时，先读 `docs/CURRENT_HANDOFF.md` 顶部当前事实，再根据当前 Git 状态收窄任务。

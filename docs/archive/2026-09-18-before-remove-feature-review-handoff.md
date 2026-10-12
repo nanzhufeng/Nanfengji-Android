@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 当前交接：南枫记
 
 ## 当前增量：OPPO 保数据覆盖安装（2026-09-18）
@@ -6,8 +9,8 @@
 - 现装与更新包同为历史 Android Debug 证书，APK 不可调试、无 Debug 诊断入口；不能称独立正式签名包。
 - 本轮 assembleRelease、lintRelease 通过；上一增量 113 套 / 718 项定向回归通过的证据复用。
 - pm install -r --user 0 返回 Success。安装后 APK 回拉 SHA-256 与冻结包一致；appId、首次安装时间、CE/DE 数据目录 inode 保持一致，stopped=false。未卸载/清数据，未代理启动 Activity，未读取真实业务数据库作验证。
-- 安装、证书、哈希及产物详见 [覆盖安装记录](overlay-install-2026-09-18.md)。证据目录 `/Users/nanzhufeng/.codex/artifacts/nanfengji-overlay-install-20260918`。
-- 采集缺陷修复见 [检查记录](capture-audit-2026-09-18.md)；[上一交接](archive/2026-09-18-before-audit-overlay-install-handoff.md)。此前工作区成果保留，未提交、未发布 GitHub。
+- 安装、证书、哈希及产物详见 [覆盖安装记录](../overlay-install-2026-09-18.md)。证据目录 `/Users/nanzhufeng/.codex/artifacts/nanfengji-overlay-install-20260918`。
+- 采集缺陷修复见 [检查记录](../capture-audit-2026-09-18.md)；[上一交接](2026-09-18-before-audit-overlay-install-handoff.md)。此前工作区成果保留，未提交、未发布 GitHub。
 
 ## 持续边界
 

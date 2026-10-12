@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 当前交接：南枫记
 
 ## 当前增量：累计修改保数据覆盖安装（2026-09-18）
@@ -11,7 +14,7 @@
 - 显式序列号推送到单次临时路径，`pm install -r --user 0` 返回 Success，临时文件已清理。随后拉回 installed.apk：字节 SHA-256 与冻结安装包一致，签名再次核验一致。
 - 安装前后 appId=10532、firstInstallTime=2026-07-09 00:49:35、CE inode=1663076、DE inode=1153036、dataDir 均未变；lastUpdateTime=2026-09-18 13:48:38。未卸载/清数据/自动启动 Activity/修改系统权限/运行设备测试。只核验数据目录标识，未进行业务数据库全量对比。
 - 证据：`/Users/nanzhufeng/.codex/artifacts/nanfengji-consolidated-install-20260918`（before.json、artifact.json、install.txt、after.json、build.log、before.apk、installed.apk）。已冻结产物，勿再生成/重签后沿用旧摘要。
-- [上一交接](archive/2026-09-18-before-consolidated-install-handoff.md)。本轮未提交或上传 GitHub；安装不等同真机视觉、手势或模型验收。
+- [上一交接](2026-09-18-before-consolidated-install-handoff.md)。本轮未提交或上传 GitHub；安装不等同真机视觉、手势或模型验收。
 
 ## 持续边界
 

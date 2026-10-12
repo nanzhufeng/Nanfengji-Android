@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 当前交接：南枫记
 
 ## 当前增量：移除功能审阅（2026-09-18）
@@ -8,7 +11,7 @@
 - 沿用本次会话覆盖安装授权，以不可调试 Release 兼容更新包覆盖 OPPO PKH120，版本 1.0.14 / 16。pm install -r --user 0 返回 Success，安装后 APK 字节回读一致；appId、首次安装时间、CE/DE 数据目录 inode 不变。
 - 签名沿用历史 Android Debug 证书，不能称独立正式签名。未卸载/清数据、未启动 Activity、未验证真实业务数据库内容。
 - APK SHA-256：`cd7f23cbb6937188791e412d784c1575958106259742eec2d5f227afe3ddd731`。本机产物及 before/after/build 证据：`/Users/nanzhufeng/.codex/artifacts/nanfengji-remove-feature-review-20260918`。冻结后没有再打包。
-- [上一交接](archive/2026-09-18-before-remove-feature-review-handoff.md)，此前采集、配色和暗色等成果保留；未提交或上传 GitHub。
+- [上一交接](2026-09-18-before-remove-feature-review-handoff.md)，此前采集、配色和暗色等成果保留；未提交或上传 GitHub。
 
 ## 持续边界
 

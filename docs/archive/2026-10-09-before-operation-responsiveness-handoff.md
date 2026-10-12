@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 当前交接：账单删除延迟优化
 
 ## 当前结果（2026-10-09）
@@ -10,5 +13,5 @@
 
 ## 历史指针
 
-- 上轮全部反馈核对及遗留风险：[归档](archive/2026-10-09-before-delete-latency-handoff.md)、[核对清单](feedback-audit-2026-10-09.md)。
+- 上轮全部反馈核对及遗留风险：[归档](2026-10-09-before-delete-latency-handoff.md)、[核对清单](../feedback-audit-2026-10-09.md)。
 - 下一步仅按用户当前明确授权安装正式验签包并检查实际删除反馈；禁止 connectedAndroidTest、主设备 Debug/清数据。

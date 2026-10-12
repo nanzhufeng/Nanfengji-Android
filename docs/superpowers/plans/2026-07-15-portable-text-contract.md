@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # 南枫记 P5 导入、导出与备份文本保真 Implementation Plan
 
 **Goal:** 用一个可空文本契约统一文件边界的未设置、明确清空和真实值语义。

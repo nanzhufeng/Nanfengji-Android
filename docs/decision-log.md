@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: reference -->
+> 领域参考：不覆盖当前领域合同；[合同索引](contracts/README.md)。
+
 # 南枫记决策日志
 
 ## 2026-09-18：统一顶部灵动岛动态提示

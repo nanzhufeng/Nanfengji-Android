@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: reference -->
+> 领域参考：不覆盖当前领域合同；[合同索引](../contracts/README.md)。
+
 # 质量、设备与交付参考
 
 ## 1. 完成不是一个绿色勾
@@ -68,7 +71,7 @@
 
 1. `main` 上的当前脱敏源码和正式文档。
 2. README 中 2–4 张当前正式构建的合成数据截图。
-3. Release 中唯一保留的最新版正式安装 APK；SHA-256 仅用于本地与下载后的核验，不作为 Release 附件。
+3. 本次新版本 Release 中的目标安装 APK（历史兼容签名须披露）；SHA-256 仅用于本地与下载后的核验，不作为 Release 附件。
 
 发布后必须从 GitHub 反向验证：
 
@@ -78,7 +81,7 @@
 - APK 名称、大小与下载后 SHA-256 一致。
 - 远端树不含数据库、真实截图、验收目录、签名、本机配置和构建缓存。
 
-当前自动入口为 [publish-github-release.sh](../../scripts/publish-github-release.sh)。
+工具参考为[publish-github-release.sh](../../scripts/publish-github-release.sh)，不能直接视为当前兼容冻结包发布命令。签名、快照过滤和原字节交付按[交付合同](../contracts/build-and-delivery.md)；旧Release历史附件不自动清理。
 
 ## 8. 文档与 Obsidian
 

@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 当前交接：通用账单录入、确认快路径与移除商户输入
 
 ## 本轮结果（2026-10-09）
@@ -92,12 +95,12 @@
 - 真实 Room/Robolectric：平台单改、币种单改、二次备注修正、三项联合截图正常入账（待核对 0 条）、清空备注、改回原值、跨平台/商品及数字误用隔离；规则归纳到下一笔应用；备份、恢复、云编码、脱敏、28/29 升级到 30。
 - 汇总和日志：`/Users/nanzhufeng/.codex/artifacts/nanfengji-personal-fields-20260919/`，`test-summary.json` 和 `nanfengji-fields-final-check.log`。首轮缺失行为红灯保留在 `nanfengji-personal-fields-red.log`；三字段最终实际写账绿灯见 `nanfengji-fields-chain.log`。全部为隔离自动测试，没有真实 Provider 调用或 OPPO 手工验收。
 - 主要修改文件：`PersonalFieldPreference.kt`、`CorrectionLearningWriter.kt`、`RoomLedgerMutationService.kt`、`LedgerLearningCoordinator.kt`、`ScreenshotOrderDecision.kt`、`ScreenshotEvidenceCoordinator.kt`、`ExpenseCaptureApplication.kt`；对应实体/DAO/迁移、备份映射、学习 UI 和定向回归。
-- 长期合同：[截图模型录入合同](screenshot-model-recording-contract.md#422-平台币种备注与再次人工修正2026-09-19)。用户早前要求的双指上划汇总已交付 Downloads 中的 `南枫记_底部双指上划_需求与开发问题全记录_给Claude_2026-09-19.md`；本轮没有修改手势。
+- 长期合同：[截图模型录入合同](../screenshot-model-recording-contract.md#422-平台币种备注与再次人工修正2026-09-19)。用户早前要求的双指上划汇总已交付 Downloads 中的 `南枫记_底部双指上划_需求与开发问题全记录_给Claude_2026-09-19.md`；本轮没有修改手势。
 
 ## 安装与边界
 
 - 用户本轮明确授权“覆盖安装”。已构建非调试兼容 Release，核验与 OPPO PKH120 现装包同签名后执行 `pm install -r --user 0`，返回 Success；未卸载、清数据或自动打开应用，未运行 connected AndroidTest，未上传 GitHub 或提交现有 WIP。
 - 手机现为本轮三个新增学习字段更新包，v1.0.15/code17，更新时间 `2026-09-19 23:24:05`。安装后手机 APK SHA-256 与冻结产物一致：`75db7b349e1e6576e8643129d0e930e5d34c82d347927726f53a56a72b9200f3`。首装时间 2026-07-09 00:49:35、数据路径、CE/DE inode 1663076/1153036 前后一致。手机临时安装包已清理。
-- 冻结安装包 `/Users/nanzhufeng/GitHub/20260919_南枫记-Android_v1.0.15_平台币种备注修正学习_兼容更新版.apk`（119582563 bytes）；证据 `/Users/nanzhufeng/.codex/artifacts/nanfengji-fields-overlay-20260919/` 的 artifact.json、install-verification.json、build-release.log。签名沿用现装 Android Debug 证书（`0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`），APK 本身非调试；如实标记兼容更新，不冒充新正式签名身份。旧安装与 UI 证据保留于 [本轮前交接](archive/2026-09-19-before-personal-field-learning.md)。
+- 冻结安装包 `/Users/nanzhufeng/GitHub/20260919_南枫记-Android_v1.0.15_平台币种备注修正学习_兼容更新版.apk`（119582563 bytes）；证据 `/Users/nanzhufeng/.codex/artifacts/nanfengji-fields-overlay-20260919/` 的 artifact.json、install-verification.json、build-release.log。签名沿用现装 Android Debug 证书（`0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`），APK 本身非调试；如实标记兼容更新，不冒充新正式签名身份。旧安装与 UI 证据保留于 [本轮前交接](2026-09-19-before-personal-field-learning.md)。
 - 新增币种学习只覆盖现有编辑器支持的 CNY/USD/HKD。真实服务速度、主设备实际操作未验证，不把自动测试或构建通过当作安装或真机闭环。
 - 本轮覆盖安装已完成；未自动打开应用，新增功能和数据库迁移的主设备运行结果仍待用户实际使用确认。安装验证不替代功能真机闭环。完成后停止，不自动发布。
