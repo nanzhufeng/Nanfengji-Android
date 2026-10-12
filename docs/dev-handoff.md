@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](contracts/README.md)。
+
 # 南枫记开发交接
 
 > **文档状态（2026-07-14）**：本文保留历史全量背景，不再是新对话的启动入口，也不得从下方旧“当前任务”续做。新对话默认只读 `AGENTS.md`、`docs/CURRENT_HANDOFF.md`、`docs/next-codex-prompt.md` 和新的 `git status --short`；只有 `CURRENT_HANDOFF.md` 明确指向时才读取本文相关章节。

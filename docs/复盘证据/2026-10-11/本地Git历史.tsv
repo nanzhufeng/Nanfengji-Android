@@ -1,0 +1,239 @@
+commit	author_time	subject
+3d1f0a18b4332186fe41e043952206321ec33e6f	2026-10-11T13:41:19+08:00	docs: record Android v1.0.16 verified publication
+727124a7fc8d2259a2dc4c1f78ea007667887325	2026-10-11T13:04:36+08:00	release: prepare Android v1.0.16
+e488c4d4d6965788240fb0d7a70b762013744552	2026-10-11T13:00:47+08:00	docs: solidify category recovery contract and project status
+5eb1410de5ecaf7ef615c753d31093b461db7bcf	2026-10-11T12:52:38+08:00	checkpoint: preserve capture, ledger and category safety fixes
+57e7a1c73e9f3db810286f222d41ed8b35527715	2026-09-18T15:33:48+08:00	docs: freeze checkpoint evidence and current capture contracts
+a08fc9e3ad7f940c5c9822344e39cad6613c3e9e	2026-09-18T15:32:09+08:00	checkpoint: consolidate capture probe, island feedback and ledger UI
+6e459e367094c899ad59ca0679b93475f300c62c	2026-09-18T00:28:23+08:00	docs(release): record v1.0.14 device overlay
+58f58889867ab71f8252c52a6dd3865eb4ba41ff	2026-09-18T00:26:28+08:00	docs(release): record v1.0.14 delivery
+23216ec663a55cd59eea7703980b74df4a196ad1	2026-09-17T23:54:35+08:00	feat(settings): add Nanfengji about page
+a825d9a3a82842460cb94e1079a7b55727f2c2e0	2026-09-13T20:44:17+08:00	fix(build): allow user-granted usage access permission
+50c50eaa06984e17cc34edab5c1a23e7801bcbbd	2026-09-13T20:05:19+08:00	docs(screenshot): record final verification checkpoint
+92fbfb962cd8527c113db696fa3f13c0c2ee4b2a	2026-09-13T20:02:33+08:00	docs(screenshot): formalize model recording contract
+e44a218fe3a2280b94e486c9a36674dda8842cf9	2026-09-13T19:58:56+08:00	test(screenshot): audit latest model usage display state
+fe8ffb8c735ed3e8aa45589dc342bbe81bbf3349	2026-09-13T19:56:11+08:00	fix(screenshot): enforce learned categories and DeepSeek cost estimates
+c55cdfffae0155648a82b917510286bf324c3f1d	2026-09-13T19:40:08+08:00	fix(screenshot): unify merchant learning and prompt timing
+7c4fdcac994fc008340aef709bc6bb679930dfff	2026-09-13T19:08:37+08:00	fix(screenshot): prioritize merchant learning
+8b6917d8f55c34ea49c6d0a036ee595cf6fb952c	2026-09-13T18:51:08+08:00	fix(screenshot): present capture feedback before media publish
+5c1e4d91a5174b4690457f7479c60e70bf3933f1	2026-09-13T18:47:12+08:00	fix(screenshot): make correction learning authoritative
+d6c86c0bff913f96d359cf194419583833a1f818	2026-09-13T18:05:37+08:00	fix(screenshot): preserve direct foreground source across late transition
+c01afa4d6abbf1c6fc0aa6309430bc42fd410207	2026-09-13T17:50:41+08:00	fix(screenshot): keep settings state durable across processes
+677563dc4000368472ec6c67b12d005b5de92086	2026-09-13T17:49:17+08:00	fix(screenshot): log cold wakeup handoff
+e9f576654d32cee86832b4b00fc1ac52d8dc0131	2026-09-13T17:46:44+08:00	docs(screenshot): record cold-start audit handoff
+c330344ba1d91402f0a3fab7fc84b112c0df0ef9	2026-09-13T17:44:56+08:00	test(screenshot): cover cold audit contract
+9bc0c0e97902e5fc9454b7e77c25bbcfc231ebfd	2026-09-13T17:43:33+08:00	fix(screenshot): audit cold-start pipeline state
+3b40a0453876b78378e75cc1a47e4f6c711f475d	2026-09-13T17:24:43+08:00	wip(screenshot): preserve source transition and cold-start handoff
+f090be8be77fdf64988d56cc70b0c4c636166092	2026-09-13T15:52:40+08:00	fix: defer screenshots until source access is granted
+7142abe0b298c27a712a6d69d5de80e72aa3a883	2026-09-13T12:16:32+08:00	docs: record 1.0.10 checkpoint evidence
+2e9217b1b08031a5f0f7709231b0e219e2624289	2026-09-13T12:16:05+08:00	checkpoint: consolidate screenshot admission and model fallback
+32c2772c4ab67e562171de60f72dbe538a772e5a	2026-08-27T22:23:36+08:00	checkpoint: stabilize AI settings and ledger learning
+d3d28e8262448c3a02d060ec01d99cf83ff038a9	2026-08-26T12:44:49+08:00	feat: complete v1.0.4 ledger learning release
+9f92e69a94d15b9deab6a4bde4c0c3f39714ce91	2026-08-21T22:21:55+08:00	docs: record release transfer fix merge
+9b678a9fdae23f1971461b31db348e3a167e0b24	2026-08-21T22:21:08+08:00	build: isolate GitHub publish branches by checkpoint
+e33e57d3a89e60dcd48531cc9caf41ac4af39f4e	2026-08-21T22:19:36+08:00	build: force HTTP1 release asset transfer
+152981758f7df21a6330767e7f15d2b1105de87c	2026-08-21T21:46:08+08:00	docs: record clean GitHub draft PR delivery
+443c086c22d6caf56faa7868d5008d0bf19b0c63	2026-08-21T21:45:24+08:00	build: optimize GitHub draft PR publishing
+95b51ab55eebcc9302d0f2b9d23fb68a31dbaa0c	2026-08-21T21:33:49+08:00	release: prepare nanfengji v1.0.2
+a49c4e3d4f3a319308bd5b8e4463d8620b490cf4	2026-08-21T21:10:29+08:00	fix: complete ledger correction learning loop
+4be4b6fd5f9537461ce9a031ec2bd74ca4ca152e	2026-08-20T17:12:42+08:00	feat: release nanfengji v1.0.1
+88c53754cc2d00df43b08f790f97164e244cdbfd	2026-08-14T17:22:36+08:00	feat(ai): unify model routing and release assets
+c1049549dcbd3c6d25f37d26465a95e39486fb2b	2026-08-12T14:30:54+08:00	feat(ai): unify model selection routing
+601f65643af4162394549a1edd423b5db359156b	2026-08-11T23:00:43+08:00	feat: refine cloud account and AI settings
+6e518b583432d026b6ffaa4d30e1e24534c67e98	2026-08-11T01:57:48+08:00	docs: hand off direct screenshot completion
+d4665ac01fb46e2ae17e5822279cae8e4f983564	2026-08-11T01:36:00+08:00	feat: complete reliable screenshot entries immediately
+733db00ced0fcc3e51b130d75a42b5f8aa29d6fc	2026-08-10T20:57:49+08:00	docs: record Google avatar cache delivery
+c8435ce8233f9fdbd2569cb44c49a64bbc5ab766	2026-08-10T20:50:10+08:00	fix: retain Google avatar during network failures
+cd3c4850c35a6bde3f0b347856f5d6690e965c8a	2026-08-10T13:13:48+08:00	fix: simplify auto-entry prompt copy
+a3a7ba18127c8a73a839245203d326b1084d1c97	2026-08-10T11:39:31+08:00	docs: record Google account cloud delivery
+d810f5661141cbcdf244713f676292d90cecbad9	2026-08-10T11:33:46+08:00	feat: Google account profile and cloud avatar sync
+802daa7cf781c76c225ba6f19dfbacf17424a7b8	2026-08-10T01:36:23+08:00	docs: 记录南枫云 GitHub 交付
+04b0ad1628dec1dd80751b21f4ea224550c51899	2026-08-10T01:25:05+08:00	checkpoint: 固化南枫云账号与自动同步
+91858d7bde5d4d786481957aeff7dde1ed90139d	2026-08-09T18:37:39+08:00	checkpoint: 固化截图准入与自适应图标交付
+5bbdee960b04c688dcbca62bcb294302be975f0e	2026-08-08T18:56:21+08:00	checkpoint: 固化智能录入与南枫 AI 调用账本
+4fb5f8b7b17b94e9e75d787f76385aeeba097c72	2026-08-02T14:33:25+08:00	文档: 固化当前 GitHub 发布事实
+0737186b16115749d184b5ab2f646795bab34841	2026-08-02T14:23:12+08:00	发布: 增强 GitHub 网络重试
+5377b7fb24bf7d8c6f84413362a05af15cc913ab	2026-08-02T14:20:02+08:00	checkpoint: 重构截图采集进程与通用订单裁决
+49452826fff61c9056c8f78eefc61b0ef2595bae	2026-08-01T19:35:35+08:00	checkpoint: 固化截图设置与分类恢复增量
+c91d3ba3e1d72e3be00028a36ac2adc4f4794389	2026-08-01T17:42:33+08:00	docs: record complete GitHub delivery
+0b48501388de052182e80a2673b5c2573c57788e	2026-08-01T17:27:51+08:00	fix: unify screenshot intake settings and backup fidelity
+ed66bdf24474c745c90b64533daf2cfc60ff439a	2026-07-30T14:29:34+08:00	docs: 固化 20260730 GitHub 发布事实
+9fb1b6d82db1f109b220675ca6a5a91c5a8ae072	2026-07-30T14:06:34+08:00	checkpoint: 固化截图增量录入与近期稳定性优化
+831bd2d71f7191d9e3e7b312b6b625881be52418	2026-07-27T12:15:32+08:00	chore: 刷新 GitHub 合成演示截图
+791fe783504234523a5a74524352850f40ad9547	2026-07-27T12:13:47+08:00	fix: 统一截图商家文本角色裁决
+927a84f439e7f332d93217346474beeabaca7d2e	2026-07-26T20:53:27+08:00	docs: 固化 GitHub 当前发布事实
+3bb050c61fc634dd41f87ffd32695efabe86ff0c	2026-07-26T20:43:10+08:00	checkpoint: 固化截图通用识别与内屏导航命中
+4365846475c8d34841d79a1c83cf70d7ed50eff4	2026-07-24T17:34:47+08:00	docs: 更新当前正式版演示截图
+928c1a6784815aaf9a2ce7dd43a7a593d2da117e	2026-07-24T17:29:05+08:00	checkpoint: 固化截图通用识别与提示提交
+95536342827277c5af996c81a16730c9eea85859	2026-07-23T19:35:19+08:00	docs: 使用合成演示账本更新GitHub截图
+379b02f7f68edc1d270b31e03785eb912d62130c	2026-07-23T19:18:23+08:00	docs: 同步当前 GitHub 交付基准
+f63b0759b82cbc14fd8210c61d373d00c60f1fdf	2026-07-23T19:02:20+08:00	docs: 更新 GitHub 当前界面截图
+144e4cf622a31f5fd993e7e5405dcc4f63af6390	2026-07-23T18:31:20+08:00	checkpoint: 固化消费日历周期与筛选根因修复
+d9dda017ce27f44c21866782491ceb745a07ad54	2026-07-23T01:56:28+08:00	fix: use GitHub-safe APK asset naming
+ccbc6fff97fb49dc5554ea9906ec962bc3cc8b3b	2026-07-23T01:45:42+08:00	release: 固化 APK 与当前截图同步交付
+67beb26fd23e4ce805b01bc1aeff3df25d3a827e	2026-07-23T01:32:36+08:00	checkpoint: 固化系统手势隔离与 GitHub 文档快照
+e48e7935692f265d0b3428d988b8fb769f8c109f	2026-07-23T00:24:13+08:00	checkpoint: 固化截图录入、视觉交互与项目问题复盘
+8569c47d7e7dfc49922e17e843eb3baf24efff0e	2026-07-22T12:58:38+08:00	checkpoint: 固化底部系统手势与稳定导航几何
+6f0b4360223c5402378b545f8da2caad6004518d	2026-07-22T02:47:47+08:00	checkpoint: 固化截图反馈、主题背景与共享筛选层
+025352cc491488b13405b8cc6adee3e83dc9f344	2026-07-22T00:17:54+08:00	checkpoint: 固化南枫记后台采集、交互体验与液态玻璃导航
+ccc4a6d6568f7dbb652c9e55129205f3fa8fba0b	2026-07-19T23:48:04+08:00	fix: 修复流水全表搜索并收敛日期分隔
+88a91e1eeaa230564f2e7aa4a931c6d85eb011cd	2026-07-19T22:25:17+08:00	docs: 正式沉淀南枫记 App 开发经验
+6cff33afeccb87670e5747f6936a089b676cba6b	2026-07-19T22:07:53+08:00	checkpoint: 固化截图录入与分类目录内外屏优化
+206f64b87510396f9f5553c4a74aff8e0ad37e3c	2026-07-19T18:26:19+08:00	release: finalize Nanfengji 1.0.0 and interaction polish
+af90cc8c44118d36f8e4ce3dc6765fb14eaee76d	2026-07-19T17:56:58+08:00	checkpoint: preserve Nanfengji background export and visual refinements
+3d5c6f4c5c99fdab1da6b2e7cbb3e7f17f0878aa	2026-07-19T09:46:23+08:00	checkpoint: 南枫记图片导入、交互优化、ANR 与六皮肤验收
+a8306e101f643a402e7190169bc2615b3cea2c34	2026-07-18T13:05:33+08:00	checkpoint: preserve current Nanfengji implementation
+d047ba0930c9b1346b65e81add184252f22eac3e	2026-07-16T16:54:40+08:00	docs: hand off six-skin task to Mac Codex
+2754771ea314d170ee796eae8cf95df654c0ba21	2026-07-16T16:34:10+08:00	checkpoint: preserve six-skin visual rework for Mac handoff
+e654052fa6ae0213ef4843b3d15bff605ea3c494	2026-07-16T13:31:33+08:00	docs: refine forest skin reference and names
+effe0f2ab58c69345e7050af68a88084e1242eea	2026-07-16T13:24:21+08:00	docs: revise six-skin visual specification
+6caf7a45e22de27dab2f5dd67b016d28128240f4	2026-07-16T13:00:24+08:00	test: enforce full app skin coverage
+66290c0d4cf83a1f9f45d48f7f9c632e89b30e2f	2026-07-16T12:55:34+08:00	feat: add app skin picker and auxiliary page coverage
+6be5a98e8482846f693c59b82b14b41bb7e9ab86	2026-07-16T12:51:24+08:00	feat: skin analytics charts and details
+6f35b87649493dcd6af26fa62d3354bbe0b867e3	2026-07-16T12:47:25+08:00	feat: skin ledger capture and review surfaces
+a7f10076399812156aea761d41984713f3eeada1	2026-07-16T12:38:05+08:00	feat: add six token-driven home materials
+e409a663a5ae2c1e8c4ad4daca2dd743b269fba3	2026-07-16T12:32:38+08:00	refactor: route shared app surfaces through skin tokens
+8fa0bd398e13dbf53642cc8b37d257d7a8f1747d	2026-07-16T12:25:47+08:00	feat: wire app skin through root theme
+35b784bc562c75f23f1d1a7a9ef554264bb5fc55	2026-07-16T12:18:49+08:00	feat: define Nanfengji app skin contracts
+7e9bc51ec2237344617005f90c46ac3c8149731b	2026-07-16T12:00:15+08:00	docs: finalize six-skin handoff
+5aca0e6b2a9e2e5bdeb665668f5db13c57065b34	2026-07-16T11:58:12+08:00	docs: define all-app skin coverage
+b72dbb3b60106a0f665781799db89c346a3b9446	2026-07-16T11:53:13+08:00	docs: hand off interrupted six-skin task
+a9898b52bde778cfa8fbb605dd340b2183784307	2026-07-16T11:49:15+08:00	checkpoint: record Nanfengji six-skin design and red contract
+62434c648e240ee7871540ddbe2a4a8df44e09b4	2026-07-15T22:38:00+08:00	docs: refresh Nanfengji continuation handoff
+72735ad361eeac55cbafff817a4d060c53f12b8d	2026-07-15T22:34:24+08:00	checkpoint: consolidate Nanfengji governance, UI, live ledger and daily rates
+55e46019168fa19004aa36b797fba689d8625bbc	2026-07-15T21:29:20+08:00	test: 更新迁移与冲突证据契约
+992f26079170f17f06b98c2d35d390793f54c90b	2026-07-15T21:26:44+08:00	refactor: 固化复核架构边界
+db9340b0d1eb315087e402d3fea90376c8010a5a	2026-07-15T21:23:14+08:00	feat: 完整备份保留复核任务
+7e943c035053b3ec7c9a86f53ea29f1de9e7fe49	2026-07-15T21:17:34+08:00	feat: 通知异常转人工复核
+26cc73a5de0d8df65db18f77c2d9cefd0f3043ef	2026-07-15T21:14:57+08:00	feat: 增加截图复核交互提示
+2458fddcffa3a8c3a0d22fe67ee71c421c4d928a	2026-07-15T21:10:35+08:00	polish: 优化待核对补充录入体验
+ee81154717ff30109805cbdf7459abde01f347cd	2026-07-15T21:07:56+08:00	feat: 增加待核对消费入口
+811b6ac07331482ada5ed6260ab4d5f60354f08b	2026-07-15T20:59:12+08:00	feat: 统一待核对用户操作
+0a700793d7600febc80c83318929efce35928242	2026-07-15T20:54:21+08:00	feat: 截图异常转持久化复核
+ad620a309b36277a0c1dbdd61cc12cb773018d26	2026-07-15T20:39:48+08:00	feat: 持久化自动录入复核任务
+8d82876ffee80fea1a710a69caaa460439287dab	2026-07-15T20:32:33+08:00	feat: 保留截图异常复核草稿
+ebfef27e17daa109b85d8c3bad6396cb120c5d5a	2026-07-15T20:27:30+08:00	refactor: 统一自动分类复合证据
+455fa233e626d6bdb96e838c682f78611f6d5a1b	2026-07-15T20:23:42+08:00	refactor: 统一截图商户复合证据
+eb0f76831539fd8a8c8d98e45e1f05ce08c96c21	2026-07-15T20:09:38+08:00	docs: 规划复合证据与人工复核实施
+08cfb3b665f79deae2034c18f4e0a493e4e21609	2026-07-15T19:52:50+08:00	docs: 设计复合证据与人工复核框架
+547fee8dd0ca8b3d110b84841530a423d50cb0f1	2026-07-15T19:22:32+08:00	fix: 降低截图商户标题误冲突
+866f2c9b379bbadfd52f9afe8c02d7d6a8731fbf	2026-07-15T19:14:40+08:00	refactor: 统一截图结算额证据裁决
+78e635a5f46b0392b2b795696c74ee4445e67e42	2026-07-15T19:03:08+08:00	refactor: 统一 OCR 候选原图坐标
+68b6578dc515ccff75da9372033609a43fb1e31a	2026-07-15T18:58:55+08:00	feat: 统一 OCR 原图坐标合同
+469e64ddab224056fa35413465e05340e56d53f6	2026-07-15T18:57:29+08:00	docs: 规划截图坐标证据重构
+287a43bcadd96a8b2a9b176d33296858535efba7	2026-07-15T18:45:54+08:00	docs: 禁止单项不确定证据硬裁决
+97768f17f1abf8224e0e3091409519d0c3860268	2026-07-15T18:42:48+08:00	docs: 定义截图原图坐标证据合同
+029b4ac0ac089d704536fe3b19e96cf5798a5b13	2026-07-15T18:32:54+08:00	fix: 关联订单总额裁剪证据
+ca3f3271a1d561fcd7893add35e3d71acab2de32	2026-07-15T18:21:23+08:00	feat: 平铺首页消费日明细
+b0b8a361b831ff9bf583528c08a9a6e83616f1eb	2026-07-15T18:16:11+08:00	feat: 收敛首页消费详情查询
+b38f683742a4a8af5c3d4e093e4eeb46fc49fe65	2026-07-15T18:12:57+08:00	feat: 定义首页消费详情入口
+87636d00b6c07193752bfb215342b709bed7dfa9	2026-07-15T18:08:46+08:00	fix: 优先订单总额结算证据
+2276034d78b5d2997b78f3bc5f269a0059e95874	2026-07-15T17:55:02+08:00	docs: 规划首页消费详情实现
+f2a9889b81ecc8cd07ae8ef1df4d100bdccada0f	2026-07-15T17:53:09+08:00	docs: 定义首页消费详情入口
+883d9f7ef5ccc6829e340fbd39c2de551e672aa0	2026-07-15T17:33:25+08:00	test: 清理仪器测试图片副本
+a249cb64e8446b26810040983ee89667003dcbf0	2026-07-15T17:30:14+08:00	feat: 统一临时文件生命周期入口
+038641ffb1ae57e21d82f04339b8afbf1c4dae4a	2026-07-15T17:21:25+08:00	feat: 添加 App 自有临时文件存储
+45334f6063d5ca166ad11a046b203c6bb9e83ee0	2026-07-15T17:17:38+08:00	docs: 规划临时文件生命周期治理
+42ff10ba7fa7b18b70a733a337dfa24f3ddf54e1	2026-07-15T16:46:58+08:00	docs: 补齐统一交互模拟器验收
+dbad27a883a1460e2d460f7e92fa87f0f65373ac	2026-07-15T16:33:11+08:00	docs: 定义缓存生命周期治理规格
+f7067237fdadbde2816d3680b9ed8be59b4847cc	2026-07-15T16:27:36+08:00	docs: 记录统一交互阶段验收
+cf3c8039db25957f28ad1a98229fd7d4a1e44252	2026-07-15T16:07:31+08:00	test: 对齐账本查询治理状态
+906ee328dcacfd8e1f5afb6f663cc7ece09fdd75	2026-07-15T16:04:49+08:00	test: 固定记账与图片复核表单边界
+79d1cf280d1fce9fc4415bb22a473e82a698cccf	2026-07-15T16:04:20+08:00	refactor: 按任务整合设置入口
+410dd074fb20c582b63f436bebc2c3870df52967	2026-07-15T16:04:19+08:00	docs: 修正设置响应式实施边界
+9be15201810c3a08cb8091456ef2f3928dfb17cb	2026-07-15T16:01:38+08:00	refactor: 图表筛选复用共享组件
+b54ab3e2d4e9cce3a48c307779e6aa0299398912	2026-07-15T16:00:33+08:00	refactor: 流水筛选复用共享组件
+5dabf1697b21e8cd5e85f130531be0a98903c817	2026-07-15T15:58:11+08:00	feat: 建立共享筛选交互组件
+beff9df456399cc1a0d54708650c9fc3350b1f18	2026-07-15T15:55:39+08:00	docs: 制定全 App 交互统一实施计划
+eee7d04470725a80d4b95fe07dbbea60285a5b16	2026-07-15T15:13:16+08:00	docs: 确认全 App 同类信息整合规格
+f7732b96dc14c93fc8c0b28e7b79ee8ac66a0261	2026-07-15T15:04:54+08:00	docs: 记录大账本模拟器验收
+97a93b997366b8f3993f1b51aa8dff20208cda6c	2026-07-15T15:03:44+08:00	fix: 显示真实流水窗口数量
+c8e7cc19634cd6dbc29bf3915f271114460efd8e	2026-07-15T14:43:13+08:00	docs: 记录大账本查询阶段验证
+e23aeaf8db1cf04cd89f9caa1cd32f12f5fc668d	2026-07-15T14:40:49+08:00	refactor: 移除页面全量账本读取
+f1010d78e8976dad69c626fc90a11f6da60762d7	2026-07-15T14:36:12+08:00	refactor: 图表与详情改用结构化查询
+910334020ff3cd5513ef5b30ea8548b372ab3415	2026-07-15T14:28:23+08:00	refactor: 流水页改用有界查询窗口
+b104d7795c69301746db28eecb737354368388df	2026-07-15T14:22:57+08:00	feat: 建立流水有界窗口状态
+bb273f93eb0f3415a2cdc15890b3226f9f3b7439	2026-07-15T14:18:43+08:00	refactor: 首页改用结构化账本摘要
+41328a8b410368940d5b168bcbe37e68f933edc8	2026-07-15T14:10:19+08:00	feat: 注册统一账本读取所有者
+0bc162ebea30b2fa767b3f2b573d4d3c04855d91	2026-07-15T14:08:53+08:00	feat: 实现统一账本只读仓库
+d2f72fd989bd85e4afd4dfc1cac9d1169d7ea569	2026-07-15T14:03:25+08:00	feat: 增加账本查询索引与 Room 入口
+39e2dd5c5981d3063072cf5933483c0840fc8da2	2026-07-15T14:00:49+08:00	feat: 建立账本查询 SQL 边界
+aa1645cc45e8cbe6ffa81ba1edc6da9a350bc48b	2026-07-15T13:58:10+08:00	feat: 定义统一账本查询合同
+7190d15a26124e770cdf9fd64d0dbdb335afaedd	2026-07-15T13:54:06+08:00	docs: 规划大账本读取治理实施
+a1a9d98eaa254a1a282de3642d6ecff13ebb65b9	2026-07-15T13:51:16+08:00	docs: 设计大账本统一只读查询
+22f9d44decc318601c39bb9c09c1f961e781edbd	2026-07-15T13:42:38+08:00	docs: 登记统一交互组件所有权
+cb29761ee503df98c87d8a7de4ce00e4bb50e606	2026-07-15T13:40:11+08:00	docs: 记录首页共享组件模拟器验收
+ab680a9dd7061a82229c18a935d8eb1e3e0c4512	2026-07-15T13:32:23+08:00	refactor: 首页复用统一同类动作卡片
+9cdd0b45b74e2302fbf26813a5e9c4e7d92fbf41	2026-07-15T13:30:03+08:00	feat: 提取统一同类动作卡片组件
+e6541e7de1e00c60f3c0d60030389cac35550752	2026-07-15T13:28:01+08:00	feat: 建立同类动作卡片响应式规则
+d5ed8aaee368d26b8687bc6217d077f82c958218	2026-07-15T13:04:16+08:00	docs: 规划南枫记统一体验与稳定性治理
+39ce03dab09b2adae7874819323ccea3955b1203	2026-07-15T12:16:17+08:00	style: remove checkpoint whitespace warnings
+ac36149ea29cc620199fa95f5530568bbe3f7816	2026-07-15T12:11:58+08:00	chore: checkpoint nanfengji governance and UI work
+528f0eed1b6cc5cbb609c112e5162fcac6ac6b17	2026-07-14T20:37:49+08:00	chore: checkpoint current ExpenseCaptureSystem worktree
+94e001dcb6494d2c3283a6105f831ee95969feb4	2026-07-14T17:12:40+08:00	docs: plan screenshot feedback coordinator
+96a3b10ec990f6e7795982308d4d6e59b0eb8b67	2026-07-14T17:01:30+08:00	docs: design screenshot feedback coordinator
+a30b96eb961e8876c9c305b1bee464dd79968d92	2026-07-13T23:57:46+08:00	refactor: consolidate record source entry
+e581d6bfa579145f6a1de9b0818dc04f8914910f	2026-07-13T23:50:01+08:00	docs: define record source entry consolidation
+7c40aa3c302b0fc3dcc8ff627f2b1b0ce5616e28	2026-07-13T23:18:01+08:00	chore: checkpoint accumulated ExpenseCaptureSystem worktree
+04054bb1d41f404b53d8f36f63f27e660052f356	2026-07-12T17:39:30+08:00	docs: plan unified image import diagnostics
+6612ae20d0f595e62c935e12c570d545bc12bd5d	2026-07-12T17:35:45+08:00	docs: align OCR diagnostics with image import
+ca7ca3f98a1af14ceedb704bee134bd4e61e7229	2026-07-12T16:24:59+08:00	test: record OCR failure boundary matrix
+76f6d82a15466bbfc7d987476c5fa96060cc10b1	2026-07-12T16:14:41+08:00	test: inventory OCR real-world samples
+7b32d7f00e23ba3dc0468f6108aa74251a12d45a	2026-07-12T16:01:14+08:00	fix: keep OCR diagnostics off main thread
+687bee70d94556be91d8256150bad48cfe404487	2026-07-12T15:57:02+08:00	feat: add Debug OCR replay screen
+ddde87fc9f49cc22fd677c0c24d8b55a24705d9f	2026-07-12T15:45:48+08:00	feat: add zero-write OCR diagnostic runner
+7730d1276ed193a380bef750ea61e42aaa8d010c	2026-07-12T15:36:50+08:00	test: add zero-write screenshot replay persistence
+fa722849aee02808ce26d4b1e79e1142ba3e8fb4	2026-07-12T15:30:58+08:00	test: cover OCR diagnostic serialization
+7965a17502917d9721603be368f6a473f0eb1129	2026-07-12T15:27:25+08:00	feat: add structured OCR diagnostic traces
+5279ba8cabd22ab07f340ca6d8340364f12340a5	2026-07-12T15:19:03+08:00	docs: plan OCR diagnostics baseline
+5f30eba4b12af5c5295fb599738a6a82bb1f2cd9	2026-07-12T15:09:57+08:00	docs: design OCR stability diagnostics
+5955d937ed09ab21b1c800e726ca6cf842f4b78d	2026-07-11T20:26:28+08:00	docs: design recurring membership plans
+6a2860981d9daece6339885894163dbdd884098c	2026-07-11T20:03:08+08:00	docs: plan Android screenshot ledger debugging skill
+fc935a81898c9eb479159ee2fda367af5839b18f	2026-07-11T19:59:54+08:00	docs: design Android screenshot ledger debugging skill
+221e5a18443435163e29a1007bbba2098187529e	2026-07-11T16:34:24+08:00	feat: import completed order screenshots
+7fb1ca229bada32c08427a750473a0be7836005b	2026-07-11T16:31:53+08:00	fix: show screenshot capture feedback
+e1936b324dfa392d1d98047f62ae52105ed39294	2026-07-11T16:28:31+08:00	fix: show screenshot capture result
+b6a01a5cedb96145ff655aa1d40819431701bff4	2026-07-11T16:20:13+08:00	feat: add screenshot auto capture controls
+34ce1ca155f1acc825378468a46ac42fe637db1c	2026-07-11T16:02:21+08:00	feat: observe new screenshot evidence
+a3d3f3613ec22d4a29f22f696468642d6a478876	2026-07-11T15:54:06+08:00	feat: capture screenshot evidence
+4b3e9bbdca62139ab365dc5bba68d75f7c8e0844	2026-07-11T15:50:10+08:00	feat: persist screenshot evidence
+5704280e9588aefe95bd079ec281881b62fa6322	2026-07-11T15:48:32+08:00	feat: add screenshot capture policy
+0b098583ea1ba09507e7f9e431375f1fa89a769e	2026-07-11T15:47:20+08:00	docs: plan screenshot evidence capture
+52c07fabd1332b21f157ccf8ca0746e9a1397a6e	2026-07-11T15:43:32+08:00	docs: design screenshot evidence capture
+343ad1fe7cb2db3e6894e129a95d996d124f6562	2026-07-11T15:15:56+08:00	fix: keep bottom navigation positions stable
+b9429748aa8fbc33cebf62649a62f6a9101a8906	2026-07-11T15:09:07+08:00	docs: verify export layout on Find N5
+032e16835e833226a43120aa0e6320260ce1320e	2026-07-11T15:02:29+08:00	feat: consolidate imports and add record export card
+37496eb0be9f546de5b41da1dc9681d4fe086a9a	2026-07-11T14:59:59+08:00	feat: tune expanded bottom navigation spacing
+f910279bde54a7c927c6e9a37138421ba3be5487	2026-07-11T14:58:49+08:00	test: lock responsive record entry layout
+05b679a0a32cd74776f1761cf5d1f28a8821971e	2026-07-11T14:57:18+08:00	docs: add expanded bottom bar layout plan
+3c211acf44c3de595476215c6c3aab691f9d2e8e	2026-07-11T14:55:04+08:00	docs: plan export card and import consolidation
+0f0de9d9f1482ec828c6b09f369885aa03758d30	2026-07-11T14:52:07+08:00	docs: design export card and import consolidation
+2b62b6fd35334209d4f1a91132e49a6c30b4fcd7	2026-07-11T14:48:19+08:00	feat: optimize source layout on expanded screens
+360696165044a690d0c5b44f57db972002e562e6	2026-07-11T14:37:47+08:00	docs: design source layout and record methods
+0df143ddf447b3f1b86886701c7c032adea43760	2026-07-11T14:34:00+08:00	docs: point handoff to master workspace
+1803010af6e3756a74e5a8c7219532b94263326f	2026-07-11T14:32:14+08:00	feat: complete expense capture workflow
+6884f7c4596e44444c42ab644c924ca42f89ac44	2026-07-10T19:24:55+08:00	docs: plan ledger import personalization
+f8beebcf67618849af323e263a1f1e1b1bfc0142	2026-07-10T19:15:22+08:00	docs: specify ledger import personalization
+8e058170e16ef753a1944313941c3b5c11cddb1c	2026-07-06T22:30:26+08:00	feat: rebuild suishouji navigation and reports
+4d92b3bee1e73f6a430a4d51d234d5ad4a812de7	2026-07-06T20:57:43+08:00	feat: redesign suishouji app shell
+b26179e1fc0c36284b8e85c4746fb58797b80f0b	2026-07-06T20:34:22+08:00	fix: import suishouji csv ledger
+212136cc6001c76fd7dce696886f1cc9115e4fbb	2026-07-06T19:54:22+08:00	feat: add runnable expense capture app
+c840f125c1cebec0dcb619d64114b9ed7de9025d	2026-07-06T15:29:35+08:00	fix: harden csv import export
+c5c1b67effe0db605f0d954d4a4c2e98333fe439	2026-07-06T15:20:12+08:00	feat: add csv import and export
+820f24b1a17b6615dbc25b90b6e32c3b691804ff	2026-07-06T15:06:16+08:00	feat: build capture panel UI
+88bac0d4a00ee9a0040e61998ad69d853e8ff7ca	2026-07-06T14:55:38+08:00	feat: add expense repository and capture state
+6f9237d39c9b93c710da5dbc820c664f2aa7bf55	2026-07-06T14:52:19+08:00	fix: keep recent event stream complete
+a9b1ce85803e736f08ab2423807570a4d364dfef	2026-07-06T14:48:04+08:00	fix: correct room expense queries
+3cb9f5453f2a5d68f947b40c1e36e602c11b95f0	2026-07-06T14:44:35+08:00	feat: add room persistence for expenses
+e117dffbc14b6aff7843196d0f767f12ccf17c39	2026-07-06T14:39:33+08:00	fix: guard merchant dedup matching
+ec15342319756f6eea34c605c778944a0cb0061d	2026-07-06T14:34:29+08:00	feat: deduplicate related expense events
+84c3d3621c201d185a7faee6c6235f921386370d	2026-07-06T14:29:42+08:00	feat: add merchant classification learning
+006eb7842707c742f1eedbe4d4371c065143b1f8	2026-07-06T14:23:41+08:00	fix: prioritize failed payment detection
+8ffbb5dd4d8984396e79f0064468066e0edebee5	2026-07-06T14:19:36+08:00	fix: avoid failed payment auto capture
+1cdb9096d4e815a36d1c719252de3d96f6983611	2026-07-06T14:12:23+08:00	fix: tighten notification source parsing
+be6594caa3ebd6595fda02830fcfcb61d040ad01	2026-07-06T14:08:15+08:00	feat: parse trusted expense notifications
+2dc9d2c2b8ac795065097c4a6081fbdcff1d75ff	2026-07-06T13:59:45+08:00	feat: detect expense event types
+c587853f03beb1357f4f5134a5bddb713eda07f9	2026-07-06T13:53:24+08:00	feat: normalize merchant names
+5fe0baaad8024baf88846595d7f020379d9a69de	2026-07-06T13:46:42+08:00	feat: add expense domain models
+9334cd5eb586073823b2d516a1e3b5ccffdf15f7	2026-07-06T13:41:37+08:00	fix: align compose test dependencies
+9371bb860615a00523a69c1c7aeff57b2eecb3dc	2026-07-06T13:36:40+08:00	chore: scaffold expense capture android app

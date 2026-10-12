@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # 南枫记全 App 同类信息整合实施计划
 
 > **执行要求：** 使用 `superpowers:executing-plans` 在当前主任务内逐项实施；项目规则禁止子代理。每个生产改动先写失败契约，再做最小实现，完成声明前使用 `superpowers:verification-before-completion`。

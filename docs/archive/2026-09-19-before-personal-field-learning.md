@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 当前交接：自动录入、类型学习及参考图灵动岛修复完成
 
 ## 本轮结果（2026-09-19，22:28 已保数据覆盖 OPPO）
@@ -26,4 +29,4 @@
 - 安装前后首装时间 2026-07-09 00:49:35、CE/DE inode 1663076/1153036、数据路径均一致；未卸载、未清数据、未自动打开应用、未触发模型。主设备未运行调试/仪器测试。沿用现装 Android Debug 证书，但 APK 为非调试兼容 Release，不冒充新正式签名身份。
 - 当前改动通过代码、自动测试及隔离 UI 验收；未做 OPPO 物理折叠、真实模型时延或旧截图重新采集闭环。OpenRouter 原权限拒绝未修改凭据或权限，不声称已修复服务端授权。
 - 冻结产物 `/Users/nanzhufeng/GitHub/20260919_南枫记-Android_v1.0.15_自动录入与灵动岛修复_兼容更新版.apk`（119533411 bytes）；安装证据 `/Users/nanzhufeng/.codex/artifacts/nanfengji-overlay-20260919-final/` 的 artifact.json、install-verification.json 和 build-release.log。手机临时 APK 已清理。未上传 GitHub、未新增 commit/push；现 GitHub Release 仍是旧包，后续发布需明确新版本。当前工作区原有 WIP 全部保留。
-- 前序关于页、手势设置导航、发布和安装证据见 [本轮前交接](archive/2026-09-19-before-review-field-state-fix.md)。本轮完成后停止，不自动扩展新任务。
+- 前序关于页、手势设置导航、发布和安装证据见 [本轮前交接](2026-09-19-before-review-field-state-fix.md)。本轮完成后停止，不自动扩展新任务。

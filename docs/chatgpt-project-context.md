@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: reference -->
+> 领域参考：不覆盖当前领域合同；[合同索引](contracts/README.md)。
+
 # 南枫记：ChatGPT 项目开发上下文
 
 > 更新：2026-08-25。面向需要理解南枫记现状、给出实现、排错或产品建议的 ChatGPT、Codex 与协作代理。

@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # CSV/XLSX 备注分类证据设计
 
 ## 目标

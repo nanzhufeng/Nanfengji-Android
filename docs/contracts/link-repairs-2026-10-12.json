@@ -1,0 +1,565 @@
+{
+  "repairs": [
+    {
+      "path": "docs/archive/2026-09-12-before-model-authoritative-handoff.md",
+      "old": "archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "new": "CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md"
+    },
+    {
+      "path": "docs/archive/2026-09-12-model-routing-retry-verified.md",
+      "old": "archive/2026-09-12-before-model-authoritative-handoff.md",
+      "new": "2026-09-12-before-model-authoritative-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-09-17-before-one-shot-capture-handoff.md",
+      "old": "screenshot-model-recording-contract.md",
+      "new": "../screenshot-model-recording-contract.md"
+    },
+    {
+      "path": "docs/archive/2026-09-17-before-one-shot-capture-handoff.md",
+      "old": "screenshot-model-recording-contract.md",
+      "new": "../screenshot-model-recording-contract.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-audit-overlay-install-handoff.md",
+      "old": "capture-audit-2026-09-18.md",
+      "new": "../capture-audit-2026-09-18.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-audit-overlay-install-handoff.md",
+      "old": "archive/2026-09-18-before-capture-audit-handoff.md",
+      "new": "2026-09-18-before-capture-audit-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-batch-category-handoff.md",
+      "old": "dynamic-island-feedback.md",
+      "new": "../dynamic-island-feedback.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-batch-category-handoff.md",
+      "old": "github-interaction-references.md",
+      "new": "../github-interaction-references.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-batch-category-handoff.md",
+      "old": "one-shot-capture-implementation.md",
+      "new": "../one-shot-capture-implementation.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-batch-category-handoff.md",
+      "old": "screenshot-model-recording-contract.md",
+      "new": "../screenshot-model-recording-contract.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-batch-category-handoff.md",
+      "old": "archive/2026-09-17-before-one-shot-capture-handoff.md",
+      "new": "2026-09-17-before-one-shot-capture-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-batch-category-memory-handoff.md",
+      "old": "archive/2026-09-18-before-dark-controls-handoff.md",
+      "new": "2026-09-18-before-dark-controls-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-capture-audit-handoff.md",
+      "old": "dark-skin.md",
+      "new": "../dark-skin.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-capture-audit-handoff.md",
+      "old": "archive/2026-09-18-before-dark-skin-handoff.md",
+      "new": "2026-09-18-before-dark-skin-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-capture-setup-handoff.md",
+      "old": "archive/2026-09-18-before-compact-island-handoff.md",
+      "new": "2026-09-18-before-compact-island-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-compact-island-handoff.md",
+      "old": "archive/2026-09-18-before-batch-category-memory-handoff.md",
+      "new": "2026-09-18-before-batch-category-memory-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-complete-capture-handoff.md",
+      "old": "final-checkpoint-2026-09-18.md",
+      "new": "../final-checkpoint-2026-09-18.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-complete-capture-handoff.md",
+      "old": "archive/2026-09-18-before-final-checkpoint-handoff.md",
+      "new": "2026-09-18-before-final-checkpoint-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-consolidated-install-handoff.md",
+      "old": "archive/2026-09-18-before-capture-setup-handoff.md",
+      "new": "2026-09-18-before-capture-setup-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-dark-controls-handoff.md",
+      "old": "archive/2026-09-18-before-flat-surfaces-handoff.md",
+      "new": "2026-09-18-before-flat-surfaces-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-dark-skin-handoff.md",
+      "old": "muted-functional-colors.md",
+      "new": "../muted-functional-colors.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-dark-skin-handoff.md",
+      "old": "archive/2026-09-18-before-muted-colors-handoff.md",
+      "new": "2026-09-18-before-muted-colors-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-final-checkpoint-handoff.md",
+      "old": "archive/2026-09-18-before-consolidated-install-handoff.md",
+      "new": "2026-09-18-before-consolidated-install-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-flat-surfaces-handoff.md",
+      "old": "archive/2026-09-18-before-ledger-icon-colors-handoff.md",
+      "new": "2026-09-18-before-ledger-icon-colors-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-input-architecture-audit.md",
+      "old": "one-shot-capture-implementation.md",
+      "new": "../one-shot-capture-implementation.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-ledger-icon-colors-handoff.md",
+      "old": "archive/2026-09-18-before-remove-auto-remark-handoff.md",
+      "new": "2026-09-18-before-remove-auto-remark-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-muted-colors-handoff.md",
+      "old": "batch-category-editing.md",
+      "new": "../batch-category-editing.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-muted-colors-handoff.md",
+      "old": "archive/2026-09-18-before-batch-category-handoff.md",
+      "new": "2026-09-18-before-batch-category-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-remove-auto-remark-handoff.md",
+      "old": "legacy-capture-retirement.md",
+      "new": "../legacy-capture-retirement.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-remove-auto-remark-handoff.md",
+      "old": "archive/2026-09-18-before-retire-legacy-capture-handoff.md",
+      "new": "2026-09-18-before-retire-legacy-capture-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-remove-feature-review-handoff.md",
+      "old": "overlay-install-2026-09-18.md",
+      "new": "../overlay-install-2026-09-18.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-remove-feature-review-handoff.md",
+      "old": "capture-audit-2026-09-18.md",
+      "new": "../capture-audit-2026-09-18.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-remove-feature-review-handoff.md",
+      "old": "archive/2026-09-18-before-audit-overlay-install-handoff.md",
+      "new": "2026-09-18-before-audit-overlay-install-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-09-18-before-retire-legacy-capture-handoff.md",
+      "old": "archive/2026-09-18-before-remove-feature-review-handoff.md",
+      "new": "2026-09-18-before-remove-feature-review-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-09-19-before-personal-field-learning.md",
+      "old": "archive/2026-09-19-before-review-field-state-fix.md",
+      "new": "2026-09-19-before-review-field-state-fix.md"
+    },
+    {
+      "path": "docs/archive/2026-09-19-before-review-field-state-fix.md",
+      "old": "one-shot-capture-implementation.md",
+      "new": "../one-shot-capture-implementation.md"
+    },
+    {
+      "path": "docs/archive/2026-09-19-before-review-field-state-fix.md",
+      "old": "archive/2026-09-19-before-settings-settled-navigation.md",
+      "new": "2026-09-19-before-settings-settled-navigation.md"
+    },
+    {
+      "path": "docs/archive/2026-09-19-before-settings-settled-navigation.md",
+      "old": "screenshot-model-recording-contract.md#43-最终备注与商品语义分离2026-09-19",
+      "new": "../screenshot-model-recording-contract.md#43-最终备注与商品语义分离2026-09-19"
+    },
+    {
+      "path": "docs/archive/2026-09-19-before-settings-settled-navigation.md",
+      "old": "dynamic-island-feedback.md#最后增量",
+      "new": "../dynamic-island-feedback.md#最后增量"
+    },
+    {
+      "path": "docs/archive/2026-09-19-before-settings-settled-navigation.md",
+      "old": "capture-entry-architecture-audit.md#双指独占输入的隔离验证2026-09-18未交付",
+      "new": "../capture-entry-architecture-audit.md#双指独占输入的隔离验证2026-09-18未交付"
+    },
+    {
+      "path": "docs/archive/2026-09-19-before-settings-settled-navigation.md",
+      "old": "capture-entry-architecture-audit.md#github-复用调查与只读输入实验2026-09-18",
+      "new": "../capture-entry-architecture-audit.md#github-复用调查与只读输入实验2026-09-18"
+    },
+    {
+      "path": "docs/archive/2026-09-19-before-settings-settled-navigation.md",
+      "old": "capture-entry-architecture-audit.md#第二轮审查与重新设计",
+      "new": "../capture-entry-architecture-audit.md#第二轮审查与重新设计"
+    },
+    {
+      "path": "docs/archive/2026-09-19-before-settings-settled-navigation.md",
+      "old": "capture-entry-architecture-audit.md",
+      "new": "../capture-entry-architecture-audit.md"
+    },
+    {
+      "path": "docs/archive/2026-09-19-before-settings-settled-navigation.md",
+      "old": "one-shot-capture-implementation.md",
+      "new": "../one-shot-capture-implementation.md"
+    },
+    {
+      "path": "docs/archive/2026-09-19-before-settings-settled-navigation.md",
+      "old": "archive/2026-09-18-before-input-architecture-audit.md",
+      "new": "2026-09-18-before-input-architecture-audit.md"
+    },
+    {
+      "path": "docs/archive/2026-10-09-before-delete-latency-handoff.md",
+      "old": "feedback-audit-2026-10-09.md",
+      "new": "../feedback-audit-2026-10-09.md"
+    },
+    {
+      "path": "docs/archive/2026-10-09-before-delete-latency-handoff.md",
+      "old": "archive/2026-10-09-before-feedback-audit-handoff.md",
+      "new": "2026-10-09-before-feedback-audit-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-10-09-before-feedback-audit-handoff.md",
+      "old": "screenshot-model-recording-contract.md#422-平台币种备注与再次人工修正2026-09-19",
+      "new": "../screenshot-model-recording-contract.md#422-平台币种备注与再次人工修正2026-09-19"
+    },
+    {
+      "path": "docs/archive/2026-10-09-before-feedback-audit-handoff.md",
+      "old": "archive/2026-09-19-before-personal-field-learning.md",
+      "new": "2026-09-19-before-personal-field-learning.md"
+    },
+    {
+      "path": "docs/archive/2026-10-09-before-operation-responsiveness-handoff.md",
+      "old": "archive/2026-10-09-before-delete-latency-handoff.md",
+      "new": "2026-10-09-before-delete-latency-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-10-09-before-operation-responsiveness-handoff.md",
+      "old": "feedback-audit-2026-10-09.md",
+      "new": "../feedback-audit-2026-10-09.md"
+    },
+    {
+      "path": "docs/archive/2026-10-09-before-read-refresh-handoff.md",
+      "old": "operation-responsiveness-audit-2026-10-09.md",
+      "new": "../operation-responsiveness-audit-2026-10-09.md"
+    },
+    {
+      "path": "docs/archive/2026-10-09-before-read-refresh-handoff.md",
+      "old": "archive/2026-10-09-before-operation-responsiveness-handoff.md",
+      "new": "2026-10-09-before-operation-responsiveness-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-10-09-before-read-refresh-handoff.md",
+      "old": "feedback-audit-2026-10-09.md",
+      "new": "../feedback-audit-2026-10-09.md"
+    },
+    {
+      "path": "docs/archive/2026-10-09-before-refresh-edge-handoff.md",
+      "old": "read-refresh-audit-2026-10-09.md",
+      "new": "../read-refresh-audit-2026-10-09.md"
+    },
+    {
+      "path": "docs/archive/2026-10-09-before-refresh-edge-handoff.md",
+      "old": "archive/2026-10-09-before-read-refresh-handoff.md",
+      "new": "2026-10-09-before-read-refresh-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-10-09-before-refresh-edge-handoff.md",
+      "old": "operation-responsiveness-audit-2026-10-09.md",
+      "new": "../operation-responsiveness-audit-2026-10-09.md"
+    },
+    {
+      "path": "docs/archive/2026-10-09-before-refresh-edge-handoff.md",
+      "old": "feedback-audit-2026-10-09.md",
+      "new": "../feedback-audit-2026-10-09.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-capture-entry-restoration-handoff.md",
+      "old": "category-system.md",
+      "new": "../category-system.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-capture-entry-restoration-handoff.md",
+      "old": "overlay-install-2026-10-10-category-picker.md",
+      "new": "../overlay-install-2026-10-10-category-picker.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-capture-entry-restoration-handoff.md",
+      "old": "full-risk-audit-2026-10-10.md",
+      "new": "../full-risk-audit-2026-10-10.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-capture-entry-restoration-handoff.md",
+      "old": "archive/2026-10-10-before-category-picker-overlay-handoff.md",
+      "new": "2026-10-10-before-category-picker-overlay-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-corruption-investigation-handoff.md",
+      "old": "overlay-install-2026-10-10-category-synchronization.md",
+      "new": "../overlay-install-2026-10-10-category-synchronization.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-corruption-investigation-handoff.md",
+      "old": "category-synchronization-audit-2026-10-10.md",
+      "new": "../category-synchronization-audit-2026-10-10.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-corruption-investigation-handoff.md",
+      "old": "archive/2026-10-10-before-category-synchronization-overlay-handoff.md",
+      "new": "2026-10-10-before-category-synchronization-overlay-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-picker-overlay-handoff.md",
+      "old": "archive/2026-10-10-before-category-picker-spacing-handoff.md",
+      "new": "2026-10-10-before-category-picker-spacing-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-picker-overlay-handoff.md",
+      "old": "overlay-install-2026-10-10-full-audit.md",
+      "new": "../overlay-install-2026-10-10-full-audit.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-picker-spacing-handoff.md",
+      "old": "overlay-install-2026-10-10-full-audit.md",
+      "new": "../overlay-install-2026-10-10-full-audit.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-picker-spacing-handoff.md",
+      "old": "full-risk-audit-2026-10-10.md",
+      "new": "../full-risk-audit-2026-10-10.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-picker-spacing-handoff.md",
+      "old": "archive/2026-10-10-before-full-audit-overlay-handoff.md",
+      "new": "2026-10-10-before-full-audit-overlay-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-second-audit-handoff.md",
+      "old": "category-migration-incident-2026-10-10.md",
+      "new": "../category-migration-incident-2026-10-10.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-synchronization-handoff.md",
+      "old": "overlay-install-2026-10-10-category-picker.md",
+      "new": "../overlay-install-2026-10-10-category-picker.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-synchronization-handoff.md",
+      "old": "capture-entry-restoration-2026-10-10.md",
+      "new": "../capture-entry-restoration-2026-10-10.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-synchronization-handoff.md",
+      "old": "archive/2026-10-10-before-capture-entry-restoration-handoff.md",
+      "new": "2026-10-10-before-capture-entry-restoration-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-synchronization-overlay-handoff.md",
+      "old": "category-synchronization-audit-2026-10-10.md",
+      "new": "../category-synchronization-audit-2026-10-10.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-synchronization-overlay-handoff.md",
+      "old": "category-system.md",
+      "new": "../category-system.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-category-synchronization-overlay-handoff.md",
+      "old": "archive/2026-10-10-before-category-synchronization-handoff.md",
+      "new": "2026-10-10-before-category-synchronization-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-full-audit-overlay-handoff.md",
+      "old": "full-risk-audit-2026-10-10.md",
+      "new": "../full-risk-audit-2026-10-10.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-full-audit-overlay-handoff.md",
+      "old": "feedback-audit-2026-10-09.md",
+      "new": "../feedback-audit-2026-10-09.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-full-audit-overlay-handoff.md",
+      "old": "archive/2026-10-10-before-full-risk-audit-handoff.md",
+      "new": "2026-10-10-before-full-risk-audit-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-full-risk-audit-handoff.md",
+      "old": "read-refresh-audit-2026-10-09.md",
+      "new": "../read-refresh-audit-2026-10-09.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-full-risk-audit-handoff.md",
+      "old": "archive/2026-10-09-before-refresh-edge-handoff.md",
+      "new": "2026-10-09-before-refresh-edge-handoff.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-full-risk-audit-handoff.md",
+      "old": "operation-responsiveness-audit-2026-10-09.md",
+      "new": "../operation-responsiveness-audit-2026-10-09.md"
+    },
+    {
+      "path": "docs/archive/2026-10-10-before-full-risk-audit-handoff.md",
+      "old": "feedback-audit-2026-10-09.md",
+      "new": "../feedback-audit-2026-10-09.md"
+    },
+    {
+      "path": "docs/archive/2026-10-12-before-contract-unification-context.md",
+      "old": "PROJECT_STATUS.md",
+      "new": "../PROJECT_STATUS.md"
+    },
+    {
+      "path": "docs/archive/2026-10-12-before-contract-unification-context.md",
+      "old": "CURRENT_HANDOFF.md",
+      "new": "../CURRENT_HANDOFF.md"
+    },
+    {
+      "path": "docs/archive/2026-10-12-before-contract-unification-context.md",
+      "old": "final-checkpoint-2026-10-11.md",
+      "new": "../final-checkpoint-2026-10-11.md"
+    },
+    {
+      "path": "docs/archive/2026-10-12-before-contract-unification-context.md",
+      "old": "category-second-audit-2026-10-10.md",
+      "new": "../category-second-audit-2026-10-10.md"
+    },
+    {
+      "path": "docs/archive/2026-10-12-before-contract-unification-context.md",
+      "old": "development-reference/README.md",
+      "new": "../development-reference/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-12-before-contract-unification-context.md",
+      "old": "decision-log.md",
+      "new": "../decision-log.md"
+    },
+    {
+      "path": "docs/archive/2026-10-12-before-contract-unification-context.md",
+      "old": "app-development-experience-audit.md",
+      "new": "../app-development-experience-audit.md"
+    },
+    {
+      "path": "docs/archive/2026-10-12-before-contract-unification-context.md",
+      "old": "architecture-governance.md",
+      "new": "../architecture-governance.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "修正学习方案审阅与实施裁决.md",
+      "new": "../修正学习方案审阅与实施裁决.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "chatgpt-project-context.md",
+      "new": "../chatgpt-project-context.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "南枫记完整开发档案.md",
+      "new": "../南枫记完整开发档案.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "修正学习方案审阅与实施裁决.md",
+      "new": "../修正学习方案审阅与实施裁决.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "app-development-experience-audit.md",
+      "new": "../app-development-experience-audit.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "ai-model-service-experience-audit-20260812.md",
+      "new": "../ai-model-service-experience-audit-20260812.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "app-development-experience-audit.md",
+      "new": "../app-development-experience-audit.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "context.md",
+      "new": "../context.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "app-development-experience-audit.md",
+      "new": "../app-development-experience-audit.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "architecture-governance.md",
+      "new": "../architecture-governance.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "decision-log.md",
+      "new": "../decision-log.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "../design-qa.md",
+      "new": "../../design-qa.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "../verification/system-gesture-20260722/",
+      "new": "../../verification/system-gesture-20260722"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "context.md",
+      "new": "../context.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "app-development-experience-audit.md",
+      "new": "../app-development-experience-audit.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "architecture-governance.md",
+      "new": "../architecture-governance.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "decision-log.md",
+      "new": "../decision-log.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "../design-qa.md",
+      "new": "../../design-qa.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "context.md",
+      "new": "../context.md"
+    },
+    {
+      "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+      "old": "app-development-experience-audit.md",
+      "new": "../app-development-experience-audit.md"
+    }
+  ],
+  "unavailable_historical_evidence": []
+}

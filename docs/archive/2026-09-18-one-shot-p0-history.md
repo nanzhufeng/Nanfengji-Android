@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 一键采集实施记录
 
 ## 任务边界与阶段

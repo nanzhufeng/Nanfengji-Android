@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 截图录入、OCR 与提示稳定性问题复盘
 
 > 时间范围：2026-07-11 至 2026-08-02。本文只讲截图录入主链，按问题实际暴露顺序整理。技术事实以 [决策日志](../decision-log.md) 和 [当前交接](../CURRENT_HANDOFF.md) 为准。

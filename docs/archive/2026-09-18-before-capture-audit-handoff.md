@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 当前交接：南枫记
 
 ## 当前增量：墨夜静谧暗色皮肤（2026-09-18）
@@ -7,11 +10,11 @@
 - 清理分类/编辑/流水/AI 弹层中的写死白底，区分强调按钮深色文字与重色面浅色文字，暗色分类标签提升对比度。沿用正式玄岩材质，通过暗色配方展示。
 - 85 项定向主题/设置/编辑/导航测试通过；Debug 组装、Release Kotlin 编译和 Lint 通过。暗色正文、辅助文字与按钮/分类标签对比度 >= 4.5:1；七套皮肤稳定 ID 保存重读通过。既有 UI baseline 19/19，git diff --check 通过。
 - 独立 emulator-5594，虚构账号与内存 Room 262 条数据核对账号、皮肤选择、图表、原生备注、流水明细和编辑。没有操作真实账本、模型或云端账号，没有主设备安装；Debug 验收入口不进入 Release。最终保存按钮颜色只有编译/测试证据：重装后夹具停在 0 条，未完成该按钮最终视觉复核，详见 dark-skin.md。
-- 详情与限制：[暗色皮肤](dark-skin.md)。产物 `/Users/nanzhufeng/.codex/artifacts/nanfengji-dark-skin-20260918`，最终构建 `/tmp/nanfengji-dark-final.log`。当前改动未提交/发布，已有开发成果保留。
+- 详情与限制：[暗色皮肤](../dark-skin.md)。产物 `/Users/nanzhufeng/.codex/artifacts/nanfengji-dark-skin-20260918`，最终构建 `/tmp/nanfengji-dark-final.log`。当前改动未提交/发布，已有开发成果保留。
 
 ## 持续边界
 
-- 原全局配色交接：[前一交接](archive/2026-09-18-before-dark-skin-handoff.md)。批量分类/保存优化、灵动岛和一键采集详见其历史链接。
+- 原全局配色交接：[前一交接](2026-09-18-before-dark-skin-handoff.md)。批量分类/保存优化、灵动岛和一键采集详见其历史链接。
 - 本次中曾遇到既有模拟器冷启动 ANR，等待后恢复；暗色页面验证不能冒充该问题修复。
 - 一键采集 P0 仍为 `WAITING_FOR_DEVICE_VALIDATION`；不能声称原截图入口已退役，继续保留模型识别。
 - 真机手感、真机动效和所有页面/字体/折叠组合未逐一验证。没有新增自动跟随系统或定时切换功能。

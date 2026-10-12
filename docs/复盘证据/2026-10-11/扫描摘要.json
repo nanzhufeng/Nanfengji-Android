@@ -1,0 +1,28 @@
+{
+  "head": "3d1f0a18b4332186fe41e043952206321ec33e6f",
+  "tracked": 1625,
+  "indexed": 979,
+  "excluded": {
+    "artifacts": 66,
+    "verification": 580
+  },
+  "text": 930,
+  "binary": 49,
+  "source_groups": {
+    "app/src/androidTest": 25,
+    "app/src/debug": 18,
+    "app/src/main": 388,
+    "app/src/test": 277,
+    "app/src/testDebug": 3
+  },
+  "commits": 238,
+  "first": "9371bb860615a00523a69c1c7aeff57b2eecb3dc\t2026-07-06T13:36:40+08:00\tchore: scaffold expense capture android app",
+  "last": "3d1f0a18b4332186fe41e043952206321ec33e6f\t2026-10-11T13:41:19+08:00\tdocs: record Android v1.0.16 verified publication",
+  "github_commits": 61,
+  "github_head": "43f7810b65f9f0a0ddaaf9af2e5d118aa606d0f4",
+  "method": "Tracked file metadata, all safe UTF-8 text decoded and structural scan, focused semantic review; no whole-product correctness claim",
+  "excluded_reason": "Private historical verification/artifacts: count only, no bill content read",
+  "business_inputs": 716,
+  "business_inputs_changed": 0,
+  "new_business_tests": "NOT RUN; documentation-only task"
+}

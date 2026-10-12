@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](contracts/README.md)。
+
 # 分类顺序与底部留白覆盖安装记录
 
 日期：2026-10-10。用户明确授权“覆盖安装”。

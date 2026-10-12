@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: contract -->
+> 当前领域合同：适用范围以合同索引为准；[合同索引](../contracts/README.md)。
+
 # UI 设计参考
 
 本页记录南枫记当前可复用的设计语言和项目专属实现基线。设计语言可迁移，具体页面结构、色值与 dp 只作为样本。

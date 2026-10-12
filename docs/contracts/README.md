@@ -1,0 +1,38 @@
+<!-- nanfengji-contract-role: index -->
+> 当前合同统一路由；[合同索引](README.md)。
+
+# 南枫记当前合同索引
+
+## 适用边界与优先级
+
+本索引是当前项目合同的统一路由，不复制各领域正文。用户当前明确要求及全局硬门禁优先；项目AGENTS保存长期执行规则，以下领域正文各自拥有明确范围。代码与适用测试证明工程事实；合同代表确认规则，发现实现不同应记录差异，不能凭代码存在擅自改变用户要求。
+
+所有文档标为“长期执行规则 / 领域合同 / 状态快照 / 维护流程 / 领域参考 / 历史记录”。历史、版本验收、旧计划、草案和问题复盘不能提供当前操作授权，也不能复活退役功能。当前文档中的已注明历史段落同样不是现行规则。新规则先更新唯一正文，其他入口只路由。
+
+## 唯一领域正文
+
+| 领域 | 唯一正文 | 范围 |
+| --- | --- | --- |
+| 产品 | [product-brief](../product-brief.md) | 目标、当前输入方向及退役边界 |
+| 架构 | [architecture-governance](../architecture-governance.md) | 所有者、依赖、写入/读取、日期/汇率/证据；历史OCR模块仅解释来源 |
+| 采集实施 | [one-shot](../one-shot-capture-implementation.md) | 系统入口、窗口安全、会话/同意/取消/恢复 |
+| 模型与学习 | [model contract](../screenshot-model-recording-contract.md) | 原图、路由、字段、学习匹配、最终备注、费用/审计、人工确认；历史自动页面筛选不适用当前入口 |
+| 分类 | [category-system](../category-system.md) | 稳定身份、运行目录、精确退役名、自建保护与事故边界 |
+| 反馈 | [dynamic-island](../dynamic-island-feedback.md) | 实际阶段、挂载、终态、取消与提示动作 |
+| 批量分类 | [batch editing](../batch-category-editing.md) | 图表明细选择、连续编辑和保存等待 |
+| 主题 | [dark-skin](../dark-skin.md) | 本项目主题/控件当前规则；旧验收不冒充现状 |
+| 共享UI | [UI母版](../development-reference/02-ui-design-reference.md) | 项目共享几何、层级、材质与状态连续；跨平台需适配 |
+| 文件与备份 | [data transfer](data-transfer-and-backup.md) | 可回导协议、完整恢复与证据，不授权分类事故整库恢复 |
+| 账号与云 | [accounts/sync](accounts-and-sync.md) | 配置/账号/恢复码/冲突/加密与服务验证边界 |
+| 构建与交付 | [delivery](build-and-delivery.md) | 凭据、冻结、证书、设备门禁、快照/发布与回读 |
+| 长期执行 | [AGENTS](../../AGENTS.md) | 启动、范围、安全、验证、停止与文档分层 |
+
+分类匹配读分类合同，模型能否入账读模型合同，窗口能否采集读实施合同，保存/查询路径读架构；不能因一份文档称“唯一权威”扩大到其他领域。平台服务名和源码字段保留原标识，中文沟通统一称内部实体“交易对象”，界面只用分类、平台、备注。
+
+## 状态与维护
+
+[PROJECT_STATUS](../PROJECT_STATUS.md)是当前能力与验证快照，[CURRENT_HANDOFF](../CURRENT_HANDOFF.md)只接续当前任务。完整历史见[开发档案](../南枫记完整开发档案.md)，跨项目入口仍为[development-reference](../development-reference/README.md)，项目Skill只是流程，不另立业务规则。
+
+每次新增/修改规则：确认领域→修改唯一正文→更新来源和相邻入口→登记历史/状态边界→运行[合同检查](../../.agents/skills/sync-nanfengji-docs/scripts/check_contract_registry.py)和文档链接/业务输入检查。新增Markdown须在[registry.json](registry.json)登记类型和权威路径。检查保证结构/已知冲突短语不回流，不能代替语义或业务测试。
+
+[本轮统一记录](audit-2026-10-12.md)记录已修正冲突、源码依据、范围、验证与未确认项。

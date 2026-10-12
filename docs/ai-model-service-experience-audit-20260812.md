@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](contracts/README.md)。
+
 # AI 模型服务与选择面经验审计（2026-08-12）
 
 ## 冻结基准

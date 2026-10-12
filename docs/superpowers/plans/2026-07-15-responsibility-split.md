@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # 南枫记 P4 超大文件职责拆分 Implementation Plan
 
 **Goal:** 保持行为不变，把平台组合、编辑输入规则与图片解析公开 API 从超大实现中分离。

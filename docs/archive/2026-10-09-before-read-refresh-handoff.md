@@ -1,8 +1,11 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 当前交接：本地操作响应、编辑保存与实时刷新
 
 ## 当前结果（2026-10-09）
 
-- 用户要求全面优化操作速度和保存后更新，尤其编辑流水。审计、改动及实际边界见 [操作响应核对](operation-responsiveness-audit-2026-10-09.md)。保护全部 WIP，无设备/账户/真实业务数据操作。
+- 用户要求全面优化操作速度和保存后更新，尤其编辑流水。审计、改动及实际边界见 [操作响应核对](../operation-responsiveness-audit-2026-10-09.md)。保护全部 WIP，无设备/账户/真实业务数据操作。
 - 编辑点击同步忙碌，忙碌不序列化，保留草稿；删除 NZF_SAVE 临时逐行日志；非分类变化保存减少一次回读。分类改变仍回读校验，更新影响行数检查保留。
 - 修正学习按 expenseId 查询修订历史；单条分类更正复用提交后学习调度。后台归纳不决定账单保存成功，学习恢复快照与二次修订不变。
 - 共享 LedgerActionRunner 覆盖复制/退款/删除/单条分类更正，IO 操作、同账单防重、失败反馈；月份/日/搜索列表和统计详情卡片同步即时处理中状态。
@@ -13,5 +16,5 @@
 
 ## 历史指针与下一步
 
-- [上轮删除优化](archive/2026-10-09-before-operation-responsiveness-handoff.md)、[全部反馈清单](feedback-audit-2026-10-09.md)。
+- [上轮删除优化](2026-10-09-before-operation-responsiveness-handoff.md)、[全部反馈清单](../feedback-audit-2026-10-09.md)。
 - 上下文已达 HANDOFF，不再扩展新分支。下一步按用户当前明确授权交付正式验签包，验证编辑→保存→返回、删除、订阅保存的实际内外屏反应；禁止 connectedAndroidTest、主设备 Debug/卸载/清数据。

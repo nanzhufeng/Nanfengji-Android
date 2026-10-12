@@ -1,0 +1,54 @@
+{
+  "local_links_checked": 182,
+  "missing_links": [],
+  "business_inputs_checked": 716,
+  "business_inputs_changed": [],
+  "skills": [
+    {
+      "skill": "debug-nanfengji",
+      "returncode": 0,
+      "output": "Skill is valid!"
+    },
+    {
+      "skill": "develop-nanfengji",
+      "returncode": 0,
+      "output": "Skill is valid!"
+    },
+    {
+      "skill": "review-nanfengji-code",
+      "returncode": 0,
+      "output": "Skill is valid!"
+    },
+    {
+      "skill": "sync-nanfengji-docs",
+      "returncode": 0,
+      "output": "Skill is valid!"
+    },
+    {
+      "skill": "test-nanfengji",
+      "returncode": 0,
+      "output": "Skill is valid!"
+    }
+  ],
+  "scope": "documentation-only WORKTREE; business inputs unchanged",
+  "workflow_hard_errors": [],
+  "new_business_tests": "NOT RUN",
+  "main_device": "NOT RUN",
+  "external_services": "NOT RUN",
+  "git_commit_push_release": "NOT RUN",
+  "agent_forward_test": "NOT RUN; project single-agent contract",
+  "privacy": "No raw bills or local private configuration values read; verification/artifacts count only",
+  "git_diff_check": "PASS",
+  "documentation_validator": {
+    "positive": "PASS",
+    "missing_link_red": "PASS",
+    "changed_input_red": "PASS",
+    "limits": "Inline local file targets only, no anchor/external/semantic verification"
+  },
+  "original_archive_body_sha256": "253c1bacaab1a545d2eb3431f0f75c7d0e657deaa547507538a80ac61d2dba7f",
+  "checked_at": "2026-10-11 14:34 +08:00",
+  "changed_files": {
+    "modified": 4,
+    "new": 21
+  }
+}

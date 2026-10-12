@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # Nanfengji Shared Interaction Home Pilot Implementation Plan
 
 > **状态（2026-07-15）：** 首页试点已完成并纳入本地检查点 `72735ad`。下方未勾选清单保留为历史实施轨迹；全 App 迁移不是自动待办。

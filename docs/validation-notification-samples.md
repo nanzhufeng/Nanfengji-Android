@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: reference -->
+> 领域参考：不覆盖当前领域合同；[合同索引](contracts/README.md)。
+
 # Notification Sample Validation
 
 > ## 2026-07-13 当前范围调整（优先）

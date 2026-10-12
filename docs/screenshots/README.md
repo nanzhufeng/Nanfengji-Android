@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: reference -->
+> 领域参考：不覆盖当前领域合同；[合同索引](../contracts/README.md)。
+
 # GitHub 当前界面截图
 
 2026-10-11 v1.0.16/code18，四页来自同一最终非debuggable Release兼容包。

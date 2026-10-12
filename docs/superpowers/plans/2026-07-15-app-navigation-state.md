@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # 南枫记 P2 导航与页面状态统一 Implementation Plan
 
 > 使用已确认的增量架构治理方案执行；单主代理，不启用子代理，不自动暂存或提交。

@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](contracts/README.md)。
+
 # 读取流畅度与及时刷新复查（2026-10-09）
 
 ## 本轮反馈与已确认分叉

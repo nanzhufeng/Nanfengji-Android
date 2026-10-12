@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # 南枫记 P3 展示模型、金额文本与共享模态 Implementation Plan
 
 **Goal:** 建立用户可见金额和流水行的唯一展示策略，并用契约保护已统一模态入口。

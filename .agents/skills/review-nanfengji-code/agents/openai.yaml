@@ -1,0 +1,4 @@
+interface:
+  display_name: "南枫记代码审查"
+  short_description: "审查南枫记所有权、迁移及数据保真风险，提供可定位的证据。"
+  default_prompt: "使用 $review-nanfengji-code 按项目证据完成当前任务并报告验证边界。"

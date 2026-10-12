@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # 南枫记统一只读查询与大账本性能实施计划
 
 > **执行要求：** 使用 `superpowers:test-driven-development` 逐任务实施；每个任务先看到目标测试失败，再做最小实现。完成声明前使用 `superpowers:verification-before-completion`。不得并行代理，不得清理受保护工作区。

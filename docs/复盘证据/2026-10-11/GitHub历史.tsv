@@ -1,0 +1,62 @@
+commit	author_time	subject
+43f7810b65f9f0a0ddaaf9af2e5d118aa606d0f4	2026-10-11T13:40:09+08:00	docs: record verified v1.0.16 GitHub delivery
+849e04a2ca000b326b74e16571602b99ec521c1f	2026-10-11T13:14:36+08:00	Merge pull request #22 from nanzhufeng/release/nanfengji-v1.0.16-20261011
+956da5965400005f4bc902afa106d257bdde0b78	2026-10-11T13:13:26+08:00	docs: verify v1.0.16 package and refresh synthetic previews
+1495d7baa12b5b1163c9f3af0d0930a01d096e41	2026-10-11T13:05:39+08:00	release: publish v1.0.16 category and ledger safety fixes
+c3c125f1798f78cb6e71ffd3a2e5ae8bf439bf43	2026-09-19T14:52:19+08:00	release: publish Android v1.0.15 capture and settings update (#21)
+58acd23a53980db35a13d3621b2143e05a11ee9b	2026-09-18T00:28:50+08:00	Merge pull request #20 from nanzhufeng/codex/nanfengji-v1-0-14-release-20260918-6e459e3
+38178d157ffb0eb5ffe977006c5d75c3f124736e	2026-09-18T00:28:34+08:00	release: sync nanfengji v1.0.14 source
+27388244b4e47f4b8f873127428b703309e46da6	2026-09-18T00:26:54+08:00	Merge pull request #19 from nanzhufeng/codex/nanfengji-v1-0-14-release-20260918-58f5888
+3eff0177ff79da939f42edd39a7f5e86aa0d21f8	2026-09-18T00:26:38+08:00	release: sync nanfengji v1.0.14 source
+631e00bbeab917d0963b7869aa8930651a200f10	2026-09-17T23:55:12+08:00	Merge pull request #18 from nanzhufeng/codex/nanfengji-v1-0-14-release-20260917-23216ec
+a9a05cd07a7a647262a531842bc230083520d1a3	2026-09-17T23:54:52+08:00	release: sync nanfengji v1.0.14 source
+c7118355246aa2f6552418e62ed557a7c0ffe489	2026-09-13T20:44:40+08:00	Merge pull request #17 from nanzhufeng/codex/nanfengji-v1-0-13-release-20260913-a825d9a
+4fac0251888973166049a2ca4763e8e44fbd1b0e	2026-09-13T20:44:26+08:00	release: sync nanfengji v1.0.13 source
+994ecea52cb1fc13a25525d7fb93ecf76bd5ab7a	2026-09-13T20:41:08+08:00	Merge pull request #16 from nanzhufeng/codex/nanfengji-v1-0-13-release-20260913-50c50ea
+e014715381624e4f42037bd5584bb2d8ea6ba5fb	2026-09-13T20:40:34+08:00	release: sync nanfengji v1.0.13 source
+49d7b2a48854d2e46e85e4585c1fddca49c29c4d	2026-09-11T19:36:19+08:00	release: v1.0.5 model fallback and correction learning (#15)
+a6dd254cf64c006f681d18ce4c8b039bf7150d80	2026-08-24T02:29:07+08:00	release: sync nanfengji v1.0.3 source (#13)
+828cc59db3147d6415d5fac0463a0cbd77745016	2026-08-21T22:22:15+08:00	release: sync nanfengji v1.0.2 source (#12)
+4470d7197f8f79740b1a6c843ab4a885feece11a	2026-08-21T22:21:33+08:00	release: sync nanfengji v1.0.2 source (#11)
+16d220304c6d1ecb89f765a251b44216920c2a99	2026-08-21T21:48:45+08:00	release: 南枫记 Android v1.0.2 (#9)
+052368041d2518c357f5a9cfe2ca68c34de8767f	2026-08-20T17:42:31+08:00	fix: retain formal release asset names
+c642d744d0c2e804230d2f92841cbab56a93d66e	2026-08-20T17:29:51+08:00	chore: stage release assets on a short path
+ca5f1ff6d797225ae08ce2eed3293f5823d44901	2026-08-20T17:18:45+08:00	feat: release nanfengji v1.0.1
+810786980e021eeb3fd0f212e60a236e039652c8	2026-08-16T13:38:16+08:00	docs: record v1.0.0 release delivery
+8dceb784fc00f6168250b1eb14f7d24d79e85137	2026-08-16T13:29:29+08:00	fix(ai): harden screenshot model transport
+2f624e585b0c01c9f3175448e4c12c95b55cd459	2026-08-14T17:24:04+08:00	feat(ai): refresh routed model service source snapshot
+254a041b30ce20d7cc3f7229e1923e00038a6414	2026-08-11T01:58:07+08:00	Merge pull request #7 from nanzhufeng/codex/screenshot-fast-success-handoff-20260811
+15850c3299f4d783b74a563ef4158ea8102bfa89	2026-08-11T01:57:48+08:00	docs: hand off direct screenshot completion
+3a1c295783e97a795da09228bc3c34a98358c5c6	2026-08-11T01:36:25+08:00	Merge pull request #6 from nanzhufeng/codex/screenshot-fast-success-20260810
+359bfbe7271b726b589659b5d6f2ec0410077996	2026-08-11T01:36:00+08:00	feat: complete reliable screenshot entries immediately
+b78e26e15be6c6b63f4eb7c29bb300a41bdb0587	2026-08-10T20:59:50+08:00	Merge pull request #5 from nanzhufeng/codex/google-avatar-cache-handoff-20260810
+9467dcbe1794f55ed537ebb459a48f30018ad0e0	2026-08-10T20:57:49+08:00	docs: record Google avatar cache delivery
+88aa9cde50fd64892c81a0fdb22655cfba9d6ce8	2026-08-10T20:50:31+08:00	Merge pull request #4 from nanzhufeng/codex/google-avatar-cache-20260810
+6964f0e8ead3a9dd918c1c28627b624b73e88108	2026-08-10T20:50:10+08:00	fix: retain Google avatar during network failures
+d8a8641bb4781a8f9a06ec46c10b4242b74385a7	2026-08-10T13:14:09+08:00	Merge pull request #3 from nanzhufeng/codex/auto-entry-copy-cleanup-20260810
+c547d68fb227ea1cb60cee590e69f8fb3673216b	2026-08-10T13:13:48+08:00	fix: simplify auto-entry prompt copy
+080e947ee664a0af9b659ce0c5888f44f8ba4e41	2026-08-10T11:43:18+08:00	Merge pull request #2 from nanzhufeng/codex/google-account-cloud-avatar-20260810
+b5f3fb2ee3087dd138e889238791005f3d482bf1	2026-08-10T11:39:31+08:00	docs: record Google account cloud delivery
+e89e7b406600123a14efee48a7055e608e23f0b9	2026-08-10T11:33:46+08:00	feat: Google account profile and cloud avatar sync
+244227c42a3e35152612ed171ea677a29f872eb3	2026-08-10T01:36:28+08:00	docs: 记录南枫云发布核验
+8cce989817ac3131d34a79137f73396d5eb57273	2026-08-10T01:27:01+08:00	feat: 添加南枫云账号与自动同步
+4b1bb874c154a7724334a618be79ef7106a11b99	2026-08-09T17:47:11+08:00	docs: 记录 8 月正式发布核验
+b775323fb27640bbf92475a74995380878f11842	2026-08-09T17:21:23+08:00	release: 同步智能录入与图标正式版
+71582c1788bb2ae2e45881a8ec08fe1b43468e3c	2026-08-02T14:33:32+08:00	更新当前发布事实
+99040fa98178f06efe7576ad81d6407bfd25c50e	2026-08-02T14:23:17+08:00	增强 GitHub 发布网络重试
+52f35426e94beaca08d029fd13562b669ccb874e	2026-08-02T14:21:57+08:00	更新截图录入架构与正式发布门禁
+f6dc6a2ab7e4bf4835ff967f75f954c2465afe09	2026-08-01T17:42:43+08:00	docs: record complete GitHub delivery
+3c8d8a25785380acfe71aa91830e9ebb1d1e5a38	2026-08-01T17:30:33+08:00	fix: refresh screenshot intake settings and backup fidelity
+2252625189eb14ee9f6ffbd9e843d40751082892	2026-07-30T14:29:52+08:00	docs: update current release facts
+941481d2a54d434abb14ee566b260952d76ec3b0	2026-07-30T14:07:19+08:00	fix: optimize screenshot capture reliability and app interactions
+2faad02096d2ff3f3fb6ceb6e7aa02ef71da94ec	2026-07-27T12:29:28+08:00	修复商家角色裁决并更新正式发布
+1516ac65751b70ee658f0cba8544d103cd99fc39	2026-07-26T20:53:27+08:00	文档：同步 2026-07-26 GitHub 发布事实
+82062d50aaf553dc5425ca634def4ff5d64af5bc	2026-07-26T20:44:23+08:00	发布 2026-07-26 截图录入与内屏导航修复
+fb323f29792cca6884ba7cdf3feb4c8f791a0be2	2026-07-24T17:35:31+08:00	release: 同步截图通用识别与当前演示截图
+f6d169798cab0aae591953376c96d15bfd04e4de	2026-07-23T19:35:55+08:00	docs: 使用合成演示账本更新GitHub截图
+5d3076225e54a329c9a90b000111f459cbc4fb78	2026-07-23T19:18:43+08:00	docs: 同步当前 GitHub 交付基准
+0c5c2493fdd23cba30c8e12c2769c9659f90b97c	2026-07-23T19:04:15+08:00	同步当前代码、文档与界面截图
+3997907370f68ec7e65c24cb3ac335a8b2b07b52	2026-07-23T01:56:38+08:00	fix: use GitHub-safe APK asset naming
+6ac21510c756686ad5f96be5f160fd09bf0536a0	2026-07-23T01:45:56+08:00	release: attach current APK screenshots and delivery gate
+6870a9346e0dce0149cb4bd007f9b789f79b38de	2026-07-23T01:33:21+08:00	release: replace Nanfengji Android safe snapshot 2026-07-23
+6965fd141abb728b0e11ec261ef6e8d09ec94825	2026-07-20T00:38:47+08:00	release: 南枫记-Android v1.0.0

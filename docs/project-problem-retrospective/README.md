@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 南枫记项目问题复盘总览
 
 > 本目录把南枫记从产品底座到当前版本遇到的主要问题，按主题和时间线整理成通俗版。它用于复盘与快速阅读，不替代代码、[当前交接](../CURRENT_HANDOFF.md)、[决策日志](../decision-log.md) 或 [开发经验审计](../app-development-experience-audit.md)。

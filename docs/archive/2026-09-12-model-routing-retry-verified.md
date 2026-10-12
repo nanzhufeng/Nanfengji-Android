@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 当前交接：南枫记
 
 ## 2026-09-12 截图模型录入、路由与同步修复（OPPO 真实链路已验收）
@@ -31,4 +34,4 @@
 - APK：/tmp/nfj-0912-install/Nanfengji-1.0.8-compatible.apk；真机日志 /tmp/nfj-0912-live-verification.log；安装、同步、模型不可用、重试完成与最终账本 XML 证据在 /tmp/nfj-0912-install/，含私有运行数据，不提交到仓库。
 - 保留开始时已有 57 项工作区变更；本轮未提交/推送/发布。
 
-历史交接保存在 [2026-09-12 前状态](archive/2026-09-12-before-model-authoritative-handoff.md)。
+历史交接保存在 [2026-09-12 前状态](2026-09-12-before-model-authoritative-handoff.md)。

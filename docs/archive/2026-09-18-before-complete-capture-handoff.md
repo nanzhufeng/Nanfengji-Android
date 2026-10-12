@@ -1,13 +1,16 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 当前交接：南枫记
 
 ## 当前增量：最终回归、合同固化与手势诊断（2026-09-18）
 
 - 代码 checkpoint `a08fc9e3ad7f940c5c9822344e39cad6613c3e9e`；核心新文件、资源、许可证及测试已纳入 Git。文档另一次提交引用该代码版本；无推送。
-- 最终 1371 项：1370 通过、1 项因缺本机真实回放样本跳过；Release 编译/Lint 通过，Lint 无错误，92 警告、4 信息。详见 [最终 checkpoint](final-checkpoint-2026-09-18.md)。
+- 最终 1371 项：1370 通过、1 项因缺本机真实回放样本跳过；Release 编译/Lint 通过，Lint 无错误，92 警告、4 信息。详见 [最终 checkpoint](../final-checkpoint-2026-09-18.md)。
 - 手机只读诊断：系统手势已唯一绑定南枫记，服务已连接。旧页面误把按钮不可用解释为手势未配置；已通过红绿回归改为中性验证提示，尚未再次安装。
 - 已询问用户：展开连接详情，从屏幕最底边双指上滑一次后，计数是否增加。此回复仍待回收，不能断言手势无法触发的根因已修复。
 - 复用上次保数据安装证据，不重打包/安装/自动启动/切权限/跑设备测试。已装 APK SHA-256 `2c57382367f70c0e25d0a7988173536e4d7d742c2f096a3a9697fced52e995f2`；晚于安装的提示修复仅在代码 checkpoint。
-- [上一交接](archive/2026-09-18-before-final-checkpoint-handoff.md)。合同回滚快照及测试日志位于 `~/.codex/artifacts/nanfengji-checkpoint-20260918`。
+- [上一交接](2026-09-18-before-final-checkpoint-handoff.md)。合同回滚快照及测试日志位于 `~/.codex/artifacts/nanfengji-checkpoint-20260918`。
 
 ## 持续边界与下一步
 

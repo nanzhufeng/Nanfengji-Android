@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](contracts/README.md)。
+
 # 旧截图链路设备验收记录规则（历史）
 
 旧相册自动采集已停用。以下仅用于解释历史验收结果，不授权启动、停止应用或重新启用旧服务。当前采集阶段见 [一键采集实施记录](one-shot-capture-implementation.md)。

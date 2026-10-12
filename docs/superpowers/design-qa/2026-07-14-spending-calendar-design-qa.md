@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # 首页消费日历与折叠屏设计 QA
 
 完整且最新的 Product Design QA 报告位于项目根目录 [`design-qa.md`](../../../design-qa.md)。

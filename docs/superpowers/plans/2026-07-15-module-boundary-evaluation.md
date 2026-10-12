@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../../contracts/README.md)。
+
 # 南枫记 P6 物理模块边界评估 Implementation Plan
 
 **Goal:** 以当前依赖事实决定是否拆 Gradle 模块，并把结论落实为自动化边界。

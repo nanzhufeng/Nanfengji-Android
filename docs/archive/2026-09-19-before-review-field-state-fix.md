@@ -1,3 +1,6 @@
+<!-- nanfengji-contract-role: history -->
+> 历史记录：仅作追溯，不执行其中旧指令；[合同索引](../contracts/README.md)。
+
 # 当前交接：v1.0.15 已发布，关于页本地改动已完成
 
 ## 关于页复制与 GitHub 链接（2026-09-19）
@@ -33,4 +36,4 @@
 - 下一步由用户从应用按钮验证内外屏最终都到“双指向上滑动/音量键”页，并连续返回不再进入。若仍失败，读取新结构诊断定位实际动作，不继续盲目重装。
 - 原内屏底部装饰窗口修复已由实际 `windowCaptured=1`、结果“已记录”证明成功；本轮保留。采集真实状态/手势与按键命名及返回取消已在现装包。原宽范围双指上划未实现，只采用系统底部手势与上下音量键；Shizuku 路线已放弃，禁止重新接管触摸或开启触摸探索。
 - 本轮证据：`~/.codex/artifacts/nanfengji-settings-target-20260919/`，含内外屏失败截图、联系表、Settings 目标活动结构、系统 APK 只读研究与红绿日志。安装未自动切换手机页面。
-- 既有代码/文档 checkpoint 为 a08fc9e / 57e7a1c；开发工作区未追加 checkpoint，GitHub main 已合入本轮独立发布快照。实施合同见 [一键采集实施记录](one-shot-capture-implementation.md)；前序完整状态见 [本轮前快照](archive/2026-09-19-before-settings-settled-navigation.md)。
+- 既有代码/文档 checkpoint 为 a08fc9e / 57e7a1c；开发工作区未追加 checkpoint，GitHub main 已合入本轮独立发布快照。实施合同见 [一键采集实施记录](../one-shot-capture-implementation.md)；前序完整状态见 [本轮前快照](2026-09-19-before-settings-settled-navigation.md)。
