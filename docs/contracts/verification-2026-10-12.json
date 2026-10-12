@@ -32,5 +32,19 @@
     "No natural-language proof of all possible conflicts",
     "Local inline link target existence only; no anchor or external-link verification",
     "Historical business tests retained; no new business/device/service execution"
-  ]
+  ],
+  "github_sync": {
+    "checked_at": "2026-10-12 12:40 +08:00",
+    "local_document_commit": "dfdd05c8de873c6aed9f7f047e7e2bd78712e0b3",
+    "github_document_commit": "d7dbf4fded5e209264462b3f2a95a80f8392b1bd",
+    "pull_request": "https://github.com/nanzhufeng/Nanfengji-Android/pull/23",
+    "merged_main_commit": "b965bbdd87bdb3a2a87fa16d5aff2c742fde70b1",
+    "files_matched": 250,
+    "business_inputs_matched": 716,
+    "business_inputs_changed": 0,
+    "status_receipt": "separate documentation commit; no business changes",
+    "ci_checks": "none configured for this PR; local documentation checks only",
+    "device_or_bill_mutation": "NOT RUN",
+    "apk_release_change": "NOT RUN"
+  }
 }

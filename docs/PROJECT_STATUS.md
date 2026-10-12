@@ -7,7 +7,7 @@
 
 ## Verified
 
-- Last verified: 2026-10-12 12:11 +08:00（合同/维护工具及业务输入复核；历史业务测试时间不变）
+- Last verified: 2026-10-12 12:40 +08:00（GitHub合同同步回读；历史业务测试时间不变）
 - Verified branch: fix/screenshot-cold-start-audit（本地monorepo）
 - Code baseline: 727124a7fc8d2259a2dc4c1f78ea007667887325
 - Verification scope: COMMIT（业务）/ WORKTREE（本轮文档、合同和Skills）；本地727124a与独立源码构建1495d7b的716个输入逐文件一致；发布后的文档提交不改变这些输入。[输入摘要](releases/v1.0.16-source-inputs.json)。
@@ -27,7 +27,7 @@
 
 ## In Progress
 
-- 无。合同统一与维护门禁完成，文档/工具为本地未提交成果，功能和业务输入保持。
+- 无。合同统一与维护门禁完成，文档/工具已提交并同步GitHub main，功能和业务输入保持。
 
 ## Blocked
 
@@ -45,6 +45,7 @@
 | 文档/Skill复核 | PASS | 2026-10-11 14:34 +08:00 / WORKTREE | 五个Skill格式通过、链接检查通过、716个业务输入未变；[本轮验证](复盘证据/2026-10-11/文档验证.json) |
 | 主设备v1.0.16 / 真实模型 / 云同步 | NOT RUN | 本轮未执行 | 旧包安装证据不冒充新版本验收 |
 | 合同注册与维护工具 | PASS | 2026-10-12 12:11 +08:00 / WORKTREE | 233文档/13领域登记、四类负例及全量目标链接检查；[本轮记录](contracts/verification-2026-10-12.json) |
+| GitHub合同同步 | PASS | 2026-10-12 12:40 +08:00 / main、PR #23 | 250同步文件逐文件一致，716业务输入哈希一致；无APK/版本/数据操作 |
 
 ## Verification Gaps
 
@@ -54,10 +55,10 @@
 
 ## Sync & Safety
 
-- Sync checked at: 2026-10-12 12:11 +08:00；本轮合同收尾观察。
+- Sync checked at: 2026-10-12 12:40 +08:00；本次同步及状态回写前观察。
 - Code / docs sync: OK（本轮合同范围）；旧P0/相册/签名/字段/发布口径已统一，历史正文标角色保留，不声称所有自然语言矛盾或业务缺口已消失。716业务输入未变。
-- Git working tree: DIRTY（本轮项目文档、AGENTS和维护工具；原有复盘WIP及父仓库成果保持）。
-- Remote sync: LOCAL ONLY（复盘及合同/工具成果未提交/推送）；此前v1.0.16已发布并回读，独立GitHub文档HEAD `43f7810b65f9f0a0ddaaf9af2e5d118aa606d0f4`。本地monorepo历史未直接推送。
+- Git working tree: CLEAN（项目状态回写前，文档提交dfdd05c；随后提交本次状态摘要。父仓库原有AGENTS与.DS_Store不属本任务）。
+- Remote sync: PUSHED；PR #23已合入独立GitHub main `b965bbdd87bdb3a2a87fa16d5aff2c742fde70b1`，250个合同/文档/工具逐文件回读一致，716业务输入未变。本地文档提交dfdd05c8de873c6aed9f7f047e7e2bd78712e0b3；状态摘要单独同步，不递归填写自身SHA。
 - Rollback point: 727124a7fc8d2259a2dc4c1f78ea007667887325（源码基准；不替代真实账本逐笔纠错）。
 - Secrets/config risk: 本轮仅记录脱敏文件/结构/历史元数据，不读取真实账单或私密配置值；既有已跟踪验收目录仍存在，发布须显式排除。此前Release快照排除证据保留。
 
