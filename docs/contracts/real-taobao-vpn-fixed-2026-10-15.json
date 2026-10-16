@@ -1,0 +1,47 @@
+{
+  "date": "2026-10-15",
+  "scope": "real Taobao image production adapter after production UID 10532 removed from VPN exclusion; no ledger writes",
+  "imageSha256": "ac0241f35080518f232375cdabe9aa9b2442b48e6ec6c5c1077b6fab3e103309",
+  "samples": [
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "omitResponseFormat": false,
+      "elapsedMillis": 14165,
+      "success": true,
+      "complete": true,
+      "httpStatus": null,
+      "amount": 40.8,
+      "platform": "淘宝",
+      "category": "饮食消费/外卖"
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "omitResponseFormat": false,
+      "elapsedMillis": 10597,
+      "success": true,
+      "complete": true,
+      "httpStatus": null,
+      "amount": 40.8,
+      "platform": "淘宝",
+      "category": "饮食消费/外卖"
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.5",
+      "omitResponseFormat": false,
+      "elapsedMillis": 13125,
+      "success": true,
+      "complete": true,
+      "httpStatus": null,
+      "amount": 40.8,
+      "platform": "淘宝",
+      "category": "饮食消费/外卖"
+    }
+  ],
+  "httpMetadata": [
+    "Row: 0 id=3, provider=OPEN_ROUTER, phase=COMPLETED, startedAt=1792042247297, updatedAt=1792042260338, httpStatus=200, responseBytes=1414, responseNonWhitespaceBytes=1380, model=anthropic/claude-sonnet-5.5, task=screenshot_capture, failureCode=",
+    "Row: 1 id=2, provider=OPEN_ROUTER, phase=COMPLETED, startedAt=1792042233361, updatedAt=1792042243877, httpStatus=200, responseBytes=1360, responseNonWhitespaceBytes=1337, model=openai/gpt-6-luna, task=screenshot_capture, failureCode=",
+    "Row: 2 id=1, provider=OPEN_ROUTER, phase=COMPLETED, startedAt=1792042216327, updatedAt=1792042230388, httpStatus=200, responseBytes=1401, responseNonWhitespaceBytes=1378, model=anthropic/claude-haiku-5.5, task=screenshot_capture, failureCode="
+  ],
+  "ledgerUnchanged": true,
+  "ledgerRows": 14079
+}

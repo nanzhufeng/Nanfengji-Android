@@ -1,6 +1,7 @@
 package com.nanzhufeng.expensecapture.data.cloud
 
 import com.nanzhufeng.expensecapture.data.backup.FullBackupSnapshot
+import com.nanzhufeng.expensecapture.data.backup.withoutOriginalImages
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPInputStream
@@ -20,12 +21,7 @@ object NanfengCloudSnapshotCodec {
 
     fun encode(snapshot: FullBackupSnapshot): CloudSnapshotFacts {
         val sanitized = sanitize(snapshot)
-        val canonicalBytes = json.encodeToString(
-            FullBackupSnapshot.serializer(),
-            sanitized.copy(appVersion = "", createdAt = 0)
-        ).encodeToByteArray()
-        val fingerprint = NanfengCloudCrypto.sha256(canonicalBytes)
-        canonicalBytes.fill(0)
+        val fingerprint = fingerprint(sanitized)
         val serialized = json.encodeToString(FullBackupSnapshot.serializer(), sanitized).encodeToByteArray()
         return try {
             CloudSnapshotFacts(
@@ -35,6 +31,18 @@ object NanfengCloudSnapshotCodec {
             )
         } finally {
             serialized.fill(0)
+        }
+    }
+
+    fun fingerprint(snapshot: FullBackupSnapshot): String {
+        val canonicalBytes = json.encodeToString(
+            FullBackupSnapshot.serializer(),
+            sanitize(snapshot).copy(appVersion = "", createdAt = 0)
+        ).encodeToByteArray()
+        return try {
+            NanfengCloudCrypto.sha256(canonicalBytes)
+        } finally {
+            canonicalBytes.fill(0)
         }
     }
 
@@ -51,27 +59,26 @@ object NanfengCloudSnapshotCodec {
         }
     }
 
-    fun sanitize(snapshot: FullBackupSnapshot): FullBackupSnapshot = snapshot.copy(
-        expenses = snapshot.expenses.sortedBy { it.id },
-        notificationEvidence = snapshot.notificationEvidence.sortedBy { it.id },
-        screenshotEvidence = snapshot.screenshotEvidence.map { it.copy(assetId = null) }.sortedBy { it.id },
-        captureReviews = snapshot.captureReviews.sortedBy { it.taskKey },
-        subscriptionPlans = snapshot.subscriptionPlans.sortedBy { it.planKey },
-        subscriptionOccurrences = snapshot.subscriptionOccurrences.sortedWith(compareBy({ it.planKey }, { it.periodKey })),
-        merchantProfiles = snapshot.merchantProfiles.sortedBy { it.normalizedMerchant },
-        merchantCategoryWeights = snapshot.merchantCategoryWeights.sortedWith(compareBy({ it.normalizedMerchant }, { it.l1Category })),
-        managedCategories = snapshot.managedCategories.sortedBy { it.key },
-        correctionLearningEvents = snapshot.correctionLearningEvents.sortedBy { it.id },
-        personalCategoryMemories = snapshot.personalCategoryMemories.sortedBy { it.id },
-        learningJobs = snapshot.learningJobs.sortedBy { it.id },
-        personalCategoryRules = snapshot.personalCategoryRules.sortedBy { it.id },
-        ledgerLearningCorrections = snapshot.ledgerLearningCorrections.sortedBy { it.id },
-        assets = emptyList(),
-        subscriptionDrafts = snapshot.subscriptionDrafts.sortedBy { it.key },
-        missingAssets = emptyList(),
-        originals = emptyMap(),
-        originalBytes = emptyMap()
-    )
+    fun sanitize(snapshot: FullBackupSnapshot): FullBackupSnapshot {
+        val structured = snapshot.withoutOriginalImages()
+        return structured.copy(
+            expenses = structured.expenses.sortedBy { it.id },
+            notificationEvidence = structured.notificationEvidence.sortedBy { it.id },
+            screenshotEvidence = structured.screenshotEvidence.sortedBy { it.id },
+            captureReviews = structured.captureReviews.sortedBy { it.taskKey },
+            subscriptionPlans = structured.subscriptionPlans.sortedBy { it.planKey },
+            subscriptionOccurrences = structured.subscriptionOccurrences.sortedWith(compareBy({ it.planKey }, { it.periodKey })),
+            merchantProfiles = structured.merchantProfiles.sortedBy { it.normalizedMerchant },
+            merchantCategoryWeights = structured.merchantCategoryWeights.sortedWith(compareBy({ it.normalizedMerchant }, { it.l1Category })),
+            managedCategories = structured.managedCategories.sortedBy { it.key },
+            correctionLearningEvents = structured.correctionLearningEvents.sortedBy { it.id },
+            personalCategoryMemories = structured.personalCategoryMemories.sortedBy { it.id },
+            learningJobs = structured.learningJobs.sortedBy { it.id },
+            personalCategoryRules = structured.personalCategoryRules.sortedBy { it.id },
+            ledgerLearningCorrections = structured.ledgerLearningCorrections.sortedBy { it.id },
+            subscriptionDrafts = structured.subscriptionDrafts.sortedBy { it.key }
+        )
+    }
 
     fun meaningfulRecordCount(snapshot: FullBackupSnapshot): Int =
         snapshot.expenses.size +

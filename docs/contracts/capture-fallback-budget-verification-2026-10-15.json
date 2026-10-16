@@ -1,0 +1,27 @@
+{
+  "verifiedAt": "2026-10-15T11:30:18.108038+08:00",
+  "scope": "WORKTREE and signed Release candidate",
+  "sourceInputs": "capture-fallback-budget-source-inputs-2026-10-15.json",
+  "red": "/tmp/nanfengji-stalled-primary-red-20261015.log",
+  "green": "/tmp/nanfengji-stalled-primary-delivery-20261015.log",
+  "suites": 277,
+  "tests": {
+    "tests": 1611,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "releaseLint": "PASS",
+  "releaseBuild": "PASS",
+  "androidTestSourceCompile": "PASS; no connected tests",
+  "artifact": {
+    "path": "<local-path>",
+    "sha256": "0a7107a93bfbdcad87e1ff3b02c816bc700630397869f9a1345f4e5a4f30cf4b",
+    "bytes": 119812171,
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "debuggable": false,
+    "signingClass": "historical compatibility certificate; not independent production signing"
+  },
+  "deviceAcceptance": "PENDING",
+  "businessRule": "nonfinal configured service gets 20 seconds; final uses remaining capture budget; caller cancellation still aborts chain; own deadline is UNKNOWN fee and fallback may run once"
+}

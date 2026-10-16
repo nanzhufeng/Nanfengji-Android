@@ -22,7 +22,7 @@
 - 设置入口及说明改为“一键采集”，功能审阅已列出去留及入口建议。旧监听操作暂标“旧相册自动收录 / 旧原图清理”，仍按原开关运行；不会把旧能力改名当成新入口。用户追加允许删除退役后多余设置；真正停用普通截图发现、旧清理隔离、旧设置删除和全链路术语替换留到 P3；历史原始证据名称须保持可解释。
 - 验证：6 组定向 JVM / Robolectric 测试共 27 tests，0 failures / 0 errors；Release Kotlin 编译和 Release Lint 通过。未执行渲染视觉 QA、未产出或验签 APK。未安装/启动/改授权/读取账本/操作第三方 App，未发布。
 - 现状、P0 合同与真机记录模板：[一键采集实施记录](../one-shot-capture-implementation.md)。原模型裁决合同仍为 [截图模型录入规则合同](../screenshot-model-recording-contract.md)，仅保留其模型/裁决/数据边界；当前已明确的输入方向变化见 decision-log 最新条目。
-- 初始 HEAD `6e459e367094c899ad59ca0679b93475f300c62c`，分支 `fix/screenshot-cold-start-audit`；项目外既有 AGENTS.md 和未跟踪成果受保护。本轮前置备份 `/Users/nanzhufeng/.codex/backups/nanfengji-shortcut-p0-20260918-003511`。未创建提交。
+- 初始 HEAD `6e459e367094c899ad59ca0679b93475f300c62c`，分支 `fix/screenshot-cold-start-audit`；项目外既有 AGENTS.md 和未跟踪成果受保护。本轮前置备份 `<local-path>`。未创建提交。
 
 ## 下一步
 

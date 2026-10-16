@@ -95,7 +95,7 @@ fun IsletIsland(notice: IslandNotice, geometry: CutoutGeometry, visible: Boolean
             .defaultMinSize(minHeight = IslandLayoutPolicy.interactiveHeightDp.dp)
             .padding(2.dp)
             .clickable(interactionSource = actionInteraction, indication = null, enabled = compactAction || notice.hasDetails,
-                onClickLabel = if (compactAction) notice.actions.firstOrNull()?.label else if (expanded) "收回短岛" else "查看详情") {
+                onClickLabel = if (compactAction) notice.actions.firstOrNull()?.label else if (expanded) "收起详情" else "查看详情") {
                 if (compactAction) notice.actions.firstOrNull()?.invoke?.invoke() else if (notice.hasDetails) expanded = !expanded
             },
         contentAlignment = Alignment.Center
@@ -144,11 +144,6 @@ fun IsletIsland(notice: IslandNotice, geometry: CutoutGeometry, visible: Boolean
                             }
                         }
                         Spacer(Modifier.height(14.dp))
-                        if (notice.expandable) {
-                            TextButton(onClick = { expanded = false }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                                Text("收回短岛", color = Color(0xFFB9BDC5), fontSize = 12.sp)
-                            }
-                        }
                     }
                 } else if (notice.compactOnly) {
                     Row(

@@ -153,7 +153,7 @@ class FullBackupRepository(
         archiveWriter = archiveWriter
     )
 
-    suspend fun captureSnapshot(): FullBackupCaptureResult = try {
+    suspend fun captureSnapshot(includeOriginalImages: Boolean = true): FullBackupCaptureResult = try {
         val room = roomSource.capture()
         val expenseIds = room.expenses.map { it.id }.toSet()
         val screenshotIds = room.screenshotEvidence.map { it.id }.toSet()
@@ -201,7 +201,7 @@ class FullBackupRepository(
 
         val originals = linkedMapOf<String, File>()
         val missing = mutableListOf<MissingAssetDiagnostic>()
-        room.assets.forEach { asset ->
+        if (includeOriginalImages) room.assets.forEach { asset ->
             if (asset.status == EvidenceAssetStatus.AVAILABLE) {
                 val file = evidenceFileResolver.resolve(asset)
                 require(file.isFile && file.canRead()) { "AVAILABLE 证据原图不可读: ${asset.assetId}" }
@@ -218,6 +218,8 @@ class FullBackupRepository(
             }
         }
 
+        val legacySourceIds = room.ledgerLearningCorrections.map { it.id }.toSet()
+        val eventSourceIds = room.correctionLearningEvents.map { it.id }.toSet()
         FullBackupCaptureResult.Ready(
             FullBackupSnapshot(
                 appVersion = appVersion(), createdAt = now(),
@@ -232,7 +234,8 @@ class FullBackupRepository(
                 merchantProfiles = room.merchantProfiles.map(FullBackupEntityMapper::profile),
                 merchantCategoryWeights = room.merchantCategoryWeights.map(FullBackupEntityMapper::weight),
                 managedCategories = room.managedCategories.map(FullBackupEntityMapper::category),
-                assets = room.assets.map(FullBackupEntityMapper::asset), settings = settingsStore.read(),
+                assets = room.assets.map(FullBackupEntityMapper::asset),
+                settings = settingsStore.read(),
                 correctionLearningEvents = room.correctionLearningEvents.map {
                     val evidenceMissing = it.evidenceId != null && it.evidenceId !in screenshotIds
                     FullBackupEntityMapper.correctionEvent(it).copy(
@@ -243,7 +246,10 @@ class FullBackupRepository(
                 },
                 personalCategoryMemories = room.personalCategoryMemories.map { FullBackupEntityMapper.memory(it).copy(expenseDeleted = it.expenseId !in expenseIds) },
                 learningJobs = room.learningJobs.map(FullBackupEntityMapper::job),
-                personalCategoryRules = room.personalCategoryRules.map(FullBackupEntityMapper::rule),
+                personalCategoryRules = room.personalCategoryRules.map { rule ->
+                    FullBackupEntityMapper.rule(rule, com.nanzhufeng.expensecapture.domain.ledger.RuleCorrectionSources.resolveForBackup(
+                        rule.sourceCorrectionIds, legacySourceIds, eventSourceIds))
+                },
                 ledgerLearningCorrections = room.ledgerLearningCorrections.map {
                     FullBackupEntityMapper.legacyCorrection(it).copy(
                         expenseDeleted = it.expenseId !in expenseIds,
@@ -251,7 +257,7 @@ class FullBackupRepository(
                     )
                 },
                 subscriptionDrafts = drafts, missingAssets = missing, originals = originals
-            )
+            ).let { if (includeOriginalImages) it else it.withoutOriginalImages() }
         )
     } catch (cancelled: CancellationException) {
         throw cancelled
@@ -259,13 +265,13 @@ class FullBackupRepository(
         FullBackupCaptureResult.Rejected(error.message ?: error.javaClass.simpleName)
     }
 
-    suspend fun previewExport(): FullBackupExportPreview = when (val capture = captureSnapshot()) {
+    suspend fun previewExport(includeOriginalImages: Boolean = true): FullBackupExportPreview = when (val capture = captureSnapshot(includeOriginalImages)) {
         is FullBackupCaptureResult.Rejected -> FullBackupExportPreview.Rejected(capture.reason)
         is FullBackupCaptureResult.Ready -> FullBackupExportPreview.Ready(capture.snapshot.preview())
     }
 
-    suspend fun export(output: OutputStream, password: CharArray?): FullBackupWriteResult =
-        when (val capture = captureSnapshot()) {
+    suspend fun export(output: OutputStream, password: CharArray?, includeOriginalImages: Boolean = true): FullBackupWriteResult =
+        when (val capture = captureSnapshot(includeOriginalImages)) {
             is FullBackupCaptureResult.Rejected -> FullBackupWriteResult.Rejected(capture.reason)
             is FullBackupCaptureResult.Ready -> archiveWriter.write(capture.snapshot, output, password)
         }
@@ -284,7 +290,7 @@ class FullBackupRepository(
             "ledger_learning_corrections" to ledgerLearningCorrections.size.toLong()
         ),
         originalAssetCount = originals.size.toLong(), originalAssetBytes = originals.values.sumOf(File::length),
-        missingAssetCount = missingAssets.size.toLong(), encrypted = false
+        missingAssetCount = missingAssets.size.toLong(), encrypted = false, includesOriginalImages = includesOriginalImages
     )
 
     private fun File.sha256(): String = FileInputStream(this).use { input ->

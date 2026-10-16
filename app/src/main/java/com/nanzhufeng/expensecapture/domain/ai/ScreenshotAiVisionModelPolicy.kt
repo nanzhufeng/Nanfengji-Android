@@ -24,7 +24,8 @@ object ScreenshotAiVisionModelPolicy {
             "glm-5.3-flash" -> "智谱 · GLM-5.3 Flash（glm-5.3-flash）"
             else -> "智谱 · $modelId（$modelId）"
         }
-        ScreenshotAiProviderId.OPEN_ROUTER -> "OpenRouter · $modelId"
+        ScreenshotAiProviderId.OPEN_ROUTER -> ScreenshotAiModelPresets.forProvider(providerId)
+            .firstOrNull { it.model == modelId }?.label ?: "OpenRouter · $modelId"
         ScreenshotAiProviderId.NANFENG_AI -> modelId
     }
 }

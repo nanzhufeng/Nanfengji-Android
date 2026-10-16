@@ -1,0 +1,377 @@
+{
+  "checkedAt": "2026-10-16T15:34:45.003499+08:00",
+  "baseline": "be25b10e839b61ced23c5c72a21a80a6ee60a35a",
+  "scope": "WORKTREE; LOCAL ONLY; unrelated capture/model/learning WIP preserved",
+  "confirmedDefects": [
+    {
+      "symptom": "完整备份失败：证据来源枚举非法 ONE_SHOT_WINDOW",
+      "cause": "Archive maintained a stale separate source allow-list used by both evidence and assets",
+      "fix": "Read strict allowed values from EvidenceAssetSource; preserve ONE_SHOT_WINDOW metadata and original bytes",
+      "red": "FullBackupArchiveTest.oneShotWindowEvidenceAndOriginalSurviveFullBackupRoundTrip failed before fix; passed after"
+    },
+    {
+      "symptom": "Every export asks for a destination again",
+      "cause": "Five separate CreateDocument launchers; no remembered directory or persistable tree grant",
+      "fix": "Shared RememberedExportDirectory + RememberedExportFilePicker across CSV/XLSX/PNG/image ZIP/full backup; persist only device-local URI permission and preference",
+      "migration": "Reuse preferred valid tree; adopt only a single unambiguous existing writable tree grant. File-only permission cannot authorize a parent directory. Otherwise one initial directory authorization is required, not permission on every export."
+    },
+    {
+      "symptom": "Image ZIP may fail or hang while closing provider stream",
+      "cause": "Both outer output.use and inner ZipOutputStream.use close the same provider stream",
+      "red": "MainActivityDataTransferExportTest failed: document provider must not be closed twice",
+      "fix": "ZIP writer owns output close exactly once"
+    },
+    {
+      "symptom": "Image notes truncated, wrong source labels and mixed-currency RMB totals",
+      "red": [
+        "long/multiline note lost all content after character 28",
+        "Taobao displayed as manual entry",
+        "expected CNY150 from CNY80+USD10@7, actual raw140 including HKD50 without rate",
+        "pending numeric rate7 incorrectly contributed CNY70",
+        "JD legacy label drifted from canonical displayLabel"
+      ],
+      "fix": [
+        "Wrap complete notes with variable row heights; preserve refund/original detail and explicit event type",
+        "Use SourceType.displayLabel for readable CSV/XLSX and images; keep protocol identities unchanged",
+        "Use LedgerQueryAggregation including rateStatus for RMB summary; show missing-rate count and original-currency details",
+        "Reject direct single-PNG overflow instead of truncating record37; PNG pages beyond 20000px fail with CSV/Excel guidance",
+        "Same-name export creates numbered new file; cleanup only newly created failed/cancelled document"
+      ]
+    }
+  ],
+  "finalTests": {
+    "tests": 1662,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "skippedTests": [
+    "com.nanzhufeng.expensecapture.data.importexport.BillZipReviewReplayTest.allRealCandidateGroupsKeepPrefilledFactsAndResolveIndependently"
+  ],
+  "relevantSuites": [
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.backup.FullBackupArchiveTest",
+      "tests": 21,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.ImportReportTest",
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.backup.BackupPreferencesRegressionTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.OptionalTextFieldContractTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.ImageLedgerExportNamingTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.backup.LedgerMutationGateTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.ManualImagePrivateEvidenceTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.backup.FullBackupRepositoryTest",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.ExportDateRangeTest",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.XlsxImporterTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.backup.DeletedExpenseLearningRoundTripTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.backup.RoomFullBackupRestoreStoreTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.BillZipReviewReplayTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.ImageImportReviewDraftStoreTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.PortableLedgerRemarkRoundTripTest",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.backup.RestoreRuntimeControllerTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.ImageImportAnalyzerTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.RememberedExportFilePickerTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.LedgerExportPresentationTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.XlsxExporterTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.backup.BackupFormatDetectorTest",
+      "tests": 20,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.ImageImportReviewEngineTest",
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.export.RememberedExportDirectoryTest",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.backup.FullBackupResidualCleanupTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.ImageImportDailyReconciliationTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.backup.BackupPasswordProtectionTest",
+      "tests": 16,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.export.AndroidExportDirectoryAccessTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.backup.FullBackupRestoreCoordinatorTest",
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.LongScreenshotOcrPolicyTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.CsvExporterTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.ImageLedgerExporterBehaviorTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.PortableSubscriptionArchiveTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.architecture.ExportExperienceContractTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.OcrRecognitionEvidenceTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.ExportOperationUiGateTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.CsvImporterTest",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.OcrCoordinateTransformTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "com.nanzhufeng.expensecapture.MainActivityDataTransferExportTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "checks": {
+    "allUnitTests": "PASS with one existing missing fixture skip",
+    "compileDebugAndroidTestKotlin": "PASS; compile only",
+    "lintRelease": "PASS",
+    "assembleRelease": "PASS",
+    "sourceInputsUnchanged": "PASS; 730 inputs",
+    "sameInstalledCertificate": "PASS",
+    "packageVersionNondebuggableSha": "PASS",
+    "SAFResolverProviderFixture": "PASS; actual document creation/read/write, grants, revocation, collision and deletion via isolated provider",
+    "sharedPickerActivityResultFixture": "PASS; all five paths bypass picker after remembering; first selection reused, cancellation leaves no choice",
+    "nativePngRendering": "PASS; 73 records/3 valid pages, full long note and mixed-currency output; two generated fixtures visually inspected"
+  },
+  "testRuntimeNote": "Added java.base/java.io add-opens only to local unit-test JVM for Robolectric SAF FileDescriptor support; no app runtime flags/permissions changed",
+  "candidate": {
+    "path": "<local-path>",
+    "sha256": "54568393f008f2685568f588250c4e7c70aae61e102d46f2dcdb075c2cfc3c78",
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "versionName": "1.0.16",
+    "versionCode": 18,
+    "debuggable": false,
+    "signatureKind": "same historical compatibility certificate, not a separate production identity"
+  },
+  "currentInstalledApkSha256": "edb9383f92849835bb6b17b85e39696f26a8f3426a0b75feaaa592560f781702",
+  "installedThisTurn": true,
+  "realBillsModified": false,
+  "realBackupOrExportCreated": false,
+  "realModelsCalled": false,
+  "sourceInputs": "<local-path>",
+  "sourceInputsSha256": "e29dc84a24b87dde968defad34a9776f285505c76a4e875ed780b33e856f6a19",
+  "qaImages": [
+    "<local-path>",
+    "<local-path>"
+  ],
+  "logs": [
+    "<local-path>",
+    "<local-path>",
+    "<local-path>",
+    "<local-path>",
+    "<local-path>",
+    "<local-path>",
+    "<local-path>",
+    "<local-path>",
+    "<local-path>"
+  ],
+  "androidStorageReference": "https://developer.android.com/training/data-storage/shared/documents-files?hl=en",
+  "verificationGaps": [
+    "OPPO same-signature data-preserving installation PASS; see installationReceipt",
+    "Real device directory picker/provider and actual bill backup/export NOT RUN",
+    "Native fixture renders are not device UI/emulator or long-run device acceptance",
+    "Extremely long single image pages over20000px explicitly reject and request CSV/XLSX; do not claim unlimited image export"
+  ],
+  "relevantTestTotals": {
+    "tests": 217,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "installationReceipt": "export-backup-overlay-2026-10-16.json"
+}

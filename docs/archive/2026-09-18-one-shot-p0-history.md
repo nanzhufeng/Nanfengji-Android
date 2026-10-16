@@ -14,8 +14,8 @@
 
 | 项目 | 本轮确认 |
 |---|---|
-| Git | 根目录 `/Users/nanzhufeng/CodexProjects/software-dev`；项目子目录 `ExpenseCaptureSystem`；分支 `fix/screenshot-cold-start-audit`；初始 HEAD `6e459e367094c899ad59ca0679b93475f300c62c` |
-| 工作区保护 | 初始项目无改动；根部已有 AGENTS.md 修改及未跟踪成果。差异和未跟踪文件备份在 `/Users/nanzhufeng/.codex/backups/nanfengji-shortcut-p0-20260918-003511` |
+| Git | 根目录 `<local-path>`；项目子目录 `ExpenseCaptureSystem`；分支 `fix/screenshot-cold-start-audit`；初始 HEAD `6e459e367094c899ad59ca0679b93475f300c62c` |
+| 工作区保护 | 初始项目无改动；根部已有 AGENTS.md 修改及未跟踪成果。差异和未跟踪文件备份在 `<local-path>` |
 | Android | `com.nanzhufeng.expensecapture`，1.0.14 / code 16；min 29 / target 35 / compile 35，未升级 |
 | 签名 | 现有构建配置仍引用仓库忽略的 signing.properties，正式签名来源规范尚未在本轮迁移；本轮只编译/Lint，没有产出、验签或安装 APK |
 | 旧发现 | `ScreenshotAutoCaptureManager` 拥有 ContentObserver、FileObserver、补扫与处理；Manifest 中 ForegroundService、Content Job、Health Job、RecoveryReceiver 使用既有独立进程链 |

@@ -85,7 +85,7 @@ class LedgerLearningCoordinator(
             proposal.toRuleOrNull(corrections, categoryCatalog(), now)
         }
         for (rule in validRules) {
-            dao.insertRule(rule)
+            dao.insertRule(rule.copy(sourceCorrectionIds = com.nanzhufeng.expensecapture.domain.ledger.RuleCorrectionSources.legacy(rule.sourceCorrectionIds)))
         }
         val acceptedCorrectionIds = validRules.flatMap { rule ->
             rule.sourceCorrectionIds.split(',').mapNotNull(String::toLongOrNull)
@@ -117,7 +117,7 @@ class LedgerLearningCoordinator(
             rule.sourceCorrectionIds.split(',').mapNotNull(String::toLongOrNull)
         }.distinct()
         if (localTwoSampleRules.isNotEmpty()) {
-            for (rule in localTwoSampleRules) dao.insertRule(rule)
+            for (rule in localTwoSampleRules) dao.insertRule(rule.copy(sourceCorrectionIds = com.nanzhufeng.expensecapture.domain.ledger.RuleCorrectionSources.events(rule.sourceCorrectionIds)))
             eventDao.updateEventsForRun(
                 localAcceptedIds,
                 "ANALYZED",
@@ -193,7 +193,7 @@ class LedgerLearningCoordinator(
         val aiAcceptedIds = aiRules.flatMap { rule ->
             rule.sourceCorrectionIds.split(',').mapNotNull(String::toLongOrNull)
         }.toSet()
-        for (rule in aiRules) dao.insertRule(rule)
+        for (rule in aiRules) dao.insertRule(rule.copy(sourceCorrectionIds = com.nanzhufeng.expensecapture.domain.ledger.RuleCorrectionSources.events(rule.sourceCorrectionIds)))
         val acceptedIds = aiRules.flatMap { rule -> rule.sourceCorrectionIds.split(',').mapNotNull(String::toLongOrNull) }.distinct()
         val usageStatus = if (aiRules.isEmpty()) "NO_APPLICABLE_RULE" else "SUCCESS"
         val usageMessage = if (aiRules.isEmpty()) "模型未生成可用分类规则，样本已保留" else ""

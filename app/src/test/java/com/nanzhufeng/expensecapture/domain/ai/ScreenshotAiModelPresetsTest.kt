@@ -9,7 +9,7 @@ class ScreenshotAiModelPresetsTest {
     @Test
     fun publicProvidersOfferOnlyTheCuratedUsefulModelChoices() {
         assertEquals(
-            listOf("deepseek-v4.1-flash", "glm-5v-turbo", "gpt-6-luna"),
+            listOf("deepseek-v4.1-flash", "glm-5v-turbo", "gpt-6-luna", "claude-haiku-5.5", "claude-sonnet-5.5"),
             ScreenshotAiModelPresets.selectableModels.map { it.id }
         )
         assertEquals(

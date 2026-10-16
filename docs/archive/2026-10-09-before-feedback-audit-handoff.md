@@ -74,7 +74,7 @@
 - 构建源码存在未提交修改时，页面明确显示“含未提交修改”，避免仅凭基准 Commit 误认为安装包是纯净提交快照。
 - 定向 `AboutScreenContractTest` 已由红灯（缺少 Commit 标签）转绿；生成的当前 Debug `BuildConfig` 为 `57e7a1c73e9f3db810286f222d41ed8b35527715`，状态为 dirty。
 - 用户授权双端覆盖安装后，Android 非调试兼容 Release 已核验同签名并在 OPPO PKH120 通过 `pm install -r --user 0` 保数据覆盖。手机 APK 与冻结产物的 SHA-256 均为 `ee7048a4a6a7979a55252e43fbe758d5710dd625287f43e0cca81e77a876abc8`；首装时间 `2026-07-09 00:49:35`、数据路径与 CE/DE inode `1663076/1153036` 前后一致。未卸载、清数据、自动打开应用或运行 connected AndroidTest。
-- 冻结 Android 包：`/Users/nanzhufeng/GitHub/20260920_南枫记-Android_v1.0.15_关于页构建基准Commit_兼容更新版.apk`；证据：`/Users/nanzhufeng/.codex/artifacts/nanfengji-about-commit-overlay-20260920/`。
+- 冻结 Android 包：`<local-path>`；证据：`<local-path>`。
 - 未找到南枫记 macOS 工程、可安装 `.app`、DMG 或已安装 bundle，因此桌面端没有执行覆盖安装；不会用其他产品的桌面包替代。Android 成功不代表双端交付完成。
 
 ## 上一增量：平台、币种、备注修正学习
@@ -93,7 +93,7 @@
 
 - Android Studio JBR：`:app:testDebugUnitTest` 定向 23 suites / 302 tests，0 failures/errors/skipped；`:app:assembleDebug :app:lintRelease` 通过。最终应用接线调整后再次构建/Lint 通过（45 秒），见 `nanfengji-fields-build-final.log`。`git diff --check -- app docs` 通过。
 - 真实 Room/Robolectric：平台单改、币种单改、二次备注修正、三项联合截图正常入账（待核对 0 条）、清空备注、改回原值、跨平台/商品及数字误用隔离；规则归纳到下一笔应用；备份、恢复、云编码、脱敏、28/29 升级到 30。
-- 汇总和日志：`/Users/nanzhufeng/.codex/artifacts/nanfengji-personal-fields-20260919/`，`test-summary.json` 和 `nanfengji-fields-final-check.log`。首轮缺失行为红灯保留在 `nanfengji-personal-fields-red.log`；三字段最终实际写账绿灯见 `nanfengji-fields-chain.log`。全部为隔离自动测试，没有真实 Provider 调用或 OPPO 手工验收。
+- 汇总和日志：`<local-path>`，`test-summary.json` 和 `nanfengji-fields-final-check.log`。首轮缺失行为红灯保留在 `nanfengji-personal-fields-red.log`；三字段最终实际写账绿灯见 `nanfengji-fields-chain.log`。全部为隔离自动测试，没有真实 Provider 调用或 OPPO 手工验收。
 - 主要修改文件：`PersonalFieldPreference.kt`、`CorrectionLearningWriter.kt`、`RoomLedgerMutationService.kt`、`LedgerLearningCoordinator.kt`、`ScreenshotOrderDecision.kt`、`ScreenshotEvidenceCoordinator.kt`、`ExpenseCaptureApplication.kt`；对应实体/DAO/迁移、备份映射、学习 UI 和定向回归。
 - 长期合同：[截图模型录入合同](../screenshot-model-recording-contract.md#422-平台币种备注与再次人工修正2026-09-19)。用户早前要求的双指上划汇总已交付 Downloads 中的 `南枫记_底部双指上划_需求与开发问题全记录_给Claude_2026-09-19.md`；本轮没有修改手势。
 
@@ -101,6 +101,6 @@
 
 - 用户本轮明确授权“覆盖安装”。已构建非调试兼容 Release，核验与 OPPO PKH120 现装包同签名后执行 `pm install -r --user 0`，返回 Success；未卸载、清数据或自动打开应用，未运行 connected AndroidTest，未上传 GitHub 或提交现有 WIP。
 - 手机现为本轮三个新增学习字段更新包，v1.0.15/code17，更新时间 `2026-09-19 23:24:05`。安装后手机 APK SHA-256 与冻结产物一致：`75db7b349e1e6576e8643129d0e930e5d34c82d347927726f53a56a72b9200f3`。首装时间 2026-07-09 00:49:35、数据路径、CE/DE inode 1663076/1153036 前后一致。手机临时安装包已清理。
-- 冻结安装包 `/Users/nanzhufeng/GitHub/20260919_南枫记-Android_v1.0.15_平台币种备注修正学习_兼容更新版.apk`（119582563 bytes）；证据 `/Users/nanzhufeng/.codex/artifacts/nanfengji-fields-overlay-20260919/` 的 artifact.json、install-verification.json、build-release.log。签名沿用现装 Android Debug 证书（`0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`），APK 本身非调试；如实标记兼容更新，不冒充新正式签名身份。旧安装与 UI 证据保留于 [本轮前交接](2026-09-19-before-personal-field-learning.md)。
+- 冻结安装包 `<local-path>`（119582563 bytes）；证据 `<local-path>` 的 artifact.json、install-verification.json、build-release.log。签名沿用现装 Android Debug 证书（`0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`），APK 本身非调试；如实标记兼容更新，不冒充新正式签名身份。旧安装与 UI 证据保留于 [本轮前交接](2026-09-19-before-personal-field-learning.md)。
 - 新增币种学习只覆盖现有编辑器支持的 CNY/USD/HKD。真实服务速度、主设备实际操作未验证，不把自动测试或构建通过当作安装或真机闭环。
 - 本轮覆盖安装已完成；未自动打开应用，新增功能和数据库迁移的主设备运行结果仍待用户实际使用确认。安装验证不替代功能真机闭环。完成后停止，不自动发布。

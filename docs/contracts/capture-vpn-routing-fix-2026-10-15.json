@@ -1,0 +1,14 @@
+{
+  "date": "2026-10-15",
+  "package": "com.nanzhufeng.expensecapture",
+  "uid": 10532,
+  "previousUidLookupInvalid": "prefix package match selected a different package",
+  "beforeIncluded": false,
+  "afterIncluded": true,
+  "aiIncluded": true,
+  "addedUids": [
+    10532
+  ],
+  "removedUids": [],
+  "trace": "Result: Bundle[{result={\"status\":200,\"loc\":\"US\",\"colo\":\"SEA\",\"http\":\"http/1.1\",\"tls\":\"TLSv1.3\",\"processUid\":10532}}]\n"
+}

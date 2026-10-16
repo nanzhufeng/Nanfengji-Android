@@ -198,7 +198,8 @@ class ExpenseCaptureApplication : Application(), com.nanzhufeng.expensecapture.d
             enrich = { asset -> screenshotAiEnrichment.enrichScreenshot(
                 captureKey = "window:${asset.assetId}", assetId = asset.assetId,
                 candidates = emptyList(), openImage = { privateEvidenceStore.open(asset) }) },
-            beforeCapture = { oneShotRecovery?.join() }
+            beforeCapture = { oneShotRecovery?.join() },
+            onTiming = { stage, ms -> android.util.Log.i("NanfengCaptureTiming", "stage=$stage durationMs=$ms") }
         )
     }
     lateinit var screenshotEvidenceCoordinator: ScreenshotEvidenceCoordinator
@@ -476,6 +477,7 @@ class ExpenseCaptureApplication : Application(), com.nanzhufeng.expensecapture.d
                     )
                 }
             },
+            onTiming = { stage, ms -> android.util.Log.i("NanfengCaptureTiming", "stage=$stage durationMs=$ms") },
             onDecisionDiagnostic = { diagnostic ->
                 Log.i(
                     "NanfengScreenshotDecision",
@@ -685,10 +687,10 @@ class ExpenseCaptureApplication : Application(), com.nanzhufeng.expensecapture.d
     fun nanfengCloudSyncCoordinatorOrNull(): NanfengCloudSyncCoordinator? =
         if (::nanfengCloudSyncCoordinator.isInitialized) nanfengCloudSyncCoordinator else null
 
-    suspend fun previewFullBackupExport(): FullBackupExportPreview = fullBackupRepository.previewExport()
+    suspend fun previewFullBackupExport(): FullBackupExportPreview = fullBackupRepository.previewExport(includeOriginalImages = false)
 
     suspend fun exportFullBackup(output: OutputStream, password: CharArray?): FullBackupWriteResult =
-        fullBackupRepository.export(output, password)
+        fullBackupRepository.export(output, password, includeOriginalImages = false)
 
     suspend fun inspectAndStageFullBackup(input: File, password: CharArray?): FullBackupInspection =
         fullBackupRestoreCoordinator.inspectAndStage(input, password)

@@ -65,7 +65,7 @@ class NanfengAiSettingsPresentationContractTest {
         assertTrue(source.contains("color = if (selectedProvider) AiControlOrange else Color.Transparent"))
         assertTrue(source.contains("selectedProviderName"))
         assertTrue(source.contains("selectedProvider.displayName"))
-        assertTrue(source.contains("Text(\"当前模型\""))
+        assertTrue(source.contains("\"修正学习模型\" else \"当前模型\""))
         assertTrue(source.contains("AiProviderModelIdPickerPopup("))
         assertTrue(source.contains("pickerModelIds = availableModels"))
         assertTrue(source.contains("Modifier.fillMaxWidth().height(64.dp)"))

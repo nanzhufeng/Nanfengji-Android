@@ -68,8 +68,10 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         val body = buildJsonObject {
             put("model", config.model)
             put("stream", false)
-            if (!config.model.startsWith("glm-5.3")) put("temperature", 0.1)
-            put("response_format", buildJsonObject { put("type", "json_object") })
+            if (!config.model.startsWith("glm-5.3") && config.model !in setOf(
+                com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderRouting.HAIKU_MODEL,
+                com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderRouting.SONNET_MODEL)) put("temperature", 0.1)
+            put("response_format", screenshotResponseFormat(providerId, config.model))
             structuredExtractionOptions(providerId, config.model).forEach { (key, value) -> put(key, value) }
             put("messages", buildJsonArray {
                 add(buildJsonObject {
@@ -106,9 +108,9 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         if (endpoint.isBlank()) {
             return@withContext ScreenshotAiProviderResult.NotConfigured("${providerId.displayName} 未提供余额查询地址")
         }
-        val response = request(endpoint, apiKey, null)
+        val response = request(endpoint, apiKey, null, config.model, "balance")
         when (response) {
-            is HttpResponse.Failure -> ScreenshotAiProviderResult.Failure(response.message, response.retryable)
+            is HttpResponse.Failure -> ScreenshotAiProviderResult.Failure(response.message, response.retryable, response.httpStatus)
             is HttpResponse.Success -> {
                 val root = runCatching { json.parseToJsonElement(response.body).jsonObject }.getOrNull()
                     ?: return@withContext ScreenshotAiProviderResult.Failure("余额接口未返回 JSON", false)
@@ -134,7 +136,7 @@ internal class OpenAiCompatibleScreenshotAiProvider(
             return@withContext ScreenshotAiModelCatalogResult(failureReason = "未配置 ${providerId.displayName} 服务地址")
         }
         val endpoint = config.baseUrl.trimEnd('/') + "/models"
-        when (val response = request(endpoint, apiKey, null)) {
+        when (val response = request(endpoint, apiKey, null, config.model, "model_catalog")) {
             is HttpResponse.Failure -> ScreenshotAiModelCatalogResult(failureReason = response.message)
             is HttpResponse.Success -> {
                 val models = runCatching {
@@ -188,7 +190,7 @@ internal class OpenAiCompatibleScreenshotAiProvider(
             })
         }
         val endpoint = config.baseUrl.trimEnd('/') + "/chat/completions"
-        val response = request(endpoint, apiKey, body.toString())
+        val response = request(endpoint, apiKey, body.toString(), config.model, "ledger_learning")
         if (response is HttpResponse.Failure) return@withContext Result.failure(IllegalStateException(response.message))
         response as HttpResponse.Success
         val root = runCatching { json.parseToJsonElement(response.body).jsonObject }.getOrElse {
@@ -216,6 +218,10 @@ internal class OpenAiCompatibleScreenshotAiProvider(
             LedgerLearningAiProposal(ids, merchant, keywords, category, rationale, rule.stringAt("eventType"), rule.stringAt("platform"), rule.stringAt("currencyCode"), rule["remark"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull })
         }
         val usageRoot = (root["usage"] as? JsonObject)
+        response.traceId?.let { trace -> AiHttpRequestDiagnostics.usage(trace,
+            usageRoot?.numberAt("prompt_cache_hit_tokens")?.toLong(),
+            usageRoot?.numberAt("prompt_cache_miss_tokens")?.toLong(),
+            (usageRoot?.get("completion_tokens_details") as? JsonObject)?.numberAt("reasoning_tokens")?.toLong()) }
         val currency = when (providerId) {
             ScreenshotAiProviderId.OPEN_ROUTER -> "USD"
             else -> "CNY"
@@ -233,20 +239,24 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         )
     }
 
-    private fun call(
+    private suspend fun call(
         config: ScreenshotAiProviderConfig,
         apiKey: String,
         body: JsonObject
     ): ScreenshotAiProviderResult {
         val endpoint = config.baseUrl.trimEnd('/') + "/chat/completions"
-        val response = request(endpoint, apiKey, body.toString())
-        if (response is HttpResponse.Failure) return ScreenshotAiProviderResult.Failure(response.message, response.retryable)
+        val response = request(endpoint, apiKey, body.toString(), config.model, "screenshot_capture")
+        if (response is HttpResponse.Failure) return ScreenshotAiProviderResult.Failure(response.message, response.retryable, response.httpStatus)
         response as HttpResponse.Success
         val root = runCatching { json.parseToJsonElement(response.body).jsonObject }.getOrElse {
             return ScreenshotAiProviderResult.Failure("${providerId.displayName} 返回了无法读取的 JSON", false)
         }
         val choice = (root["choices"] as? kotlinx.serialization.json.JsonArray)?.firstOrNull() as? JsonObject
-        if (choice?.stringAt("finish_reason") in setOf("length", "content_filter")) {
+        // A syntactically valid partial object is not a successfully completed bill.
+        // Preserve compatibility with endpoints that omit finish_reason, but reject
+        // every explicitly non-normal completion, including upstream error/tool calls.
+        val finishReason = choice?.stringAt("finish_reason")
+        if (finishReason != null && finishReason != "stop") {
             return ScreenshotAiProviderResult.Failure("${providerId.displayName} 输出未完整生成，请重试或切换模型", false)
         }
         val content = (choice?.get("message") as? JsonObject)?.stringAt("content").orEmpty()
@@ -274,6 +284,10 @@ internal class OpenAiCompatibleScreenshotAiProvider(
             return ScreenshotAiProviderResult.Failure("${providerId.displayName} 未返回可用交易字段", false)
         }
         val usageRoot = (root["usage"] as? JsonObject)
+        response.traceId?.let { trace -> AiHttpRequestDiagnostics.usage(trace,
+            usageRoot?.numberAt("prompt_cache_hit_tokens")?.toLong(),
+            usageRoot?.numberAt("prompt_cache_miss_tokens")?.toLong(),
+            (usageRoot?.get("completion_tokens_details") as? JsonObject)?.numberAt("reasoning_tokens")?.toLong()) }
         val currency = when (providerId) {
             ScreenshotAiProviderId.OPEN_ROUTER -> "USD"
             else -> "CNY"
@@ -290,13 +304,32 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         )
     }
 
-    private fun request(endpoint: String, apiKey: String, body: String?): HttpResponse {
+    private suspend fun request(endpoint: String, apiKey: String, body: String?, model: String, task: String): HttpResponse {
+        val trace = AiHttpRequestDiagnostics.begin(providerId.name, model, task)
+        return try {
+            cancellableAiHttpRequest { register -> requestBlocking(endpoint, apiKey, body, register, trace, if (task == "model_catalog") 8 * 1024 * 1024 else MAX_RESPONSE_BYTES) }
+                .let { result ->
+                    AiHttpRequestDiagnostics.update(trace, if (result is HttpResponse.Success) "COMPLETED" else "FAILED")
+                    if (result is HttpResponse.Success) result.copy(traceId = trace) else result
+                }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            AiHttpRequestDiagnostics.update(trace, "CANCELLED")
+            throw cancelled
+        }
+    }
+
+    private fun requestBlocking(endpoint: String, apiKey: String, body: String?,
+        register: (HttpURLConnection) -> Unit, trace: Long, responseLimit: Int): HttpResponse {
         if (!isSecureAiEndpoint(endpoint)) {
             return HttpResponse.Failure("模型服务地址必须使用 HTTPS", false)
         }
+        val requestBytes = body?.toByteArray(Charsets.UTF_8)
         var connection: HttpURLConnection? = null
         return try {
-            connection = openConnection(URL(endpoint)).apply {
+            AiHttpRequestDiagnostics.update(trace, "CREATING_CONNECTION")
+            connection = openConnection(URL(endpoint))
+            register(connection)
+            connection.apply {
                 requestMethod = if (body == null) "GET" else "POST"
                 connectTimeout = AI_CONNECT_TIMEOUT_MILLIS
                 readTimeout = AI_READ_TIMEOUT_MILLIS
@@ -311,14 +344,25 @@ internal class OpenAiCompatibleScreenshotAiProvider(
                 if (body != null) {
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                    outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(body) }
+                    // Stream the known UTF-8 payload instead of buffering it again until responseCode.
+                    setFixedLengthStreamingMode(checkNotNull(requestBytes).size)
                 }
             }
+            AiHttpRequestDiagnostics.update(trace, "CONNECTING")
+            connection.connect()
+            if (body != null) {
+                AiHttpRequestDiagnostics.update(trace, "UPLOADING")
+                connection.outputStream.use { it.write(checkNotNull(requestBytes)) }
+            }
+            AiHttpRequestDiagnostics.update(trace, "WAITING_RESPONSE")
             val code = connection.responseCode
+            AiHttpRequestDiagnostics.update(trace, "READING_RESPONSE", code)
             val payloadBytes = (if (code in 200..299) connection.inputStream else connection.errorStream)
-                ?.use { input -> input.readAtMost(MAX_RESPONSE_BYTES + 1) }
+                ?.use { input -> input.readAtMost(responseLimit + 1) { bytes, nonWhitespace ->
+                    AiHttpRequestDiagnostics.update(trace, "READING_RESPONSE", responseBytes = bytes, responseNonWhitespaceBytes = nonWhitespace)
+                } }
                 ?: byteArrayOf()
-            if (payloadBytes.size > MAX_RESPONSE_BYTES) {
+            if (payloadBytes.size > responseLimit) {
                 payloadBytes.fill(0)
                 return HttpResponse.Failure("${providerId.displayName} 返回内容超过安全上限", false)
             }
@@ -327,8 +371,9 @@ internal class OpenAiCompatibleScreenshotAiProvider(
             if (code in 200..299) {
                 HttpResponse.Success(payload)
             } else {
+                AiHttpRequestDiagnostics.update(trace, "READING_RESPONSE", failureCode = safeAiFailureCode(payload))
                 val failure = classifyAiHttpFailure(providerId, code, payload)
-                HttpResponse.Failure(failure.message, failure.retryable)
+                HttpResponse.Failure(failure.message, failure.retryable, code)
             }
         } catch (error: Exception) {
             val failure = classifyAiNetworkFailure(providerId, error)
@@ -405,8 +450,8 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         )
 
     private sealed interface HttpResponse {
-        data class Success(val body: String) : HttpResponse
-        data class Failure(val message: String, val retryable: Boolean) : HttpResponse
+        data class Success(val body: String, val traceId: Long? = null) : HttpResponse
+        data class Failure(val message: String, val retryable: Boolean, val httpStatus: Int? = null) : HttpResponse
     }
 
     private companion object {
@@ -420,6 +465,10 @@ internal class OpenAiCompatibleScreenshotAiProvider(
  * 唯一适配器中显式发送，避免同一个业务请求在不同服务上出现不可控的延迟和费用。
  */
 internal fun structuredExtractionOptions(providerId: ScreenshotAiProviderId, model: String = ""): JsonObject = buildJsonObject {
+    if (providerId == ScreenshotAiProviderId.OPEN_ROUTER && model == com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderRouting.SONNET_MODEL) {
+        put("reasoning", buildJsonObject { put("effort", "low"); put("exclude", true) })
+        return@buildJsonObject
+    }
     if (providerId == ScreenshotAiProviderId.QWEN && model.startsWith("glm-5.3")) {
         put("reasoning_effort", "low")
         return@buildJsonObject
@@ -470,6 +519,8 @@ internal fun classifyAiHttpFailure(
     return when {
         statusCode == 401 -> AiRequestFailure("$provider API Key 无效或已失效，请重新保存密钥", false)
         statusCode == 402 -> AiRequestFailure("$provider 余额或额度不足，请充值后重试", false)
+        statusCode == 403 && safeAiFailureCode(responseBody) == "REGION_RESTRICTION" ->
+            AiRequestFailure("$provider 当前请求受到地区访问限制，请核对服务支持地区", false)
         statusCode == 403 && providerId == ScreenshotAiProviderId.OPEN_ROUTER &&
             signal.containsAny("guardrail", "blocked", "moderation", "content filter") ->
             AiRequestFailure("OpenRouter 请求被安全规则拦截，请检查该 Key 的 Guardrail 或内容过滤设置", false)
@@ -504,6 +555,20 @@ internal fun classifyAiNetworkFailure(
     }
 }
 
+/** Fixed vocabulary only; never return an upstream message or echoed input. */
+internal fun safeAiFailureCode(responseBody: String): String {
+    val signal = safeAiErrorSignal(responseBody)
+    return when {
+        signal.containsAny("prompt injection", "prompt_injection") -> "PROMPT_INJECTION_GUARDRAIL"
+        signal.containsAny("budget", "key_limit", "credit limit") -> "BUDGET_LIMIT"
+        signal.containsAny("country", "region", "geographic") -> "REGION_RESTRICTION"
+        signal.containsAny("guardrail", "moderation", "content filter") -> "CONTENT_OR_GUARDRAIL"
+        signal.containsAny("privacy", "data policy", "data collection", "zdr") -> "DATA_POLICY"
+        signal.containsAny("permission", "not allowed", "whitelist", "allowlist", "access denied") -> "ACCESS_POLICY"
+        else -> "UNCLASSIFIED_UPSTREAM_ERROR"
+    }
+}
+
 private fun safeAiErrorSignal(responseBody: String): String {
     if (responseBody.isBlank()) return ""
     val root = runCatching { Json.parseToJsonElement(responseBody).jsonObject }.getOrNull() ?: return ""
@@ -521,13 +586,19 @@ private fun String.containsAny(vararg needles: String): Boolean = needles.any(::
 internal const val AI_CONNECT_TIMEOUT_MILLIS = 8_000
 internal const val AI_READ_TIMEOUT_MILLIS = 90_000
 
-private fun InputStream.readAtMost(limit: Int): ByteArray {
+private fun InputStream.readAtMost(limit: Int, onProgress: (Int, Int) -> Unit = { _, _ -> }): ByteArray {
     val buffer = ByteArray(8 * 1024)
     return ByteArrayOutputStream().use { output ->
+        var nonWhitespace = 0
         while (true) {
             val read = read(buffer)
             if (read <= 0) break
             output.write(buffer, 0, read)
+            for (index in 0 until read) {
+                val value = buffer[index].toInt()
+                if (value != 9 && value != 10 && value != 13 && value != 32) nonWhitespace++
+            }
+            onProgress(output.size(), nonWhitespace)
             if (output.size() > limit) break
         }
         buffer.fill(0)

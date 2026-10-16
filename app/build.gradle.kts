@@ -78,8 +78,8 @@ android {
         applicationId = "com.nanzhufeng.expensecapture"
         minSdk = 29
         targetSdk = 35
-        versionCode = 18
-        versionName = "1.0.16"
+        versionCode = 19
+        versionName = "1.0.17"
 
         buildConfigField(
             "String",
@@ -135,7 +135,11 @@ android {
         buildConfig = true
     }
 
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // Robolectric's real SAF file-descriptor tests need this on the JDK 17+ test JVM.
+        unitTests.all { it.jvmArgs("--add-opens=java.base/java.io=ALL-UNNAMED") }
+    }
 
     sourceSets {
         getByName("androidTest").assets.srcDir("../verification/image_import_samples")

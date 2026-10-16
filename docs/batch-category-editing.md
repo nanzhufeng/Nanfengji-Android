@@ -24,7 +24,7 @@
 
 - 50 项定向测试通过；Debug 组装、Release Kotlin 编译、Release Lint 通过。覆盖批量字段保留、缺失目标拒绝、真实 SQLite 中途失败回滚、幂等保存、慢学习不阻塞保存、明细生命周期和相邻回归。
 - 独立 emulator-5594，内存 Room 数据库 262 条演示流水；三条批量分类已返回 Saved(3)，对应三条从“其他”窗口移出；长按可进入已选 1 条模式。最终代码在 2248 × 2480 展开视口回读多选/弹层，取消并退出选择后仍为 262 条。尺寸恢复至物理 1140 × 2616。
-- 视觉使用现有白卡、分类图标和主题语义色；窄屏与展开屏均检查，未覆盖六套皮肤全部状态或大字体。演示 Activity 仅 src/debug，Release 不含其入口。证据：`/Users/nanzhufeng/.codex/artifacts/nanfengji-batch-category-20260918/contact-final-folded.jpg`。
+- 视觉使用现有白卡、分类图标和主题语义色；窄屏与展开屏均检查，未覆盖六套皮肤全部状态或大字体。演示 Activity 仅 src/debug，Release 不含其入口。证据：`<local-path>`。
 - 未接触 OPPO、未读取/改写真实账本、未调用模型或云服务、未签发正式安装包。
 
 ## 偏好与连续编辑补充

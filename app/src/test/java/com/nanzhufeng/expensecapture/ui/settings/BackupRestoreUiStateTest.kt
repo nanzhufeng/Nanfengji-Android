@@ -71,11 +71,10 @@ class BackupRestoreUiStateTest {
     }
 
     @Test
-    fun `plain text export warns about sensitive data`() {
+    fun `plain text export has no password warning`() {
         val state = BackupRestoreUiState.exportPreview(passwordProtected = false)
 
-        assertTrue(state.primaryMessage.contains("明文"))
-        assertTrue(state.primaryMessage.contains("支付截图"))
+        assertEquals("", state.primaryMessage)
     }
 
     @Test

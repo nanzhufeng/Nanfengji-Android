@@ -13,13 +13,13 @@
 
 ## 当前界面
 
-以下截图来自 v1.0.16（versionCode 18）的实际 Release 安装包，使用独立 Android 15 模拟器，1140 × 2616 / 442dpi。四页使用同一份3条合成演示账本（总支出46.80元），未登录，不含真实消费记录或账号数据；模拟器预览不代表真机或物理手势验收。
+以下截图来自 v1.0.17（versionCode 19）的实际 Release 安装包，使用独立 Android 15 模拟器，1140 × 2616 / 442dpi。四页使用同一份3条合成演示账本（总支出46.80元），未登录，不含真实消费记录或账号数据；模拟器预览不代表真机或物理手势验收。
 
 | 首页 | 流水 |
 |---|---|
 | ![南枫记首页](docs/screenshots/home.png) | ![南枫记流水](docs/screenshots/ledger.png) |
 
-| 图表 | 设置 |
+| 图表 | 设置与导出 |
 |---|---|
 | ![南枫记图表](docs/screenshots/reports.png) | ![南枫记设置](docs/screenshots/settings.png) |
 
@@ -48,7 +48,7 @@
 正式产物输出为：
 
 ```text
-app/build/outputs/apk/nanfeng/日期_南枫记-Android_v1.0.16_兼容更新版.apk
+app/build/outputs/apk/nanfeng/日期_南枫记-Android_v1.0.17_兼容更新版.apk
 ```
 
 ## GitHub 发布

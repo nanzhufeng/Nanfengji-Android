@@ -53,7 +53,11 @@ internal data class HistoricalOrderFacts(
     val analysisSummary: String,
     /** 只有原始入账证据可授权修复；重复证据只能用于去重。 */
     val repairEligible: Boolean = true
-)
+) {
+    // Immutable, per-capture facts: reuse parsing across learning's two decision passes.
+    val decodedSummary by lazy { ScreenshotAnalysisSummaryCodec.decode(analysisSummary) }
+    val orderIdentity by lazy { ScreenshotOrderEvidence.from(rawText, parsedAmount) }
+}
 
 internal data class ResolvedOrderFacts(
     val platform: ScreenshotPlatform?,
@@ -317,7 +321,7 @@ internal object ScreenshotOrderDecisionCore {
             ?.let { currentOrderId ->
                 input.historicalOrders.firstOrNull { historical ->
                     historical.linkedExpenseId != null &&
-                    ScreenshotOrderEvidence.from(historical.rawText, historical.parsedAmount)?.orderId == currentOrderId
+                    historical.orderIdentity?.orderId == currentOrderId
                 }
             }
         if (pageEvidence.merchantConflict && !hasModelIdentityFields && exactLinkedHistoricalOrderIdMatch == null) {
@@ -900,7 +904,7 @@ internal object ScreenshotOrderDecisionCore {
         history: List<HistoricalOrderFacts>
     ): ScreenshotEventDecision {
         val duplicate = history.firstOrNull { historical ->
-            val summary = ScreenshotAnalysisSummaryCodec.decode(historical.analysisSummary)
+            val summary = historical.decodedSummary
             summary?.events.orEmpty().any { previous ->
                 previous.matches(event) && (
                     compare(facts, historical).result == SAME_ORDER ||
@@ -921,7 +925,7 @@ internal object ScreenshotOrderDecisionCore {
         event: ParsedExpenseEvent,
         history: List<HistoricalOrderFacts>
     ): HistoricalOrderFacts? = history.firstOrNull { historical ->
-        ScreenshotAnalysisSummaryCodec.decode(historical.analysisSummary)
+        historical.decodedSummary
             ?.events
             .orEmpty()
             .any { previous ->
@@ -1276,7 +1280,7 @@ internal object ScreenshotOrderDecisionCore {
         current: ResolvedOrderFacts,
         historical: HistoricalOrderFacts
     ): ScreenshotHistoryComparison {
-        val previousIdentity = ScreenshotOrderEvidence.from(historical.rawText, historical.parsedAmount)
+        val previousIdentity = historical.orderIdentity
         val previousOrderId = previousIdentity?.orderId
         if (current.orderId != null && previousOrderId != null) {
             return if (current.orderId == previousOrderId) {

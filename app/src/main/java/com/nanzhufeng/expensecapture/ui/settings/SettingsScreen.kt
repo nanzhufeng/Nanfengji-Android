@@ -2,6 +2,7 @@ package com.nanzhufeng.expensecapture.ui.settings
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextField
@@ -68,6 +74,7 @@ import com.nanzhufeng.expensecapture.ui.common.AppAlertDialog
 import com.nanzhufeng.expensecapture.ui.common.SectionHeader
 import com.nanzhufeng.expensecapture.ui.common.readingMaxWidthFor
 import com.nanzhufeng.expensecapture.ui.common.SuishoujiColors
+import com.nanzhufeng.expensecapture.ui.common.accessibleContentColor
 import com.nanzhufeng.expensecapture.ui.common.AppDatePickerHost
 import com.nanzhufeng.expensecapture.ui.common.appDatePickerColors
 import com.nanzhufeng.expensecapture.ui.common.rememberAppDatePickerState
@@ -134,6 +141,8 @@ fun SettingsScreen(
     onExportXlsx: (ExportDateRange) -> Unit,
     onExportImage: (ExportDateRange) -> Unit,
     onOpenBackupRestore: () -> Unit,
+    exportDirectoryLabel: String,
+    onChooseExportDirectory: () -> Unit,
     onClearData: (DataClearSelection) -> Unit,
     onOpenCategories: () -> Unit,
     onOpenSubscriptions: () -> Unit,
@@ -192,6 +201,8 @@ fun SettingsScreen(
             onExportXlsx = onExportXlsx,
             onExportImage = onExportImage,
             onOpenBackupRestore = onOpenBackupRestore,
+            exportDirectoryLabel = exportDirectoryLabel,
+            onChooseExportDirectory = onChooseExportDirectory,
             cloudSyncState = cloudSyncState,
             onOpenCloudSync = { page = SettingsPage.NANFENG_CLOUD },
             onClearData = onClearData,
@@ -357,6 +368,8 @@ private fun SettingsRootScreen(
     onExportXlsx: (ExportDateRange) -> Unit,
     onExportImage: (ExportDateRange) -> Unit,
     onOpenBackupRestore: () -> Unit,
+    exportDirectoryLabel: String,
+    onChooseExportDirectory: () -> Unit,
     cloudSyncState: CloudSyncState,
     onOpenCloudSync: () -> Unit,
     onClearData: (DataClearSelection) -> Unit,
@@ -492,6 +505,8 @@ private fun SettingsRootScreen(
                         onExportImage = onExportImage,
                         operationProgressMessage = operationProgressMessage,
                         onOpenBackupRestore = onOpenBackupRestore,
+                        exportDirectoryLabel = exportDirectoryLabel,
+                        onChooseExportDirectory = onChooseExportDirectory,
                         readTemporaryStorage = readTemporaryStorage,
                         clearTemporaryStorage = clearTemporaryStorage
                     )
@@ -925,6 +940,8 @@ private fun SettingsDataSection(
     onExportImage: (ExportDateRange) -> Unit,
     operationProgressMessage: String?,
     onOpenBackupRestore: () -> Unit,
+    exportDirectoryLabel: String,
+    onChooseExportDirectory: () -> Unit,
     readTemporaryStorage: () -> TemporaryStorageSummary,
     clearTemporaryStorage: () -> TemporaryCleanupResult
 ) {
@@ -965,6 +982,14 @@ private fun SettingsDataSection(
                         )
                     },
                     onClick = onOpenBackupRestore
+                ),
+                SettingsActionItem(
+                    key = "export-directory",
+                    title = "导出保存位置",
+                    supportingText = exportDirectoryLabel,
+                    accent = SuishoujiColors.MistBlue,
+                    icon = { FlatIcon(FlatIconKind.BOX, SuishoujiColors.MistBlue, Modifier.size(20.dp)) },
+                    onClick = onChooseExportDirectory
                 ),
                 SettingsActionItem(
                     key = "temporary-storage",
@@ -1042,6 +1067,11 @@ private fun ExportActionsPanel(
     onExportImage: (ExportDateRange) -> Unit,
     operationProgressMessage: String?
 ) {
+    val skin = LocalAppSkinTokens.current
+    val panelColor = Color.White
+    val panelContent = accessibleContentColor(panelColor, skin.textPrimary, Color.Black)
+    val selectedColor = skin.actionContainer
+    val selectedContent = accessibleContentColor(selectedColor, Color.White, Color.Black)
     val datePickerColors = appDatePickerColors()
     val datePickerState = rememberAppDatePickerState()
     val zone = ZoneId.systemDefault()
@@ -1063,16 +1093,46 @@ private fun ExportActionsPanel(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(SuishoujiColors.MistBlue.copy(alpha = 0.07f))
+            .background(panelColor)
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("导出范围：${selectedRange.label}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+        Text("导出范围：${selectedRange.label}", style = MaterialTheme.typography.bodySmall, color = panelContent)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TextButton(onClick = { selectedRange = ExportDateRange.all() }, modifier = Modifier.weight(1f)) { Text("全部") }
-            TextButton(onClick = { selectedRange = ExportDateRange.month(today, zone) }, modifier = Modifier.weight(1f)) { Text("本月") }
-            TextButton(onClick = { selectedRange = ExportDateRange.year(today, zone) }, modifier = Modifier.weight(1f)) { Text("今年") }
-            TextButton(onClick = ::chooseCustomRange, modifier = Modifier.weight(1f)) { Text("自定义") }
+            val ranges = listOf(
+                "全部" to ExportDateRange.all(),
+                "本月" to ExportDateRange.month(today, zone),
+                "今年" to ExportDateRange.year(today, zone),
+                "自定义" to null
+            )
+            ranges.forEach { (label, range) ->
+                val selected = if (range != null) selectedRange == range
+                    else ranges.none { (_, preset) -> preset == selectedRange }
+                FilterChip(
+                    selected = selected,
+                    onClick = { if (range == null) chooseCustomRange() else selectedRange = range },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(if (selected) 1.5.dp else 1.dp,
+                        if (selected) selectedColor else skin.outline),
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = panelColor,
+                        labelColor = panelContent,
+                        selectedContainerColor = selectedColor,
+                        selectedLabelColor = selectedContent
+                    ),
+                    label = {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            if (selected) {
+                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(2.dp))
+                            }
+                            Text(label, maxLines = 1, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+                        }
+                    }
+                )
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(

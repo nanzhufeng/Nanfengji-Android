@@ -32,6 +32,81 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FullBackupRepositoryTest {
+    @Test fun userBackupExcludesOriginalBytesWithoutReadingOrChangingSourceEvidence() = runTest {
+        val original = kotlin.io.path.createTempFile("backup-excluded-original", ".png").toFile().apply {
+            writeBytes(byteArrayOf(1, 2, 3, 4)); deleteOnExit()
+        }
+        val sha = original.sha256()
+        val screenshot = ScreenshotEvidenceEntity(
+            id = 61, mediaStoreId = 999, contentUri = "content://source", capturedAt = 14,
+            observedAt = 15, rawText = "凭证文字", parsedAmount = 12.5, parsedMerchant = "M",
+            linkedExpenseId = 41, decision = ScreenshotCaptureDecision.IMPORTED, decisionReason = "ok",
+            assetId = "asset-stable", sourceKind = EvidenceAssetSource.ONE_SHOT_WINDOW
+        )
+        val room = FullBackupRoomSnapshot(expenses = listOf(expense(41)), screenshotEvidence = listOf(screenshot),
+            assets = listOf(asset("asset-stable", sha, original.length())))
+        var reads = 0
+        val repository = repository(FakeSnapshotSource(room), file = { reads++; original })
+        val snapshot = (repository.captureSnapshot(includeOriginalImages = false) as FullBackupCaptureResult.Ready).snapshot
+        assertEquals(0, reads)
+        assertFalse(snapshot.includesOriginalImages)
+        assertTrue(snapshot.assets.isEmpty() && snapshot.originals.isEmpty() && snapshot.missingAssets.isEmpty())
+        assertEquals("凭证文字", snapshot.screenshotEvidence.single().rawText)
+        assertNull(snapshot.screenshotEvidence.single().assetId)
+        assertEquals("asset-stable", room.screenshotEvidence.single().assetId)
+        val output = java.io.ByteArrayOutputStream()
+        val written = repository.export(output, null, includeOriginalImages = false) as FullBackupWriteResult.Success
+        assertFalse(written.manifest.includesOriginalImages)
+        assertEquals(0L, written.manifest.originalAssetCount)
+        assertTrue(written.manifest.entries.none { it.path.startsWith("evidence/originals/") })
+        val restored = FullBackupArchive.readFromBytes(output.toByteArray())
+        assertFalse(restored.includesOriginalImages)
+        assertEquals(snapshot.expenses, restored.expenses)
+        assertEquals(snapshot.screenshotEvidence, restored.screenshotEvidence)
+        val rollback = (repository.captureSnapshot() as FullBackupCaptureResult.Ready).snapshot
+        assertTrue(rollback.includesOriginalImages)
+        assertEquals(original, rollback.originals["asset-stable"])
+        assertEquals(sha, original.sha256())
+    }
+
+    @Test fun durableRuleSourceMustReferenceCurrentEventAndSurviveArchive() = runTest {
+        val event = com.nanzhufeng.expensecapture.data.db.CorrectionLearningEventEntity(
+            id = 92, expenseId = 777, revision = 1, sourceType = SourceType.MANUAL,
+            originalL1 = L1Category.FOOD, originalL2 = "", correctedL1 = L1Category.SHOPPING,
+            correctedL2 = "日用品", decisionSource = "MANUAL", normalizedMerchant = "shop",
+            safeProductSemantic = "纸巾", evidenceState = "MISSING", consentAtCreation = true,
+            localApplied = true, status = "ANALYZED", createdAt = 1, updatedAt = 2
+        )
+        val rule = com.nanzhufeng.expensecapture.data.db.PersonalCategoryRuleEntity(
+            id = 2, normalizedMerchant = "shop", requiredKeywords = "纸巾", l1Category = L1Category.SHOPPING,
+            l2Category = "日用品", rationale = "保留来源", sourceCorrectionIds = "92", evidenceCount = 1,
+            createdAt = 3, updatedAt = 3
+        )
+        val repository = repository(FullBackupRoomSnapshotSource { FullBackupRoomSnapshot(
+            correctionLearningEvents = listOf(event), personalCategoryRules = listOf(rule)
+        ) })
+        val snapshot = (repository.captureSnapshot() as FullBackupCaptureResult.Ready).snapshot
+        assertEquals(listOf("correction-event:92"), snapshot.personalCategoryRules.single().sourceCorrectionIds)
+        val bytes = FullBackupArchive.writeToBytes(snapshot)
+        val restored = FullBackupArchive.readFromBytes(bytes)
+        assertEquals(snapshot.personalCategoryRules, restored.personalCategoryRules)
+        assertEquals(snapshot.correctionLearningEvents, restored.correctionLearningEvents)
+        val legacy = com.nanzhufeng.expensecapture.data.db.LedgerLearningCorrectionEntity(
+            id = 92, expenseId = 777, evidenceId = -1, originalL1 = L1Category.FOOD, originalL2 = "",
+            correctedL1 = L1Category.FOOD, correctedL2 = "外卖", normalizedMerchant = "shop",
+            merchantSemantic = "shop", productSemantic = "纸巾", changedFields = "CATEGORY", createdAt = 1
+        )
+        val collision = repository(FullBackupRoomSnapshotSource { FullBackupRoomSnapshot(
+            correctionLearningEvents = listOf(event), ledgerLearningCorrections = listOf(legacy), personalCategoryRules = listOf(rule)
+        ) })
+        val ambiguous = (collision.captureSnapshot() as FullBackupCaptureResult.Ready).snapshot
+        assertEquals(listOf("either-correction:92:92"), ambiguous.personalCategoryRules.single().sourceCorrectionIds)
+        val roundTrip = FullBackupArchive.readFromBytes(FullBackupArchive.writeToBytes(ambiguous))
+        assertEquals(ambiguous.personalCategoryRules, roundTrip.personalCategoryRules)
+        assertEquals(ambiguous.ledgerLearningCorrections, roundTrip.ledgerLearningCorrections)
+        assertEquals(ambiguous.correctionLearningEvents, roundTrip.correctionLearningEvents)
+    }
+
     @Test
     fun `deleted expense does not discard learning history or block cloud and archive`() = runTest {
         val event = com.nanzhufeng.expensecapture.data.db.CorrectionLearningEventEntity(

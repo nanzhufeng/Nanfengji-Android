@@ -77,6 +77,7 @@
 | 流水新增、修改、删除和证据关联 | `LedgerMutationService`；Room 实现为 `RoomLedgerMutationService` | 手工、编辑、截图、通知、导入、订阅和自动维护 | 新增未登记的 `ExpenseEntity` 构造或直接 DAO 写入；删除后留下悬空证据；输入层重新裁决 | P1 已统一；恢复、便携恢复和确认清空为登记特权通道 |
 | 流水统一展示模型 | `LedgerItemPresentation`；备注语义仍由 `LedgerRemarkPolicy` 持有 | App 流水卡片 | 页面从底层字段重新拼标题、第二行、备注、净额或退款摘要 | P3 已统一 App 流水卡片；导出协议由 P5 治理 |
 | Activity 文件数据转换 | `MainActivityDataTransfer` | 表格导入、图片预览/提交、CSV/XLSX/图片导出 | `MainActivity` 直接解析、批量写入或序列化文件 | P4 已拆分；系统选择器与生命周期仍由 Activity 持有 |
+| 所有导出保存目录与新文档 | `RememberedExportDirectory`持有设备本地目录选择和SAF权限；`RememberedExportFilePicker`协调首次/失效选择与生命周期；既有写入器持有文件内容 | CSV、Excel、流水PNG、分页图片ZIP、完整备份 | 每入口自建选择器或路径偏好；按单文件授权猜父目录；覆盖旧文件；失败留下无说明空文件；迁移系统目录授权 | 统一设备本地持久目录，授权有效时跳过选择；同名新文件、失败精确清理；图片来源与人民币汇总仍消费既有唯一所有者 |
 | 编辑金额输入规则 | `ExpenseAmountInputPolicy` | 记一笔、流水编辑页金额键盘 | 页面私有实现表达式、精度和提交格式 | P4 已拆分；现有输入行为原样保留 |
 | 图片文字解析公开入口 | `ImageTextExpenseParser` 门面；`ImageTextExpenseParsingEngine` 包内实现 | 图片导入、截图与诊断 | 生产消费者直接依赖算法实现；解析器变成写账或最终订单裁决者 | P4 已拆分门面；算法内部继续增量拆解 |
 | 手动图片分级复合导入 | `ImageImportDecisionCore` 区分月账单列表与单笔交易；列表消费 `ImageTextExpenseParser` 的逐条候选裁决，单笔交易委托 `ScreenshotOrderDecisionCore`；`MainActivityDataTransfer` 负责编排；`LedgerMutationService.recordAutomaticEvent` 逐条返回写入结果；`ImageImportReviewDraftStore` 保存剩余复核 | 多图选择器、最近导入报告、图片复核页、私有原图证据 | 任一失败阻断整批；用单笔订单页面门槛否定月账单明细；月度总额否决可信明细；普通导入调用整月替换；页面重新裁决 OCR 或账本结果 | 已统一并经真实 ZIP 验证：可信项立即逐条写入，重复跳过，冲突/拒绝/对账差异独立复核，OCR 失败保留，非账单忽略；复核队列可跨批次追加并凭证据 ID 恢复 |

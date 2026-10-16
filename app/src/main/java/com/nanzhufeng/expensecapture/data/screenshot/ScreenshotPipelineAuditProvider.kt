@@ -34,8 +34,28 @@ class ScreenshotPipelineAuditProvider : ContentProvider() {
         selectionArgs: Array<out String>?,
         sortOrder: String?
     ): Cursor {
+        // Every audit route is private, including older stage/category/usage queries.
+        // Reject before accessing application state or opening the database.
+        CategoryRecoveryReadPolicy.requireAllowed(Binder.getCallingUid(), Process.myUid())
         val app = context?.applicationContext as? ExpenseCaptureApplication
             ?: error("ExpenseCaptureApplication unavailable")
+        if (URI_MATCHER.match(uri) == MODEL_CONFIG_DIAGNOSIS) {
+            require(projection == null && selection == null && selectionArgs == null && sortOrder == null)
+            return MatrixCursor(arrayOf("provider", "enabled", "model", "keyPresent")).apply {
+                com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiModelPresets.configurableProviderIds.forEach { id ->
+                    val snapshot = app.screenshotAiSettings.localSnapshot(id)
+                    addRow(arrayOf(id.name, snapshot.config.enabled, snapshot.config.model, !snapshot.apiKey.isNullOrBlank()))
+                }
+            }
+        }
+        if (URI_MATCHER.match(uri) == HTTP_DIAGNOSIS) {
+            require(projection == null && selection == null && selectionArgs == null && sortOrder == null)
+            return MatrixCursor(arrayOf("id", "provider", "phase", "startedAt", "updatedAt", "httpStatus", "responseBytes", "responseNonWhitespaceBytes", "model", "task", "failureCode", "phaseDurationsMs", "cacheHitTokens", "cacheMissTokens", "reasoningTokens", "firstBodyAfterStartMs", "firstNonWhitespaceAfterStartMs", "lastBodyAfterStartMs", "blankOnlyBytesBeforePayload")).apply {
+                com.nanzhufeng.expensecapture.data.ai.AiHttpRequestDiagnostics.snapshots().forEach {
+                    addRow(arrayOf(it.id, it.provider, it.phase, it.startedAt, it.updatedAt, it.httpStatus, it.responseBytes, it.responseNonWhitespaceBytes, it.model, it.task, it.failureCode, it.phaseDurationsMs.entries.joinToString("|") { (phase, ms) -> "$phase:$ms" }, it.cacheHitTokens, it.cacheMissTokens, it.reasoningTokens, it.firstBodyAfterStartMs, it.firstNonWhitespaceAfterStartMs, it.lastBodyAfterStartMs, it.blankOnlyBytesBeforePayload))
+                }
+            }
+        }
         if (URI_MATCHER.match(uri) == CATEGORY_DIAGNOSIS) {
             require(projection == null && selection == null && selectionArgs == null && sortOrder == null) {
                 "Category diagnosis does not accept query arguments"
@@ -218,9 +238,13 @@ class ScreenshotPipelineAuditProvider : ContentProvider() {
     ): Int = throw UnsupportedOperationException("Screenshot pipeline audit is read-only")
 
     private companion object {
+        const val MODEL_CONFIG_DIAGNOSIS = 6
+        const val HTTP_DIAGNOSIS = 5
         const val STAGE = 1
         val URI_MATCHER = UriMatcher(UriMatcher.NO_MATCH).apply {
             addURI("com.nanzhufeng.expensecapture.audit", "stage", STAGE)
+            addURI("com.nanzhufeng.expensecapture.audit", "http-diagnosis/recent", HTTP_DIAGNOSIS)
+            addURI("com.nanzhufeng.expensecapture.audit", "model-config/current", MODEL_CONFIG_DIAGNOSIS)
             addURI("com.nanzhufeng.expensecapture.audit", "category-recovery/evidence", CATEGORY_RECOVERY_EVIDENCE)
             addURI("com.nanzhufeng.expensecapture.audit", "category-diagnosis/latest", CATEGORY_DIAGNOSIS)
             addURI("com.nanzhufeng.expensecapture.audit", "usage-diagnosis/latest", USAGE_DIAGNOSIS)

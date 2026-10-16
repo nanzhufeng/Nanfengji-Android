@@ -18,6 +18,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FullBackupArchiveTest {
+    @Test fun oneShotWindowEvidenceAndOriginalSurviveFullBackupRoundTrip() = runTest {
+        val base = FullBackupFixtures.complete(imageFile("one-shot-window"))
+        val snapshot = base.copy(
+            screenshotEvidence = base.screenshotEvidence.map { it.copy(sourceKind = "ONE_SHOT_WINDOW") },
+            assets = base.assets.map { it.copy(source = "ONE_SHOT_WINDOW") }
+        )
+        val restored = FullBackupArchive.readFromBytes(FullBackupArchive.writeToBytes(snapshot))
+        assertEquals(snapshot.screenshotEvidence, restored.screenshotEvidence)
+        assertEquals(snapshot.assets.map { it.source }, restored.assets.map { it.source })
+        assertTrue(restored.assets.all { it.source == "ONE_SHOT_WINDOW" })
+        assertEquals(snapshot.originals.keys, restored.originalBytes.keys)
+        snapshot.originals.forEach { (id, file) ->
+            org.junit.Assert.assertArrayEquals(file.readBytes(), restored.originalBytes.getValue(id))
+        }
+    }
+
     @Test fun customPrimaryAndFinancialCategorySurviveArchiveRoundTrip() = runTest {
         val custom = com.nanzhufeng.expensecapture.domain.model.L1Category.custom("宠物生活")
         val parentKey = "l1:${custom.name}"

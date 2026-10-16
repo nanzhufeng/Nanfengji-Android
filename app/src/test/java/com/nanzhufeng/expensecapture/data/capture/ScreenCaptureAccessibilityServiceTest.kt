@@ -12,6 +12,23 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import java.time.Duration
+
+@Implements(android.accessibilityservice.AccessibilityButtonController::class)
+class TransientShortcutControllerShadow : org.robolectric.shadows.ShadowAccessibilityButtonController() {
+    companion object { var failuresRemaining = 0 }
+
+    @Implementation
+    protected fun isAccessibilityButtonAvailable(): Boolean {
+        if (failuresRemaining > 0) {
+            failuresRemaining--
+            throw IllegalStateException("transient display controller unavailable")
+        }
+        return true
+    }
+}
 
 class ShortcutProbeTestApplication : Application(), ShortcutProbeOwner {
     override val shortcutProbe by lazy { createShortcutProbe(this) }
@@ -20,6 +37,118 @@ class ShortcutProbeTestApplication : Application(), ShortcutProbeOwner {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = ShortcutProbeTestApplication::class)
 class ScreenCaptureAccessibilityServiceTest {
+    @Test
+    @Config(shadows = [TransientShortcutControllerShadow::class])
+    fun `transient controller failure recovers shortcuts without toggling user choice`() {
+        val app = RuntimeEnvironment.getApplication() as ShortcutProbeTestApplication
+        val probe = app.shortcutProbe
+        probe.acceptAndEnable()
+        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val service = lifecycle.get()
+        try {
+            TransientShortcutControllerShadow.failuresRemaining = 1
+            service.onServiceConnected()
+            assertFalse(probe.state.value.connected)
+            assertTrue(probe.state.value.enabled)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+            assertTrue("shortcut listener must recover after the controller becomes available", probe.state.value.connected)
+            val controller = service.getAccessibilityButtonController(Display.DEFAULT_DISPLAY)
+            shadowOf(controller).performAccessibilityButtonClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(1, probe.state.value.callbackCount)
+            assertTrue(createShortcutProbe(app).state.value.enabled)
+        } finally {
+            TransientShortcutControllerShadow.failuresRemaining = 0
+            lifecycle.destroy()
+        }
+    }
+
+    @Test
+    @Config(shadows = [TransientShortcutControllerShadow::class])
+    fun `controller recovery stops while explicitly disabled and resumes after enabling`() {
+        val probe = (RuntimeEnvironment.getApplication() as ShortcutProbeTestApplication).shortcutProbe
+        probe.acceptAndEnable()
+        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val service = lifecycle.get()
+        try {
+            TransientShortcutControllerShadow.failuresRemaining = 1
+            service.onServiceConnected()
+            probe.disable()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+            assertFalse(probe.state.value.connected)
+            assertFalse(probe.state.value.enabled)
+            probe.acceptAndEnable()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+            assertTrue(probe.state.value.connected)
+        } finally {
+            TransientShortcutControllerShadow.failuresRemaining = 0
+            lifecycle.destroy()
+        }
+    }
+
+    @Test
+    @Config(shadows = [TransientShortcutControllerShadow::class])
+    fun `destroy cancels pending controller recovery`() {
+        val probe = (RuntimeEnvironment.getApplication() as ShortcutProbeTestApplication).shortcutProbe
+        probe.acceptAndEnable()
+        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        TransientShortcutControllerShadow.failuresRemaining = 1
+        try {
+            lifecycle.get().onServiceConnected()
+            lifecycle.destroy()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(20))
+            assertFalse(probe.state.value.connected)
+            assertTrue(probe.state.value.enabled)
+        } finally { TransientShortcutControllerShadow.failuresRemaining = 0 }
+    }
+
+    @Test
+    @Config(shadows = [TransientShortcutControllerShadow::class])
+    fun `persistent controller failure has bounded retries and later window activity recovers`() {
+        val probe = (RuntimeEnvironment.getApplication() as ShortcutProbeTestApplication).shortcutProbe
+        probe.acceptAndEnable()
+        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val service = lifecycle.get()
+        try {
+            TransientShortcutControllerShadow.failuresRemaining = 100
+            service.onServiceConnected()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(20))
+            assertFalse(probe.state.value.connected)
+            val remaining = TransientShortcutControllerShadow.failuresRemaining
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(1))
+            assertEquals("no continuous background retry loop", remaining, TransientShortcutControllerShadow.failuresRemaining)
+            TransientShortcutControllerShadow.failuresRemaining = 0
+            service.onAccessibilityEvent(AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOWS_CHANGED))
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+            assertTrue(probe.state.value.connected)
+            shadowOf(service.getAccessibilityButtonController(Display.DEFAULT_DISPLAY)).performAccessibilityButtonClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(1, probe.state.value.callbackCount)
+        } finally {
+            TransientShortcutControllerShadow.failuresRemaining = 0
+            lifecycle.destroy()
+        }
+    }
+
+    @Test fun `display changes keep exactly one usable shortcut callback`() {
+        val probe = (RuntimeEnvironment.getApplication() as ShortcutProbeTestApplication).shortcutProbe
+        probe.acceptAndEnable()
+        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val service = lifecycle.get()
+        try {
+            service.onServiceConnected()
+            listOf("w1140dp-h2616dp", "w2248dp-h2480dp", "w1140dp-h2616dp").forEach { size ->
+                org.robolectric.shadows.ShadowDisplayManager.changeDisplay(Display.DEFAULT_DISPLAY, size)
+                shadowOf(Looper.getMainLooper()).idle()
+                shadowOf(service.getAccessibilityButtonController(Display.DEFAULT_DISPLAY)).performAccessibilityButtonClick()
+                shadowOf(Looper.getMainLooper()).idle()
+                assertTrue(probe.state.value.connected)
+                assertEquals(1, probe.state.value.callbackCount)
+                assertTrue(probe.state.value.enabled)
+            }
+        } finally { lifecycle.destroy() }
+    }
+
     @Test fun `system callback is registered once after reconnect and removed on destroy`() {
         val app = RuntimeEnvironment.getApplication() as ShortcutProbeTestApplication
         val probe = app.shortcutProbe
@@ -104,4 +233,50 @@ class ScreenCaptureAccessibilityServiceTest {
         restored.disable()
         assertFalse(createShortcutProbe(app).state.value.enabled)
     }
+    @Test fun `failure interrupt unbind and restart preserve the enabled user choice`() {
+        val app = RuntimeEnvironment.getApplication() as ShortcutProbeTestApplication
+        val probe = app.shortcutProbe
+        probe.acceptAndEnable()
+        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val service = lifecycle.get()
+        service.onServiceConnected()
+        try {
+            listOf("模型识别超时", "模型识别失败", "采集已取消").forEach { message ->
+                probe.captureStatus(false, message)
+                service.onInterrupt()
+                assertTrue(probe.state.value.enabled)
+                assertTrue(createShortcutProbe(app).state.value.enabled)
+            }
+            service.onUnbind(android.content.Intent())
+            assertFalse(probe.state.value.connected)
+            assertTrue(probe.state.value.enabled)
+            assertTrue(createShortcutProbe(app).state.value.enabled)
+            service.onServiceConnected()
+            assertTrue(probe.state.value.connected)
+            assertTrue(probe.state.value.enabled)
+        } finally { lifecycle.destroy() }
+        assertTrue(createShortcutProbe(app).state.value.enabled)
+    }
+
+    @Test fun `reconnection cannot undo an explicit user disable`() {
+        val app = RuntimeEnvironment.getApplication() as ShortcutProbeTestApplication
+        val probe = app.shortcutProbe
+        probe.acceptAndEnable()
+        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val service = lifecycle.get()
+        service.onServiceConnected()
+        try {
+            probe.disable()
+            service.onInterrupt()
+            service.onUnbind(android.content.Intent())
+            service.onServiceConnected()
+            assertFalse(probe.state.value.enabled)
+            assertFalse(createShortcutProbe(app).state.value.enabled)
+            shadowOf(service.getAccessibilityButtonController(Display.DEFAULT_DISPLAY)).performAccessibilityButtonClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(0, probe.state.value.callbackCount)
+        } finally { lifecycle.destroy() }
+        assertFalse(createShortcutProbe(app).state.value.enabled)
+    }
+
 }

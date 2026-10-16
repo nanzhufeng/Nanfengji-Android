@@ -60,8 +60,8 @@
 
 ## 可复制资产与后续验收
 
-- 共享入口：[南枫 AI 模型服务 Skill](/Users/nanzhufeng/.codex/skills/nanfeng-ai-model-service/SKILL.md)。
-- 规则正文：[AI 选择面合同](/Users/nanzhufeng/.codex/skills/nanfeng-ai-model-service/references/selection-surface-contract.md)。
-- 需求模板：[AI 选择面需求合同](/Users/nanzhufeng/.codex/skills/nanfeng-ai-model-service/templates/ai-selection-surface-requirement.md)。
+- 共享入口：[南枫 AI 模型服务 Skill](<local-path>)。
+- 规则正文：[AI 选择面合同](<local-path>)。
+- 需求模板：[AI 选择面需求合同](<local-path>)。
 - 项目回归：[NanfengAiSettingsPresentationContractTest.kt](../app/src/test/java/com/nanzhufeng/expensecapture/ui/settings/NanfengAiSettingsPresentationContractTest.kt)。
 - 下轮最小验收：不保存配置，在 OPPO 同一视口打开 DeepSeek、千问和 OpenRouter 的选择面，检查白底、锚点、阴影、色差与外点关闭；随后才可写“视觉通过”。

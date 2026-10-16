@@ -23,6 +23,20 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
     private var listening = false
     private var active = false
     private var connectionToken: Long? = null
+    private var recoveryAttempt = 0
+    private var recoveryPending = false
+    private var controllerFailureAt: Long? = null
+    private var controllerFailure: String? = null
+    private var receivedShortcuts = 0
+    private var lastShortcutAt: Long? = null
+    private var lastShortcutDecision = "none"
+    private val recoverControllers = Runnable {
+        recoveryPending = false
+        if (active && probe.state.value.enabled && probe.state.value.consentAccepted) {
+            recoveryAttempt++
+            refreshControllers(force = true)
+        }
+    }
     private var feedbackJob: Job? = null
     private var captureJob: Job? = null
     private var captureEpoch = 0L
@@ -48,8 +62,10 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
                 probe.captureStatus(true, "采集中")
                 captureIsland.show(captureOwner, com.nanzhufeng.expensecapture.feedback.CaptureIslandFeedback.processing(
                     CaptureProcessingStage.SAVING_EVIDENCE, ::cancelCapture), durationMillis = 0)
+                val captureStarted = System.nanoTime()
                 val capturedAt = System.currentTimeMillis()
                 val bytes = AccessibilityWindowCapture(this@ScreenCaptureAccessibilityService).capture(displayId, expectedTarget)
+                android.util.Log.i("NanfengCaptureTiming", "stage=window_capture durationMs=${(System.nanoTime() - captureStarted) / 1_000_000}")
                 probe.windowCaptured()
                 ensureActive()
                 val result = app.oneShotCaptureProcessor.process(bytes, capturedAt,
@@ -107,6 +123,7 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
     public override fun onServiceConnected() {
         super.onServiceConnected()
         active = true
+        android.util.Log.i("NanfengOneShot", "service-connected")
         ObservedCaptureConnection.connect(this, ObservedCaptureGate(
             now = android.os.SystemClock::uptimeMillis,
             target = {
@@ -128,8 +145,11 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
         feedbackJob = feedbackScope.launch {
             probe.state.collect { state ->
                 if (!state.enabled || !state.consentAccepted) {
+                    cancelControllerRecovery()
                     cancelCapture()
                     AccessibilityIslandBridge.dismissWindows(this@ScreenCaptureAccessibilityService)
+                } else if (!state.connected && state.connectionIssue) {
+                    scheduleControllerRecovery()
                 }
             }
         }
@@ -141,8 +161,14 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
     }
 
     private fun triggerCapture(displayId: Int, origin: String, expectedTarget: WindowCaptureTarget? = null): Boolean {
-        val token = connectionToken ?: return false
-        if (!active || !probe.onShortcut(token, displayId, System.currentTimeMillis())) return false
+        receivedShortcuts++
+        lastShortcutAt = android.os.SystemClock.uptimeMillis()
+        val token = connectionToken
+        if (token == null || !active || !probe.onShortcut(token, displayId, System.currentTimeMillis())) {
+            lastShortcutDecision = "listener_or_choice_unavailable"
+            return false
+        }
+        lastShortcutDecision = if (captureJob?.isActive == true) "capture_busy" else "accepted"
         android.util.Log.i("NanfengOneShot", "$origin display=$displayId count=${probe.state.value.callbackCount}")
         feedback()
         startCapture(displayId, expectedTarget)
@@ -161,6 +187,7 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
                     display.mode.physicalHeight, display.rotation, display.state,
                     controllers.getValue(display.displayId).isAccessibilityButtonAvailable)
             }
+            check(snapshots.isNotEmpty()) { "No valid shortcut display" }
             if (!force && probe.state.value.connected && snapshots == probe.state.value.displays) return
             unregisterCallbacks()
             val token = probe.connect(snapshots)
@@ -175,13 +202,38 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
                     }
                 }
                 // Register even when availability is initially false.
-                controller.registerAccessibilityButtonCallback(callback, handler)
                 callbacks[controller] = callback
+                controller.registerAccessibilityButtonCallback(callback, handler)
             }
-        } catch (_: RuntimeException) {
+            if (controllerFailureAt != null) android.util.Log.i("NanfengOneShot", "shortcut-controller-recovered retry=$recoveryAttempt")
+            cancelControllerRecovery()
+            recoveryAttempt = 0
+        } catch (error: RuntimeException) {
+            controllerFailureAt = android.os.SystemClock.uptimeMillis()
+            controllerFailure = error.javaClass.simpleName
+            android.util.Log.w("NanfengOneShot", "shortcut-controller-unavailable kind=$controllerFailure retry=$recoveryAttempt")
             unregisterCallbacks()
             probe.disconnect(issue = true)
+            scheduleControllerRecovery()
         }
+    }
+
+    private fun cancelControllerRecovery() {
+        handler.removeCallbacks(recoverControllers)
+        recoveryPending = false
+    }
+
+    private fun scheduleControllerRecovery() {
+        val state = probe.state.value
+        if (!active || !state.enabled || !state.consentAccepted || recoveryPending) return
+        // Bound each retry burst; later window/display activity can retry after a cooldown.
+        if (recoveryAttempt >= 5) {
+            val failedAt = controllerFailureAt ?: return
+            if (android.os.SystemClock.uptimeMillis() - failedAt < 10_000) return
+            recoveryAttempt = 0
+        }
+        recoveryPending = true
+        handler.postDelayed(recoverControllers, 250L shl recoveryAttempt)
     }
 
     private fun feedback() {
@@ -204,9 +256,13 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
         probe.disconnect()
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // Structural event only: never inspect page nodes or text for listener recovery.
+        if (!probe.state.value.connected && probe.state.value.connectionIssue) scheduleControllerRecovery()
+    }
 
     override fun onInterrupt() {
+        android.util.Log.i("NanfengOneShot", "service-interrupt")
         // This interrupts feedback, not the system binding. A new onServiceConnected
         // callback is not guaranteed; keep listening for the next explicit shortcut.
         cancelCapture()
@@ -229,12 +285,17 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
         writer.println("oneShot connected=${state.connected} enabled=${state.enabled} consent=${state.consentAccepted}")
         writer.println("callbacks=${state.callbackCount} busy=${state.captureBusy} result=${state.lastCaptureMessage}")
         writer.println("accepted=${state.captureAcceptedCount} windowCaptured=${state.capturedWindowCount}")
+        writer.println("shortcut received=$receivedShortcuts lastAtUptimeMs=$lastShortcutAt decision=$lastShortcutDecision")
+        writer.println("listener active=$active controllers=${callbacks.size} retry=$recoveryAttempt pending=$recoveryPending failure=$controllerFailure failureAtUptimeMs=$controllerFailureAt")
+        writer.println("displays=" + state.displays.joinToString { "${it.id}:state=${it.state}:shortcut=${it.shortcutAvailable}" })
         writer.println("input=system-shortcut-only")
         writer.println(settingsNavigator.diagnosticSummary())
     }
 
     private fun disconnect() {
+        android.util.Log.i("NanfengOneShot", "service-disconnected active=$active")
         active = false
+        cancelControllerRecovery()
         ObservedCaptureConnection.disconnect(this)
         CaptureSettingsNavigation.disconnect(settingsNavigator)
         cancelCapture()

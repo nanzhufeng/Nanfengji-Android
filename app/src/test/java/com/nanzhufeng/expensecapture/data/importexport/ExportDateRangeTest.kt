@@ -37,6 +37,38 @@ class ExportDateRangeTest {
         assertEquals("", imageLedgerRemark(row.copy(userRemark = "")))
     }
 
+    @Test fun imageLedgerDoesNotSilentlyTruncateLongOrMultilineRemarks() {
+        val remark = "第一段：" + "这是一份需要完整保存的备注。".repeat(10) + "\n第二段：末尾必须保留✅"
+        assertEquals(remark, imageLedgerRemark(rowAt(1000).copy(userRemark = remark)))
+    }
+
+    @Test fun imageLedgerUsesActualSourceInsteadOfCallingTaobaoManual() {
+        assertEquals("淘宝", imageLedgerSourceLabel(rowAt(1000).copy(source = SourceType.TAOBAO)))
+        assertEquals("拼多多", imageLedgerSourceLabel(rowAt(1000).copy(source = SourceType.PINDUODUO)))
+        assertEquals("京东", imageLedgerSourceLabel(rowAt(1000).copy(source = SourceType.JD_BAITIAO)))
+    }
+
+    @Test fun imageTotalsConvertCurrenciesAndDeclareMissingRates() {
+        val rows = listOf(
+            rowAt(1000).copy(amount = 100.0, refundAmount = 20.0),
+            rowAt(2000).copy(amount = 10.0, currencyCode = "USD", cnyRate = 7.0),
+            rowAt(3000).copy(amount = 50.0, currencyCode = "HKD", cnyRate = null),
+            rowAt(4000).copy(amount = 10.0, currencyCode = "USD", cnyRate = 7.0, eventType = EventType.INCOME)
+        )
+        val totals = imageLedgerTotals(rows)
+        assertEquals(150.0, totals.expenseCny, 0.001)
+        assertEquals(70.0, totals.incomeCny, 0.001)
+        assertEquals(1, totals.missingRates)
+    }
+
+    @Test fun pendingRateCannotEnterImageTotalEvenWhenAnOldNumericRateExists() {
+        val row = rowAt(1000).copy(amount = 10.0, currencyCode = "USD", cnyRate = 7.0,
+            rateStatus = com.nanzhufeng.expensecapture.data.db.RateStatus.PENDING)
+        val totals = imageLedgerTotals(listOf(row))
+        assertEquals(0.0, totals.expenseCny, 0.001)
+        assertEquals(1, totals.missingRates)
+    }
+
     private fun rowAt(timestamp: Long) = ExpenseEntity(
         amount = 10.0,
         merchant = "测试",

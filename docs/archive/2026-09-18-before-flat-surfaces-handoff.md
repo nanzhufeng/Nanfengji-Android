@@ -10,7 +10,7 @@
 - 56 项展示/主题相关已有回归通过，Debug/Release 构建与 lintRelease 通过，UI baseline 19/19，git diff --check 通过。首次 Debug 预览夹具缺少 dedupGroupId 的编译错误已补齐。
 - Debug SkinColorPreviewActivity 增加纯内存多属性样本；只在独立 emulator-5594 / NanfengjiIsland20260918（1140×2616 / 442dpi）安装。启动遇到 App ANR，等待后又出现系统 Process system ANR。截图被弹窗遮挡，仅能看见部分图标颜色，浅色/暗色完整视觉验收未通过；不把预览安装成功或露出的蓝色图标当作完整视觉完成。
 - 已按会话授权保数据覆盖 OPPO，1.0.14 / 16，不可调试 Release 兼容更新包。无 Debug 预览 Activity；安装成功，回拉哈希一致，appId、首次安装时间与数据目录 inode 保持不变。未启动主设备 Activity，未逐项读取真实账本。
-- 最新 APK SHA-256：`e2f4084ff8e56f80f7bb33d3f729a6cbb7d53d70bf4b89e0b7f7c37708ecbdc9`。构建/测试/安装及受阻视觉证据：`/Users/nanzhufeng/.codex/artifacts/nanfengji-ledger-icon-colors-20260918`。签名继续沿用历史 Android Debug 证书，非独立正式签名。
+- 最新 APK SHA-256：`e2f4084ff8e56f80f7bb33d3f729a6cbb7d53d70bf4b89e0b7f7c37708ecbdc9`。构建/测试/安装及受阻视觉证据：`<local-path>`。签名继续沿用历史 Android Debug 证书，非独立正式签名。
 - [上一交接](2026-09-18-before-ledger-icon-colors-handoff.md)。旧截图与备注整理入口仍移除，当前工作区未提交/上传 GitHub。
 
 ## 持续边界

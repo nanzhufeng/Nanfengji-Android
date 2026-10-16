@@ -1,0 +1,154 @@
+{
+  "date": "2026-10-15",
+  "scope": "WORKTREE / LOCAL ONLY",
+  "candidate": {
+    "path": "<local-path>",
+    "sha256": "f90f6203cddb96578a5d42b933842afff68c3229503e94817de18acef55cfde7",
+    "bytes": 119828555,
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "debuggable": false,
+    "signingClass": "historical compatibility certificate; not independent production signing"
+  },
+  "change": "Deduplicate only identical rendered personal hints after existing selection limits; preserve all distinct constraints and stored events. Add metadata-only phase/cache diagnostics.",
+  "baseline": {
+    "httpMs": 6733,
+    "httpStatus": 200,
+    "provider": "DEEPSEEK",
+    "phasesMs": {
+      "QUEUED": 1,
+      "CREATING_CONNECTION": 5,
+      "CONNECTING": 204,
+      "UPLOADING": 1,
+      "WAITING_RESPONSE": 4954,
+      "READING_RESPONSE": 1565
+    },
+    "cacheHitTokens": null,
+    "cacheMissTokens": null,
+    "stagesMs": {
+      "platform_screenshot": 375,
+      "png_encode": 791,
+      "window_capture": 1178,
+      "recovery_wait": 0,
+      "evidence_save": 15,
+      "recognition": 6976,
+      "category_catalog": 11,
+      "dedup_history_read": 122,
+      "dedup_history_decode": 19,
+      "order_analysis": 467,
+      "reconcile_and_persist": 668
+    },
+    "callbackToPersistenceMs": 8878,
+    "ledgerUnchanged": true,
+    "settingsUnchanged": true,
+    "ledgerRows": 14080,
+    "terminal": "DUPLICATE",
+    "method": "scrcpy two simultaneous injected touch pointers from bottom; actual system shortcut callback; real Taobao receipt displayed in gallery, not original Taobao activity"
+  },
+  "optimized": [
+    {
+      "httpMs": 3109,
+      "httpStatus": 200,
+      "provider": "DEEPSEEK",
+      "phasesMs": {
+        "QUEUED": 1,
+        "CREATING_CONNECTION": 0,
+        "CONNECTING": 77,
+        "UPLOADING": 1,
+        "WAITING_RESPONSE": 1390,
+        "READING_RESPONSE": 1636
+      },
+      "cacheHitTokens": 1664,
+      "cacheMissTokens": 3612,
+      "stagesMs": {
+        "platform_screenshot": 330,
+        "png_encode": 809,
+        "window_capture": 1148,
+        "recovery_wait": 0,
+        "evidence_save": 11,
+        "recognition": 3333,
+        "category_catalog": 2,
+        "dedup_history_read": 68,
+        "dedup_history_decode": 15,
+        "order_analysis": 425,
+        "reconcile_and_persist": 604
+      },
+      "callbackToPersistenceMs": 5128,
+      "ledgerUnchanged": true,
+      "settingsUnchanged": true,
+      "ledgerRows": 14080,
+      "terminal": "DUPLICATE",
+      "method": "scrcpy two simultaneous injected touch pointers from bottom; actual system shortcut callback; real Taobao receipt displayed in gallery, not original Taobao activity"
+    },
+    {
+      "httpMs": 3385,
+      "httpStatus": 200,
+      "provider": "DEEPSEEK",
+      "phasesMs": {
+        "QUEUED": 0,
+        "CREATING_CONNECTION": 0,
+        "CONNECTING": 69,
+        "UPLOADING": 1,
+        "WAITING_RESPONSE": 1829,
+        "READING_RESPONSE": 1484
+      },
+      "cacheHitTokens": 4096,
+      "cacheMissTokens": 1180,
+      "stagesMs": {
+        "platform_screenshot": 99,
+        "png_encode": 766,
+        "window_capture": 877,
+        "recovery_wait": 0,
+        "evidence_save": 13,
+        "recognition": 3594,
+        "category_catalog": 2,
+        "dedup_history_read": 57,
+        "dedup_history_decode": 7,
+        "order_analysis": 405,
+        "reconcile_and_persist": 518
+      },
+      "callbackToPersistenceMs": 5010,
+      "ledgerUnchanged": true,
+      "settingsUnchanged": true,
+      "ledgerRows": 14080,
+      "terminal": "DUPLICATE",
+      "method": "scrcpy two simultaneous injected touch pointers from bottom; actual system shortcut callback; real Taobao receipt displayed in gallery, not original Taobao activity"
+    }
+  ],
+  "routeEvidence": {
+    "observedAt": "2026-10-15 14:23:37 +08:00",
+    "package": "com.nanzhufeng.expensecapture",
+    "host": "api.deepseek.com:443",
+    "rule": "GeoIP(cn)",
+    "route": "DIRECT",
+    "configurationChanged": false
+  },
+  "verification": {
+    "tests": 1631,
+    "passed": 1630,
+    "skipped": 1,
+    "failures": 0,
+    "errors": 0,
+    "androidTestSourceCompilation": "PASS",
+    "releaseLint": "PASS",
+    "releaseBuild": "PASS",
+    "log": "/tmp/nanfengji-context-dedup-final.log",
+    "redLog": "/tmp/nanfengji-context-dedup-red-confirmed.log",
+    "overlayReceipt": "capture-context-dedup-overlay-2026-10-15.json"
+  },
+  "limitations": [
+    "Two successful samples do not establish long-term latency stability or prove all improvement was caused by deduplication.",
+    "Baseline cache counters missing because screenshot diagnostic attachment was initially absent; fixed in final version, not evidence provider omitted counters.",
+    "Same real receipt in Gallery, injected two-pointer system shortcut, duplicate branch; original Taobao activity/human fingers/fresh device insertion timing NOT RUN.",
+    "Server-internal cause of long response wait UNKNOWN.",
+    "No bill deletion, hiding, reclassification, timeout reduction or success icon change."
+  ],
+  "sourceSha256": {
+    "app/src/main/java/com/nanzhufeng/expensecapture/data/ai/AiHttpRequestDiagnostics.kt": "e011c41a26577c573172eb57070bfd91a2890b8b4ed33a53018a7cf52badbb3d",
+    "app/src/main/java/com/nanzhufeng/expensecapture/data/ai/OpenAiCompatibleScreenshotAiProvider.kt": "3a1acd92da2557889f95cf80d50b0ca08aa79a9cd13a8203f9ba673247be52cd",
+    "app/src/main/java/com/nanzhufeng/expensecapture/data/ai/ScreenshotAiPersonalLearningContext.kt": "ba188bee87f3f571c98309353eeb6cea7f052d88d17cfc8b6c2b4dbd566895ff",
+    "app/src/main/java/com/nanzhufeng/expensecapture/data/screenshot/ScreenshotPipelineAuditProvider.kt": "5f89b79eea2e0bd05fbe03eaf69af951b65c771f45795b247d3f199f1b8360ec",
+    "app/src/test/java/com/nanzhufeng/expensecapture/data/ai/AiHttpRequestDiagnosticsTest.kt": "8d4ae91cacaa44090057ea3a0f247e06f21578774f8d22f6355fa43862fddffd",
+    "app/src/test/java/com/nanzhufeng/expensecapture/data/ai/OpenAiCompatibleScreenshotAiProviderTest.kt": "2b4469a87695872ecb1e558b125b0bb0b3018d32389b7afea2a1a3283f53e96e",
+    "app/src/test/java/com/nanzhufeng/expensecapture/data/ai/ScreenshotAiPersonalLearningContextTest.kt": "ca79f7145198a327cce1a741636a7a771bb2d84a0b23a8b74403dabc7902380b"
+  }
+}

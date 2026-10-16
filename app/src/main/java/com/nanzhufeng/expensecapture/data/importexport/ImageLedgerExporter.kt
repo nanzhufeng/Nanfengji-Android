@@ -5,9 +5,13 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.text.StaticLayout
+import android.text.TextPaint
 import com.nanzhufeng.expensecapture.data.db.ExpenseEntity
 import com.nanzhufeng.expensecapture.domain.ledger.LedgerRemarkPolicy
 import com.nanzhufeng.expensecapture.domain.finance.netAmount
+import com.nanzhufeng.expensecapture.data.db.LedgerSummaryRow
+import com.nanzhufeng.expensecapture.data.repository.LedgerQueryAggregation
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
@@ -29,13 +33,14 @@ object ImageLedgerExporter {
         ByteArrayOutputStream().also { writePng(it, rows, nowMillis) }.toByteArray()
 
     fun writePng(output: OutputStream, rows: List<ExpenseEntity>, nowMillis: Long = System.currentTimeMillis()) {
-        val sortedRows = rows.sortedByDescending { it.timestamp }
+        require(rows.size <= DEFAULT_PAGE_SIZE) { "记录超过单张图片容量，请使用分页图片导出" }
+        val sortedRows = ReadableLedgerCsvExporter.sortedRows(rows)
         val firstPage = sortedRows.take(DEFAULT_PAGE_SIZE)
         writePage(output, firstPage, rows, 0, pageCount(sortedRows.size), nowMillis)
     }
 
     fun exportPages(rows: List<ExpenseEntity>, nowMillis: Long = System.currentTimeMillis()): List<ByteArray> {
-        val sortedRows = rows.sortedByDescending { it.timestamp }
+        val sortedRows = ReadableLedgerCsvExporter.sortedRows(rows)
         return sortedRows.chunked(DEFAULT_PAGE_SIZE).ifEmpty { listOf(emptyList()) }
             .mapIndexed { pageIndex, pageRows -> exportPage(pageRows, rows, pageIndex, pageCount(sortedRows.size), nowMillis) }
     }
@@ -53,7 +58,7 @@ object ImageLedgerExporter {
         nowMillis: Long = System.currentTimeMillis(),
         onProgress: (current: Int, total: Int) -> Unit = { _, _ -> }
     ) {
-        val sortedRows = rows.sortedByDescending { it.timestamp }
+        val sortedRows = ReadableLedgerCsvExporter.sortedRows(rows)
         val chunks = sortedRows.chunked(DEFAULT_PAGE_SIZE).ifEmpty { listOf(emptyList()) }
         ZipOutputStream(output).use { zip ->
             chunks.forEachIndexed { index, pageRows ->
@@ -79,16 +84,11 @@ object ImageLedgerExporter {
         nowMillis: Long
     ): ByteArray {
         val width = 1080
-        val rowHeight = 118
         val dateSectionHeight = 34
         val dateSectionCount = visibleRows
             .map { formatDate(it.timestamp) }
             .distinct()
             .size
-        val height = 360 + visibleRows.size.coerceAtLeast(1) * rowHeight + dateSectionCount * dateSectionHeight + 96
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(31, 37, 52)
             textSize = 46f
@@ -109,43 +109,53 @@ object ImageLedgerExporter {
             isFakeBoldText = true
         }
 
+        val remarks = visibleRows.map { row ->
+            val text = buildList {
+                if (row.refundAmount > 0.0) add("原金额 %.2f · 退款 %.2f".format(Locale.US, row.amount, row.refundAmount))
+                add(imageLedgerRemark(row))
+            }.joinToString("\n")
+            StaticLayout.Builder.obtain(text, 0, text.length, TextPaint(mutedPaint), 860)
+                .setIncludePad(false).setLineSpacing(4f, 1f).build()
+        }
+        val rowHeights = remarks.map { maxOf(118, 86 + it.height) }
+        val requiredHeight = 456L + rowHeights.sumOf { it.toLong() }.coerceAtLeast(118) + dateSectionCount * dateSectionHeight
+        require(requiredHeight <= 20_000) { "备注过长，图片无法完整容纳，请改用 CSV 或 Excel 导出" }
+        val height = requiredHeight.toInt()
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
         canvas.drawColor(Color.rgb(255, 250, 244))
         drawRoundRect(canvas, 44f, 44f, width - 44f, height - 44f, 34f, Color.WHITE)
         canvas.drawText("南枫记", 86f, 122f, titlePaint)
         canvas.drawText("流水导出 · ${formatDateTime(nowMillis)} · ${pageIndex + 1}/$pageCount", 86f, 166f, mutedPaint)
 
-        val expenseTotal = allRows
-            .filter { it.eventType == EventType.EXPENSE && it.includedInSpending }
-            .sumOf { it.netAmount() }
-        val incomeTotal = allRows
-            .filter { it.eventType == EventType.INCOME }
-            .sumOf { it.netAmount() }
-
-        drawSummaryPill(canvas, 86f, 214f, 442f, 300f, "支出", expenseTotal, Color.rgb(244, 154, 69))
-        drawSummaryPill(canvas, 470f, 214f, 826f, 300f, "收入", incomeTotal, Color.rgb(79, 165, 111))
+        val totals = imageLedgerTotals(allRows)
+        drawSummaryPill(canvas, 86f, 214f, 442f, 300f, "支出（人民币）", totals.expenseCny, Color.rgb(244, 154, 69))
+        drawSummaryPill(canvas, 470f, 214f, 826f, 300f, "收入（人民币）", totals.incomeCny, Color.rgb(79, 165, 111))
         canvas.drawText("共 ${allRows.size} 条", 870f, 268f, bodyPaint)
 
+        if (totals.missingRates > 0) canvas.drawText("${totals.missingRates} 笔缺少汇率，未计入人民币汇总", 86f, 336f, mutedPaint)
         var y = 372f
         if (visibleRows.isEmpty()) {
             canvas.drawText("暂无可导出的流水", 86f, y, bodyPaint)
         } else {
             var previousDate: String? = null
-            visibleRows.forEach { row ->
+            visibleRows.forEachIndexed { index, row ->
                 val date = formatDate(row.timestamp)
                 if (date != previousDate) {
                     canvas.drawText(date, 86f, y + 22f, mutedPaint)
                     y += dateSectionHeight
                     previousDate = date
                 }
-                drawLedgerRow(canvas, row, y, bodyPaint, mutedPaint, amountPaint)
-                y += rowHeight
+                drawLedgerRow(canvas, row, y, bodyPaint, mutedPaint, amountPaint, remarks[index], rowHeights[index])
+                y += rowHeights[index]
             }
         }
 
-        return ByteArrayOutputStream().also { output ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
-            bitmap.recycle()
-        }.toByteArray()
+        return try {
+            ByteArrayOutputStream().also { output ->
+                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) { "图片编码失败，请重试" }
+            }.toByteArray()
+        } finally { bitmap.recycle() }
     }
 
     private fun writePage(
@@ -166,15 +176,20 @@ object ImageLedgerExporter {
         top: Float,
         bodyPaint: Paint,
         mutedPaint: Paint,
-        amountPaint: Paint
+        amountPaint: Paint,
+        remarkLayout: StaticLayout,
+        rowHeight: Int
     ) {
         val left = 86f
         val right = 994f
         val chipPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(247, 241, 234) }
-        canvas.drawRoundRect(RectF(left, top, right, top + 102f), 18f, 18f, chipPaint)
+        canvas.drawRoundRect(RectF(left, top, right, top + rowHeight - 16f), 18f, 18f, chipPaint)
         canvas.drawText(row.l2Category.ifBlank { row.l1Category.label }, left + 24f, top + 30f, bodyPaint)
-        canvas.drawText("${sourceLabel(row)} · ${row.currencyCode} · ${formatDateTime(row.timestamp)}", left + 24f, top + 57f, mutedPaint)
-        canvas.drawText(imageLedgerRemark(row), left + 24f, top + 84f, mutedPaint)
+        canvas.drawText("${imageLedgerSourceLabel(row)} · ${row.currencyCode} · ${formatDateTime(row.timestamp)} · ${ReadableLedgerCsvExporter.eventTypeLabel(row.eventType)}", left + 24f, top + 57f, mutedPaint)
+        canvas.save()
+        canvas.translate(left + 24f, top + 66f)
+        remarkLayout.draw(canvas)
+        canvas.restore()
         canvas.drawText(formatAmount(row), right - 24f, top + 43f, amountPaint)
     }
 
@@ -209,28 +224,21 @@ object ImageLedgerExporter {
     }
 
     private fun formatAmount(row: ExpenseEntity): String {
-        val prefix = if (row.eventType == EventType.INCOME) "+" else "-"
+        val prefix = when (row.eventType) {
+            EventType.INCOME, EventType.REFUND -> "+"
+            EventType.EXPENSE, EventType.REPAYMENT -> "-"
+            else -> ""
+        }
         val currencyMark = when (row.currencyCode.uppercase(Locale.ROOT)) {
             "USD" -> "$"
             "HKD" -> "HK$"
             "EUR" -> "EUR "
             "GBP" -> "GBP "
             "JPY" -> "JPY "
-            else -> "¥"
+            "CNY" -> "¥"
+            else -> row.currencyCode.uppercase(Locale.ROOT) + " "
         }
         return "$prefix$currencyMark%.2f".format(Locale.US, row.netAmount())
-    }
-
-    private fun sourceLabel(row: ExpenseEntity): String = when (row.source) {
-        com.nanzhufeng.expensecapture.domain.model.SourceType.WECHAT_PAY -> "微信"
-        com.nanzhufeng.expensecapture.domain.model.SourceType.ALIPAY -> "支付宝"
-        com.nanzhufeng.expensecapture.domain.model.SourceType.BANK_CARD -> "银行卡"
-        com.nanzhufeng.expensecapture.domain.model.SourceType.CREDIT_CARD -> "信用卡"
-        com.nanzhufeng.expensecapture.domain.model.SourceType.CSV,
-        com.nanzhufeng.expensecapture.domain.model.SourceType.XLSX -> "表格导入"
-        com.nanzhufeng.expensecapture.domain.model.SourceType.IMAGE -> "图片导入"
-        com.nanzhufeng.expensecapture.domain.model.SourceType.SUBSCRIPTION_PLAN -> "订阅计划"
-        else -> "手动记账"
     }
 
     private fun formatDateTime(timestamp: Long): String =
@@ -241,4 +249,17 @@ object ImageLedgerExporter {
 }
 
 internal fun imageLedgerRemark(row: ExpenseEntity): String =
-    LedgerRemarkPolicy.resolve(row).take(28)
+    LedgerRemarkPolicy.resolve(row)
+
+internal fun imageLedgerSourceLabel(row: ExpenseEntity): String = ReadableLedgerCsvExporter.sourceLabel(row.source)
+
+
+internal data class ImageLedgerTotals(val expenseCny: Double, val incomeCny: Double, val missingRates: Int)
+
+internal fun imageLedgerTotals(rows: List<ExpenseEntity>): ImageLedgerTotals {
+    val summary = LedgerQueryAggregation.summary(rows.map { row ->
+        LedgerSummaryRow(row.region, row.eventType, row.includedInSpending, row.netAmount(), 1,
+            row.currencyCode, row.cnyRate, row.rateStatus)
+    })
+    return ImageLedgerTotals(summary.spendingCny, summary.incomeCny, summary.pendingForeignRateCount)
+}

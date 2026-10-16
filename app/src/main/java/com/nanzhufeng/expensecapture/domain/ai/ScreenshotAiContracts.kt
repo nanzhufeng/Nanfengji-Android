@@ -117,7 +117,7 @@ sealed interface ScreenshotAiProviderResult {
 
     data class NotConfigured(val message: String) : ScreenshotAiProviderResult
     data class UnsupportedInput(val message: String) : ScreenshotAiProviderResult
-    data class Failure(val message: String, val retryable: Boolean) : ScreenshotAiProviderResult
+    data class Failure(val message: String, val retryable: Boolean, val httpStatus: Int? = null, val outcomeUnknown: Boolean = false) : ScreenshotAiProviderResult
 }
 
 interface ScreenshotAiProvider {

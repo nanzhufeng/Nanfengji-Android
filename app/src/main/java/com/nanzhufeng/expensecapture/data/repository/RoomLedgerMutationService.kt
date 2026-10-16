@@ -554,7 +554,7 @@ class RoomLedgerMutationService(
             amount = draft.amount,
             merchant = merchant,
             normalizedMerchant = MerchantNormalizer.normalize(merchant),
-            userRemark = draft.userRemark.trim(),
+            userRemark = if (draft.userRemark.trim() == current.learningRemark()) current.userRemark else draft.userRemark.trim(),
             l1Category = draft.l1Category,
             l2Category = draft.l2Category,
             region = draft.region,
@@ -635,7 +635,7 @@ class RoomLedgerMutationService(
             correctionLearningOriginalSource = original.source,
             correctionLearningOriginalEventType = original.eventType,
             correctionLearningOriginalCurrencyCode = original.currencyCode,
-            correctionLearningOriginalRemark = original.userRemark.orEmpty()
+            correctionLearningOriginalRemark = original.learningRemark()
         )
     }
 
@@ -651,7 +651,7 @@ class RoomLedgerMutationService(
 
     private fun requiresCorrectionLearning(before: ExpenseEntity, after: ExpenseEntity): Boolean =
         before.id > 0 && before.source.isAutomaticLearningSource() &&
-            (before.l1Category != after.l1Category || before.l2Category != after.l2Category || before.eventType != after.eventType || before.source != after.source || before.currencyCode != after.currencyCode || before.userRemark.orEmpty() != after.userRemark.orEmpty())
+            (before.l1Category != after.l1Category || before.l2Category != after.l2Category || before.eventType != after.eventType || before.source != after.source || before.currencyCode != after.currencyCode || before.learningRemark() != after.learningRemark())
 
     /**
      * 第二阶段独立原子写入学习事实。失败时 pending 快照保留，回填 Worker 会用它恢复正确的

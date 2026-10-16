@@ -1,0 +1,47 @@
+{
+  "date": "2026-10-15",
+  "scope": "real Taobao image production adapter after user saved the same known-working key used by NanfengAI; no ledger writes",
+  "imageSha256": "ac0241f35080518f232375cdabe9aa9b2442b48e6ec6c5c1077b6fab3e103309",
+  "samples": [
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "omitResponseFormat": false,
+      "elapsedMillis": 19222,
+      "success": false,
+      "complete": false,
+      "httpStatus": 403,
+      "amount": null,
+      "platform": null,
+      "category": null
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "omitResponseFormat": false,
+      "elapsedMillis": 16425,
+      "success": false,
+      "complete": false,
+      "httpStatus": 403,
+      "amount": null,
+      "platform": null,
+      "category": null
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.5",
+      "omitResponseFormat": false,
+      "elapsedMillis": 16972,
+      "success": false,
+      "complete": false,
+      "httpStatus": 403,
+      "amount": null,
+      "platform": null,
+      "category": null
+    }
+  ],
+  "httpMetadata": [
+    "Row: 0 id=3, provider=OPEN_ROUTER, phase=FAILED, startedAt=1792041438170, updatedAt=1792041455063, httpStatus=403, responseBytes=278, responseNonWhitespaceBytes=263, model=anthropic/claude-sonnet-5.5, task=screenshot_capture, failureCode=REGION_RESTRICTION",
+    "Row: 1 id=2, provider=OPEN_ROUTER, phase=FAILED, startedAt=1792041417873, updatedAt=1792041434216, httpStatus=403, responseBytes=278, responseNonWhitespaceBytes=263, model=openai/gpt-6-luna, task=screenshot_capture, failureCode=REGION_RESTRICTION",
+    "Row: 2 id=1, provider=OPEN_ROUTER, phase=FAILED, startedAt=1792041394491, updatedAt=1792041413622, httpStatus=403, responseBytes=279, responseNonWhitespaceBytes=264, model=anthropic/claude-haiku-5.5, task=screenshot_capture, failureCode=REGION_RESTRICTION"
+  ],
+  "ledgerUnchanged": true,
+  "ledgerRows": 14079
+}

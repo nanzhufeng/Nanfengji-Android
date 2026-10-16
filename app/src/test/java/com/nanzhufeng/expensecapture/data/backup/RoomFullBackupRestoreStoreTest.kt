@@ -18,6 +18,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RoomFullBackupRestoreStoreTest {
+    @Test fun learningRuleSourceNamespacesAndOverlappingIdsSurviveRestore() = runTest {
+        val cases = listOf("correction-event:1" to "correction-event:901",
+            "legacy-correction:1" to "legacy-correction:601", "either-correction:1:1" to "either-correction:601:901")
+        for ((source, expected) in cases) {
+            val recording = RecordingBundle()
+            val input = snapshot().copy(
+                ledgerLearningCorrections = listOf(BackupLedgerLearningCorrection("legacy-correction:1", "e", "screenshot:1", "FOOD", "", "SHOPPING", "咖啡", "m", "m", "拿铁", "CATEGORY", "PENDING", 1)),
+                personalCategoryRules = listOf(BackupPersonalCategoryRule("personal-rule:1", "m", "咖啡", "SHOPPING", "咖啡", "用户修正", listOf(source), true, "ACTIVE", 1, 0, 0, "", version = 1, createdAt = 1, updatedAt = 1)),
+                correctionLearningEvents = listOf(BackupCorrectionLearningEvent("correction-event:1", "e", 1, "MANUAL", "FOOD", "", "SHOPPING", "咖啡", "AI_PERSONAL_RULE", "personal-rule:1", "m", "咖啡", "screenshot:1", "PRESENT", true, true, false, "ANALYZED", createdAt = 1, updatedAt = 1))
+            )
+            restoreStore(recording).replace(input, RestoreEvidenceGeneration("namespaced-learning"))
+            assertEquals(expected, recording.restoredRuleSourceIds)
+            assertEquals(701L, recording.restoredLearningEventRuleId)
+        }
+    }
     @Test fun `retired names merge exactly and custom names remain intact`() {
         val base = snapshot()
         val input = base.copy(expenses = listOf("饮料", "饮料咖啡", "早餐", "正餐", "零食水果", "外卖")
@@ -200,6 +215,7 @@ class RoomFullBackupRestoreStoreTest {
 }
 
 private class RecordingBundle : RoomRestoreDaoBundle {
+    var restoredRuleSourceIds: String? = null
     val calls = mutableListOf<String>(); var transactions = 0
     var notificationExpenseId: Long? = null; var screenshotExpenseId: Long? = null
     var reviewTaskKey: String? = null; var reviewSourceEvidenceId: Long? = null
@@ -222,7 +238,7 @@ private class RecordingBundle : RoomRestoreDaoBundle {
     override val categoryDao = proxy<CategoryDao> { name, args -> when (name) { "deleteAll" -> { calls += "category.deleteAll"; categories.clear(); 1 }; "upsertAll" -> { calls += "category.insert"; categories += (args!![0] as? List<*>)?.filterIsInstance<ManagedCategoryEntity>().orEmpty(); Unit }; "listAll" -> categories.toList(); else -> unexpected(name) } }
     override val captureReviewDao = proxy<com.nanzhufeng.expensecapture.data.db.CaptureReviewDao> { name, args -> when (name) { "deleteAll" -> { calls += "review.deleteAll"; reviews.clear(); 1 }; "insertIgnore" -> { calls += "review.insert"; val row=args!![0] as com.nanzhufeng.expensecapture.data.db.CaptureReviewEntity; reviewTaskKey=row.taskKey; reviewSourceEvidenceId=row.sourceEvidenceId; reviews += row; 1L }; "listAll" -> reviews.toList(); else -> unexpected(name) } }
     override val correctionLearningDao = proxy<com.nanzhufeng.expensecapture.data.db.CorrectionLearningDao> { name, args -> when (name) { "deleteMemories", "deleteEvents", "deleteJobs" -> 0; "insertJob" -> 801L; "insertEvent" -> { val row=args!![0] as CorrectionLearningEventEntity; restoredLearningEventExpenseId=row.expenseId; restoredFields=row; restoredEventType=row.correctedEventType; restoredLearningEventRuleId=row.correctedRuleId; restoredLearningEventJobId=row.jobId; 901L }; "insertMemory" -> { val row=args!![0] as PersonalCategoryMemoryEntity; restoredMemoryEventId=row.eventId; restoredMemoryExpenseId=row.expenseId; 1001L }; "listAllEvents", "listAllMemories", "listAllJobs" -> emptyList<Any>(); else -> unexpected(name) } }
-    override val ledgerLearningDao = proxy<com.nanzhufeng.expensecapture.data.db.LedgerLearningDao> { name, _ -> when (name) { "deleteCorrections", "deleteRules" -> 0; "insertCorrection" -> 601L; "insertRule" -> 701L; "listAllCorrections", "listAllRules" -> emptyList<Any>(); else -> unexpected(name) } }
+    override val ledgerLearningDao = proxy<com.nanzhufeng.expensecapture.data.db.LedgerLearningDao> { name, args -> when (name) { "deleteCorrections", "deleteRules" -> 0; "insertCorrection" -> 601L; "insertRule" -> { restoredRuleSourceIds=(args!![0] as PersonalCategoryRuleEntity).sourceCorrectionIds; 701L }; "listAllCorrections", "listAllRules" -> emptyList<Any>(); else -> unexpected(name) } }
     override suspend fun <T> runInTransaction(block: suspend () -> T): T { transactions++; return block() }
 }
 

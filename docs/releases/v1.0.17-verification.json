@@ -1,0 +1,54 @@
+{
+  "versionName": "1.0.17",
+  "versionCode": 19,
+  "sha256": "17fa3439f55cbae85d6b59d6e34c80ade95d0a5b6f0ff0dac3be166c5c5fec1c",
+  "bytes": 119894091,
+  "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+  "debuggable": false,
+  "inputs": 733,
+  "tests": {
+    "tests": 1668,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "date": "2026-10-16",
+  "scope": "Release unit/lint/build, frozen input hashes and isolated Release UI. No main-device install in publishing phase.",
+  "emulator": {
+    "avd": "NanfengjiRelease20261016",
+    "android": 15,
+    "size": "1140x2616",
+    "density": 442,
+    "fontScale": 1.0,
+    "installedApkMatches": true,
+    "syntheticCsvImport": {
+      "parsed": 3,
+      "imported": 3,
+      "rejected": 0,
+      "totalCny": "46.80"
+    },
+    "screens": [
+      "home",
+      "ledger",
+      "reports",
+      "settings"
+    ],
+    "exportPanel": {
+      "white": true,
+      "monthSelected": true,
+      "selectedSemantics": true
+    },
+    "exportWithoutDirectory": "in-app failure feedback, no directory picker"
+  },
+  "verificationGaps": [
+    "Existing real ZIP fixture unavailable: one skipped unit test.",
+    "No v1.0.17 main-device installation, physical gesture, real service or cloud conflict acceptance.",
+    "Large real exports verified on earlier candidates, structured-only backup via production local replay; these are not v1.0.17 phone UI acceptance."
+  ],
+  "screenshots": {
+    "settings.png": "81d787563d39be2872f5310f0fdc4c9ad36a0aa6be2efc4f8163f464acfec05b",
+    "reports.png": "a9ed6e475900498a3a753d99aeb5d29204695cc3403173e0e827d02476d5f1c4",
+    "home.png": "5ce7506d13658c421e2b90c99d331e643193594e4ad38ff78569f73cc6a6c0f1",
+    "ledger.png": "6c7cf5fc6e9da1caa95131f3e30d2f82c68b174a022cc3f0cbc11f08064aa677"
+  }
+}

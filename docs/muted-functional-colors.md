@@ -22,4 +22,4 @@
 
 ## 边界与产物
 
-模拟器图像在 `/Users/nanzhufeng/.codex/artifacts/nanfengji-muted-colors-20260918`；构建记录 `/tmp/nanfengji-muted-colors-build.log`。本增量不请求真实账号、云端同步或模型，不修改用户流水，不覆盖安装 OPPO。真机显示和完整页面矩阵未逐一实看。
+模拟器图像在 `<local-path>`；构建记录 `/tmp/nanfengji-muted-colors-build.log`。本增量不请求真实账号、云端同步或模型，不修改用户流水，不覆盖安装 OPPO。真机显示和完整页面矩阵未逐一实看。

@@ -27,7 +27,7 @@ class CorrectionLearningHistoricalBackfill(
                     correctionDao.supersedeUnconsumedEvents(expense.id, "NEWER_REVISION_RECOVERED", now)
                     correctionDao.disableMemoriesForExpense(expense.id, now)
                 }
-                val semantic = expense.rawText.toExternalProductSemantic().toFingerprint()
+                val semantic = expense.categoryLearningSemantic()
                 val applicable = semantic.hasEnoughLearningKeywords() && expense.normalizedMerchant.isNotBlank()
                 val recoveredAfterSave = expense.correctionLearningPending
                 val originalL1 = expense.correctionLearningOriginalL1 ?: expense.l1Category
@@ -48,7 +48,7 @@ class CorrectionLearningHistoricalBackfill(
                         originalCurrencyCode = expense.correctionLearningOriginalCurrencyCode,
                         correctedCurrencyCode = expense.currencyCode.takeIf { expense.correctionLearningOriginalCurrencyCode != null },
                         originalRemark = expense.correctionLearningOriginalRemark,
-                        correctedRemark = expense.userRemark.orEmpty().takeIf { expense.correctionLearningOriginalRemark != null },
+                        correctedRemark = expense.learningRemark().takeIf { expense.correctionLearningOriginalRemark != null },
                         originalL1 = originalL1,
                         originalL2 = originalL2,
                         correctedL1 = expense.l1Category,

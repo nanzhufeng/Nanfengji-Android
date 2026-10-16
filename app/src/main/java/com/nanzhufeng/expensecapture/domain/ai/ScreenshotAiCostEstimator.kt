@@ -35,6 +35,8 @@ object ScreenshotAiCostEstimator {
     /** 只列出南枫记当前可选模型中，南枫 AI 已有本地价目表依据的型号。 */
     private val prices = mapOf(
         "openai/gpt-6-luna" to price("openrouter-public-prices-2026-10-09-v1", "0.10", "0.50"),
+        "anthropic/claude-haiku-5.5" to price("openrouter-public-prices-2026-10-15-v1", "0.10", "0.50"),
+        "anthropic/claude-sonnet-5.5" to price("openrouter-public-prices-2026-10-15-v1", "2.00", "10.00"),
         "openai/gpt-5.6-terra" to price(OPENROUTER_PRICE_VERSION, "2", "12"),
         // 当前 DeepSeek V4.1 Flash 的 API 请求标识。未返回实际扣费时按官方 cache-miss
         // 单价保守估算；响应没有缓存明细，不能冒充 cache-hit 价格。
@@ -48,7 +50,9 @@ object ScreenshotAiCostEstimator {
     fun estimate(model: String, inputTokens: Long?, outputTokens: Long?): ScreenshotAiCostEstimate? {
         val input = inputTokens ?: return null
         val output = outputTokens ?: return null
-        val price = prices[model.lowercase()] ?: return null
+        val price = if (model.equals("anthropic/claude-haiku-5.5", true) && input >= 100_000L)
+            price("openrouter-public-prices-2026-10-15-long-context-v1", "0.50", "2.50")
+        else prices[model.lowercase()] ?: return null
         if (input < 0L || output < 0L) return null
         // USD / million tokens × tokens = micro-USD.
         val micros = BigDecimal.valueOf(input).multiply(price.inputPerMillionUsd)

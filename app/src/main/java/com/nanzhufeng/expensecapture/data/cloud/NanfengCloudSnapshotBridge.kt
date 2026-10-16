@@ -21,6 +21,7 @@ sealed interface CloudRemoteRestoreResult {
 }
 interface NanfengCloudSnapshotBridge {
     suspend fun capture(): CloudSnapshotFacts
+    suspend fun fingerprint(payload: ByteArray): String
     suspend fun preview(payload: ByteArray): CloudRemotePreview
     suspend fun restore(payload: ByteArray, merge: Boolean): CloudRemoteRestoreResult
 }
@@ -30,7 +31,11 @@ class FullBackupCloudSnapshotBridge(
     private val restoreCoordinator: FullBackupRestoreCoordinator,
     private val cacheDirectory: File
 ) : NanfengCloudSnapshotBridge {
-    override suspend fun capture(): CloudSnapshotFacts = when (val result = backupRepository.captureSnapshot()) {
+    override suspend fun fingerprint(payload: ByteArray): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        NanfengCloudSnapshotCodec.fingerprint(NanfengCloudSnapshotCodec.decode(payload))
+    }
+
+    override suspend fun capture(): CloudSnapshotFacts = when (val result = backupRepository.captureSnapshot(includeOriginalImages = false)) {
         is FullBackupCaptureResult.Ready -> NanfengCloudSnapshotCodec.encode(result.snapshot)
         is FullBackupCaptureResult.Rejected -> error(result.reason)
     }

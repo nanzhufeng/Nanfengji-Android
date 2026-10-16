@@ -169,11 +169,13 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var importDataLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var importImagesLauncher: ActivityResultLauncher<Array<String>>
-    private lateinit var exportCsvLauncher: ActivityResultLauncher<String>
-    private lateinit var exportXlsxLauncher: ActivityResultLauncher<String>
-    private lateinit var exportImageLauncher: ActivityResultLauncher<String>
-    private lateinit var exportImageBundleLauncher: ActivityResultLauncher<String>
-    private lateinit var exportFullBackupLauncher: ActivityResultLauncher<String>
+    private lateinit var exportCsvLauncher: ExportFileLauncher
+    private lateinit var exportXlsxLauncher: ExportFileLauncher
+    private lateinit var exportImageLauncher: ExportFileLauncher
+    private lateinit var exportImageBundleLauncher: ExportFileLauncher
+    private lateinit var exportFullBackupLauncher: ExportFileLauncher
+    private lateinit var rememberedExportPicker: RememberedExportFilePicker
+    private lateinit var exportDirectorySettings: ExportDirectorySettings
     private lateinit var restoreFullBackupLauncher: ActivityResultLauncher<Array<String>>
     private lateinit var screenshotImagePermissionLauncher: ActivityResultLauncher<String>
     private var screenshotOverlaySettingsRequested = false
@@ -880,6 +882,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                                     imageImportReviewDraftStore = app.imageImportReviewDraftStore,
+                                    exportDirectoryLabel = exportDirectorySettings.directoryLabel.collectAsState().value,
+                                    onChooseExportDirectory = exportDirectorySettings::choose,
                                     onExportCsv = { range ->
                                         prepareExport(app, range) {
                                             exportCsvLauncher.launch(LedgerExportFileName.create(range, "流水", "csv"))
@@ -991,6 +995,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         appCurrentDateClock.refresh()
+        if (::exportDirectorySettings.isInitialized) exportDirectorySettings.refresh()
         (application as ExpenseCaptureApplication).captureReviewPromptPresenter.setAppForeground(true)
         onNotificationPermissionUpdated?.invoke(isNotificationListenerEnabled())
         val app = application as ExpenseCaptureApplication
@@ -1032,6 +1037,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (::rememberedExportPicker.isInitialized) rememberedExportPicker.close()
         islandWindow.close()
         val stagesToClose = detachRestoreSession()
         if (stagesToClose.isNotEmpty()) {
@@ -1071,6 +1077,11 @@ class MainActivity : ComponentActivity() {
         }
 
     private fun registerDataLaunchers(app: ExpenseCaptureApplication) {
+        exportDirectorySettings = ExportDirectorySettings(this, onMessage = { message -> showIslandMessage(message) })
+        rememberedExportPicker = RememberedExportFilePicker(this,
+            onResolving = { updateFileOperation(FileOperationUiState.running("正在导出", "正在打开保存目录…")) },
+            onFailure = { message -> updateFileOperation(FileOperationUiState.failure("无法保存导出", message)) }
+        )
         screenshotImagePermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) {
                 app.screenshotAutoCaptureManager.enable()
@@ -1141,66 +1152,62 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        exportCsvLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        exportCsvLauncher = rememberedExportPicker.launcher("text/csv") { uri ->
             if (uri == null) {
                 onFileOperationStateUpdated?.invoke(null)
-                return@registerForActivityResult
+                return@launcher
             }
-            runExportOperation("正在生成精简 CSV（${pendingExportRows.size} 条）…", "CSV 已导出") { operationId ->
+            runExportOperation("正在生成精简 CSV（${pendingExportRows.size} 条）…", "CSV 已导出", exportUri = uri) { operationId ->
                 dataTransfer.exportCsv(uri, pendingExportRows) { current, total ->
                     updateExportProgress(operationId, "正在写入 CSV", current, total, "条")
                 }
             }
         }
-        exportXlsxLauncher = registerForActivityResult(
-            ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-        ) { uri ->
+        exportXlsxLauncher = rememberedExportPicker.launcher("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") { uri ->
             if (uri == null) {
                 onFileOperationStateUpdated?.invoke(null)
-                return@registerForActivityResult
+                return@launcher
             }
-            runExportOperation("正在生成 XLSX（${pendingExportRows.size} 条）…", "XLSX 已导出") { operationId ->
+            runExportOperation("正在生成 XLSX（${pendingExportRows.size} 条）…", "XLSX 已导出", exportUri = uri) { operationId ->
                 dataTransfer.exportXlsx(uri, pendingExportRows) { current, total ->
                     updateExportProgress(operationId, "正在写入 XLSX", current, total, "条")
                 }
             }
         }
-        exportImageLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        exportImageLauncher = rememberedExportPicker.launcher("image/png") { uri ->
             if (uri == null) {
                 onFileOperationStateUpdated?.invoke(null)
-                return@registerForActivityResult
+                return@launcher
             }
-            runExportOperation("正在生成流水图片…", "图片已导出") { operationId ->
+            runExportOperation("正在生成流水图片…", "图片已导出", exportUri = uri) { operationId ->
                 updateExportProgress(operationId, "正在生成流水图片", 0, 1, "页")
                 dataTransfer.exportImage(uri, pendingExportRows)
                 updateExportProgress(operationId, "正在生成流水图片", 1, 1, "页")
             }
         }
-        exportImageBundleLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        exportImageBundleLauncher = rememberedExportPicker.launcher("application/zip") { uri ->
             if (uri == null) {
                 onFileOperationStateUpdated?.invoke(null)
-                return@registerForActivityResult
+                return@launcher
             }
-            runExportOperation("正在生成分页流水图片…", "流水图片已分页导出") { operationId ->
+            runExportOperation("正在生成分页流水图片…", "流水图片已分页导出", exportUri = uri) { operationId ->
                 dataTransfer.exportImageBundle(uri, pendingExportRows) { current, total ->
                     updateExportProgress(operationId, "正在生成流水图片", current, total, "页")
                 }
             }
         }
-        exportFullBackupLauncher = registerForActivityResult(
-            ActivityResultContracts.CreateDocument(FULL_BACKUP_DOCUMENT_MIME)
-        ) { uri ->
+        exportFullBackupLauncher = rememberedExportPicker.launcher(FULL_BACKUP_DOCUMENT_MIME) { uri ->
             if (uri == null) {
                 clearPendingBackupRequest()
                 onBackupPasswordClearRequested?.invoke()
                 onBackupRestoreStateUpdated?.invoke(BackupRestoreUiState())
                 onFileOperationStateUpdated?.invoke(null)
-                return@registerForActivityResult
+                return@launcher
             }
             lifecycleScope.launch {
                 onBackupRestoreStateUpdated?.invoke(BackupRestoreUiState(step = BackupRestoreStep.RESTORING, busy = true, primaryMessage = "正在创建完整备份…"))
                 updateFileOperation(FileOperationUiState.running("正在创建完整备份", "正在整理账本、设置与原图…"))
-                val result = try {
+                val writeResult = try {
                     withContext(Dispatchers.IO) {
                         contentResolver.openOutputStream(uri)?.use { output ->
                             val password = takePendingBackupPassword()
@@ -1212,12 +1219,19 @@ class MainActivity : ComponentActivity() {
                             }
                         } ?: FullBackupWriteResult.Rejected("无法写入所选位置")
                     }
+                } catch (cancelled: CancellationException) {
+                    discardFailedExport(uri)
+                    throw cancelled
                 } catch (failure: Exception) {
                     FullBackupWriteResult.Rejected("创建完整备份失败：${failure.message ?: failure.javaClass.simpleName}")
                 } finally {
                     clearPendingBackupRequest()
                     onBackupPasswordClearRequested?.invoke()
                 }
+                val result = if (writeResult is FullBackupWriteResult.Rejected) {
+                    val warning = discardFailedExport(uri)
+                    FullBackupWriteResult.Rejected(writeResult.reason + warning.orEmpty())
+                } else writeResult
                 onBackupRestoreStateUpdated?.invoke(
                     when (result) {
                         is FullBackupWriteResult.Success -> BackupRestoreUiState.result(
@@ -1348,6 +1362,7 @@ class MainActivity : ComponentActivity() {
     private fun runExportOperation(
         startMessage: String,
         successMessage: String,
+        exportUri: Uri,
         operation: suspend (operationId: Long) -> Unit
     ) {
         lifecycleScope.launch {
@@ -1358,18 +1373,28 @@ class MainActivity : ComponentActivity() {
                 if (exportOperationUiGate.complete(operationId)) {
                     updateFileOperation(FileOperationUiState.success("导出完成", successMessage))
                 }
+            } catch (cancelled: CancellationException) {
+                discardFailedExport(exportUri)
+                throw cancelled
             } catch (failure: Exception) {
+                val warning = discardFailedExport(exportUri)
                 Log.e(TAG, "Export failed", failure)
                 if (exportOperationUiGate.complete(operationId)) {
                     updateFileOperation(
                         FileOperationUiState.failure(
                             "导出失败",
-                            failure.message ?: failure.javaClass.simpleName
+                            (failure.message ?: failure.javaClass.simpleName) + warning.orEmpty()
                         )
                     )
                 }
             }
         }
+    }
+
+    private suspend fun discardFailedExport(uri: Uri): String? = withContext(NonCancellable + Dispatchers.IO) {
+        runCatching {
+            com.nanzhufeng.expensecapture.data.export.RememberedExportDirectory(this@MainActivity).discard(uri.toString())
+        }.fold(onSuccess = { null }, onFailure = { "；未完成文件清理失败，请在保存目录中检查" })
     }
 
     private fun updateExportProgress(operationId: Long, label: String, current: Int, total: Int, unit: String) {

@@ -22,6 +22,7 @@ data class FullBackupManifest(
     val missingAssetCount: Long,
     val entries: List<BackupEntryDigest>
 ) {
+    val includesOriginalImages: Boolean get() = (counts["evidence_assets"] ?: 0) > 0
     companion object {
         const val FORMAT = "nanfeng-full-backup"
         const val LEGACY_VERSION = 1
@@ -266,6 +267,14 @@ data class FullBackupSnapshot(
     @Transient val originals: Map<String, File> = emptyMap(),
     /** 只供小型测试 helper 使用；生产快照必须使用 originals 文件流。 */
     @Transient val originalBytes: Map<String, ByteArray> = emptyMap()
+) {
+    val includesOriginalImages: Boolean get() = assets.isNotEmpty()
+}
+
+/** Export/cloud content policy; the source snapshot and local evidence files stay untouched. */
+internal fun FullBackupSnapshot.withoutOriginalImages(): FullBackupSnapshot = copy(
+    screenshotEvidence = screenshotEvidence.map { it.copy(assetId = null) },
+    assets = emptyList(), missingAssets = emptyList(), originals = emptyMap(), originalBytes = emptyMap()
 )
 
 data class FullBackupPreview(
@@ -275,7 +284,8 @@ data class FullBackupPreview(
     val originalAssetCount: Long,
     val originalAssetBytes: Long,
     val missingAssetCount: Long,
-    val encrypted: Boolean
+    val encrypted: Boolean,
+    val includesOriginalImages: Boolean = true
 )
 
 /** inspect Ready 的拥有者必须 use/close，关闭会递归删除完整暂存目录。 */

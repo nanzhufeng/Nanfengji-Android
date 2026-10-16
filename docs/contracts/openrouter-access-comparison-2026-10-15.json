@@ -1,0 +1,62 @@
+{
+  "date": "2026-10-15",
+  "sample": "same real Taobao receipt; private image SHA stored in real-taobao-five-model-2026-10-15.json",
+  "observations": [
+    {
+      "app": "Nanfengji",
+      "mode": "production envelope",
+      "elapsedMs": 13737,
+      "status": 403,
+      "errorMessage": "This model is not available in your region."
+    },
+    {
+      "app": "Nanfengji",
+      "mode": "fixed-length upload and no cache",
+      "elapsedMs": 6875,
+      "status": 403,
+      "errorMessage": "This model is not available in your region."
+    },
+    {
+      "app": "Nanfengji",
+      "mode": "streaming minimal envelope, no response_format/reasoning/title, fixed length and idempotency header",
+      "elapsedMs": 7542,
+      "status": 403,
+      "errorMessage": "This model is not available in your region."
+    },
+    {
+      "app": "Nanfengji",
+      "mode": "GET /api/v1/key",
+      "status": 200,
+      "authenticated": true,
+      "isFreeTier": false,
+      "isManagementKey": false,
+      "expiryConfigured": false
+    },
+    {
+      "app": "NanfengAI",
+      "mode": "visible current image response, selector Haiku 5.5",
+      "imageRead": true,
+      "amount": 40.8,
+      "time": "10:32:23",
+      "separateFailure": "web-source verification; not image access denial",
+      "returnedApiModelIdentity": "not independently read from response audit"
+    }
+  ],
+  "vpn": {
+    "bothUidsCovered": true,
+    "sameActualEgress": "unverified"
+  },
+  "conclusion": "NanfengAI current image recognition works; Nanfengji specific access denial remains unresolved; auth is valid and tested request differences did not fix it; exact key equivalence pending user confirmation.",
+  "ledgerWrites": false,
+  "temporaryCodeRemoved": true,
+  "correction20261015": {
+    "invalidatedFields": [
+      "vpn.bothUidsCovered",
+      "conclusion"
+    ],
+    "reason": "Previous prefix package lookup used a different package UID. Exact production package UID 10532 was excluded, NanfengAI UID 10611 was included.",
+    "resolution": "Only UID 10532 added to VPN coverage; app trace changed CN to US; all three OpenRouter models recognized same real image.",
+    "evidence": "capture-vpn-routing-fix-2026-10-15.json",
+    "results": "real-taobao-vpn-fixed-2026-10-15.json"
+  }
+}
