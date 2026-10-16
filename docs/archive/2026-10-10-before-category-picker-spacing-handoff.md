@@ -7,7 +7,7 @@
 
 - 用户明确授权覆盖安装；OPPO PKH120 已成功执行同签名 `pm install -r --user 0`，设备临时 APK 已清理并核验不存在。未卸载、清数据、部署测试包或主动启动 App。
 - 不可调试 Release 兼容更新包 v1.0.15 /code17；沿用现装旧 Android Debug 证书，**不是正式签名包**。安装后回拉 base.apk，哈希与冻结包字节一致。完整证据见 [覆盖安装记录](../overlay-install-2026-10-10-full-audit.md)。
-- 冻结产物：`/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/artifacts/delivery/20261010-overlay-01a12391/20261010_南枫记-Android_v1.0.15_兼容更新版_全盘修复.apk`。
+- 冻结产物：`./artifacts/delivery/20261010-overlay-01a12391/20261010_南枫记-Android_v1.0.15_兼容更新版_全盘修复.apk`。
 - SHA-256：`db6a4a43c5d170e1c4638fea2ee6a3b17de48f59cb9563255a490b085088b21a`；证书 SHA-256：`0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`。冻结后未再生成或重签产物。
 - firstInstallTime `2026-07-09 00:49:35`、CE inode `1663076`、DE inode `1153036`、dataDir 均与安装前一致；lastUpdateTime 已更新到 `2026-10-10 10:33:43`，stopped=false。
 - 本轮全量门禁：270 suites /1544 tests，0 failures/errors，1 skipped；1543项通过，assembleRelease、lintRelease成功（91秒）。日志 `/tmp/nanfengji-overlay-20261010-01a12391/build-release.log`。705 个源码/资源/测试/构建配置指纹在构建期间未变化；包包含当前未提交成果。

@@ -403,7 +403,7 @@ object FullBackupArchive {
                     manifest.originalAssetCount,
                     manifest.originalAssetBytes,
                     manifest.missingAssetCount,
-                    encrypted
+                    encrypted, manifest.includesOriginalImages
                 ),
                 StagedFullBackup(snapshot, stage, tempOperations::deleteStageDirectory)
             )
@@ -500,6 +500,8 @@ object FullBackupArchive {
         }
 
     private fun validateSnapshot(snapshot: FullBackupSnapshot) {
+        require(snapshot.includesOriginalImages || (snapshot.assets.isEmpty() && snapshot.originals.isEmpty() &&
+            snapshot.originalBytes.isEmpty() && snapshot.missingAssets.isEmpty())) { "不含原图的备份不得携带原图资源" }
         require(snapshot.appVersion.isNotBlank()) { "App 版本不能为空" }
         require(snapshot.createdAt >= 0) { "备份创建时间非法" }
         val expenseIds = uniqueIds("expense", snapshot.expenses.map { it.id })
@@ -590,7 +592,14 @@ object FullBackupArchive {
             it.originalCurrencyCode?.let { value -> require(currencyPattern.matches(value)) { "原币种非法" } }
             it.correctedCurrencyCode?.let { value -> require(currencyPattern.matches(value)) { "修正币种非法" } }
             it.correctedEventType?.let { value -> requireEnum("修正后收支类型", value, EVENT_TYPES) }
-            require(it.sourceCorrectionIds.all { source -> source in legacyCorrectionIds }) { "个人分类规则存在悬空来源修正：${it.id}" }
+            require(it.sourceCorrectionIds.all { source ->
+                if (source in legacyCorrectionIds || source in eventIds) true else {
+                    val reference = com.nanzhufeng.expensecapture.domain.ledger.RuleCorrectionSources.parseToken(source)
+                    reference?.legacyId != null && reference.eventId != null &&
+                        "legacy-correction:${reference.legacyId}" in legacyCorrectionIds &&
+                        "correction-event:${reference.eventId}" in eventIds
+                }
+            }) { "个人分类规则存在悬空来源修正：${it.id}" }
             require(it.evidenceCount >= 0 && it.appliedCount >= 0 && it.overriddenCount >= 0 && it.version > 0) { "个人分类规则统计非法" }
         }
         snapshot.ledgerLearningCorrections.forEach {
@@ -788,7 +797,7 @@ object FullBackupArchive {
     private val CADENCES = setOf("MONTHLY", "YEARLY")
     private val NOTIFICATION_DECISIONS = setOf("IMPORTED", "DUPLICATE", "REQUIRES_REVIEW", "REJECTED_PENDING", "REJECTED_FAILURE")
     private val SCREENSHOT_DECISIONS = NOTIFICATION_DECISIONS + "IGNORED"
-    private val ASSET_SOURCES = setOf("AUTO_SCREENSHOT", "MANUAL_IMPORT", "BACKUP_RESTORE")
+    private val ASSET_SOURCES = com.nanzhufeng.expensecapture.data.db.EvidenceAssetSource.entries.map { it.name }.toSet()
     private val ASSET_STATUSES = setOf("AVAILABLE", "ORIGINAL_MISSING", "USER_CLEARED", "WRITE_FAILED")
     private val LEARNING_COUNT_KEYS = setOf(
         "correction_learning_events", "personal_category_memories", "learning_jobs",

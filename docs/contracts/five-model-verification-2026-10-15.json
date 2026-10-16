@@ -1,0 +1,30 @@
+{
+  "date": "2026-10-15",
+  "scope": "WORKTREE",
+  "branch": "fix/screenshot-cold-start-audit",
+  "baseline": "be25b10e839b61ced23c5c72a21a80a6ee60a35a",
+  "sourceInputs": 722,
+  "sourceManifest": "five-model-source-inputs-2026-10-15.json",
+  "jvm": {
+    "suites": 278,
+    "tests": 1620,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "androidTestSources": "PASS (compile only)",
+  "releaseLint": "PASS",
+  "releaseBuild": "PASS",
+  "connectedTests": "NOT RUN; forbidden",
+  "log": "/tmp/nanfengji-five-model-delivery-final-20261015.log",
+  "candidate": {
+    "path": "<local-path>",
+    "sha256": "ea9e4de807546d565710cb86ecd0bb84202ccd6ee6ea86dce6141db78cc01182",
+    "bytes": 119812171,
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "debuggable": false,
+    "signingClass": "historical compatibility certificate; not independent production signing"
+  },
+  "deviceRecognition": "pending",
+  "remotePublication": "NOT RUN"
+}

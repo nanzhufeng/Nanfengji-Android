@@ -10,7 +10,7 @@
 - 修复待核对任务哈希碰撞导致通知覆盖和打开错误任务；通知及跳转均使用完整任务标识区分。
 - Debug OCR 诊断卡片展开状态改用 remember(trace)，修复 Lint 错误；数据库测试隔离 Application，退役旧双按钮浮层源码断言。
 - 原项目路径 113 套 / 718 项定向测试通过，0 失败、0 跳过。Debug 组装、Release Kotlin 编译、Lint 最终通过；git diff --check 通过。
-- 修复详情、红绿证据和验证边界：[检查记录](../capture-audit-2026-09-18.md)。日志与测试汇总：`/Users/nanzhufeng/.codex/artifacts/nanfengji-capture-audit-20260918`。
+- 修复详情、红绿证据和验证边界：[检查记录](../capture-audit-2026-09-18.md)。日志与测试汇总：`<local-path>`。
 - 此前暗色皮肤、全局配色、批量分类、灵动岛成果保留；[上一交接](2026-09-18-before-capture-audit-handoff.md)。当前未提交、未发布、未覆盖安装。
 
 ## 持续边界

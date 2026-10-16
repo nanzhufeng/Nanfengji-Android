@@ -464,10 +464,8 @@ class RoomFullBackupRestoreStore(
         }
         val ruleIds = mutableMapOf<String, Long>()
         snapshot.personalCategoryRules.forEach { row ->
-            val sourceIds = row.sourceCorrectionIds.map { source ->
-                requireNotNull(legacyIds[source]) { "个人规则缺少来源修正: ${row.id}" }
-            }
-            ruleIds[row.id] = legacyDao.insertRule(row.toEntity(sourceIds))
+            // Events may cite these rules, so create identities before resolving the cyclic graph.
+            ruleIds[row.id] = legacyDao.insertRule(row.toEntity(emptyList()))
         }
         val jobIds = mutableMapOf<String, Long>()
         snapshot.learningJobs.forEach { row ->
@@ -487,6 +485,10 @@ class RoomFullBackupRestoreStore(
                 )
             )
             eventIds[row.id] = eventId
+        }
+        snapshot.personalCategoryRules.forEach { row ->
+            val sources = row.sourceCorrectionIds.map { restoreRuleSource(it, legacyIds, eventIds) }
+            legacyDao.insertRule(row.toEntity(sources).copy(id = requireNotNull(ruleIds[row.id])))
         }
         val memoryIds = mutableMapOf<String, Long>()
         snapshot.personalCategoryMemories.forEach { row ->
@@ -539,6 +541,7 @@ class RoomFullBackupRestoreStore(
         }
         val existingRules = legacyDao.listAllRules().toMutableList()
         val ruleIds = mutableMapOf<String, Long>()
+        val addedRuleRows = mutableListOf<Pair<BackupPersonalCategoryRule, Long>>()
         snapshot.personalCategoryRules.forEach { row ->
             val existing = existingRules.firstOrNull {
                 it.normalizedMerchant == row.normalizedMerchant && it.requiredKeywords == row.requiredKeywords &&
@@ -546,13 +549,10 @@ class RoomFullBackupRestoreStore(
             }
             if (existing != null) ruleIds[row.id] = existing.id
             else {
-                val sources = row.sourceCorrectionIds.mapNotNull(legacyIds::get)
-                if (sources.size != row.sourceCorrectionIds.size) {
-                    conflicts += RestoreConflict("personal_category_rules", row.id, "规则来源修正未完整合并，保留规则但清除失效来源")
-                }
-                val id = legacyDao.insertRule(row.toEntity(sources))
+                val id = legacyDao.insertRule(row.toEntity(emptyList()))
                 ruleIds[row.id] = id
-                existingRules += row.toEntity(sources).copy(id = id)
+                addedRuleRows += row to id
+                existingRules += row.toEntity(emptyList()).copy(id = id)
                 addedRules++
             }
         }
@@ -589,6 +589,15 @@ class RoomFullBackupRestoreStore(
                     addedEvents++
                 }
             }
+        }
+        addedRuleRows.forEach { (row, id) ->
+            val sources = row.sourceCorrectionIds.mapNotNull { source ->
+                runCatching { restoreRuleSource(source, legacyIds, eventIds) }.getOrNull()
+            }
+            if (sources.size != row.sourceCorrectionIds.size) {
+                conflicts += RestoreConflict("personal_category_rules", row.id, "规则来源修正未完整合并，保留规则但清除失效来源")
+            }
+            legacyDao.insertRule(row.toEntity(sources).copy(id = id))
         }
         snapshot.personalCategoryMemories.forEach { row ->
             val eventId = eventIds[row.eventId]
@@ -776,7 +785,22 @@ class RoomFullBackupRestoreStore(
         errorCategory = errorCategory, createdAt = createdAt, updatedAt = updatedAt
     )
 
-    private fun BackupPersonalCategoryRule.toEntity(sourceIds: List<Long>) = PersonalCategoryRuleEntity(
+    private fun restoreRuleSource(source: String, legacyIds: Map<String, Long>, eventIds: Map<String, Long>): String {
+        val reference = when {
+            source in legacyIds -> com.nanzhufeng.expensecapture.domain.ledger.RuleCorrectionReference(legacyId = legacyIds.getValue(source))
+            source in eventIds -> com.nanzhufeng.expensecapture.domain.ledger.RuleCorrectionReference(eventId = eventIds.getValue(source))
+            else -> {
+                val either = requireNotNull(com.nanzhufeng.expensecapture.domain.ledger.RuleCorrectionSources.parseToken(source)) { "个人规则来源格式非法" }
+                require(either.legacyId != null && either.eventId != null) { "个人规则缺少来源修正" }
+                com.nanzhufeng.expensecapture.domain.ledger.RuleCorrectionReference(
+                    legacyId = requireNotNull(legacyIds["legacy-correction:${either.legacyId}"]) { "个人规则缺少旧修正来源" },
+                    eventId = requireNotNull(eventIds["correction-event:${either.eventId}"]) { "个人规则缺少修正事件来源" })
+            }
+        }
+        return reference.token()
+    }
+
+    private fun BackupPersonalCategoryRule.toEntity(sourceIds: List<String>) = PersonalCategoryRuleEntity(
         originalEventType = originalEventType?.let { parseEnum<EventType>(it) },
         correctedEventType = correctedEventType?.let { parseEnum<EventType>(it) },
         originalSource = originalSource?.let { parseEnum<SourceType>(it) },

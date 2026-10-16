@@ -1,0 +1,67 @@
+{
+  "date": "2026-10-15",
+  "scope": "Local capture reliability and diagnostic access review; no device operations, live model requests, installation or ledger changes",
+  "findings": [
+    {
+      "issue": "Explicit abnormal finish_reason with valid JSON was accepted as screenshot bill evidence",
+      "fix": "Reject explicit non-stop finish_reason; preserve omitted-field compatibility and normal stop",
+      "redLog": "/tmp/nanfengji-risk-completion-red.log",
+      "greenLog": "/tmp/nanfengji-risk-completion-green.log"
+    },
+    {
+      "issue": "Exported stage/category/usage diagnostic queries lacked caller UID restriction",
+      "fix": "Apply existing app-or-shell policy to all query routes before accessing application/database; retain read-only behavior",
+      "redLog": "/tmp/nanfengji-risk-audit-red.log",
+      "greenLog": "/tmp/nanfengji-risk-targeted-green.log"
+    }
+  ],
+  "targetedTests": {
+    "tests": 54,
+    "failures": 0,
+    "skipped": 0
+  },
+  "inspected": [
+    "Sequential five-model routing and budgets",
+    "Cancellation and delayed-result write protection",
+    "Existing repeated-order mutation path",
+    "Capture switch lifecycle",
+    "Temporary measurement endpoint removal",
+    "Audit caller identity and data exposure"
+  ],
+  "notClaimed": [
+    "No new real service latency measurements",
+    "No fresh unique real order insertion performance test",
+    "No independent full-app security certification"
+  ],
+  "remaining": [
+    "DeepSeek server internal long-tail delay cause UNKNOWN, testing paused by user",
+    "Fresh unique real order insertion timing NOT RUN",
+    "Local estimator has no glm-5.3-flash price entry; do not represent unavailable estimate as actual zero fee"
+  ],
+  "sourceSha256": {
+    "app/src/main/java/com/nanzhufeng/expensecapture/data/ai/OpenAiCompatibleScreenshotAiProvider.kt": "b0d72e0a2b97e314fb4be3ef9ce566d6283ffb4e6ac421387e043c44a63e1f0b",
+    "app/src/main/java/com/nanzhufeng/expensecapture/data/screenshot/ScreenshotPipelineAuditProvider.kt": "7a8dabe091abcba2909e9149243836536c4880937705bc330821bfb0f2e6316a",
+    "app/src/test/java/com/nanzhufeng/expensecapture/data/ai/OpenAiCompatibleScreenshotAiProviderTest.kt": "2c9ad865cd3567f921da4963383fb6a676e67bdef6dfafe9d77fc60220510190",
+    "app/src/test/java/com/nanzhufeng/expensecapture/data/screenshot/ScreenshotPipelineAuditAccessTest.kt": "256c19effdf2444ae86b5036ec8a74fb563e31d4ca630cf2c639cda20603123a"
+  },
+  "candidate": {
+    "path": "<local-path>",
+    "sha256": "de978d58d6f239170f5725096179372828d72b92975a819e1925d7a8313b3cf0",
+    "bytes": 119828555,
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "debuggable": false,
+    "signingClass": "historical compatibility certificate; not independent production signing"
+  },
+  "installed": true,
+  "fullValidation": {
+    "tests": 1635,
+    "passed": 1634,
+    "skipped": 1,
+    "failures": 0,
+    "androidTestSources": "PASS",
+    "releaseLint": "PASS",
+    "releaseBuild": "PASS",
+    "buildLog": "/tmp/nanfengji-risk-final-build.log"
+  },
+  "installationReceipt": "capture-risk-final-overlay-2026-10-15.json"
+}

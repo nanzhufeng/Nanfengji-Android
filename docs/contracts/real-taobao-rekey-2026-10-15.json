@@ -1,0 +1,52 @@
+{
+  "date": "2026-10-15",
+  "scope": "real Taobao image production adapter after user reported reentering OpenRouter key; no ledger writes",
+  "imageSha256": "ac0241f35080518f232375cdabe9aa9b2442b48e6ec6c5c1077b6fab3e103309",
+  "samples": [
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "omitResponseFormat": false,
+      "elapsedMillis": 9903,
+      "success": false,
+      "complete": false,
+      "httpStatus": 403,
+      "failureCode": "REGION_RESTRICTION"
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "omitResponseFormat": true,
+      "elapsedMillis": 9987,
+      "success": false,
+      "complete": false,
+      "httpStatus": 403
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "omitResponseFormat": false,
+      "elapsedMillis": 8483,
+      "success": false,
+      "complete": false,
+      "httpStatus": 403,
+      "amount": null,
+      "platform": null,
+      "category": null
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.5",
+      "omitResponseFormat": false,
+      "elapsedMillis": 7255,
+      "success": false,
+      "complete": false,
+      "httpStatus": 403,
+      "amount": null,
+      "platform": null,
+      "category": null
+    }
+  ],
+  "httpMetadata": [
+    "Row: 0 id=2, provider=OPEN_ROUTER, phase=FAILED, startedAt=1792039748320, updatedAt=1792039755485, httpStatus=403, responseBytes=278, responseNonWhitespaceBytes=263, model=anthropic/claude-sonnet-5.5, task=screenshot_capture, failureCode=REGION_RESTRICTION",
+    "Row: 1 id=1, provider=OPEN_ROUTER, phase=FAILED, startedAt=1792039737536, updatedAt=1792039745894, httpStatus=403, responseBytes=278, responseNonWhitespaceBytes=263, model=openai/gpt-6-luna, task=screenshot_capture, failureCode=REGION_RESTRICTION"
+  ],
+  "ledgerUnchanged": true,
+  "ledgerRows": 14079
+}

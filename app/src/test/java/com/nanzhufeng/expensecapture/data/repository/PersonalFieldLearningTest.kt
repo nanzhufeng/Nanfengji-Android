@@ -19,6 +19,19 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class PersonalFieldLearningTest {
+    @Test fun categoryOnlySavePreservesLegacyRemarkStorageAndDoesNotInventRemarkEdit() = runTest {
+        fixture { db, service, id ->
+            db.expenseDao().update(db.expenseDao().findById(id)!!.copy(userRemark = null))
+            service.saveEditorDraft(draft(id).copy(l2Category = "外卖", userRemark = "测试咖啡店 · 咖啡月卡会员"))
+            assertNull(db.expenseDao().findById(id)!!.userRemark)
+            val learned = db.correctionLearningDao().listAllEvents().single()
+            assertEquals("测试咖啡店 · 咖啡月卡会员", learned.originalRemark)
+            assertEquals(learned.originalRemark, learned.correctedRemark)
+            assertEquals("咖啡月卡会员", learned.safeProductSemantic)
+            assertEquals("外卖", learned.correctedL2)
+        }
+    }
+
     @Test fun platformOnlyCorrectionAppliesToNextMatchingAutomaticEntry() = runTest {
         fixture { db, service, id ->
             service.saveEditorDraft(draft(id).copy(source = SourceType.TAOBAO))

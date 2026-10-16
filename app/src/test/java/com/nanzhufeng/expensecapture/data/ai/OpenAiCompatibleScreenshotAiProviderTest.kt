@@ -3,6 +3,7 @@ package com.nanzhufeng.expensecapture.data.ai
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderId
 import java.io.File
 import java.net.SocketTimeoutException
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -12,6 +13,153 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OpenAiCompatibleScreenshotAiProviderTest {
+    @Test fun explicitAbnormalCompletionCannotBecomeUsableBillEvenWithValidJson() = kotlinx.coroutines.runBlocking {
+        for (reason in listOf("error", "tool_calls", "function_call", "length", "content_filter")) {
+            val provider = OpenAiCompatibleScreenshotAiProvider(ScreenshotAiProviderId.DEEPSEEK) { url ->
+                FakeAiConnection(url) { 200 to """{"choices":[{"finish_reason":"$reason","message":{"content":"{\"eventType\":\"EXPENSE\",\"amount\":12.5}"}}]}""" }
+            }
+            val result = provider.analyze(
+                com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig(ScreenshotAiProviderId.DEEPSEEK, true, "https://fixture.invalid", "completion-fixture"),
+                "fixture", com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiRequest("fixture", "test", "test", "", "fixture", imageDataUrl = "data:image/png;base64,fixture"))
+            assertTrue("Abnormal completion $reason must not become bill evidence", result is com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult.Failure)
+        }
+    }
+
+    @Test fun normallyCompletedBillRemainsUsable() = kotlinx.coroutines.runBlocking {
+        val provider = OpenAiCompatibleScreenshotAiProvider(ScreenshotAiProviderId.DEEPSEEK) { url ->
+            FakeAiConnection(url) { 200 to """{"choices":[{"finish_reason":"stop","message":{"content":"{\"eventType\":\"EXPENSE\",\"amount\":12.5}"}}]}""" }
+        }
+        val result = provider.analyze(
+            com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig(ScreenshotAiProviderId.DEEPSEEK, true, "https://fixture.invalid", "completion-fixture"),
+            "fixture", com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiRequest("fixture", "test", "test", "", "fixture", imageDataUrl = "data:image/png;base64,fixture"))
+        assertTrue(result is com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult.Success)
+        assertEquals(12.5, (result as com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult.Success).candidate.amount!!, 0.0)
+    }
+
+    @Test fun screenshotResponsePreservesProviderCacheCountersInDiagnostics() = kotlinx.coroutines.runBlocking {
+        val provider = OpenAiCompatibleScreenshotAiProvider(ScreenshotAiProviderId.DEEPSEEK) { url ->
+            FakeAiConnection(url) { 200 to """{"choices":[{"message":{"content":"{\"eventType\":\"EXPENSE\",\"amount\":12.5}"}}],"usage":{"prompt_tokens":120,"prompt_cache_hit_tokens":100,"prompt_cache_miss_tokens":20,"completion_tokens_details":{"reasoning_tokens":0}}}""" }
+        }
+        val result = provider.analyze(
+            com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig(ScreenshotAiProviderId.DEEPSEEK, true, "https://fixture.invalid", "cache-fixture"),
+            "fixture", com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiRequest("fixture", "test", "test", "", "fixture", imageDataUrl = "data:image/png;base64,fixture"))
+        assertTrue(result is com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult.Success)
+        val trace = AiHttpRequestDiagnostics.snapshots().first { it.model == "cache-fixture" }
+        assertEquals(100L, trace.cacheHitTokens)
+        assertEquals(20L, trace.cacheMissTokens)
+        assertEquals(0L, trace.reasoningTokens)
+    }
+
+    @Test fun regionRejectionDoesNotTellUserToRepairAnOtherwiseValidKey() {
+        val failure = classifyAiHttpFailure(ScreenshotAiProviderId.OPEN_ROUTER, 403,
+            """{"error":{"message":"Not available in your region private-value"}}""")
+        assertTrue(failure.message.contains("地区"))
+        assertFalse(failure.message.contains("private-value"))
+        assertFalse(failure.retryable)
+    }
+
+    @Test fun upstreamDiagnosticCodesNeverExposeMessagesOrEchoedSecrets() {
+        assertEquals("PROMPT_INJECTION_GUARDRAIL", safeAiFailureCode("""{"error":{"message":"Request blocked: prompt injection patterns detected secret-value"}}"""))
+        assertEquals("REGION_RESTRICTION", safeAiFailureCode("""{"error":{"message":"not available in your region secret-value"}}"""))
+        assertEquals("UNCLASSIFIED_UPSTREAM_ERROR", safeAiFailureCode("""{"error":{"message":"private-value"}}"""))
+    }
+
+    @Test fun largeModelCatalogIsNotLimitedLikeAnIndividualBillResponse() = kotlinx.coroutines.runBlocking {
+        val payload = "{\"data\":[{\"id\":\"openai/gpt-6-luna\",\"architecture\":{\"input_modalities\":[\"image\"]},\"description\":\"" + "x".repeat(600_000) + "\"}]}"
+        val provider = OpenAiCompatibleScreenshotAiProvider(ScreenshotAiProviderId.OPEN_ROUTER) { url ->
+            FakeAiConnection(url) { 200 to payload }
+        }
+        val result = provider.listModels(com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig(
+            ScreenshotAiProviderId.OPEN_ROUTER, true, "https://fixture.invalid", "openai/gpt-6-luna"), "fixture")
+        assertEquals(listOf("openai/gpt-6-luna"), result.modelIds)
+    }
+
+    @Test fun claudeScreenshotRequestsUseStrictSchemaAndModelSpecificThinkingWithoutTemperature() = kotlinx.coroutines.runBlocking {
+        for (model in listOf("anthropic/claude-haiku-5.5", "anthropic/claude-sonnet-5.5")) {
+            var requestBody: kotlinx.serialization.json.JsonObject? = null
+            val provider = OpenAiCompatibleScreenshotAiProvider(ScreenshotAiProviderId.OPEN_ROUTER) { url ->
+                FakeAiConnection(url) { body ->
+                    requestBody = kotlinx.serialization.json.Json.parseToJsonElement(body).jsonObject
+                    200 to """{"choices":[{"message":{"content":"{\"eventType\":\"EXPENSE\",\"amount\":12.5,\"ledgerRemark\":\"合成商品\"}"}}]}"""
+                }
+            }
+            assertTrue(provider.analyze(
+                com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig(ScreenshotAiProviderId.OPEN_ROUTER, true, "https://fixture.invalid", model),
+                "fixture", com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiRequest("fixture", "test", "test", "", "fixture", imageDataUrl = "data:image/png;base64,fixture"))
+                is com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult.Success)
+            val body = requireNotNull(requestBody)
+            assertFalse("temperature" in body)
+            assertEquals("json_schema", body.getValue("response_format").jsonObject.getValue("type").jsonPrimitive.content)
+            assertTrue(body.getValue("response_format").jsonObject.getValue("json_schema").jsonObject.getValue("strict").jsonPrimitive.boolean)
+            val effort = body.getValue("reasoning").jsonObject.getValue("effort").jsonPrimitive.content
+            assertEquals(if (model.contains("sonnet")) "low" else "none", effort)
+        }
+    }
+
+    @Test fun explicitServiceFailurePreservesStatusForAvailabilityPolicy() = kotlinx.coroutines.runBlocking {
+        val provider = OpenAiCompatibleScreenshotAiProvider(ScreenshotAiProviderId.DEEPSEEK) { url ->
+            FakeAiConnection(url) { 503 to "{}" }
+        }
+        val result = provider.analyze(
+            com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig(ScreenshotAiProviderId.DEEPSEEK, true, "https://fixture.invalid", "fixture"),
+            "fixture", com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiRequest("fixture", "test", "test", "fixture", "fixture"))
+            as com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult.Failure
+        assertEquals(503, result.httpStatus)
+        assertTrue(result.retryable)
+    }
+
+    @Test
+    fun cancellingBlockedUploadOrResponseReturnsPromptlyAndDisconnectsTransport() = kotlinx.coroutines.runBlocking {
+        for (blockUpload in listOf(true, false)) {
+            val entered = java.util.concurrent.CountDownLatch(1)
+            val released = java.util.concurrent.CountDownLatch(1)
+            val disconnected = java.util.concurrent.CountDownLatch(1)
+            val calls = java.util.concurrent.atomic.AtomicInteger()
+            val provider = OpenAiCompatibleScreenshotAiProvider(ScreenshotAiProviderId.QWEN) { url ->
+                if (calls.incrementAndGet() > 1) FakeAiConnection(url) {
+                    200 to """{"choices":[{"message":{"content":"{\"eventType\":\"EXPENSE\",\"amount\":12.5,\"ledgerRemark\":\"购买零食\"}"}}]}"""
+                } else object : java.net.HttpURLConnection(url) {
+                    private fun block() {
+                        entered.countDown()
+                        // Simulates socket IO which does not cooperate with coroutine cancellation.
+                        released.await(3, java.util.concurrent.TimeUnit.SECONDS)
+                    }
+                    override fun getOutputStream(): java.io.OutputStream {
+                        if (blockUpload) block()
+                        return java.io.ByteArrayOutputStream()
+                    }
+                    override fun getResponseCode(): Int { if (!blockUpload) block(); return 200 }
+                    override fun getInputStream() = "{}".byteInputStream()
+                    override fun disconnect() { disconnected.countDown(); released.countDown() }
+                    override fun usingProxy() = false
+                    override fun connect() = Unit
+                }
+            }
+            val job = launch(kotlinx.coroutines.Dispatchers.Default) {
+                provider.analyze(
+                    com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig(
+                        ScreenshotAiProviderId.QWEN, true, "https://fixture.invalid", "fixture"),
+                    "fixture", com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiRequest("fixture", "test", "test", "fixture", "fixture"))
+            }
+            assertTrue(entered.await(2, java.util.concurrent.TimeUnit.SECONDS))
+            job.cancel()
+            val returned = kotlinx.coroutines.withTimeoutOrNull(250) { job.join(); true } ?: false
+            released.countDown()
+            job.join()
+            assertTrue("cancel must not wait for blocked " + if (blockUpload) "upload" else "response", returned)
+            assertTrue(disconnected.await(2, java.util.concurrent.TimeUnit.SECONDS))
+            assertEquals("CANCELLED", AiHttpRequestDiagnostics.snapshots().first().phase)
+            val next = kotlinx.coroutines.withTimeout(1_000) {
+                provider.analyze(
+                    com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig(
+                        ScreenshotAiProviderId.QWEN, true, "https://fixture.invalid", "fixture"),
+                    "fixture", com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiRequest("next", "test", "test", "fixture", "fixture"))
+            }
+            assertTrue(next is com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult.Success)
+            assertEquals("COMPLETED", AiHttpRequestDiagnostics.snapshots().first().phase)
+        }
+    }
+
     @Test
     fun learningResponsePreservesPlatformCurrencyAndExplicitEmptyRemark() = kotlinx.coroutines.runBlocking {
         val content = """{"rules":[{"sourceCorrectionIds":[1],"merchant":"咖啡店","requiredKeywords":["咖啡","会员"],"categoryHint":"饮食消费/饮料咖啡","platform":"TAOBAO","currencyCode":"USD","remark":"","rationale":"人工修正"}]}"""

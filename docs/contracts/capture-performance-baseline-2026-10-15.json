@@ -1,0 +1,150 @@
+{
+  "date": "2026-10-15",
+  "source": "real Taobao image; no synthetic bills",
+  "priorOpenRouter": [
+    {
+      "id": "425",
+      "model": "anthropic/claude-sonnet-5.5",
+      "inputTokens": "12016",
+      "outputTokens": "255",
+      "costAmount": "0.026582",
+      "providerCurrency": "USD",
+      "status": "SUCCESS",
+      "createdAt": "1792042247218",
+      "completedAt": "1792042260339"
+    },
+    {
+      "id": "424",
+      "model": "openai/gpt-6-luna",
+      "inputTokens": "8913",
+      "outputTokens": "146",
+      "costAmount": "0.00118705",
+      "providerCurrency": "USD",
+      "status": "SUCCESS",
+      "createdAt": "1792042233282",
+      "completedAt": "1792042243878"
+    },
+    {
+      "id": "423",
+      "model": "anthropic/claude-haiku-5.5",
+      "inputTokens": "12015",
+      "outputTokens": "246",
+      "costAmount": "0.0013245",
+      "providerCurrency": "USD",
+      "status": "SUCCESS",
+      "createdAt": "1792042216237",
+      "completedAt": "1792042230396"
+    }
+  ],
+  "deepseek": [
+    {
+      "result": {
+        "elapsedMs": 7317,
+        "mode": "deepseek",
+        "imageBytes": 1352911,
+        "success": true,
+        "complete": true,
+        "amount": 40.8,
+        "platform": "淘宝",
+        "category": "饮食消费/外卖",
+        "errorMessage": "",
+        "httpStatus": null
+      },
+      "usage": {
+        "id": "426",
+        "model": "deepseek-flash",
+        "inputTokens": "5765",
+        "outputTokens": "186",
+        "costAmount": null,
+        "providerCurrency": "CNY",
+        "status": "SUCCESS",
+        "createdAt": "1792042900813",
+        "completedAt": "1792042908126"
+      },
+      "timeline": [
+        {
+          "elapsedMs": 1109,
+          "phase": "WAITING_RESPONSE"
+        },
+        {
+          "elapsedMs": 8654,
+          "phase": "COMPLETED"
+        }
+      ],
+      "ledgerUnchanged": true
+    },
+    {
+      "result": {
+        "elapsedMs": 3739,
+        "mode": "deepseek-jpeg",
+        "imageBytes": 373074,
+        "success": true,
+        "complete": true,
+        "amount": 40.8,
+        "platform": "淘宝",
+        "category": "饮食消费/外卖",
+        "errorMessage": "",
+        "httpStatus": null
+      },
+      "usage": {
+        "id": "427",
+        "model": "deepseek-flash",
+        "inputTokens": "5765",
+        "outputTokens": "162",
+        "costAmount": null,
+        "providerCurrency": "CNY",
+        "status": "SUCCESS",
+        "createdAt": "1792042932647",
+        "completedAt": "1792042936376"
+      },
+      "timeline": [
+        {
+          "elapsedMs": 1110,
+          "phase": "WAITING_RESPONSE"
+        },
+        {
+          "elapsedMs": 3562,
+          "phase": "READING_RESPONSE"
+        }
+      ],
+      "ledgerUnchanged": true
+    },
+    {
+      "result": {
+        "elapsedMs": 21158,
+        "mode": "deepseek",
+        "imageBytes": 1352911,
+        "success": true,
+        "complete": true,
+        "amount": 40.8,
+        "platform": "淘宝",
+        "category": "饮食消费/外卖",
+        "errorMessage": "",
+        "httpStatus": null
+      },
+      "usage": {
+        "id": "428",
+        "model": "deepseek-flash",
+        "inputTokens": "5765",
+        "outputTokens": "160",
+        "costAmount": null,
+        "providerCurrency": "CNY",
+        "status": "SUCCESS",
+        "createdAt": "1792042981107",
+        "completedAt": "1792043002259"
+      },
+      "timeline": [
+        {
+          "elapsedMs": 1160,
+          "phase": "WAITING_RESPONSE"
+        },
+        {
+          "elapsedMs": 21210,
+          "phase": "READING_RESPONSE"
+        }
+      ],
+      "ledgerUnchanged": true
+    }
+  ],
+  "caution": "Single image observations; timings affected by service variance. DeepSeek returned no actual charge. Token estimate must use current tariff and cache/time metadata."
+}

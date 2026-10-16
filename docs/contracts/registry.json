@@ -27,7 +27,8 @@
     "files-and-backup": "docs/contracts/data-transfer-and-backup.md",
     "accounts-and-sync": "docs/contracts/accounts-and-sync.md",
     "build-and-delivery": "docs/contracts/build-and-delivery.md",
-    "workflow": "AGENTS.md"
+    "workflow": "AGENTS.md",
+    "remark-category-learning": "docs/contracts/remark-category-learning.md"
   },
   "documents": [
     {
@@ -1194,6 +1195,11 @@
       "path": "docs/复盘证据/2026-10-11/README.md",
       "role": "history",
       "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/contracts/remark-category-learning.md",
+      "role": "contract",
+      "authority": "docs/contracts/remark-category-learning.md"
     }
   ]
 }

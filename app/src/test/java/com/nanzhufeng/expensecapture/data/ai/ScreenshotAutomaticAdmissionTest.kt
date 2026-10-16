@@ -24,6 +24,122 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class ScreenshotAutomaticAdmissionTest {
+    @Test fun exceptionOrIncompleteFirstTwoModelsCannotBlockConfiguredLunaFallback() = runTest {
+        for (mode in listOf("exception", "incomplete", "unavailable")) {
+            val calls = mutableListOf<ScreenshotAiProviderId>()
+            val coordinator = enrichment(calls, order = listOf(ScreenshotAiProviderId.DEEPSEEK, ScreenshotAiProviderId.QWEN, ScreenshotAiProviderId.OPEN_ROUTER)) { id ->
+                if (id == ScreenshotAiProviderId.OPEN_ROUTER) success(complete)
+                else when (mode) {
+                    "exception" -> throw IllegalStateException("private-fixture-value")
+                    "incomplete" -> success(candidate)
+                    else -> ScreenshotAiProviderResult.Failure("服务不可用", true, 503)
+                }
+            }
+            val result = coordinator.enrichScreenshot("luna:$mode", null, emptyList()) { byteArrayOf(1).inputStream() }
+            assertEquals(complete, result.modelCandidate)
+            assertEquals(listOf(ScreenshotAiProviderId.DEEPSEEK, ScreenshotAiProviderId.QWEN, ScreenshotAiProviderId.OPEN_ROUTER), calls)
+            assertFalse(result.toString().contains("private-fixture-value"))
+        }
+    }
+
+    @Test fun timedOutPrimaryIsAuditedAsUnknownAndNextCaptureAvoidsTheSameStall() = runTest {
+        val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val calls = mutableListOf<ScreenshotAiProviderId>()
+            val coordinator = enrichment(calls, RoomScreenshotAiAuditStore(db.aiUsageDao(), db.aiAnalysisDao())) { id ->
+                if (id == ScreenshotAiProviderId.DEEPSEEK) kotlinx.coroutines.awaitCancellation() else success(complete)
+            }
+            repeat(2) { index ->
+                assertEquals(complete, coordinator.enrichScreenshot("deadline:$index", null, emptyList()) { byteArrayOf(1).inputStream() }.modelCandidate)
+            }
+            val records = db.aiUsageDao().listForCapture("deadline:0")
+            assertEquals(listOf("UNKNOWN", "SUCCESS"), records.map { it.status })
+            assertNull(records.first().costAmount)
+            assertNull(records.first().inputTokens)
+            assertTrue(records.first().errorMessage.contains("费用未知"))
+            assertEquals(listOf(ScreenshotAiProviderId.DEEPSEEK, ScreenshotAiProviderId.QWEN, ScreenshotAiProviderId.QWEN), calls)
+        } finally { db.close() }
+    }
+
+    @Test fun lastAvailableServiceHasNormalBudgetAndUserCancellationDoesNotCallFallback() = runTest {
+        val calls = mutableListOf<ScreenshotAiProviderId>()
+        val onlyPrimary = enrichment(calls, order = listOf(ScreenshotAiProviderId.DEEPSEEK)) {
+            delay(25_000); success(complete)
+        }
+        assertEquals(complete, onlyPrimary.enrichScreenshot("last-service", null, emptyList()) { byteArrayOf(1).inputStream() }.modelCandidate)
+        assertEquals(listOf(ScreenshotAiProviderId.DEEPSEEK), calls)
+        calls.clear()
+        val cancelled = enrichment(calls) { kotlinx.coroutines.awaitCancellation() }
+        assertNull(kotlinx.coroutines.withTimeoutOrNull(1_000) {
+            cancelled.enrichScreenshot("user-cancel", null, emptyList()) { byteArrayOf(1).inputStream() }
+        })
+        assertEquals(listOf(ScreenshotAiProviderId.DEEPSEEK), calls)
+    }
+
+    @Test fun aStalledPrimaryCannotConsumeTheWholeCaptureBudgetBeforeFallbackRuns() = runTest {
+        val calls = mutableListOf<ScreenshotAiProviderId>()
+        val coordinator = enrichment(calls) { id ->
+            if (id == ScreenshotAiProviderId.DEEPSEEK) kotlinx.coroutines.awaitCancellation()
+            else success(complete)
+        }
+        val result = kotlinx.coroutines.withTimeoutOrNull(90_000) {
+            coordinator.enrichScreenshot("stalled-body", null, emptyList()) { byteArrayOf(1).inputStream() }
+        }
+        assertNotNull("The existing fallback must still have time to produce a result", result)
+        assertEquals(complete, result?.modelCandidate)
+        assertEquals(listOf(ScreenshotAiProviderId.DEEPSEEK, ScreenshotAiProviderId.QWEN), calls)
+    }
+
+    @Test fun servicePriorityReturnsAfterCooldownAndConfigurationChangeDoesNotInheritIt() = runTest {
+        var now = 0L
+        var selectedModel = "fixture"
+        var unavailable = true
+        val calls = mutableListOf<ScreenshotAiProviderId>()
+        val coordinator = enrichment(calls, availabilityClock = { now }, model = { selectedModel }) { id ->
+            if (id == ScreenshotAiProviderId.DEEPSEEK && unavailable) ScreenshotAiProviderResult.Failure("不可用", true, 503)
+            else success(complete)
+        }
+        suspend fun capture(key: String) = coordinator.enrichScreenshot(key, null, emptyList()) { byteArrayOf(1).inputStream() }
+        capture("first")
+        unavailable = false
+        now = 59_999
+        capture("before-expiry")
+        now = 60_000
+        capture("expiry")
+        assertEquals(listOf(ScreenshotAiProviderId.DEEPSEEK, ScreenshotAiProviderId.QWEN, ScreenshotAiProviderId.QWEN, ScreenshotAiProviderId.DEEPSEEK), calls)
+        unavailable = true
+        capture("outage-again")
+        unavailable = false
+        selectedModel = "changed-by-user"
+        capture("new-config")
+        assertEquals(ScreenshotAiProviderId.DEEPSEEK, calls.last())
+        assertEquals(7, calls.size)
+    }
+
+    @Test fun unknownFailuresAndIncompleteFieldsDoNotSuppressLaterPrimaryCalls() = runTest {
+        for (primary in listOf(ScreenshotAiProviderResult.Failure("网络结果未知", true),
+            ScreenshotAiProviderResult.Failure("授权失败", false, 401), success(candidate))) {
+            val calls = mutableListOf<ScreenshotAiProviderId>()
+            val coordinator = enrichment(calls) { id -> if (id == ScreenshotAiProviderId.DEEPSEEK) primary else success(complete) }
+            repeat(2) { coordinator.enrichScreenshot("ordinary:$it", null, emptyList()) { byteArrayOf(1).inputStream() } }
+            assertEquals(listOf(ScreenshotAiProviderId.DEEPSEEK, ScreenshotAiProviderId.QWEN, ScreenshotAiProviderId.DEEPSEEK, ScreenshotAiProviderId.QWEN), calls)
+        }
+    }
+
+    @Test fun consecutiveCapturesAvoidAConfirmedUnavailableServiceWithoutChangingFallbackResult() = runTest {
+        val calls = mutableListOf<ScreenshotAiProviderId>()
+        val coordinator = enrichment(calls) { id ->
+            if (id == ScreenshotAiProviderId.DEEPSEEK) ScreenshotAiProviderResult.Failure("服务暂不可用", true, 503)
+            else success(complete)
+        }
+        repeat(2) { index ->
+            val result = coordinator.enrichScreenshot("outage:$index", null, emptyList()) { byteArrayOf(1).inputStream() }
+            assertEquals(complete, result.modelCandidate)
+        }
+        assertEquals(listOf(ScreenshotAiProviderId.DEEPSEEK, ScreenshotAiProviderId.QWEN, ScreenshotAiProviderId.QWEN), calls)
+    }
+
     @Test fun explicitModelProductFactsCanResolveCategoryForGenericBillsWithoutAnotherProvider() = runTest {
         val examples = listOf(
             ScreenshotAiFieldCandidate(merchant = null, amount = 31.0, eventType = "EXPENSE", productName = "纯净水 4.5L四瓶整箱", ledgerRemark = "纯净水 4.5L四瓶整箱") to "烟酒茶",
@@ -76,7 +192,7 @@ class ScreenshotAutomaticAdmissionTest {
             assertEquals(listOf(ScreenshotAiProviderId.DEEPSEEK, ScreenshotAiProviderId.QWEN), calls)
         } finally { db.close() }
     }
-    @Test fun unorderedSnapshotsStillUseDeepSeekAndStopAfterCompleteResult() = runTest {
+    @Test fun unorderedSnapshotsUseExplicitFixturePlanAndStopAfterCompleteResult() = runTest {
         val calls = mutableListOf<ScreenshotAiProviderId>()
         val result = enrichment(calls, order = listOf(ScreenshotAiProviderId.OPEN_ROUTER, ScreenshotAiProviderId.QWEN, ScreenshotAiProviderId.DEEPSEEK)) { success(complete) }
             .enrichScreenshot("unordered", null, emptyList()) { byteArrayOf(1).inputStream() }
@@ -220,10 +336,12 @@ class ScreenshotAutomaticAdmissionTest {
         audit: ScreenshotAiAuditStore = NoAudit,
         canResolve: suspend (ScreenshotAiFieldCandidate, CategoryRuntimeCatalog) -> Boolean = { _, _ -> false },
         order: List<ScreenshotAiProviderId> = listOf(ScreenshotAiProviderId.DEEPSEEK, ScreenshotAiProviderId.QWEN),
+        availabilityClock: () -> Long = { System.nanoTime() / 1_000_000L },
+        model: () -> String = { "fixture" },
         respond: suspend (ScreenshotAiProviderId) -> ScreenshotAiProviderResult
     ) = ScreenshotAiEnrichmentCoordinator(
         providerSnapshots = { order.map {
-            ScreenshotAiProviderSnapshot(ScreenshotAiProviderConfig(it, true, "https://fixture.invalid", "fixture"), "test")
+            ScreenshotAiProviderSnapshot(ScreenshotAiProviderConfig(it, true, "https://fixture.invalid", model()), "test")
         } },
         providerFor = { id -> object : ScreenshotAiProvider {
             override val providerId = id
@@ -232,7 +350,11 @@ class ScreenshotAutomaticAdmissionTest {
                 return respond(id)
             }
             override suspend fun queryBalance(config: ScreenshotAiProviderConfig, apiKey: String?) = error("unused")
-        } }, audit = audit, canResolveLearnedFields = canResolve)
+        } }, audit = audit, canResolveLearnedFields = canResolve, availabilityClock = availabilityClock,
+        // Field/timeout fixtures intentionally control their order. The production
+        // five-model route is tested separately without this injected strategy.
+        capturePlan = { configs -> listOf(ScreenshotAiProviderId.DEEPSEEK, ScreenshotAiProviderId.QWEN, ScreenshotAiProviderId.OPEN_ROUTER)
+            .mapNotNull { id -> configs.firstOrNull { it.providerId == id } } })
 
     private object NoAudit : ScreenshotAiAuditStore {
         override suspend fun recordUsage(captureKey: String, providerId: ScreenshotAiProviderId, model: String,

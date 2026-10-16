@@ -309,7 +309,8 @@ internal class MainActivityDataTransfer(
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ) = withContext(Dispatchers.IO) {
         val output = contentResolver.openOutputStream(uri) ?: error("无法写入所选位置")
-        output.use { ImageLedgerExporter.writeZip(it, rows, onProgress = onProgress) }
+        // writeZip owns the ZIP stream and closes its document-provider output exactly once.
+        ImageLedgerExporter.writeZip(output, rows, onProgress = onProgress)
     }
 
     private suspend fun analyzeImageWithModel(

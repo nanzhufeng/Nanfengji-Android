@@ -1,0 +1,58 @@
+{
+  "checked_at": "2026-10-12 14:58 +08:00",
+  "baseline": "be25b10e839b61ced23c5c72a21a80a6ee60a35a",
+  "scope": "WORKTREE",
+  "source_base_manifest": "../releases/v1.0.16-source-inputs.json",
+  "changed_or_added_inputs": {
+    "app/src/main/java/com/nanzhufeng/expensecapture/data/repository/CorrectionLearningHistoricalBackfill.kt": "7f9ade9f161634f21a4e3f4412bb304306dcd7ffa72c0bbbad83a4ee11862df6",
+    "app/src/main/java/com/nanzhufeng/expensecapture/data/repository/CorrectionLearningWriter.kt": "72f1a84e73c63ab3dc67e700faaabe1ef0efe0310c0c868591d877ce825eb92a",
+    "app/src/main/java/com/nanzhufeng/expensecapture/data/repository/LedgerCorrectionLearningRecorder.kt": "0d2f89517edaeb16678eaa125de99f44ccdd5808883be1a4099aaab7387f4bdc",
+    "app/src/main/java/com/nanzhufeng/expensecapture/data/repository/RemarkCategoryPreference.kt": "c9d6b69822fd335275d7391a8928efd7d357a4af89d3ef28bfe35aa962d0d05e",
+    "app/src/main/java/com/nanzhufeng/expensecapture/data/repository/RoomLedgerMutationService.kt": "80e9ccf16b601fe440ffb95fbe8aaecbcafa0e73cdcacce97f77d9be1c270db5",
+    "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/CorrectionLearningRecordPresentation.kt": "92b834f8c4e4cfa43317d64c91c377ab0faa6d6409b073ee5c24dcbca02c5ef4",
+    "app/src/test/java/com/nanzhufeng/expensecapture/data/repository/CorrectionLearningWriterTest.kt": "bf1b1a5de6dfcae8970376000a481d62689826fddaf62ff51567b2fff8c2192b",
+    "app/src/test/java/com/nanzhufeng/expensecapture/data/repository/PersonalFieldLearningTest.kt": "7a6c3477150a6f9819be43af10128120f88f371d5a9e7ad86ea3966ff2b856a2",
+    "app/src/test/java/com/nanzhufeng/expensecapture/ui/settings/CorrectionLearningRecordPresentationTest.kt": "302ec454ddbaa94b5e4f71c9f84db716dd2069604f794db77de926a86573dbb0"
+  },
+  "tests": {
+    "tests": 1600,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1,
+    "suites": 276
+  },
+  "passed": 1599,
+  "commands": [
+    ":app:testDebugUnitTest",
+    ":app:compileDebugAndroidTestKotlin",
+    ":app:lintRelease",
+    ":app:compileReleaseKotlin"
+  ],
+  "result": "PASS",
+  "red_cases": {
+    "false_remark_change_and_raw_priority": 3,
+    "remark_primary_and_conflict": 2,
+    "legacy_context_and_display": 2
+  },
+  "test_data": "fictional regression fixtures; no screenshot private content copied",
+  "main_device_or_bill_mutation": "Main device authorized overlay; 14072 ledger identities/categories/times unchanged; no bill mutation triggered",
+  "real_model_requests": "NOT RUN",
+  "install_or_publish": "Same-signature overlay PASS; GitHub publication NOT RUN",
+  "schema_version": 32,
+  "historical_audit_fields_rewritten": false,
+  "skip": "existing real ZIP fixture unavailable",
+  "source_inputs_file": "remark-category-source-inputs-2026-10-12.json",
+  "source_inputs_count": 717,
+  "final_log_reference": "local temporary verified-final-ui.log; summary persisted here",
+  "documentation_gate": {
+    "documents": 234,
+    "domains": 14,
+    "local_links_checked": 815,
+    "missing_links": 0,
+    "source_inputs_checked": 717,
+    "source_inputs_changed_during_final_check": 0
+  },
+  "overlay_record": "remark-category-overlay-2026-10-12.json",
+  "releaseAssembly": "PASS (71s), source717 verified unchanged",
+  "installedApkSha256": "d51cc59acea101a7f78e1ea5e7aa394a2698ae7f41bae93b0229ad02112c93dc"
+}

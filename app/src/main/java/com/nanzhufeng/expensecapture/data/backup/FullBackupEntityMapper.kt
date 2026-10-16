@@ -119,14 +119,16 @@ internal object FullBackupEntityMapper {
         updatedAt = entity.updatedAt
     )
 
-    fun rule(entity: PersonalCategoryRuleEntity) = BackupPersonalCategoryRule(
+    fun rule(entity: PersonalCategoryRuleEntity, sources: List<String> = requireNotNull(
+        com.nanzhufeng.expensecapture.domain.ledger.RuleCorrectionSources.parse(entity.sourceCorrectionIds)
+    ).map { if (it.unscopedId != null) legacyCorrectionId(it.unscopedId) else it.token() }) = BackupPersonalCategoryRule(
         originalEventType = entity.originalEventType?.name, correctedEventType = entity.correctedEventType?.name,
         originalSource = entity.originalSource?.name, correctedSource = entity.correctedSource?.name,
         originalCurrencyCode = entity.originalCurrencyCode, correctedCurrencyCode = entity.correctedCurrencyCode,
         originalRemark = entity.originalRemark, correctedRemark = entity.correctedRemark,
         id = ruleId(entity.id), normalizedMerchant = entity.normalizedMerchant, requiredKeywords = entity.requiredKeywords,
         l1Category = entity.l1Category.name, l2Category = entity.l2Category, rationale = entity.rationale,
-        sourceCorrectionIds = entity.sourceCorrectionIds.split(',').mapNotNull(String::toLongOrNull).map(::legacyCorrectionId),
+        sourceCorrectionIds = sources,
         enabled = entity.enabled, status = entity.status, evidenceCount = entity.evidenceCount,
         appliedCount = entity.appliedCount, overriddenCount = entity.overriddenCount, disabledReason = entity.disabledReason,
         lastAppliedAt = entity.lastAppliedAt, lastOverriddenAt = entity.lastOverriddenAt, version = entity.version,

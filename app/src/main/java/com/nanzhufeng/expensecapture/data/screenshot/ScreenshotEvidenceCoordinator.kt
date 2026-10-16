@@ -87,7 +87,8 @@ class ScreenshotEvidenceCoordinator(
     private val modelRequired: Boolean = false,
     private val onDecisionDiagnostic: (ScreenshotDecisionDiagnostic) -> Unit = {},
     private val personalEventTypeFor: suspend (ParsedExpenseEvent) -> EventType? = { null },
-    private val learnedFieldsFor: (suspend (ParsedExpenseEvent) -> LearnedCaptureFields)? = null
+    private val learnedFieldsFor: (suspend (ParsedExpenseEvent) -> LearnedCaptureFields)? = null,
+    private val onTiming: (String, Long) -> Unit = { _, _ -> }
 ) {
     private suspend fun categoryPreferenceFor(event: ParsedExpenseEvent): CategoryChoice? =
         if (learnedFieldsFor != null) learnedFieldsFor.invoke(event).category else personalPreferenceFor(event)
@@ -348,10 +349,20 @@ class ScreenshotEvidenceCoordinator(
     ): ScreenshotCaptureFeedback = mutationGate.withWritePermit {
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
         check(canCommit()) { "采集已取消" }
+        var timingMark = System.nanoTime()
+        fun timed(stage: String) {
+            val current = System.nanoTime()
+            runCatching { onTiming(stage, (current - timingMark) / 1_000_000) }
+            timingMark = current
+        }
         val categoryCatalog = categoryCatalogProvider()
+        timed("category_catalog")
         val historicalRows = persistence.listDedupHistory()
+        timed("dedup_history_read")
         val historicalOrders = historicalRows.map { evidence ->
-            val summaryEvent = ScreenshotAnalysisSummaryCodec.decode(evidence.analysisSummary)?.events?.firstOrNull()
+            val summaryEvent = if (evidence.parsedAmount == null || evidence.parsedMerchant == null) {
+                ScreenshotAnalysisSummaryCodec.decode(evidence.analysisSummary)?.events?.firstOrNull()
+            } else null
             HistoricalOrderFacts(
                 evidenceId = evidence.id,
                 linkedExpenseId = evidence.linkedExpenseId,
@@ -364,6 +375,7 @@ class ScreenshotEvidenceCoordinator(
                     evidence.sourceKind in setOf(EvidenceAssetSource.AUTO_SCREENSHOT, EvidenceAssetSource.ONE_SHOT_WINDOW)
             )
         }
+        timed("dedup_history_decode")
         val analysis = if (sourceKind == EvidenceAssetSource.AUTO_SCREENSHOT || modelRequired) {
             analyzeAutomaticCapture(
                 recognizedCandidates,
@@ -383,6 +395,7 @@ class ScreenshotEvidenceCoordinator(
                 modelFailureReason
             )
         }
+        timed("order_analysis")
         val hasAiStructuredFields = recognizedCandidates.any { recognized ->
             recognized.origin.recognizerKind == com.nanzhufeng.expensecapture.data.importexport.OcrRecognizerKind.AI &&
                 recognized.origin.preprocessKind == com.nanzhufeng.expensecapture.data.importexport.OcrPreprocessKind.AI_STRUCTURED
@@ -486,6 +499,7 @@ class ScreenshotEvidenceCoordinator(
             )
         }
 
+        val ledgerWriteStarted = System.nanoTime()
         val ledgerResults = eventDecisions.map { eventDecision ->
             when (eventDecision.ledgerAction) {
                 ScreenshotLedgerAction.NEW_ORDER -> persistence.saveParsedEvent(
@@ -518,6 +532,7 @@ class ScreenshotEvidenceCoordinator(
                 )
             }
         }
+        runCatching { onTiming("ledger_write", (System.nanoTime() - ledgerWriteStarted) / 1_000_000) }
         ledgerResults.indexOfFirst { it.requiresReview }.takeIf { it >= 0 }?.let { index ->
             val ledgerResult = ledgerResults[index]
             val event = eventDecisions[index].event

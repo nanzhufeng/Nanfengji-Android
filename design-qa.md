@@ -297,7 +297,7 @@ final result: passed
 
 ## 比较目标
 
-- source screenshot: `/var/folders/bn/4pttdwp96xj5mv8rbhdlscn40000gn/T/codex-clipboard-db3d627d-1442-4358-a71f-42419c5f6028.jpg`
+- source screenshot: `<local-artifact>`
 - implementation screenshots:
   - Find N5 外屏模拟器日期卡：`/tmp/nzf-date-picker-final.png`
   - OPPO Find N5 日期卡：`/tmp/nzf-date-final-oppo.png`

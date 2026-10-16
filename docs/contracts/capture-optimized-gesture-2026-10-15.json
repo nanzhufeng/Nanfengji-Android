@@ -1,0 +1,56 @@
+{
+  "runs": [
+    {
+      "initial": "---- TIME 2026/10/15 13:54:24 ----\nSERVICE com.nanzhufeng.expensecapture/.data.capture.ScreenCaptureAccessibilityService dc454cc pid=24903 user=0\n  Client:\n    oneShot connected=true enabled=true consent=true\n    callbacks=0 busy=false result=null\n    accepted=0 windowCaptured=0\n    input=system-shortcut-only\n    settingsNavigation destination=SHORTCUTS result=IDLE display=0 step=WAIT observation=idle nodes=0 actions=0 target=none trace=\n",
+      "terminal": "---- TIME 2026/10/15 13:54:35 ----\nSERVICE com.nanzhufeng.expensecapture/.data.capture.ScreenCaptureAccessibilityService dc454cc pid=24903 user=0\n  Client:\n    oneShot connected=true enabled=true consent=true\n    callbacks=1 busy=false result=已记录\n    accepted=1 windowCaptured=1\n    input=system-shortcut-only\n    settingsNavigation destination=SHORTCUTS result=IDLE display=0 step=WAIT observation=idle nodes=0 actions=0 target=none trace=\n",
+      "timeline": [
+        {
+          "elapsedMs": 2823,
+          "state": "true:采集中"
+        },
+        {
+          "elapsedMs": 4470,
+          "state": "true:正在识别支付信息"
+        },
+        {
+          "elapsedMs": 9495,
+          "state": "true:正在核对并记录"
+        },
+        {
+          "elapsedMs": 11176,
+          "state": "false:已记录"
+        }
+      ],
+      "http": "Row: 0 id=1, provider=DEEPSEEK, phase=COMPLETED, startedAt=1792043667934, updatedAt=1792043674171, httpStatus=200, responseBytes=1112, responseNonWhitespaceBytes=1111, model=deepseek-flash, task=screenshot_capture, failureCode=\n",
+      "ledgerUnchanged": true,
+      "beforeRows": 14080,
+      "afterRows": 14080,
+      "settingsUnchanged": true,
+      "method": "scrcpy two simultaneous injected touch pointers from bottom; actual system shortcut callback; real Taobao receipt displayed in gallery, not original Taobao activity"
+    },
+    {
+      "initial": "---- TIME 2026/10/15 13:55:27 ----\nSERVICE com.nanzhufeng.expensecapture/.data.capture.ScreenCaptureAccessibilityService dc454cc pid=24903 user=0\n  Client:\n    oneShot connected=true enabled=true consent=true\n    callbacks=1 busy=false result=已记录\n    accepted=1 windowCaptured=1\n    input=system-shortcut-only\n    settingsNavigation destination=SHORTCUTS result=IDLE display=0 step=WAIT observation=idle nodes=0 actions=0 target=none trace=\n",
+      "terminal": "---- TIME 2026/10/15 13:55:35 ----\nSERVICE com.nanzhufeng.expensecapture/.data.capture.ScreenCaptureAccessibilityService dc454cc pid=24903 user=0\n  Client:\n    oneShot connected=true enabled=true consent=true\n    callbacks=2 busy=false result=已记录\n    accepted=2 windowCaptured=2\n    input=system-shortcut-only\n    settingsNavigation destination=SHORTCUTS result=IDLE display=0 step=WAIT observation=idle nodes=0 actions=0 target=none trace=\n",
+      "timeline": [
+        {
+          "elapsedMs": 2883,
+          "state": "true:正在识别支付信息"
+        },
+        {
+          "elapsedMs": 7864,
+          "state": "false:已记录"
+        }
+      ],
+      "http": "Row: 0 id=2, provider=DEEPSEEK, phase=COMPLETED, startedAt=1792043730312, updatedAt=1792043734104, httpStatus=200, responseBytes=1101, responseNonWhitespaceBytes=1100, model=deepseek-flash, task=screenshot_capture, failureCode=\nRow: 1 id=1, provider=DEEPSEEK, phase=COMPLETED, startedAt=1792043667934, updatedAt=1792043674171, httpStatus=200, responseBytes=1112, responseNonWhitespaceBytes=1111, model=deepseek-flash, task=screenshot_capture, failureCode=\n",
+      "ledgerUnchanged": true,
+      "beforeRows": 14080,
+      "afterRows": 14080,
+      "settingsUnchanged": true,
+      "method": "scrcpy two simultaneous injected touch pointers from bottom; actual system shortcut callback; real Taobao receipt displayed in gallery, not original Taobao activity"
+    }
+  ],
+  "secondSystemCallbackEpochMillis": 1792043729327,
+  "secondDecisionEpochMillis": 1792043735043,
+  "secondCallbackToDecisionMs": 5716,
+  "testLedgerId": 14954
+}

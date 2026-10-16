@@ -1,0 +1,26 @@
+{
+  "ledgerRows": 14080,
+  "baselineRows": 14079,
+  "newRowsSinceCapture": 1,
+  "previousLedgerDigestMatches": true,
+  "firstHttpStatus": 503,
+  "firstProvider": "DEEPSEEK",
+  "firstRequestMs": 2759,
+  "fallbackProvider": "QWEN",
+  "fallbackHttpStatus": 200,
+  "fallbackRequestMs": 6548,
+  "networkChainMs": 9380,
+  "userConfirmedSuccess": true,
+  "userReportsSlow": true,
+  "newLedgerMetadata": [
+    {
+      "id": 14952,
+      "createdAt": 1792033529438,
+      "updatedAt": 1792033529438
+    }
+  ],
+  "timingScope": "Network chain only; trigger to first feedback and original-image preparation not measured",
+  "latencyOptimization": "Source implemented, not installed or measured on device yet",
+  "networkEndToLedgerCreatedMs": 1450,
+  "firstRequestToLedgerCreatedMs": 10830
+}

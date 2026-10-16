@@ -26,4 +26,4 @@
 - 推送后 `pm install -r --user 0` 返回 Success，临时 APK 已清理。安装后拉回 APK 与本地 SHA-256 一致：`f0cdb7f4534de97ac250cc68e06306bb2e9fa8eb0304ba01769b8ebd3d6d55c1`。
 - appId 10532、首次安装时间 2026-07-09 00:49:35、数据目录及 CE/DE inode 均不变。未卸载、清数据或代理启动 Activity；未读取真实业务数据库逐项比对。
 - 覆盖后只读查询：34111、34112、34113 三个旧截图 Job 均返回找不到，旧 ScreenshotCaptureForegroundService 查询为空。此为真实设备后台停用证据，不冒充新采集或模型验收。
-- APK 与 before/after、运行态及红绿日志：`/Users/nanzhufeng/.codex/artifacts/nanfengji-retire-legacy-20260918`。产物冻结后未再构建；未提交或上传 GitHub。
+- APK 与 before/after、运行态及红绿日志：`<local-path>`。产物冻结后未再构建；未提交或上传 GitHub。

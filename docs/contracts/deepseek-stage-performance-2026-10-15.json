@@ -1,0 +1,168 @@
+{
+  "date": "2026-10-15",
+  "method": "Real Taobao receipt in Gallery; scrcpy two-pointer upward gesture invoked actual Android system shortcut. Not original Taobao Activity or human physical fingers. Same receipt resolved by dedup; fresh ledger insert timing NOT RUN.",
+  "installedCandidate": "7defd05dd0e1a8376d53b7ad619c2710db23241c6dfcff325755e9cc59d3d97f",
+  "runs": [
+    {
+      "label": "baseline_cold",
+      "stagesMs": {
+        "window_capture": 980,
+        "recovery_wait": 0,
+        "evidence_save": 14,
+        "recognition": 6183,
+        "category_catalog": 2,
+        "dedup_history_read": 65,
+        "dedup_history_decode": 184,
+        "order_analysis": 771,
+        "reconcile_and_persist": 1078
+      },
+      "httpMs": 5945,
+      "callbackToPersistMs": 8306,
+      "provider": "DEEPSEEK",
+      "terminal": "已记录",
+      "ledgerUnchanged": true,
+      "settingsUnchanged": true,
+      "sourceReceipt": "/tmp/nanfengji-stage-run1.json"
+    },
+    {
+      "label": "baseline_warm",
+      "stagesMs": {
+        "window_capture": 674,
+        "recovery_wait": 0,
+        "evidence_save": 11,
+        "recognition": 4881,
+        "category_catalog": 2,
+        "dedup_history_read": 51,
+        "dedup_history_decode": 64,
+        "order_analysis": 682,
+        "reconcile_and_persist": 854
+      },
+      "httpMs": 4674,
+      "callbackToPersistMs": 6430,
+      "provider": "DEEPSEEK",
+      "terminal": "已记录",
+      "ledgerUnchanged": true,
+      "settingsUnchanged": true,
+      "sourceReceipt": "/tmp/nanfengji-stage-run2.json"
+    },
+    {
+      "label": "optimized_cold",
+      "stagesMs": {
+        "platform_screenshot": 239,
+        "png_encode": 771,
+        "window_capture": 1021,
+        "recovery_wait": 0,
+        "evidence_save": 12,
+        "recognition": 6669,
+        "category_catalog": 2,
+        "dedup_history_read": 62,
+        "dedup_history_decode": 18,
+        "order_analysis": 411,
+        "reconcile_and_persist": 553
+      },
+      "httpMs": 6447,
+      "callbackToPersistMs": 8280,
+      "provider": "DEEPSEEK",
+      "terminal": "已记录",
+      "ledgerUnchanged": true,
+      "settingsUnchanged": true,
+      "sourceReceipt": "/tmp/nanfengji-stage-optimized1.json"
+    },
+    {
+      "label": "optimized_warm",
+      "stagesMs": {
+        "platform_screenshot": 88,
+        "png_encode": 565,
+        "window_capture": 665,
+        "recovery_wait": 0,
+        "evidence_save": 24,
+        "recognition": 3345,
+        "category_catalog": 4,
+        "dedup_history_read": 90,
+        "dedup_history_decode": 9,
+        "order_analysis": 400,
+        "reconcile_and_persist": 549
+      },
+      "httpMs": 3112,
+      "callbackToPersistMs": 4596,
+      "provider": "DEEPSEEK",
+      "terminal": "已记录",
+      "ledgerUnchanged": true,
+      "settingsUnchanged": true,
+      "sourceReceipt": "/tmp/nanfengji-stage-optimized2.json"
+    },
+    {
+      "label": "rejected_png_cold",
+      "stagesMs": {
+        "platform_screenshot": 346,
+        "png_encode": 807,
+        "window_capture": 1161,
+        "recovery_wait": 0,
+        "evidence_save": 12,
+        "recognition": 4839,
+        "category_catalog": 2,
+        "dedup_history_read": 67,
+        "dedup_history_decode": 27,
+        "order_analysis": 436,
+        "reconcile_and_persist": 603
+      },
+      "httpMs": 4625,
+      "callbackToPersistMs": 6641,
+      "provider": "DEEPSEEK",
+      "terminal": "已记录",
+      "ledgerUnchanged": true,
+      "settingsUnchanged": true,
+      "sourceReceipt": "/tmp/nanfengji-stage-png1.json"
+    },
+    {
+      "label": "rejected_png_warm",
+      "stagesMs": {
+        "platform_screenshot": 60,
+        "png_encode": 767,
+        "window_capture": 837,
+        "recovery_wait": 0,
+        "evidence_save": 10,
+        "recognition": 10185,
+        "category_catalog": 2,
+        "dedup_history_read": 70,
+        "dedup_history_decode": 7,
+        "order_analysis": 394,
+        "reconcile_and_persist": 528
+      },
+      "httpMs": 10040,
+      "callbackToPersistMs": 11571,
+      "provider": "DEEPSEEK",
+      "terminal": "已记录",
+      "ledgerUnchanged": true,
+      "settingsUnchanged": true,
+      "sourceReceipt": "/tmp/nanfengji-stage-png2.json"
+    }
+  ],
+  "retainedChanges": [
+    "per-capture immutable history parsing reuse",
+    "decode legacy summary only when stored merchant/amount missing",
+    "metadata-only stage durations"
+  ],
+  "rejectedExperiment": "PNG opaque-alpha removal: cold/warm 807/767ms vs prior771/565ms; no measured gain, source and test removed, prior verified APK restored.",
+  "longRequestBreakdownMs": {
+    "requestPreparationAndClientSend": 11,
+    "waitingForResponseHeaders": 8816,
+    "responseBody": 1213
+  },
+  "verification": {
+    "fullTests": 1628,
+    "passed": 1627,
+    "skipped": 1,
+    "failures": 0,
+    "build": "PASS",
+    "lint": "PASS",
+    "androidTestSourceCompilation": "PASS",
+    "log": "/tmp/nanfengji-history-parsing-build.log"
+  },
+  "limits": [
+    "DeepSeek remote response variability remains; no proven server-internal cause",
+    "New ledger insert branch not separately timed in these duplicate captures",
+    "First timing overlay correction event count increased448to449; ledger and other groups unchanged; source unknown; later overlays all groups unchanged"
+  ],
+  "dataOperations": "No ledger deletion or hiding this turn; test entries left for user."
+}

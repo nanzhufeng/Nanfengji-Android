@@ -10,7 +10,7 @@
 | 项目 | 稳定事实或权威入口 |
 |---|---|
 | 产品名称 / 平台 | 南枫记 / Android 手机与折叠屏 |
-| 项目路径 | `/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem` |
+| 项目路径 | `.` |
 | 包名 | `com.nanzhufeng.expensecapture` |
 | 当前能力、代码基线、测试与同步 | [PROJECT_STATUS](../PROJECT_STATUS.md) |
 | 当前任务、证据与下一条安全命令 | [CURRENT_HANDOFF](../CURRENT_HANDOFF.md) |

@@ -253,7 +253,7 @@ private fun AiModelSettingsPage(
     val colors = LocalAppSkinTokens.current
     val availableModels = ScreenshotAiVisionModelPolicy.filter(
         selectedProvider,
-        modelCatalogs[selectedProvider].orEmpty()
+        (modelCatalogs[selectedProvider].orEmpty() + ScreenshotAiModelPresets.forProvider(selectedProvider).map { it.model } + stored.model).distinct()
     ).ifEmpty {
         ScreenshotAiVisionModelPolicy.filter(selectedProvider, listOf(stored.model))
     }
@@ -281,7 +281,6 @@ private fun AiModelSettingsPage(
                 selected = selectedProvider,
                 onSelect = { provider -> selectedProviderName = provider.name }
             )
-            Text("调用顺序：DeepSeek → 智谱 → OpenRouter", style = MaterialTheme.typography.bodyMedium)
             AiSectionDivider()
             Row(modifier = Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(selectedProvider.displayName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
@@ -289,7 +288,7 @@ private fun AiModelSettingsPage(
             }
             AiSectionDivider()
             Column(modifier = Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("当前模型", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                Text(if (selectedProvider == ScreenshotAiProviderId.OPEN_ROUTER) "修正学习模型" else "当前模型", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
                 Button(
                     onClick = {
                         // 同步结果抵达时不得重排已打开的选择器，避免弹层闪动。

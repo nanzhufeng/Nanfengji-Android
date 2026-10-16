@@ -37,7 +37,7 @@ class RoomCorrectionLearningWriter(
 ) : CorrectionLearningWriter {
     override suspend fun recordSavedAutomaticCorrection(before: ExpenseEntity, after: ExpenseEntity): Boolean {
         if (before.id <= 0 || !before.source.isAutomaticLearningSource()) return false
-        if (before.l1Category == after.l1Category && before.l2Category == after.l2Category && before.eventType == after.eventType && before.source == after.source && before.currencyCode == after.currencyCode && before.userRemark.orEmpty() == after.userRemark.orEmpty()) return false
+        if (before.l1Category == after.l1Category && before.l2Category == after.l2Category && before.eventType == after.eventType && before.source == after.source && before.currencyCode == after.currencyCode && before.learningRemark() == after.learningRemark()) return false
 
         val history = dao.eventsForExpense(before.id)
         val previous = history.filter { it.expenseId == before.id && it.status !in setOf("SUPERSEDED", "LOCAL_MEMORY_DISABLED") }
@@ -46,20 +46,25 @@ class RoomCorrectionLearningWriter(
             previous.originalEventType ?: before.eventType else before.eventType
         val originalSource = if (previous?.correctedSource == before.source) previous.originalSource ?: before.source else before.source
         val originalCurrency = if (previous?.correctedCurrencyCode == before.currencyCode) previous.originalCurrencyCode ?: before.currencyCode else before.currencyCode
-        val originalRemark = if (previous?.correctedRemark == before.userRemark.orEmpty()) previous.originalRemark ?: before.userRemark.orEmpty() else before.userRemark.orEmpty()
+        val beforeRemark = before.learningRemark()
+        val afterRemark = after.learningRemark()
+        // 未修改备注的分类修正不继承历史错误的“空 -> 备注”差异。
+        val originalRemark = if (beforeRemark == afterRemark) beforeRemark
+            else if (previous?.correctedRemark == beforeRemark) previous.originalRemark ?: beforeRemark
+            else beforeRemark
         val now = nowMillis()
         // Re-editing an example invalidates every derived rule that cited its earlier revisions.
         val priorIds = history.filter { it.expenseId == before.id }.map { it.id }.toSet()
         val priorMerchants = history.filter { it.expenseId == before.id }.map { it.normalizedMerchant }.toSet()
         ruleDao?.let { rules ->
             rules.listAllRules().filter { rule -> rule.enabled && rule.normalizedMerchant in priorMerchants &&
-                rule.sourceCorrectionIds.split(',').mapNotNull { it.trim().toLongOrNull() }.any { it in priorIds } }
+                com.nanzhufeng.expensecapture.domain.ledger.RuleCorrectionSources.possibleEventIds(rule.sourceCorrectionIds).any { it in priorIds } }
                 .forEach { rule -> rules.insertRule(rule.copy(enabled = false, status = "DISABLED", disabledReason = "SOURCE_REVISED", updatedAt = now)) }
         }
         // 匹配自动识别的原始商品语义，不能把修正后的备注当作下一笔输入条件。
-        val semantic = before.rawText.trim().ifBlank { before.userRemark.orEmpty() }
-            .toExternalProductSemantic()
-            .toFingerprint()
+        val semantic = if (beforeRemark != afterRemark && previous?.correctedRemark == beforeRemark)
+            previous.safeProductSemantic.takeIf(String::isNotBlank) ?: before.categoryLearningSemantic()
+        else before.categoryLearningSemantic()
         val evidence = importedEvidenceForExpense(before.id)
         val canApplyLocally = personalMemoryEnabled() && semantic.hasEnoughLearningKeywords()
         val aiEnabled = aiLearningEnabled()
@@ -77,7 +82,7 @@ class RoomCorrectionLearningWriter(
                 originalCurrencyCode = originalCurrency,
                 correctedCurrencyCode = after.currencyCode,
                 originalRemark = originalRemark,
-                correctedRemark = after.userRemark.orEmpty(),
+                correctedRemark = afterRemark,
                 originalL1 = before.l1Category,
                 originalL2 = before.l2Category,
                 correctedL1 = after.l1Category,
@@ -100,7 +105,7 @@ class RoomCorrectionLearningWriter(
                     aiEnabled && semantic.hasEnoughLearningKeywords() && !personalMemoryEnabled() -> "个人分类记忆已关闭；仅等待 AI 归纳，不会自动应用本地记忆"
                     aiEnabled && semantic.hasEnoughLearningKeywords() -> "已本地记住，等待 AI 归纳"
                     !personalMemoryEnabled() -> "个人分类记忆已关闭；已保存修正，不会自动应用"
-                    !canApplyLocally -> "商品语义不足或属于聚合商户；已保存修正，不做自动改写或外发"
+                    !canApplyLocally -> "可用备注语义不足；分类修正已保存，不猜测规则或外发"
                     else -> "AI 归纳未开启；已本地记住，不会外发"
                 },
                 createdAt = now,
@@ -298,25 +303,18 @@ internal suspend fun resolvePersonalCategoryPreference(
     categoryCatalog: com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog? = null,
     currentExpenseCategory: (suspend (Long) -> CategoryChoice?)? = null
 ): PersonalCategoryPreference? {
+    val learningEvents = knownEvents ?: dao.listAllEvents()
+    val remarkMatch = resolveRemarkCategoryEvidence(event, learningEvents, categoryCatalog)
+    if (remarkMatch.matched) return remarkMatch.choice?.let { PersonalCategoryPreference(it) }
     val merchant = event.normalizedMerchant
     if (!com.nanzhufeng.expensecapture.data.screenshot.ScreenshotMerchantTextRoleClassifier.canBecomeMerchant(merchant)) return null
-    val learningEvents = knownEvents ?: dao.listAllEvents()
     fun current(choice: CategoryChoice): CategoryChoice? = if (categoryCatalog != null && choice.l1 != L1Category.INCOME)
         categoryCatalog.canonicalChoice(choice) else CategoryCatalog.normalizeStoredChoice(choice.l1, choice.l2)
     val learningMerchant = resolveLearningMerchantIdentity(merchant, learningEvents, event.merchantAliases) ?: return null
-    // 商家是个人分类的首要锚点：同一商家所有已保存修正一致时，不需要商品词参与判断。
-    // 商品/服务名只在同一商家确实存在多种人工分类时用于区分。
+    // 交易对象仅辅助有备注语义的近似匹配，不能单独覆盖当前备注。
     val latestByExpense = learningEvents.groupBy { it.expenseId }.mapValues { (_, revisions) -> revisions.maxBy { it.revision } }
-    val merchantHistory = learningEvents.groupBy { it.expenseId }.values.mapNotNull { revisions ->
-        val latest = revisions.maxBy { it.revision }
-        latest.takeIf { it.normalizedMerchant == learningMerchant && it.status !in setOf("SUPERSEDED", "LOCAL_MEMORY_DISABLED") &&
-            revisions.any { prior -> prior.originalL1 != prior.correctedL1 || prior.originalL2 != prior.correctedL2 } }
-    }
-    val merchantChoice = merchantHistory
-        .map { current(CategoryChoice(it.correctedL1, it.correctedL2)) }
-        .distinct().singleOrNull()?.takeUnless { it.l1 == L1Category.OTHER_ABNORMAL }
-    if (merchantChoice != null) return PersonalCategoryPreference(merchantChoice)
-    val semantic = event.ledgerNote.toExternalProductSemantic().toFingerprint()
+    val semantic = (event.userRemark ?: event.ledgerNote).toExternalProductSemantic().toFingerprint()
+    if (!semantic.hasEnoughLearningKeywords()) return null
     val authored = mutableListOf<PersonalCategoryMemoryEntity>()
     val byId = learningEvents.associateBy { it.id }
     for (memory in dao.activeMemoriesForMerchant(learningMerchant)) {
@@ -394,16 +392,15 @@ internal fun projectPersonalRulesFromSources(
     val legacyById = sources.associateBy { it.id }
     val currentById = currentEvents.associateBy { it.id }
     return rules.mapNotNull { rule ->
-        val tokens = rule.sourceCorrectionIds.split(',').map(String::trim)
-        if (tokens.any { it.toLongOrNull() == null }) return@mapNotNull null
-        val ids = tokens.map(String::toLong).distinct()
-        if (ids.isEmpty()) return@mapNotNull null
+        val legacyIds = com.nanzhufeng.expensecapture.domain.ledger.RuleCorrectionSources.legacyCandidates(rule.sourceCorrectionIds).orEmpty().distinct()
+        val modernIds = com.nanzhufeng.expensecapture.domain.ledger.RuleCorrectionSources.eventCandidates(rule.sourceCorrectionIds).orEmpty().distinct()
+        if (legacyIds.isEmpty() && modernIds.isEmpty()) return@mapNotNull null
         val candidates = mutableListOf<CategoryChoice>()
-        val legacy = ids.mapNotNull(legacyById::get)
-        if (legacy.size == ids.size && legacy.all { it.normalizedMerchant == rule.normalizedMerchant && it.createdAt <= rule.createdAt })
+        val legacy = legacyIds.mapNotNull(legacyById::get)
+        if (legacyIds.isNotEmpty() && legacy.size == legacyIds.size && legacy.all { it.normalizedMerchant == rule.normalizedMerchant && it.createdAt <= rule.createdAt })
             legacy.last().let { candidates += CategoryChoice(it.correctedL1, it.correctedL2) }
-        val modern = ids.mapNotNull(currentById::get)
-        if (modern.size == ids.size && modern.all { it.normalizedMerchant == rule.normalizedMerchant && it.createdAt <= rule.createdAt }) {
+        val modern = modernIds.mapNotNull(currentById::get)
+        if (modernIds.isNotEmpty() && modern.size == modernIds.size && modern.all { it.normalizedMerchant == rule.normalizedMerchant && it.createdAt <= rule.createdAt }) {
             if (modern.any { it.status in setOf("SUPERSEDED", "LOCAL_MEMORY_DISABLED") }) return@mapNotNull null
             modern.last().let { candidates += CategoryChoice(it.correctedL1, it.correctedL2) }
         }

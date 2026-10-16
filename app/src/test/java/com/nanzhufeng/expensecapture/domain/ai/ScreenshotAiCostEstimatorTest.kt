@@ -8,6 +8,12 @@ class ScreenshotAiCostEstimatorTest {
     @org.junit.Test fun lunaUsesItsOwnPublishedPriceInsteadOfTerraPrice() {
         org.junit.Assert.assertEquals(600L, ScreenshotAiCostEstimator.estimate("openai/gpt-6-luna", 1000, 1000)?.amountMicros)
     }
+    @Test fun claudeEstimatesUsePublishedPricesAndHaikuLongContextThreshold() {
+        assertEquals(600_000L, ScreenshotAiCostEstimator.estimate("anthropic/claude-haiku-5.5", 100_000, 220_000)?.amountMicros)
+        assertEquals(12_000_000L, ScreenshotAiCostEstimator.estimate("anthropic/claude-sonnet-5.5", 1_000_000, 1_000_000)?.amountMicros)
+        assertEquals(59_999L, ScreenshotAiCostEstimator.estimate("anthropic/claude-haiku-5.5", 99_990, 100_000)?.amountMicros)
+    }
+
     @Test
     fun `known Nanfeng AI price table model estimates token cost in micro USD`() {
         val estimate = requireNotNull(

@@ -15,6 +15,29 @@ class NanfengCloudSyncCoordinatorTest {
     private val vaultKey = ByteArray(32) { it.toByte() }
 
     @Test
+    fun `confirmed local overwrite is acknowledged after interrupted readback without repeated conflict`() = runTest {
+        val store = MemoryCredentialStore(credentials(CloudSyncMetadata(264, "a".repeat(64), 100)))
+        val gateway = FakeGateway().apply { remote = document(264, "previous"); corruptReadback = true }
+        val bridge = FakeBridge(CloudSnapshotFacts("local".encodeToByteArray(), "b".repeat(64), 1))
+        val coordinator = NanfengCloudSyncCoordinator(gateway, store, bridge)
+        coordinator.overwriteRemoteWithLocal()
+        assertTrue(coordinator.state.value is CloudSyncState.Failure)
+        assertEquals(264L, store.read()!!.syncMetadata.remoteRevision)
+        assertEquals(265L, gateway.remote!!.revision)
+        gateway.corruptReadback = false
+        coordinator.syncNow()
+        assertTrue("matching uploaded content must settle the pending version instead of asking overwrite again",
+            coordinator.state.value is CloudSyncState.Ready)
+        assertEquals(265L, store.read()!!.syncMetadata.remoteRevision)
+        assertEquals("b".repeat(64), store.read()!!.syncMetadata.localFingerprint)
+        assertEquals(1, gateway.commitCalls)
+        assertEquals(0, bridge.restoreCalls)
+        coordinator.syncNow()
+        assertTrue(coordinator.state.value is CloudSyncState.Ready)
+        assertEquals(1, gateway.commitCalls)
+    }
+
+    @Test
     fun `failed readback does not advance last verified sync metadata`() = runTest {
         val store = MemoryCredentialStore(credentials(CloudSyncMetadata()))
         val gateway = FakeGateway().apply { corruptReadback = true }
@@ -404,6 +427,8 @@ class NanfengCloudSyncCoordinatorTest {
         var beforePreview: suspend (ByteArray) -> Unit = {}
         var beforeRestore: suspend () -> Unit = {}
         override suspend fun capture() = facts.copy(payload = facts.payload.copyOf().also(capturedPayloads::add))
+        override suspend fun fingerprint(payload: ByteArray) =
+            if (payload.contentEquals(facts.payload)) facts.fingerprint else NanfengCloudCrypto.sha256(payload)
         override suspend fun preview(payload: ByteArray): CloudRemotePreview {
             beforePreview(payload)
             return CloudRemotePreview(

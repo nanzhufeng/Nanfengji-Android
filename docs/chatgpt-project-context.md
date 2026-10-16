@@ -30,7 +30,7 @@
 
 | 项目 | 当前事实 |
 |---|---|
-| 仓库 | `/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem`（Git 根在其父目录） |
+| 仓库 | `.`（Git 根在其父目录） |
 | 包名 | `com.nanzhufeng.expensecapture` |
 | 当前发布候选 | 设备当前为 `1.0.3` / `versionCode 5`；本轮事务解耦修复仅完成本地 Release 构建，尚未覆盖安装或发布。 |
 | 本地 checkpoint | `a49c4e3d4f3a319308bd5b8e4463d8620b490cf4`，修正学习闭环增量 |

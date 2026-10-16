@@ -17,7 +17,8 @@ data class RestorePreview(
     val counts: Map<String, Long>,
     val missingAssets: List<MissingAssetDiagnostic>,
     val permissionsToRegrant: Set<RestorePermission>,
-    val availableModes: Set<RestoreMode>
+    val availableModes: Set<RestoreMode>,
+    val includesOriginalImages: Boolean = true
 )
 
 data class RestoreSummary(
@@ -106,6 +107,7 @@ class FullBackupRestoreCoordinator(
             targetIsEmpty = empty,
             counts = staged.snapshot.counts(),
             missingAssets = staged.snapshot.missingAssets,
+            includesOriginalImages = staged.snapshot.includesOriginalImages,
             permissionsToRegrant = permissionsFor(staged.snapshot),
             availableModes = if (empty) setOf(RestoreMode.REPLACE) else setOf(RestoreMode.REPLACE, RestoreMode.MERGE)
         )

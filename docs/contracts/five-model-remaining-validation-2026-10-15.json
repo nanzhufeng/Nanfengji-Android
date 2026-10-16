@@ -1,0 +1,373 @@
+{
+  "date": "2026-10-15",
+  "comparisonScope": "Five production adapters, same real Taobao image and frozen current category/personal context; no ledger writes; prompt v14. One sample each, not long-term ranking.",
+  "imageSha256": "ac0241f35080518f232375cdabe9aa9b2442b48e6ec6c5c1077b6fab3e103309",
+  "samples": [
+    {
+      "model": "deepseek-flash",
+      "elapsedMs": 2929,
+      "success": true,
+      "inputTokens": 5276,
+      "outputTokens": 165,
+      "reportedCost": null,
+      "currency": "CNY",
+      "fieldChecks": {
+        "amount": true,
+        "platform": true,
+        "category": true,
+        "orderId": true,
+        "time": true,
+        "eventType": true
+      },
+      "remarkGrounding": "PASS_VISIBLE_TEXT_ONLY"
+    },
+    {
+      "model": "glm-5.3-flash",
+      "elapsedMs": 5725,
+      "success": true,
+      "inputTokens": 8146,
+      "outputTokens": 165,
+      "reportedCost": null,
+      "currency": "CNY",
+      "fieldChecks": {
+        "amount": true,
+        "platform": true,
+        "category": true,
+        "orderId": true,
+        "time": true,
+        "eventType": true
+      },
+      "remarkGrounding": "PASS_VISIBLE_TEXT_ONLY"
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "elapsedMs": 7274,
+      "success": true,
+      "inputTokens": 11246,
+      "outputTokens": 285,
+      "reportedCost": 0.0012671,
+      "currency": "USD",
+      "fieldChecks": {
+        "amount": true,
+        "platform": true,
+        "category": true,
+        "orderId": true,
+        "time": true,
+        "eventType": true
+      },
+      "remarkGrounding": "FAIL_HIDDEN_SUFFIX_COMPLETION"
+    },
+    {
+      "model": "openai/gpt-6-luna",
+      "elapsedMs": 5064,
+      "success": true,
+      "inputTokens": 8374,
+      "outputTokens": 148,
+      "reportedCost": 0.001120675,
+      "currency": "USD",
+      "fieldChecks": {
+        "amount": true,
+        "platform": true,
+        "category": true,
+        "orderId": true,
+        "time": true,
+        "eventType": true
+      },
+      "remarkGrounding": "PASS_VISIBLE_TEXT_ONLY"
+    },
+    {
+      "model": "anthropic/claude-sonnet-5.5",
+      "elapsedMs": 5907,
+      "success": true,
+      "inputTokens": 11247,
+      "outputTokens": 250,
+      "reportedCost": 0.024994,
+      "currency": "USD",
+      "fieldChecks": {
+        "amount": true,
+        "platform": true,
+        "category": true,
+        "orderId": true,
+        "time": true,
+        "eventType": true
+      },
+      "remarkGrounding": "PASS_VISIBLE_TEXT_ONLY"
+    }
+  ],
+  "ledgerUnchanged": true,
+  "settingsUnchanged": true,
+  "ledgerRows": 14080,
+  "httpMetadata": [
+    "Row: 0 id=5, provider=OPEN_ROUTER, phase=COMPLETED, startedAt=1792046990836, updatedAt=1792046996718, httpStatus=200, responseBytes=1384, responseNonWhitespaceBytes=1361, model=anthropic/claude-sonnet-5.5, task=screenshot_capture, failureCode=, phaseDurationsMs=QUEUED:3|CREATING_CONNECTION:1|CONNECTING:1|UPLOADING:2|WAITING_RESPONSE:4315|READING_RESPONSE:1557, cacheHitTokens=NULL, cacheMissTokens=NULL, reasoningTokens=0",
+    "Row: 1 id=4, provider=OPEN_ROUTER, phase=COMPLETED, startedAt=1792046984566, updatedAt=1792046989599, httpStatus=200, responseBytes=1355, responseNonWhitespaceBytes=1343, model=openai/gpt-6-luna, task=screenshot_capture, failureCode=, phaseDurationsMs=QUEUED:5|CREATING_CONNECTION:0|CONNECTING:1|UPLOADING:2|WAITING_RESPONSE:3447|READING_RESPONSE:1576, cacheHitTokens=NULL, cacheMissTokens=NULL, reasoningTokens=0",
+    "Row: 2 id=3, provider=OPEN_ROUTER, phase=COMPLETED, startedAt=1792046976073, updatedAt=1792046983300, httpStatus=200, responseBytes=1481, responseNonWhitespaceBytes=1458, model=anthropic/claude-haiku-5.5, task=screenshot_capture, failureCode=, phaseDurationsMs=QUEUED:2|CREATING_CONNECTION:0|CONNECTING:232|UPLOADING:2|WAITING_RESPONSE:5913|READING_RESPONSE:1076, cacheHitTokens=NULL, cacheMissTokens=NULL, reasoningTokens=0",
+    "Row: 3 id=2, provider=QWEN, phase=COMPLETED, startedAt=1792046969254, updatedAt=1792046974932, httpStatus=200, responseBytes=1032, responseNonWhitespaceBytes=1029, model=glm-5.3-flash, task=screenshot_capture, failureCode=, phaseDurationsMs=QUEUED:2|CREATING_CONNECTION:0|CONNECTING:431|UPLOADING:2|WAITING_RESPONSE:5241|READING_RESPONSE:0, cacheHitTokens=NULL, cacheMissTokens=NULL, reasoningTokens=0",
+    "Row: 4 id=1, provider=DEEPSEEK, phase=COMPLETED, startedAt=1792046965187, updatedAt=1792046968078, httpStatus=200, responseBytes=1107, responseNonWhitespaceBytes=1106, model=deepseek-flash, task=screenshot_capture, failureCode=, phaseDurationsMs=QUEUED:2|CREATING_CONNECTION:0|CONNECTING:116|UPLOADING:2|WAITING_RESPONSE:1465|READING_RESPONSE:1303, cacheHitTokens=4096, cacheMissTokens=1180, reasoningTokens=NULL"
+  ],
+  "remarkRepair": {
+    "promptVersion": "screenshot-transaction-v15-visible-truncated-text",
+    "model": "anthropic/claude-haiku-5.5",
+    "elapsedMs": 5668,
+    "reportedCost": 0.0012673,
+    "currency": "USD",
+    "noInventedHiddenSuffix": true,
+    "keyFieldsMatch": true,
+    "ledgerUnchanged": true,
+    "settingsUnchanged": true
+  },
+  "requestedFinalOrder": [
+    "DeepSeek",
+    "智谱",
+    "Luna",
+    "Haiku",
+    "Sonnet"
+  ],
+  "zhipuCostEstimate": {
+    "source": "https://docs.bigmodel.cn/cn/guide/start/pricing.md",
+    "inputCnyPerMillion": 0.8,
+    "outputCnyPerMillion": 2.8,
+    "inputTokens": 8146,
+    "outputTokens": 165,
+    "assumption": "All input uncached, no account discount; not actual billed amount",
+    "estimatedCny": 0.0069788
+  },
+  "networkRegressions": [
+    {
+      "suite": "FiveModelCaptureFallbackTest",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "knownSuccessfulFourteenSecondHaikuFinishesBeforeStartingAnotherPaidModel",
+        "callerCancellationStopsAllFallbacksAndACompletePrimaryStopsFurtherCost",
+        "sharedRouterAuthenticationFailureSkipsOtherModelsAfterIndependentServicesWereTried",
+        "productionPlanReachesSonnetAfterIndependentFailuresAndReadsOriginalOnlyOnce",
+        "stalledChainStopsAtNinetySecondsWithoutGivingFinalModelExtraTime",
+        "recoveredPrimaryCanFinishInTwentyOneSecondsWithoutPayingFallbacks",
+        "finalModelCannotConsumeAllRemainingChainTime"
+      ]
+    },
+    {
+      "suite": "ScreenshotAutomaticAdmissionTest",
+      "tests": 15,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "timedOutPrimaryIsAuditedAsUnknownAndNextCaptureAvoidsTheSameStall",
+        "absentPreferenceStillCallsFallbackUntilComplete",
+        "unknownFailuresAndIncompleteFieldsDoNotSuppressLaterPrimaryCalls",
+        "explicitModelProductFactsCanResolveCategoryForGenericBillsWithoutAnotherProvider",
+        "laterIncompleteProviderCannotEraseEarlierKnownFields",
+        "editingOnlyTypeLearnsAndTheNextMatchingCaptureWritesRefundToRoom",
+        "exceptionOrIncompleteFirstTwoModelsCannotBlockConfiguredLunaFallback",
+        "lastAvailableServiceHasNormalBudgetAndUserCancellationDoesNotCallFallback",
+        "aStalledPrimaryCannotConsumeTheWholeCaptureBudgetBeforeFallbackRuns",
+        "missingAmountCannotBeBypassedByLearnedFields",
+        "learnedCategoryStopsFallbackAndWritesRealRoomLedgerExactlyOnce",
+        "servicePriorityReturnsAfterCooldownAndConfigurationChangeDoesNotInheritIt",
+        "consecutiveCapturesAvoidAConfirmedUnavailableServiceWithoutChangingFallbackResult",
+        "incompleteDeepSeekResponseIsAuditedWithItsFallbackReasonAndRetainsTokens",
+        "unorderedSnapshotsUseExplicitFixturePlanAndStopAfterCompleteResult"
+      ]
+    },
+    {
+      "suite": "OpenAiCompatibleScreenshotAiProviderTest",
+      "tests": 21,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "malformedScreenshotFieldsReturnFailureWithoutThrowing",
+        "missingFinalRemarkPreservesFieldsAndUsageButRequiresReview",
+        "structuredExtractionDisablesProviderDefaultThinking",
+        "requestIncludesFinalRemarkRulesWithoutSendingPrivateRegressionSamples",
+        "malformedLearningJsonIsFailureInsteadOfSuccessfulEmptyLearning",
+        "screenshotResponsePreservesProviderCacheCountersInDiagnostics",
+        "bothPublicProviderRequestsUseZhipuWireContract",
+        "regionRejectionDoesNotTellUserToRepairAnOtherwiseValidKey",
+        "upstreamDiagnosticCodesNeverExposeMessagesOrEchoedSecrets",
+        "learningResponsePreservesPlatformCurrencyAndExplicitEmptyRemark",
+        "zhipuBusinessErrorsDoNotMasqueradeAsStructuredOutputOrRateLimit",
+        "largeModelCatalogIsNotLimitedLikeAnIndividualBillResponse",
+        "transportBudgetAllowsNonThinkingStructuredModelsToFinish",
+        "claudeScreenshotRequestsUseStrictSchemaAndModelSpecificThinkingWithoutTemperature",
+        "textOnlyProviderDoesNotAcceptUnrelatedMerchant",
+        "rateLimitAndNetworkTimeoutRemainRetryableAndActionable",
+        "cancellingBlockedUploadOrResponseReturnsPromptlyAndDisconnectsTransport",
+        "screenshotAndLearningRequestsBothApplyTheSharedLatencyPolicy",
+        "explicitServiceFailurePreservesStatusForAvailabilityPolicy",
+        "openRouterGuardrailBlockHasActionableDiagnosisWithoutEchoingPayload",
+        "openRouterForbiddenExplainsPermissionInsteadOfHidingBehindHttpCode"
+      ]
+    },
+    {
+      "suite": "OneShotCaptureProcessorTest",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "revoked consent after model response blocks commit and retains review",
+        "active image uses private evidence model and the existing ledger decision",
+        "completed evidence cannot be committed twice",
+        "process restart recovers pending image without invoking model or ledger",
+        "model timeout preserves a clickable review and never fabricates a ledger entry",
+        "cancellation during model IO persists review without writing a transaction",
+        "stageDisplayFailureCannotPreventNormalRecording",
+        "historical provider failure cannot block complete model result from being recorded",
+        "missing final model remark still requires review even when other fields exist"
+      ]
+    },
+    {
+      "suite": "ScreenCaptureAccessibilityServiceTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "system callback is registered once after reconnect and removed on destroy",
+        "persisted consent stays device local and process restart loses live evidence",
+        "status bar island requires consent and closes when service is disabled",
+        "reconnection cannot undo an explicit user disable",
+        "failure interrupt unbind and restart preserve the enabled user choice",
+        "interrupt stops feedback but keeps the bound shortcut service usable"
+      ]
+    },
+    {
+      "suite": "ScreenshotTerminalCancellationTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "cases": [
+        "timedOutTerminalMustNotAppearWhenTheMainThreadResumes",
+        "activeTerminalStillShowsSuccess",
+        "cancelledDelayedTerminalKeepsProcessingSafetyTimeout"
+      ]
+    }
+  ],
+  "verificationGaps": [
+    "One bill is not an all-category accuracy matrix.",
+    "Provider sample latency does not establish tail-latency distribution.",
+    "Physical network loss was not induced on the user device; failures validated locally.",
+    "New unique bill device insertion latency remains NOT RUN; do not bypass duplicate detection."
+  ],
+  "finalCandidate": {
+    "path": "<local-path>",
+    "sha256": "a32b1e37e49ad8c60121437f22479f1cee9d45b5b984fa527bf4b216ac505212",
+    "bytes": 119828555,
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "debuggable": false,
+    "signingClass": "historical compatibility certificate; not independent production signing"
+  },
+  "finalValidation": {
+    "tests": 1631,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1,
+    "androidTestSourceCompilation": "PASS",
+    "releaseLint": "PASS",
+    "releaseBuild": "PASS",
+    "log": "/tmp/nanfengji-five-remaining-final-build.log",
+    "lunaPriorityRed": "/tmp/nanfengji-luna-priority-red.log"
+  },
+  "finalSourceSha256": {
+    "app/src/main/java/com/nanzhufeng/expensecapture/domain/ai/ScreenshotAiProviderRouting.kt": "178a84fb22c2334df987cc099591c37e0ea9972468bbf3c97eea2e2a5c42de5d",
+    "app/src/main/java/com/nanzhufeng/expensecapture/domain/engine/ModelLedgerRemarkRules.kt": "b831c90ec8465986b9a47cc57956118a1fded23a433ee955a0b3dcc1699d4235",
+    "app/src/main/java/com/nanzhufeng/expensecapture/data/screenshot/ScreenshotPipelineAuditProvider.kt": "5f89b79eea2e0bd05fbe03eaf69af951b65c771f45795b247d3f199f1b8360ec",
+    "app/src/test/java/com/nanzhufeng/expensecapture/data/ai/FiveModelCaptureFallbackTest.kt": "26eef8ef58a9de3d37334b617a5b36ece613e80d2e241f833bcd17bea2f5cdd2",
+    "app/src/test/java/com/nanzhufeng/expensecapture/domain/ai/ScreenshotAiProviderRoutingTest.kt": "c333ea3fb0bdb102dcbc395edf2f5ef32e865022cefba21f2be99d9d0609d103"
+  },
+  "continuousFinalPackage": [
+    {
+      "httpMs": 8387,
+      "phasesMs": {
+        "QUEUED": 1,
+        "CREATING_CONNECTION": 1,
+        "CONNECTING": 108,
+        "UPLOADING": 2,
+        "WAITING_RESPONSE": 7133,
+        "READING_RESPONSE": 1139
+      },
+      "stagesMs": {
+        "platform_screenshot": 208,
+        "png_encode": 1034,
+        "window_capture": 1246,
+        "recovery_wait": 0,
+        "evidence_save": 14,
+        "recognition": 8710,
+        "category_catalog": 3,
+        "dedup_history_read": 102,
+        "dedup_history_decode": 23,
+        "order_analysis": 559,
+        "reconcile_and_persist": 742
+      },
+      "callbackToPersistenceMs": 10743,
+      "ledgerUnchanged": true,
+      "settingsUnchanged": true,
+      "enabled": true,
+      "completedDuplicate": true,
+      "provider": "DEEPSEEK",
+      "input": "real Taobao image displayed in Gallery; scrcpy two-pointer system shortcut; no original Taobao activity or human-finger claim"
+    },
+    {
+      "httpMs": 7136,
+      "phasesMs": {
+        "QUEUED": 3,
+        "CREATING_CONNECTION": 0,
+        "CONNECTING": 2,
+        "UPLOADING": 1,
+        "WAITING_RESPONSE": 5834,
+        "READING_RESPONSE": 1292
+      },
+      "stagesMs": {
+        "platform_screenshot": 63,
+        "png_encode": 931,
+        "window_capture": 1001,
+        "recovery_wait": 0,
+        "evidence_save": 13,
+        "recognition": 7440,
+        "category_catalog": 2,
+        "dedup_history_read": 79,
+        "dedup_history_decode": 10,
+        "order_analysis": 494,
+        "reconcile_and_persist": 640
+      },
+      "callbackToPersistenceMs": 9105,
+      "ledgerUnchanged": true,
+      "settingsUnchanged": true,
+      "enabled": true,
+      "completedDuplicate": true,
+      "provider": "DEEPSEEK",
+      "input": "real Taobao image displayed in Gallery; scrcpy two-pointer system shortcut; no original Taobao activity or human-finger claim"
+    },
+    {
+      "httpMs": 6329,
+      "phasesMs": {
+        "QUEUED": 1,
+        "CREATING_CONNECTION": 0,
+        "CONNECTING": 1,
+        "UPLOADING": 1,
+        "WAITING_RESPONSE": 5263,
+        "READING_RESPONSE": 1062
+      },
+      "stagesMs": {
+        "platform_screenshot": 63,
+        "png_encode": 669,
+        "window_capture": 736,
+        "recovery_wait": 0,
+        "evidence_save": 9,
+        "recognition": 6612,
+        "category_catalog": 2,
+        "dedup_history_read": 76,
+        "dedup_history_decode": 9,
+        "order_analysis": 512,
+        "reconcile_and_persist": 645
+      },
+      "callbackToPersistenceMs": 8013,
+      "ledgerUnchanged": true,
+      "settingsUnchanged": true,
+      "enabled": true,
+      "completedDuplicate": true,
+      "provider": "DEEPSEEK",
+      "input": "real Taobao image displayed in Gallery; scrcpy two-pointer system shortcut; no original Taobao activity or human-finger claim"
+    }
+  ],
+  "overlayReceipt": "capture-visible-text-final-overlay-2026-10-15.json"
+}

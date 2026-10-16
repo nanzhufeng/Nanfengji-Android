@@ -10,8 +10,8 @@ import android.hardware.display.DisplayManager
 import android.os.SystemClock
 import android.view.Display
 import androidx.annotation.RequiresApi
-import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.*
+import java.io.ByteArrayOutputStream
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -88,12 +88,17 @@ internal class AccessibilityWindowCapture(private val service: AccessibilityServ
                     })
             }
         }
+        android.util.Log.i("NanfengCaptureTiming", "stage=platform_screenshot durationMs=${SystemClock.uptimeMillis() - requestedAt}")
+        val encodeStarted = SystemClock.uptimeMillis()
         return try {
             withContext(Dispatchers.Default) {
                 val output = ByteArrayOutputStream()
                 check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) { "无法保存页面图像" }
                 output.toByteArray()
             }
-        } finally { bitmap.recycle() }
+        } finally {
+            android.util.Log.i("NanfengCaptureTiming", "stage=png_encode durationMs=${SystemClock.uptimeMillis() - encodeStarted}")
+            bitmap.recycle()
+        }
     }
 }

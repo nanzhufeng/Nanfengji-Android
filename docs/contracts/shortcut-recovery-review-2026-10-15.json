@@ -1,0 +1,78 @@
+{
+  "checkedAt": "2026-10-15T18:23:12.915520+08:00",
+  "baseline": "be25b10e839b61ced23c5c72a21a80a6ee60a35a",
+  "verificationScope": "WORKTREE; LOCAL ONLY; existing unrelated WIP preserved",
+  "symptom": "用户反馈正常使用时自行关闭/双指失效，重新开关后恢复",
+  "deviceReadOnly": {
+    "observedAt": "2026-10-15 18:15–18:21 +08:00",
+    "enabled": true,
+    "consent": true,
+    "connected": true,
+    "busy": false,
+    "gestureTargetSelected": true,
+    "volumeTargetSelected": true,
+    "crashedServices": [],
+    "installed": {
+      "sha256": "de978d58d6f239170f5725096179372828d72b92975a819e1925d7a8313b3cf0",
+      "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+      "sourceInputsCount": 723
+    },
+    "gap": "设备已恢复，现存系统日志未覆盖原失效现场；未证明每次失效均由本次修复路径导致"
+  },
+  "confirmedDefect": "Display/controller snapshot or callback registration RuntimeException unregisters all shortcuts and marks connection issue without any retry. A transient failure then leaves capture unusable until a new external refresh/rebind. Empty valid display list was also incorrectly allowed as connected.",
+  "red": {
+    "log": "<local-path>",
+    "failedTest": "transient controller failure recovers shortcuts without toggling user choice",
+    "failure": "shortcut listener must recover after the controller becomes available"
+  },
+  "fix": [
+    "250/500/1000/2000/4000ms bounded retry burst while service active, consent and enable remain true",
+    "after exhaustion, later window activity may recover after 10s cooldown; display events may refresh normally",
+    "disable/unbind/destroy remove pending recovery; no system permission writes",
+    "empty display snapshot treated as transient failure",
+    "track callback delivery/admission, registration/retry and last exception metadata; log lifecycle without page content"
+  ],
+  "neighborTests": {
+    "tests": 94,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "finalTests": {
+    "tests": 1640,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "skippedTests": [
+    "com.nanzhufeng.expensecapture.data.importexport.BillZipReviewReplayTest.allRealCandidateGroupsKeepPrefilledFactsAndResolveIndependently"
+  ],
+  "checks": {
+    "compileDebugAndroidTestKotlin": "PASS (compile only)",
+    "lintRelease": "PASS",
+    "assembleRelease": "PASS",
+    "signaturePackageVersionNondebuggable": "PASS",
+    "sameInstalledCertificate": "PASS",
+    "sourceInputsUnchangedSinceBuildStart": "PASS; 723 files"
+  },
+  "candidate": {
+    "path": "<local-path>",
+    "sha256": "edb9383f92849835bb6b17b85e39696f26a8f3426a0b75feaaa592560f781702",
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "versionName": "1.0.16",
+    "versionCode": 18,
+    "debuggable": false,
+    "signatureKind": "historical compatibility certificate; not separate production identity"
+  },
+  "sourceInputs": "<local-path>",
+  "sourceInputsSha256": "bc5ad2d5dd722c848053ce126c936ec83265993844696c4516f494af92698bc3",
+  "installedThisTurn": true,
+  "billsModifiedThisTurn": false,
+  "realModelsCalledThisTurn": false,
+  "verificationGaps": [
+    "OPPO same-signature data-preserving installation PASS; real user gesture acceptance NOT RUN",
+    "Physical fold/lock/long-run stability NOT RUN",
+    "Cannot confirm all original device failures share this cause; never silently regrant system accessibility permission"
+  ],
+  "installationReceipt": "shortcut-recovery-overlay-2026-10-15.json"
+}

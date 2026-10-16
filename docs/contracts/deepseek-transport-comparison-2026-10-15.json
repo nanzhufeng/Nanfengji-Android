@@ -1,0 +1,162 @@
+{
+  "date": "2026-10-15",
+  "scope": "Same real Taobao image/context; temporary production adapter transport ABBA; original Taobao activity gesture separately",
+  "samples": [
+    {
+      "mode": "standard",
+      "elapsedMs": 3179,
+      "success": true,
+      "transport": {
+        "trace": 1,
+        "firstContentMs": null,
+        "doneMs": null,
+        "eofMs": 3144,
+        "keepAliveComments": 0
+      },
+      "inputTokens": 5333,
+      "outputTokens": 151,
+      "http": "Row: 0 id=1, provider=DEEPSEEK, phase=COMPLETED, startedAt=1792048639729, updatedAt=1792048642875, httpStatus=200, responseBytes=1052, responseNonWhitespaceBytes=1051, model=deepseek-flash, task=screenshot_capture, failureCode=, phaseDurationsMs=QUEUED:3|CREATING_CONNECTION:1|CONNECTING:116|UPLOADING:2|WAITING_RESPONSE:1489|READING_RESPONSE:1533, cacheHitTokens=4224, cacheMissTokens=1109, reasoningTokens=NULL, firstBodyAfterStartMs=3146, firstNonWhitespaceAfterStartMs=3146, lastBodyAfterStartMs=3146, blankOnlyBytesBeforePayload=0",
+      "accuracy": {
+        "amountCorrect": true,
+        "platformCorrect": true,
+        "categoryCorrect": true,
+        "timeCorrect": true,
+        "orderIdCorrect": true,
+        "remarkDoesNotInventHiddenStoreSuffix": true
+      }
+    },
+    {
+      "mode": "stream",
+      "elapsedMs": 3565,
+      "success": true,
+      "transport": {
+        "trace": 2,
+        "firstContentMs": 2809,
+        "doneMs": 3486,
+        "eofMs": 3488,
+        "keepAliveComments": 0
+      },
+      "inputTokens": 5333,
+      "outputTokens": 147,
+      "http": "Row: 0 id=2, provider=DEEPSEEK, phase=COMPLETED, startedAt=1792048645238, updatedAt=1792048648777, httpStatus=200, responseBytes=43527, responseNonWhitespaceBytes=43073, model=deepseek-flash, task=screenshot_capture, failureCode=, phaseDurationsMs=QUEUED:1|CREATING_CONNECTION:0|CONNECTING:3|UPLOADING:1|WAITING_RESPONSE:2176|READING_RESPONSE:1355, cacheHitTokens=5120, cacheMissTokens=213, reasoningTokens=NULL, firstBodyAfterStartMs=2200, firstNonWhitespaceAfterStartMs=2200, lastBodyAfterStartMs=3488, blankOnlyBytesBeforePayload=0",
+      "accuracy": {
+        "amountCorrect": true,
+        "platformCorrect": true,
+        "categoryCorrect": true,
+        "timeCorrect": true,
+        "orderIdCorrect": true,
+        "remarkDoesNotInventHiddenStoreSuffix": true
+      }
+    },
+    {
+      "mode": "stream",
+      "elapsedMs": 2896,
+      "success": true,
+      "transport": {
+        "trace": 3,
+        "firstContentMs": 2047,
+        "doneMs": 2838,
+        "eofMs": 2839,
+        "keepAliveComments": 0
+      },
+      "inputTokens": 5333,
+      "outputTokens": 153,
+      "http": "Row: 0 id=3, provider=DEEPSEEK, phase=COMPLETED, startedAt=1792048651117, updatedAt=1792048653990, httpStatus=200, responseBytes=45264, responseNonWhitespaceBytes=44792, model=deepseek-flash, task=screenshot_capture, failureCode=, phaseDurationsMs=QUEUED:3|CREATING_CONNECTION:0|CONNECTING:1|UPLOADING:1|WAITING_RESPONSE:1317|READING_RESPONSE:1549, cacheHitTokens=5120, cacheMissTokens=213, reasoningTokens=NULL, firstBodyAfterStartMs=1326, firstNonWhitespaceAfterStartMs=1326, lastBodyAfterStartMs=2841, blankOnlyBytesBeforePayload=0",
+      "accuracy": {
+        "amountCorrect": true,
+        "platformCorrect": true,
+        "categoryCorrect": true,
+        "timeCorrect": true,
+        "orderIdCorrect": true,
+        "remarkDoesNotInventHiddenStoreSuffix": true
+      }
+    },
+    {
+      "mode": "standard",
+      "elapsedMs": 2742,
+      "success": true,
+      "transport": {
+        "trace": 4,
+        "firstContentMs": null,
+        "doneMs": null,
+        "eofMs": 2713,
+        "keepAliveComments": 0
+      },
+      "inputTokens": 5333,
+      "outputTokens": 145,
+      "http": "Row: 0 id=4, provider=DEEPSEEK, phase=COMPLETED, startedAt=1792048656384, updatedAt=1792048659100, httpStatus=200, responseBytes=1024, responseNonWhitespaceBytes=1023, model=deepseek-flash, task=screenshot_capture, failureCode=, phaseDurationsMs=QUEUED:2|CREATING_CONNECTION:0|CONNECTING:1|UPLOADING:1|WAITING_RESPONSE:1445|READING_RESPONSE:1264, cacheHitTokens=5120, cacheMissTokens=213, reasoningTokens=NULL, firstBodyAfterStartMs=2714, firstNonWhitespaceAfterStartMs=2714, lastBodyAfterStartMs=2714, blankOnlyBytesBeforePayload=0",
+      "accuracy": {
+        "amountCorrect": true,
+        "platformCorrect": true,
+        "categoryCorrect": true,
+        "timeCorrect": true,
+        "orderIdCorrect": true,
+        "remarkDoesNotInventHiddenStoreSuffix": true
+      }
+    }
+  ],
+  "transportLedgerUnchanged": true,
+  "transportSettingsUnchanged": true,
+  "decision": "Reject streaming change: no demonstrated complete-response latency improvement; two samples per mode do not establish stable latency. Server internal queue vs inference remains UNKNOWN.",
+  "gesture": {
+    "method": "scrcpy two simultaneous injected touch pointers from bottom; actual system shortcut callback; user-opened real receipt in original Taobao activity; foreground verified before gesture",
+    "http": "Row: 0 id=5, provider=DEEPSEEK, phase=COMPLETED, startedAt=1792049011456, updatedAt=1792049015628, httpStatus=200, responseBytes=1022, responseNonWhitespaceBytes=1021, model=deepseek-flash, task=screenshot_capture, failureCode=, phaseDurationsMs=QUEUED:2|CREATING_CONNECTION:0|CONNECTING:98|UPLOADING:2|WAITING_RESPONSE:2749|READING_RESPONSE:1314, cacheHitTokens=4224, cacheMissTokens=1109, reasoningTokens=NULL, firstBodyAfterStartMs=4167, firstNonWhitespaceAfterStartMs=4167, lastBodyAfterStartMs=4167, blankOnlyBytesBeforePayload=0",
+    "callbackToReconcileMs": 5760,
+    "stagesMs": {
+      "platform_screenshot": 262,
+      "png_encode": 346,
+      "window_capture": 617,
+      "recovery_wait": 0,
+      "evidence_save": 17,
+      "recognition": 4384,
+      "category_catalog": 6,
+      "dedup_history_read": 75,
+      "dedup_history_decode": 19,
+      "order_analysis": 555,
+      "ledger_write": 37,
+      "reconcile_and_persist": 703
+    },
+    "ledgerUnchanged": true,
+    "settingsUnchanged": true,
+    "beforeRows": 14080,
+    "afterRows": 14080,
+    "terminal": "已记录; enabled=true; busy=false",
+    "newInsertVerified": false,
+    "note": "Order analysis logged NEW_ORDER, but mutation deduplicated: unchanged ledger digest and count. ledger_write 37ms is not a new insertion measurement."
+  },
+  "gaps": [
+    "Fresh unique real order insert NOT RUN: user-opened order already exists",
+    "Long-tail server-internal delay cause UNKNOWN",
+    "Final clean package gesture not rerun; recorded gesture used temporary measurement Release with standard request path"
+  ],
+  "privateEvidenceSha256": {
+    "nanfengji-transport-private-results.json": "6c134e016a75b7a942147c4cf4aaf4b72b3ed84f84fd6edb417931027b98f31e",
+    "nanfengji-original-taobao-gesture-result.json": "9f444d7a062c75ad9a5e666a607f25f5aead425c52fed6970a95bfa5e6222c70"
+  },
+  "finalPackage": {
+    "path": "<local-path>",
+    "sha256": "98cf844df68f861c91e20b5bfeee6ce005d5ecb073fd02a39795563e926c4236",
+    "bytes": 119828555,
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "debuggable": false,
+    "signingClass": "historical compatibility certificate; not independent production signing"
+  },
+  "validation": {
+    "tests": 1632,
+    "passed": 1631,
+    "skipped": 1,
+    "failures": 0,
+    "androidTestSourceCompile": "PASS",
+    "releaseLint": "PASS",
+    "releaseBuild": "PASS",
+    "overlayChecks": {
+      "allEvidenceDigestsUnchanged": true,
+      "countsUnchanged": true,
+      "settingsUnchanged": true,
+      "packageIdentityUnchanged": true,
+      "installedApkMatches": true
+    },
+    "buildLog": "/tmp/nanfengji-transport-final-build.log",
+    "temporaryTransportEndpointRemoved": true
+  }
+}

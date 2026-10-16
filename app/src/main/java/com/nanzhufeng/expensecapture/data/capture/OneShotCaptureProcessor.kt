@@ -22,12 +22,20 @@ class OneShotCaptureProcessor(
     private val enrich: suspend (EvidenceAssetEntity) -> ScreenshotAiEnrichmentResult,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val timeoutMillis: Long = 90_000,
-    private val beforeCapture: suspend () -> Unit = {}
+    private val beforeCapture: suspend () -> Unit = {},
+    private val onTiming: (String, Long) -> Unit = { _, _ -> }
 ) {
     suspend fun process(image: ByteArray, capturedAt: Long,
         onStage: suspend (CaptureProcessingStage) -> Unit = {}, canCommit: () -> Boolean): ScreenshotCaptureFeedback =
         withContext(dispatcher) {
+            var mark = System.nanoTime()
+            fun timed(stage: String) {
+                val current = System.nanoTime()
+                runCatching { onTiming(stage, (current - mark) / 1_000_000) }
+                mark = current
+            }
             beforeCapture()
+            timed("recovery_wait")
             check(canCommit()) { "采集已取消" }
             var pending: ScreenshotEvidenceEntity? = null
             try {
@@ -43,6 +51,7 @@ class OneShotCaptureProcessor(
                     pending = evidence.beginWindowCapture(stored.assetId, capturedAt)
                     stored
                 }
+                timed("evidence_save")
                 currentCoroutineContext().ensureActive()
                 check(canCommit()) { "采集已取消" }
                 runCatching { onStage(CaptureProcessingStage.RECOGNIZING) }
@@ -55,9 +64,11 @@ class OneShotCaptureProcessor(
                     ScreenshotAiEnrichmentResult(emptyList(), failureReason = "模型识别失败")
                 }
                 currentCoroutineContext().ensureActive()
+                timed("recognition")
                 runCatching { onStage(CaptureProcessingStage.RECORDING) }
                 val result = evidence.finishWindowCapture(checkNotNull(pending), model.candidates,
                     model.modelCandidate, model.failureReason, canCommit)
+                timed("reconcile_and_persist")
                 if (result.decision == ScreenshotCaptureDecision.REQUIRES_REVIEW && result.reviewTaskKey == null) {
                     result.copy(reviewTaskKey = evidence.retainWindowReview(checkNotNull(pending).id, "识别不完整，原图已保留"))
                 } else result

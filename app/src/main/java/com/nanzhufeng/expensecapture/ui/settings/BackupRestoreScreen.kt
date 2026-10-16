@@ -74,7 +74,7 @@ fun BackupRestoreScreen(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("账本备份与恢复", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text("完整备份包含流水、分类、定期扣款、证据记录和原图。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("备份账本与证据记录，或从备份恢复。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 item {
@@ -111,7 +111,7 @@ private fun BackupHomeCard(
     onDismissEvidenceClearConfirmation: () -> Unit,
     onClearConfirmedEvidence: () -> Unit
 ) {
-    SettingSurface("创建完整备份", "先查看流水、分类、定期扣款、证据记录、原图数量与预计大小。") {
+    SettingSurface("创建完整备份", "导出流水、分类、定期扣款、证据记录和学习数据，不含截图原图。") {
         Button(onClick = onRequestExportPreview, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = SuishoujiColors.MossGreen, contentColor = com.nanzhufeng.expensecapture.ui.common.accessibleContentColor(SuishoujiColors.MossGreen, androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black))) {
             Text("创建完整备份")
         }
@@ -183,7 +183,9 @@ private fun ExportPreviewCard(
     SettingSurface("创建完整备份", "备份写入完成后会再次校验清单和内容。") {
         BackupCounts(state.exportPreview?.counts.orEmpty())
         state.exportPreview?.let { preview ->
-            Text("原图 ${preview.originalAssetCount} 张 · 缺失 ${preview.missingAssetCount} 张 · 预计 ${formatBytes(preview.originalAssetBytes)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (preview.includesOriginalImages) {
+                "原图 ${preview.originalAssetCount} 张 · 缺失 ${preview.missingAssetCount} 张 · 预计 ${formatBytes(preview.originalAssetBytes)}"
+            } else "不包含截图原图，手机原图保持不变。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
@@ -200,15 +202,13 @@ private fun ExportPreviewCard(
                 placeholder = "本次创建使用",
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             )
-        } else {
-            Text("未设置密码：备份包含明文账本和支付截图，请妥善保存。", style = MaterialTheme.typography.bodySmall, color = SuishoujiColors.DustyRed)
         }
         Button(
             onClick = onCreateBackup,
             enabled = !passwordProtectionEnabled || password.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = SuishoujiColors.MossGreen, contentColor = com.nanzhufeng.expensecapture.ui.common.accessibleContentColor(SuishoujiColors.MossGreen, androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black))
-        ) { Text("选择保存位置并创建") }
+        ) { Text("导出") }
     }
 }
 
@@ -233,7 +233,7 @@ private fun RestorePreviewCard(state: BackupRestoreUiState, onRestore: (RestoreM
     SettingSurface("恢复预览", state.primaryMessage) {
         BackupCounts(preview?.counts.orEmpty())
         preview?.let {
-            Text("原图缺失 ${it.missingAssets.size} 张", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (it.includesOriginalImages) "原图缺失 ${it.missingAssets.size} 张" else "此备份不包含截图原图。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (state.permissionMessages.isNotEmpty()) PermissionList(state.permissionMessages)
         if (preview?.targetIsEmpty == true) {

@@ -1,0 +1,124 @@
+{
+  "scope": "Real OPPO UI: record exporters 54568393, full backup bdb9c69f; newer requested UI/directory/image-exclusion changes are not installed",
+  "formats": [
+    {
+      "format": "CSV",
+      "scope": "all ledger",
+      "records": 14084,
+      "columns": 10,
+      "repeatByteIdentical": true,
+      "files": 2
+    },
+    {
+      "format": "XLSX",
+      "scope": "all ledger",
+      "records": 14084,
+      "allCellsEqualCsv": true,
+      "zipCrcValid": true
+    },
+    {
+      "format": "Image ZIP",
+      "scope": "2026-10",
+      "records": 41,
+      "pages": 2,
+      "zipCrcValid": true,
+      "dimensions": [
+        [
+          1080,
+          5180
+        ],
+        [
+          1080,
+          1148
+        ]
+      ]
+    },
+    {
+      "format": "PNG",
+      "scope": "2026-10-16",
+      "records": 3,
+      "dimensions": [
+        1080,
+        844
+      ],
+      "visuallyReadableAndNotClipped": true
+    }
+  ],
+  "rememberedDirectory": {
+    "selectedDirectorySha256": "74418e3c1ac76d40441dc77def66a854bc73bd9f5aaaff32e46ff3091a7c846c",
+    "newDirectorySelections": 0,
+    "previousTreeGrantReused": true,
+    "repeatAndCrossFormatWithoutPicker": true
+  },
+  "fileHashes": {
+    "csv-real-1.csv": "c966f1388a953d817a7e75aad6ad614dfe5b2bc95509f4917b1755251cfcd8be",
+    "csv-real-2.csv": "c966f1388a953d817a7e75aad6ad614dfe5b2bc95509f4917b1755251cfcd8be",
+    "xlsx-real.xlsx": "0e8955dc750d12e3ed02a4068d837b942aece33924826d5d8e98398184f2bf51",
+    "image-month.zip": "9a6fd175d8e916f008b4fe01435db3aa7799a5378f96a79f918186d2ea6fa8c8",
+    "image-day.png": "c64da5938a12a289f26563786fe30bcd505de914f210ab1e03756118174db0b2"
+  },
+  "preservation": {
+    "allEvidenceDigestsUnchanged": true,
+    "countsUnchanged": true,
+    "settingsUnchanged": true,
+    "ledgerRows": 14084,
+    "afterFullBackupAllDigestsAndSettingsUnchanged": true
+  },
+  "fullBackup": {
+    "candidate": "bdb9c69f",
+    "manifest": {
+      "format": "nanfeng-full-backup",
+      "version": 4,
+      "appVersion": "1.0.16",
+      "createdAt": 1792138417000,
+      "counts": {
+        "expenses": 14084,
+        "notification_evidence": 12754,
+        "screenshot_evidence": 601,
+        "capture_reviews": 108,
+        "subscription_plans": 2,
+        "subscription_occurrences": 1,
+        "merchant_profiles": 0,
+        "merchant_category_weights": 0,
+        "managed_categories": 74,
+        "correction_learning_events": 450,
+        "personal_category_memories": 374,
+        "learning_jobs": 295,
+        "personal_category_rules": 162,
+        "ledger_learning_corrections": 9,
+        "evidence_assets": 567,
+        "subscription_drafts": 2
+      },
+      "originalAssetCount": 499,
+      "originalAssetBytes": 351919257,
+      "complete": false,
+      "missingAssetCount": 68
+    },
+    "archiveSha256": "9a33f5ccb22d34cb1d799eb78aa4998278b380f9915df6ead587755dd000dfea",
+    "bytes": 322118476,
+    "crcAllEntriesValid": true,
+    "allManifestEntrySizesAndSha256Valid": true,
+    "validatedEntries": 517,
+    "savedToExistingRememberedDirectory": true,
+    "directoryPickerShown": false,
+    "allPersonalRuleSourcesResolve": true,
+    "personalRules": 162,
+    "durableEvents": 450,
+    "legacyCorrections": 9,
+    "personalMemories": 374,
+    "allAvailableOriginalBytesMatchAssets": true,
+    "availableAssets": 499,
+    "existingUnavailableAssets": 68,
+    "assetStatuses": {
+      "AVAILABLE": 499,
+      "USER_CLEARED": 53,
+      "ORIGINAL_MISSING": 15
+    },
+    "oneShotWindowAssets": 107,
+    "allTableCountsMatchManifest": true,
+    "allExpenseIdsEqualFullCsv": true,
+    "expenseIds": 14084,
+    "appWriteThenInspectSucceeded": true,
+    "restoreOnMainDevice": false
+  }
+}

@@ -16,7 +16,8 @@
 | 产品 | [product-brief](../product-brief.md) | 目标、当前输入方向及退役边界 |
 | 架构 | [architecture-governance](../architecture-governance.md) | 所有者、依赖、写入/读取、日期/汇率/证据；历史OCR模块仅解释来源 |
 | 采集实施 | [one-shot](../one-shot-capture-implementation.md) | 系统入口、窗口安全、会话/同意/取消/恢复 |
-| 模型与学习 | [model contract](../screenshot-model-recording-contract.md) | 原图、路由、字段、学习匹配、最终备注、费用/审计、人工确认；历史自动页面筛选不适用当前入口 |
+| 模型输入与字段学习 | [model contract](../screenshot-model-recording-contract.md) | 原图、路由、字段、学习匹配、最终备注、费用/审计、人工确认；历史自动页面筛选不适用当前入口 |
+| 备注分类学习 | [remark learning](remark-category-learning.md) | 备注特征、真实编辑差异、精确记忆、上下文与冲突；替代交易对象独断 |
 | 分类 | [category-system](../category-system.md) | 稳定身份、运行目录、精确退役名、自建保护与事故边界 |
 | 反馈 | [dynamic-island](../dynamic-island-feedback.md) | 实际阶段、挂载、终态、取消与提示动作 |
 | 批量分类 | [batch editing](../batch-category-editing.md) | 图表明细选择、连续编辑和保存等待 |

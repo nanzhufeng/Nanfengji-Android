@@ -47,7 +47,8 @@ internal object ScreenshotAiPersonalLearningContext {
                     (if (event.originalRemark != event.correctedRemark) "；原备注语义=${event.originalRemark?.toExternalProductSemantic().orEmpty()}；人工备注=${event.correctedRemark?.toExternalProductSemantic().orEmpty()}（仅同商品及原备注）" else "")
             }
             .toList()
-        return (activeRules + examples).joinToString("\n")
+        // Keep every distinct constraint; repeated identical hints add no new facts.
+        return (activeRules + examples).distinct().joinToString("\n")
     }
 
     private const val MAX_RULES = 30

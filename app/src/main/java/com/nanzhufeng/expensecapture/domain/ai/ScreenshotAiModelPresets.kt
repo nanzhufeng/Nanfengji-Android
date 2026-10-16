@@ -26,9 +26,11 @@ object ScreenshotAiModelPresets {
      * 不是把请求交给第三方的「auto」模型，因此不在这里作为一个外部模型出现。
      */
     val selectableModels: List<ScreenshotAiModelPreset> = listOf(
-        preset("deepseek-v4.1-flash", "DeepSeek · V4.1 Flash（API: deepseek-flash）", "软件默认优先：直接读取截图并结构化分类", "deepseek-flash", DEEPSEEK_BASE_URL, ScreenshotAiInputMode.OCR_TEXT_AND_IMAGE),
+        preset("deepseek-v4.1-flash", "DeepSeek · V4.1 Flash（API: deepseek-flash）", "读取截图并结构化分类，按采集回退顺序调用", "deepseek-flash", DEEPSEEK_BASE_URL, ScreenshotAiInputMode.OCR_TEXT_AND_IMAGE),
         preset("glm-5v-turbo", "智谱 · GLM-5V Turbo", "图文截图理解与结构化分类", "glm-5v-turbo", ZHIPU_BASE_URL, ScreenshotAiInputMode.OCR_TEXT_AND_IMAGE),
-        preset("gpt-6-luna", "OpenAI · GPT-6 Luna", "快速截图核对、交易字段整理", "openai/gpt-6-luna", OPEN_ROUTER_BASE_URL, ScreenshotAiInputMode.OCR_TEXT_AND_IMAGE)
+        preset("gpt-6-luna", "OpenAI · GPT-6 Luna", "快速截图核对、交易字段整理", "openai/gpt-6-luna", OPEN_ROUTER_BASE_URL, ScreenshotAiInputMode.OCR_TEXT_AND_IMAGE),
+        preset("claude-haiku-5.5", "Claude Haiku 5.5", "快速低成本的图片识别备用", "anthropic/claude-haiku-5.5", OPEN_ROUTER_BASE_URL, ScreenshotAiInputMode.OCR_TEXT_AND_IMAGE),
+        preset("claude-sonnet-5.5", "Claude Sonnet 5.5", "复杂图片与字段校验的最终备用", "anthropic/claude-sonnet-5.5", OPEN_ROUTER_BASE_URL, ScreenshotAiInputMode.OCR_TEXT_AND_IMAGE)
     )
 
     fun forProvider(providerId: ScreenshotAiProviderId): List<ScreenshotAiModelPreset> =

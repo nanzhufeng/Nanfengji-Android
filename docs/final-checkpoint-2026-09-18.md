@@ -15,7 +15,7 @@ Android Studio JBR 执行 `./gradlew --max-workers=2 :app:testDebugUnitTest :app
 
 手势提示回归先失败，再修复按钮 unavailable 时误报未配置；该测试包含在最终全量。`git diff --check` 通过。工作流审计 HARD_ERRORS none；全局 AGENTS 4267 字节超软阈值和 8 个既有 GSAP Skill UI 元数据警告保留，未扩张修改全局文件。
 
-证据：`/Users/nanzhufeng/.codex/artifacts/nanfengji-checkpoint-20260918`，包含原始红灯、最终日志、测试统计、Lint XML、脱敏手势诊断及修改前项目合同快照。
+证据：`<local-path>`，包含原始红灯、最终日志、测试统计、Lint XML、脱敏手势诊断及修改前项目合同快照。
 
 ## 复用已完成的安装
 

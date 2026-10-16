@@ -8,6 +8,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CorrectionLearningRecordPresentationTest {
+    @Test fun categoryCorrectionShowsRemarkContextWithoutClaimingTheUserEditedRemark() {
+        val item = CorrectionLearningRecordPresentation.visibleItems(listOf(event(
+            "BLOCKED_NEEDS_SEMANTIC", safeProductSemantic = "").copy(originalRemark = "", correctedRemark = "虚构鲜汤餐馆"))).single()
+        assertEquals("分类依据已保存", item.statusLabel)
+        assertEquals("分类依据备注：虚构鲜汤餐馆", item.remarkText)
+        assertEquals("备注依据：虚构鲜汤餐馆", item.productText)
+    }
+
     @Test
     fun retainedSampleShowsRemarkProductsWithoutRepeatingTheStatus() {
         val item = CorrectionLearningRecordPresentation.visibleItems(
@@ -15,7 +23,7 @@ class CorrectionLearningRecordPresentationTest {
         ).single()
 
         assertEquals("未形成规则", item.statusLabel)
-        assertEquals("商品：新鲜金黄大香蕉等12件商品", item.productText)
+        assertEquals("备注依据：新鲜金黄大香蕉等12件商品", item.productText)
         assertEquals("分类：购物消费/日用百货 → 饮食消费/零食水果", item.categoryText)
     }
 

@@ -46,8 +46,28 @@ class ScreenshotAiEnrichmentCoordinator internal constructor(
     private val categoryCatalogProvider: suspend () -> CategoryRuntimeCatalog = { CategoryRuntimeCatalog.defaults() },
     private val personalContextProvider: suspend () -> String = { "" },
     private val nowMillis: () -> Long = System::currentTimeMillis,
-    private val canResolveLearnedFields: suspend (ScreenshotAiFieldCandidate, CategoryRuntimeCatalog) -> Boolean = { _, _ -> false }
+    private val canResolveLearnedFields: suspend (ScreenshotAiFieldCandidate, CategoryRuntimeCatalog) -> Boolean = { _, _ -> false },
+    private val availabilityClock: () -> Long = { System.nanoTime() / 1_000_000L },
+    private val capturePlan: (List<ScreenshotAiProviderConfig>) -> List<ScreenshotAiProviderConfig> = ScreenshotAiProviderRouting::captureCandidates
 ) {
+    // Confirmed gateway errors or our own response deadline get one minute of
+    // avoidance for this exact configuration. Caller cancellation, other unknown
+    // network results and incomplete fields do not qualify.
+    private val unavailableUntil = linkedMapOf<String, Long>()
+    @Synchronized private fun coolingDown(key: String): Boolean {
+        val until = unavailableUntil[key] ?: return false
+        if (availabilityClock() < until) return true
+        unavailableUntil.remove(key)
+        return false
+    }
+    @Synchronized private fun rememberAvailability(key: String, result: ScreenshotAiProviderResult) {
+        if (result is ScreenshotAiProviderResult.Success) unavailableUntil.remove(key)
+        else if (result is ScreenshotAiProviderResult.Failure && result.retryable && (result.httpStatus in setOf(502, 503, 504) || result.outcomeUnknown)) {
+            unavailableUntil[key] = availabilityClock() + 60_000L
+            while (unavailableUntil.size > 32) unavailableUntil.remove(unavailableUntil.keys.first())
+        }
+    }
+
     constructor(
         settings: SecureScreenshotAiSettings,
         registry: ScreenshotAiProviderRegistry,
@@ -79,7 +99,7 @@ class ScreenshotAiEnrichmentCoordinator internal constructor(
         assetId: String?,
         candidates: List<OcrTextCandidate>,
         openImage: (() -> InputStream)?
-    ): ScreenshotAiEnrichmentResult {
+): ScreenshotAiEnrichmentResult {
         val categoryCatalog = categoryCatalogProvider()
         val personalContext = personalContextProvider()
         // 先查结构化缓存；实际需要模型时才读取并编码原图，同轮备用模型复用一次编码。
@@ -87,15 +107,25 @@ class ScreenshotAiEnrichmentCoordinator internal constructor(
         val failures = mutableListOf<String>()
         var partialCandidate: ScreenshotAiFieldCandidate? = null
         val snapshots = providerSnapshots().associateBy { it.config.providerId }
-        val enabled = ScreenshotAiProviderRouting.providersFor(ScreenshotAiTask.SCREENSHOT_IMPORT)
+        val available = ScreenshotAiProviderRouting.providersFor(ScreenshotAiTask.SCREENSHOT_IMPORT)
             .mapNotNull(snapshots::get).filter { it.config.enabled && !it.apiKey.isNullOrBlank() }
+        val enabled = capturePlan(available.map { it.config }).mapNotNull { target ->
+            snapshots[target.providerId]?.takeIf { it.config.enabled && target.enabled && !it.apiKey.isNullOrBlank() }
+                ?.copy(config = target)
+        }
         if (enabled.isEmpty()) {
             Log.w(AI_LOG_TAG, "模型兜底未调用：NO_ENABLED_ROUTED_MODEL，capture=$captureKey")
-            return ScreenshotAiEnrichmentResult(candidates, failureReason = "没有可调用的模型，请启用已保存 API Key 的 DeepSeek 服务")
+            return ScreenshotAiEnrichmentResult(candidates, failureReason = "没有可调用的图片模型，请启用并配置智谱、OpenRouter或DeepSeek服务")
         }
 
+        val chainDeadline = availabilityClock() + 90_000L
+        val blockedProviders = mutableSetOf<ScreenshotAiProviderId>()
         enabled.forEach { snapshot ->
             val config = snapshot.config
+            if (config.providerId in blockedProviders) {
+                failures += "${config.providerId.displayName} 本轮鉴权或余额异常，未重复调用同一密钥"
+                return@forEach
+            }
             val analysisIdentity = (ScreenshotAiAnalysisIdentity.create(config, categoryCatalog) + personalContext).sha256()
             audit.reusableCandidate(captureKey, analysisIdentity)
                 ?.takeIf { canFinish(it, categoryCatalog) }?.let { cached ->
@@ -104,6 +134,12 @@ class ScreenshotAiEnrichmentCoordinator internal constructor(
                     "模型结构化复用：provider=${config.providerId.name} identity=${analysisIdentity.take(12)} capture=$captureKey"
                 )
                 return ScreenshotAiEnrichmentResult(candidates + cached.toEvidenceCandidate(), cached)
+            }
+            val availabilityKey = (config.toString() + "\u0000" + snapshot.apiKey.orEmpty()).sha256()
+            if (coolingDown(availabilityKey)) {
+                failures += "${config.providerId.displayName} 最近服务暂不可用，已避让并继续已配置备用服务"
+                Log.i(AI_LOG_TAG, "跳过近期明确不可用服务：provider=${config.providerId.name}")
+                return@forEach
             }
             val attemptCount = audit.attemptCount(captureKey, analysisIdentity)
             if (!ScreenshotAiRetryPolicy.canAttempt(attemptCount)) {
@@ -123,7 +159,7 @@ class ScreenshotAiEnrichmentCoordinator internal constructor(
                 AI_LOG_TAG,
                 "模型兜底开始：provider=${config.providerId.name} model=${config.model} capture=$captureKey"
             )
-            val result = providerFor(config.providerId).analyze(
+            val analyze = suspend { providerFor(config.providerId).analyze(
                 config = config,
                 apiKey = snapshot.apiKey,
                 request = ScreenshotAiRequest(
@@ -135,7 +171,31 @@ class ScreenshotAiEnrichmentCoordinator internal constructor(
                     imageDataUrl = requestImage,
                     personalClassificationContext = personalContext
                 )
-            )
+            ) }
+            // All candidates, including the last, have the same complete-response ceiling.
+            // A successful earlier candidate ends the chain immediately.
+            val remaining = chainDeadline - availabilityClock()
+            if (remaining <= 0L) {
+                failures += "本轮模型等待时间已用尽，原图保留待核对"
+                return@forEach
+            }
+            val responseBudget = minOf(ScreenshotAiProviderRouting.responseBudgetMillis(config), remaining)
+            val result = try {
+                kotlinx.coroutines.withTimeoutOrNull(responseBudget) { analyze() }
+                    ?: ScreenshotAiProviderResult.Failure(
+                        "${config.providerId.displayName} 在本次等待预算内未完成识别，已停止等待；本次费用未知，继续已配置备用服务",
+                        retryable = true, outcomeUnknown = true)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                ScreenshotAiProviderResult.Failure(
+                    "${config.providerId.displayName} 识别调用异常，本次费用未知，继续已配置备用服务",
+                    retryable = false, outcomeUnknown = true)
+            }
+            if (result is ScreenshotAiProviderResult.Failure && result.httpStatus in setOf(401, 402)) {
+                blockedProviders += config.providerId
+            }
+            rememberAvailability(availabilityKey, result)
             when (result) {
                 is ScreenshotAiProviderResult.Success -> {
                     Log.i(
@@ -217,7 +277,8 @@ class ScreenshotAiEnrichmentCoordinator internal constructor(
 
     private fun asImageDataUrl(open: () -> InputStream): String? = runCatching {
         val bytes = open().use { input -> input.readBytesBounded(MAX_IMAGE_UPLOAD_BYTES) } ?: return null
-        "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+        val upload = ScreenshotUploadImage.encode(bytes)
+        "data:${upload.mime};base64," + Base64.encodeToString(upload.bytes, Base64.NO_WRAP)
     }.getOrNull()
 
     private fun InputStream.readBytesBounded(limit: Int): ByteArray? {
@@ -404,7 +465,7 @@ class RoomScreenshotAiAuditStore(
             is ScreenshotAiProviderResult.Success -> if (result.validationIssue == null) "SUCCESS" else "INCOMPLETE"
             is ScreenshotAiProviderResult.NotConfigured -> "NOT_CONFIGURED"
             is ScreenshotAiProviderResult.UnsupportedInput -> "UNSUPPORTED_INPUT"
-            is ScreenshotAiProviderResult.Failure -> "FAILURE"
+            is ScreenshotAiProviderResult.Failure -> if (result.outcomeUnknown) "UNKNOWN" else "FAILURE"
         }
         val message = when (result) {
             is ScreenshotAiProviderResult.Success -> result.validationIssue?.let { "请求已返回，但缺少可用字段：$it；继续备用模型" }.orEmpty()

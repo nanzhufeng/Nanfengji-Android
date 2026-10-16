@@ -5,7 +5,7 @@
 
 ## 范围和事实源
 
-- 用户授权检查遗漏风险并修复。目标 checkout：`/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem`；Git 实际根目录为其父级，分支 `fix/screenshot-cold-start-audit`。保留原有大量 staged/unstaged/untracked 成果，本轮不提交、不推送、不发布、不安装。
+- 用户授权检查遗漏风险并修复。目标 checkout：`.`；Git 实际根目录为其父级，分支 `fix/screenshot-cold-start-audit`。保留原有大量 staged/unstaged/untracked 成果，本轮不提交、不推送、不发布、不安装。
 - 已读取引用聊天“南枫记 11 -Android”、当前 `AGENTS.md`、`docs/CURRENT_HANDOFF.md` 和架构所有权地图。历史记忆只用于定位；当前结果以源码和本轮实际测试为准。
 - 采用按风险检查：输入/采集、唯一账本写入、币种/类型去重、图片批量导入、订阅、删除关联、备份恢复、迁移、列表与详情读取、云端快照、后台任务和 Android 权限边界。不是逐个体验所有 UI，也不是整个产品零遗漏的证明。
 

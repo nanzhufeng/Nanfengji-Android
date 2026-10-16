@@ -14,7 +14,7 @@
 - 平台依据：https://developer.android.com/reference/android/view/WindowManager.LayoutParams 说明 application overlay 低于系统状态栏；AOSP WindowManagerPolicy 的 accessibility overlay 层高于 status bar。OPPO 真实渲染尚未验收。
 - 红灯：普通 overlay 的实际 LayoutParams.y 断言失败，确认原布局放在系统图标下。绿灯：45 项窗口、紧凑信息、摄像头、采集反馈/核对回归通过，0 失败/错误/跳过；Release Kotlin 编译、lintRelease、git diff --check 通过。
 - 命令：`:app:testDebugUnitTest --tests '*DynamicIsland*' --tests '*ScreenshotFeedbackCoordinator*' --tests '*ScreenshotProcessingFeedbackWindow*' --tests '*CaptureReviewPromptPolicy*' :app:compileReleaseKotlin :app:lintRelease`，Android Studio JBR，max-workers=2。
-- 证据：`/Users/nanzhufeng/.codex/artifacts/nanfengji-island-compact-20260918`（red.log、verification.log、tests.json）。未生成交付包、未安装、无模拟器/真机视觉证据，未提交/上传。
+- 证据：`<local-path>`（red.log、verification.log、tests.json）。未生成交付包、未安装、无模拟器/真机视觉证据，未提交/上传。
 - [上一交接](2026-09-18-before-compact-island-handoff.md)：批量分类记忆、暗色按钮、纯色＋、月份平面化均尚未安装。继续等待用户明确安装指令。
 
 ## 持续边界

@@ -8,6 +8,7 @@ import com.nanzhufeng.expensecapture.data.db.PersonalCategoryMemoryEntity
 import com.nanzhufeng.expensecapture.data.db.PersonalCategoryRuleEntity
 import com.nanzhufeng.expensecapture.data.db.ScreenshotEvidenceEntity
 import com.nanzhufeng.expensecapture.domain.model.EventType
+import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.model.CategoryCatalog
 import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.Region
@@ -22,6 +23,69 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CorrectionLearningWriterTest {
+    @Test fun legacyMissingProductSemanticCanUseTheConfirmedRemarkCategoryContext() = runTest {
+        val dao = FakeCorrectionLearningDao().apply {
+            events += correctionEvent("旧入口", "外卖", "").copy(originalL2 = "早中晚餐",
+                originalRemark = "", correctedRemark = "虚构鲜汤餐馆", status = "BLOCKED_NEEDS_SEMANTIC", localApplied = false)
+        }
+        val incoming = ParsedExpenseEvent(18.0, "", "", "虚构鲜汤餐馆", L1Category.FOOD,
+            "早中晚餐", Region.CN, 200, SourceType.IMAGE, EventType.EXPENSE, .9, ledgerNote = "虚构鲜汤餐馆")
+        assertEquals(CategoryChoice(L1Category.FOOD, "外卖"), resolvePersonalCategoryPreference(incoming, dao)?.choice)
+        assertEquals("", dao.events.single().originalRemark)
+        assertEquals("BLOCKED_NEEDS_SEMANTIC", dao.events.single().status)
+    }
+
+    @Test fun exactRemarkCategoryDoesNotRequireTheOldTransactionObjectIdentity() = runTest {
+        val dao = FakeCorrectionLearningDao().apply {
+            events += correctionEvent("旧入口名称", "外卖", "虚构鲜汤餐馆").copy(originalL2 = "早中晚餐")
+        }
+        val incoming = ParsedExpenseEvent(18.0, "", "", "虚构鲜汤餐馆", L1Category.FOOD,
+            "早中晚餐", Region.CN, 200, SourceType.IMAGE, EventType.EXPENSE, .9, ledgerNote = "虚构鲜汤餐馆")
+        assertEquals(CategoryChoice(L1Category.FOOD, "外卖"), resolvePersonalCategoryPreference(incoming, dao)?.choice)
+    }
+
+    @Test fun contradictoryExactRemarkTargetsDoNotFallBackToTransactionObjectMajority() = runTest {
+        val dao = FakeCorrectionLearningDao().apply {
+            events += correctionEvent("餐馆", "外卖", "虚构鲜汤餐馆").copy(originalL2 = "早中晚餐", expenseId = 1)
+            events += correctionEvent("餐馆", "外卖", "虚构鲜汤餐馆").copy(originalL2 = "早中晚餐", expenseId = 2)
+            events += correctionEvent("餐馆", "早中晚餐", "虚构鲜汤餐馆").copy(originalL2 = "外卖", expenseId = 3)
+        }
+        val incoming = ParsedExpenseEvent(18.0, "餐馆", "餐馆", "虚构鲜汤餐馆", L1Category.FOOD,
+            "零食水果", Region.CN, 200, SourceType.IMAGE, EventType.EXPENSE, .9, ledgerNote = "虚构鲜汤餐馆")
+        assertEquals(null, resolvePersonalCategoryPreference(incoming, dao))
+    }
+
+    @Test fun unchangedVisibleLegacyRemarkIsNotAUserRemarkCorrection() = runTest {
+        val dao = FakeCorrectionLearningDao()
+        val writer = RoomCorrectionLearningWriter(dao, { null }, { false })
+        val before = expense("虚构餐馆", "虚构餐馆鲜汤").copy(l1Category = L1Category.FOOD, l2Category = "早中晚餐")
+        val visible = com.nanzhufeng.expensecapture.domain.ledger.LedgerRemarkPolicy.resolve(before)
+        assertTrue(writer.recordSavedAutomaticCorrection(before, before.copy(l2Category = "外卖", userRemark = visible)))
+        assertEquals(visible, dao.events.single().originalRemark)
+        assertEquals(visible, dao.events.single().correctedRemark)
+    }
+
+    @Test fun savedRemarkFeedsCategoryLearningInsteadOfPrivateRawEvidence() = runTest {
+        val dao = FakeCorrectionLearningDao()
+        val writer = RoomCorrectionLearningWriter(dao, { null }, { true })
+        val before = expense("虚构餐馆", "订单号 12345678 地址 测试小区").copy(
+            userRemark = "虚构餐馆鲜汤", l1Category = L1Category.FOOD, l2Category = "早中晚餐")
+        assertTrue(writer.recordSavedAutomaticCorrection(before, before.copy(l2Category = "外卖")))
+        assertEquals("虚构餐馆鲜汤", dao.events.single().safeProductSemantic)
+        assertTrue(dao.events.single().localApplied)
+        assertEquals("QUEUED", dao.events.single().status)
+        assertEquals(dao.events.single().originalRemark, dao.events.single().correctedRemark)
+    }
+
+    @Test fun materializingAnUnchangedLegacyRemarkAloneDoesNotCreateLearning() = runTest {
+        val dao = FakeCorrectionLearningDao()
+        val writer = RoomCorrectionLearningWriter(dao, { null }, { false })
+        val before = expense("虚构餐馆", "虚构餐馆鲜汤")
+        val visible = com.nanzhufeng.expensecapture.domain.ledger.LedgerRemarkPolicy.resolve(before)
+        assertFalse(writer.recordSavedAutomaticCorrection(before, before.copy(userRemark = visible)))
+        assertTrue(dao.events.isEmpty())
+    }
+
     @Test fun correctingOneMerchantDoesNotDisableAnUnrelatedRuleWithACollidingLegacyId() = runTest {
         val before = expense("餐厅", "午饭餐食")
         val dao = FakeCorrectionLearningDao().apply {
@@ -152,7 +216,7 @@ class CorrectionLearningWriterTest {
     }
 
     @Test
-    fun `unanimous corrected merchant category applies when a new snack has different keywords`() = runTest {
+    fun `different remark cannot inherit a transaction object category without semantic evidence`() = runTest {
         val dao = FakeCorrectionLearningDao().apply {
             events += correctionEvent(
                 merchant = "测试便利店",
@@ -178,11 +242,12 @@ class CorrectionLearningWriterTest {
 
         val preference = resolvePersonalCategoryPreference(modelEvent, dao)
 
-        assertEquals("零食水果", preference?.choice?.l2)
+        assertEquals(null, preference)
+        assertEquals("零食水果", resolvePersonalCategoryPreference(modelEvent.copy(ledgerNote = "海盐薯片"), dao)?.choice?.l2)
     }
 
     @Test
-    fun `merchant learning accepts one added storefront suffix without requiring identical text`() = runTest {
+    fun `storefront suffix is only auxiliary to a matching remark`() = runTest {
         val dao = FakeCorrectionLearningDao().apply {
             events += correctionEvent("湘当有饭", "零食水果", "海盐薯片")
         }
@@ -194,12 +259,13 @@ class CorrectionLearningWriterTest {
             confidence = 0.9, modelAuthoritative = true
         )
 
-        assertEquals("零食水果", resolvePersonalCategoryPreference(modelEvent, dao)?.choice?.l2)
+        assertEquals(null, resolvePersonalCategoryPreference(modelEvent, dao))
+        assertEquals("零食水果", resolvePersonalCategoryPreference(modelEvent.copy(ledgerNote = "海盐薯片"), dao)?.choice?.l2)
         assertEquals(null, resolveLearningMerchantIdentity("客服", dao.events))
     }
 
     @Test
-    fun `merchant aliases join two displayed names into one correction learning group`() = runTest {
+    fun `transaction aliases cannot substitute for the remark context`() = runTest {
         val dao = FakeCorrectionLearningDao().apply {
             events += correctionEvent("湘当有饭", "外卖聚餐", "湘菜盖饭")
         }
@@ -210,7 +276,8 @@ class CorrectionLearningWriterTest {
             confidence = 0.9, modelAuthoritative = true, merchantAliases = listOf("湘当有饭", "湖南下饭菜")
         )
 
-        assertEquals("外卖", resolvePersonalCategoryPreference(event, dao)?.choice?.l2)
+        assertEquals(null, resolvePersonalCategoryPreference(event, dao))
+        assertEquals("外卖", resolvePersonalCategoryPreference(event.copy(ledgerNote = "湘菜盖饭"), dao)?.choice?.l2)
     }
 
     @Test

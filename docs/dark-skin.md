@@ -37,7 +37,7 @@
 
 本轮一度遇到此前已记录的模拟器冷启动无响应，选择等待后页面恢复；不将主题验证称为冷启动问题修复。真机显示、键盘厂商主题、所有页面/字体/折叠状态组合尚未逐一验证，未覆盖安装主设备。
 
-产物：`/Users/nanzhufeng/.codex/artifacts/nanfengji-dark-skin-20260918`；最终构建日志 `/tmp/nanfengji-dark-final.log`；视觉流程 `/tmp/nanfengji-dark-qa.log`。所有此前的批量分类/一键采集/灵动岛修改保持。
+产物：`<local-path>`；最终构建日志 `/tmp/nanfengji-dark-final.log`；视觉流程 `/tmp/nanfengji-dark-qa.log`。所有此前的批量分类/一键采集/灵动岛修改保持。
 
 ### 最终复核记录
 

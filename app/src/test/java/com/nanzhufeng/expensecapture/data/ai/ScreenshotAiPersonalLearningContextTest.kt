@@ -7,6 +7,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScreenshotAiPersonalLearningContextTest {
+    @Test fun `duplicate rendered hints are sent once while conflicting conditions stay separate`() {
+        val event = CorrectionLearningEventEntity(expenseId = 1, revision = 1, sourceType = SourceType.TAOBAO,
+            originalL1 = L1Category.FOOD, originalL2 = "早中晚餐", correctedL1 = L1Category.FOOD,
+            correctedL2 = "外卖", decisionSource = "USER_EDIT", normalizedMerchant = "测试餐厅",
+            safeProductSemantic = "牛肉饭", evidenceState = "RETAINED", consentAtCreation = true,
+            localApplied = true, status = "QUEUED", createdAt = 1, updatedAt = 1,
+            originalSource = SourceType.TAOBAO, correctedSource = SourceType.TAOBAO,
+            originalCurrencyCode = "CNY", correctedCurrencyCode = "CNY")
+        val different = event.copy(expenseId = 3, originalSource = SourceType.IMAGE, correctedSource = SourceType.IMAGE)
+        val conflict = event.copy(expenseId = 4, correctedL2 = "零食水果")
+        val single = ScreenshotAiPersonalLearningContext.build(listOf(event, different, conflict), emptyList())
+        val repeated = ScreenshotAiPersonalLearningContext.build(listOf(event, event.copy(expenseId = 2), different, conflict), emptyList())
+        org.junit.Assert.assertEquals(single, repeated)
+        org.junit.Assert.assertEquals(3, repeated.lines().size)
+        assertTrue(repeated.contains("IMAGE") && repeated.contains("零食水果"))
+    }
+
     @Test
     fun `latest correction overrides older analyzed sample and external remarks are sanitized`() {
         val old = CorrectionLearningEventEntity(expenseId = 42, revision = 1, sourceType = SourceType.IMAGE,

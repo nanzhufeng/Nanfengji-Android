@@ -89,7 +89,7 @@ data class BackupRestoreUiState(
                 primaryMessage = if (passwordProtected) {
                     "密码仅用于本次创建，不会保存到 App 或备份中。"
                 } else {
-                    "未设置密码：备份包含明文账本和支付截图，请妥善保存。"
+                    ""
                 }
             )
 

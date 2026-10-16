@@ -1,0 +1,47 @@
+{
+  "verifiedAt": "2026-10-15T10:54:55.106768+08:00",
+  "scope": "WORKTREE local tests, verified compatibility Release and authorized preserved-data overlay; physical capture pending",
+  "gitHead": "be25b10e839b61ced23c5c72a21a80a6ee60a35a",
+  "sources": "capture-network-source-inputs-2026-10-15.json",
+  "sourceInputs": 720,
+  "red": {
+    "log": "/tmp/nanfengji-blocking-http-red-20261015.log",
+    "assertion": "cancel must not wait for blocked upload"
+  },
+  "green": {
+    "log": "/tmp/nanfengji-capture-network-delivery-20261015.log",
+    "suites": 277,
+    "tests": 1604,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1,
+    "androidTestSources": "PASS, no connected tests",
+    "releaseLint": "PASS",
+    "releaseBuild": "PASS"
+  },
+  "artifact": {
+    "path": "<local-path>",
+    "sha256": "ebbc00171de0b5651433b907ec7a6b073c6f842dbd8e3f9279cf580392d75c34",
+    "bytes": 119795787,
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "debuggable": false,
+    "signingClass": "historical compatibility certificate; not independent production signing"
+  },
+  "diagnosis": {
+    "confirmed": "blocking HTTP ignored coroutine cancellation; mock upload cancellation red reproduced",
+    "deviceOriginalCause": "UNKNOWN; window captured and recognition busy observed; exact remote/upload/read blocker not retained",
+    "diagnosticInterference": "two UI hierarchy reads strongly suspected of service suppression, excluded from app spontaneous shutdown evidence"
+  },
+  "notRun": [
+    "GitHub publish"
+  ],
+  "userLedgerModifiedByAgent": false,
+  "newModelCallsByAgent": 0,
+  "installedPackageReadOnlyVerification": {
+    "installedSha256": "d51cc59acea101a7f78e1ea5e7aa394a2698ae7f41bae93b0229ad02112c93dc",
+    "installedCertificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "candidateSameCertificate": true
+  },
+  "installationReceipt": "capture-network-overlay-2026-10-15.json",
+  "deviceAcceptance": "capture-network-device-acceptance-2026-10-15.json"
+}

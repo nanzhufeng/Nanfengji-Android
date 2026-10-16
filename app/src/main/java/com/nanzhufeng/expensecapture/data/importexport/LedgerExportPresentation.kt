@@ -5,6 +5,7 @@ import com.nanzhufeng.expensecapture.domain.finance.netAmount
 import com.nanzhufeng.expensecapture.domain.ledger.LedgerRemarkPolicy
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.SourceType
+import com.nanzhufeng.expensecapture.domain.model.displayLabel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -47,6 +48,9 @@ object ReadableLedgerCsvExporter {
     internal fun sortedRows(rows: List<ExpenseEntity>): List<ExpenseEntity> =
         rows.sortedWith(compareByDescending<ExpenseEntity> { it.timestamp }.thenByDescending { it.id })
 
+    internal fun sourceLabel(source: SourceType): String = source.userLabel()
+    internal fun eventTypeLabel(type: EventType): String = type.userLabel()
+
     internal fun readableRow(row: ExpenseEntity, zoneId: ZoneId): List<String> = listOf(
         "NZF-${row.id}",
         Instant.ofEpochMilli(row.timestamp).atZone(zoneId).format(DATE_TIME_FORMAT),
@@ -83,20 +87,7 @@ object ReadableLedgerCsvExporter {
         EventType.ABNORMAL -> "异常记录"
     }
 
-    private fun SourceType.userLabel(): String = when (this) {
-        SourceType.WECHAT_PAY -> "微信支付"
-        SourceType.ALIPAY -> "支付宝"
-        SourceType.TAOBAO -> "淘宝"
-        SourceType.MEITUAN_MONTHLY_PAY -> "美团月付"
-        SourceType.BANK_CARD -> "银行卡"
-        SourceType.CREDIT_CARD -> "信用卡"
-        SourceType.CSV -> "CSV 导入"
-        SourceType.XLSX -> "XLSX 导入"
-        SourceType.IMAGE -> "图片导入"
-        SourceType.SUBSCRIPTION_PLAN -> "订阅计划"
-        SourceType.MANUAL -> "手动记账"
-        else -> name
-    }
+    private fun SourceType.userLabel(): String = displayLabel()
 
     private val DATE_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 }

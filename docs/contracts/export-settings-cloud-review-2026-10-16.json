@@ -1,0 +1,84 @@
+{
+  "candidate": {
+    "path": "<local-path>",
+    "sha256": "644481538c175e88d58f780784c327250b7cfe2588b3f61ea9843273b6e4a57f",
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "versionName": "1.0.16",
+    "versionCode": 18,
+    "debuggable": false,
+    "signatureKind": "same historical compatibility certificate, not a separate production identity",
+    "installed": true,
+    "installationDecision": "User explicitly authorized overlay installation on 2026-10-16",
+    "overlayReceipt": "docs/contracts/export-settings-cloud-overlay-2026-10-16.json"
+  },
+  "sourceInputs": 733,
+  "validation": {
+    "fullUnitSuite": {
+      "tests": 1668,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "compileDebugAndroidTestKotlin": "PASS - source compile only",
+    "lintRelease": "PASS",
+    "assembleRelease": "PASS",
+    "signatureVerified": true,
+    "debuggable": false,
+    "fullBuildLog": "/tmp/nanfengji-export-settings-cloud-final-build-20261016.log"
+  },
+  "exportDestinationContract": {
+    "singleSettingsEntry": "设置→数据→导出保存位置",
+    "allFiveFormatsReuseIt": true,
+    "firstExportDoesNotOpenDirectoryPicker": true,
+    "missingOrRevokedDirectoryPointsToSettings": true,
+    "settingChangeCreatesNoFile": true,
+    "cancelOrFailureKeepsPreviousChoice": true
+  },
+  "uiChanges": {
+    "unsetPasswordWarningRemoved": true,
+    "backupButtonLabel": "导出"
+  },
+  "structuredBackupReplay": {
+    "scope": "Local replay of actual bdb9c69f OPPO backup using production image-exclusion policy and archive writer/reader, not new APK device UI acceptance",
+    "bytes": 1398390,
+    "sha256": "323b46226f53cbef3eb29068ed0d77a5217d3632e60d03f2d199f10a4236d56e",
+    "originalImages": 0,
+    "allExpensesUnchanged": 14084,
+    "screenshotEvidenceRetained": 601,
+    "personalRulesRetained": 162,
+    "sourceArchiveUnchanged": true,
+    "allStructuredSnapshotFieldsRoundTripEqual": true,
+    "allManifestEntrySizesAndSha256Valid": true,
+    "manifestSchemaUnchanged": true,
+    "manifestComplete": true,
+    "deviceFileDelivery": {
+      "samePreviousExportDirectory": true,
+      "sha256MatchesLocal": true,
+      "newFileNoOverwrite": true,
+      "installationPerformed": false,
+      "via": "adb file transfer of production-code local replay result, not new UI export"
+    }
+  },
+  "cloudRepeatedConflict": {
+    "reproduced": "Remote commit 264→265 succeeds but readback interruption retains local baseline264; following sync incorrectly conflicts despite identical complete payload",
+    "fixed": "Validate owner/document/schema/ciphertext hash and AES-GCM; compare canonical complete structured fingerprints; equal content advances verified checkpoint without upload/restore; different content retains guards",
+    "redLog": "/tmp/nanfengji-cloud-repeated-conflict-red-20261016.log",
+    "greenLog": "/tmp/nanfengji-cloud-repeated-conflict-green-20261016.log",
+    "liveFailureInterruptionPoint": "UNKNOWN - no original device failure trace",
+    "liveCloudOverwriteByAgent": false,
+    "deviceRetest": "NOT RUN after overlay; this turn verified installation and preservation only"
+  },
+  "preservation": {
+    "noMainLedgerMutation": true,
+    "noMainRestore": true,
+    "noImageDeletion": true,
+    "mainDeviceExistingBillsAtRealExportAcceptance": 14084
+  },
+  "limits": [
+    "New UI/directory ownership/image policy/cloud repair installed as 64448153; no post-overlay UI or business acceptance in this installation turn",
+    "Real data image-free archive was produced by production-code local replay and transferred as a new file, not by the new phone UI",
+    "No real cloud overwrite or restore executed",
+    "Full suite has one existing missing real fixture skip"
+  ],
+  "overlayReceipt": "export-settings-cloud-overlay-2026-10-16.json"
+}

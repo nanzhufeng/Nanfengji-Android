@@ -1,0 +1,36 @@
+{
+  "candidate": {
+    "path": "<local-path>",
+    "sha256": "2ce27dc0e216d74870cf2abdfc23a290ebadf74ee29226698e2dd7443b918e8f",
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "versionName": "1.0.16",
+    "versionCode": 18,
+    "debuggable": false,
+    "signatureKind": "same historical compatibility certificate, not a separate production identity",
+    "installed": true,
+    "overlayReceipt": "docs/contracts/export-panel-overlay-2026-10-16.json"
+  },
+  "changes": [
+    "White export panel",
+    "Theme-filled and outlined range selection with check icon, bold text and selected semantics",
+    "Export directory setting between backup and temporary files"
+  ],
+  "sourceInputs": 733,
+  "tests": {
+    "tests": 1668,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "checks": {
+    "compileDebugAndroidTestKotlin": "PASS - source compilation only",
+    "lintRelease": "PASS",
+    "assembleRelease": "PASS",
+    "signatureVerified": true,
+    "nonDebuggable": true,
+    "frozenSourceInputsUnchanged": true
+  },
+  "buildLog": "/tmp/nanfengji-export-panel-final-build-20261016.log",
+  "postOverlayUiAcceptance": "NOT RUN - no automatic UI launch",
+  "overlayReceipt": "export-panel-overlay-2026-10-16.json"
+}

@@ -417,6 +417,9 @@ class NanfengCloudSyncCoordinator(
                     NANFENGJI_STRUCTURED_DOCUMENT_ID
                 )
                 ensureCurrentOwner(credentials)
+                if (remote != null && credentials.syncMetadata.remoteRevision > 0 &&
+                    remote.revision > credentials.syncMetadata.remoteRevision &&
+                    acknowledgeMatchingRemote(credentials, local, remote)) return
                 when (
                     NanfengCloudSyncPolicy.decide(
                         credentials.syncMetadata,
@@ -776,6 +779,31 @@ class NanfengCloudSyncCoordinator(
                 verified.vaultKey.fill(0)
             }
         }
+    }
+
+    /** A commit can succeed remotely while its response/readback or local checkpoint is interrupted. */
+    private suspend fun acknowledgeMatchingRemote(
+        credentials: StoredCloudCredentials,
+        local: CloudSnapshotFacts,
+        remote: CloudSyncDocument
+    ): Boolean {
+        check(remote.userId == credentials.session.userId && remote.appId == NANFENGJI_CLOUD_APP_ID &&
+            remote.documentId == NANFENGJI_STRUCTURED_DOCUMENT_ID && remote.schemaVersion == NANFENGJI_CLOUD_SCHEMA_VERSION) {
+            "云端文档身份或格式不一致"
+        }
+        mutableState.value = CloudSyncState.Working("正在核对云端数据…")
+        val plaintext = NanfengCloudCrypto.decryptPayload(
+            EncryptedCloudPayload(remote.ciphertext, remote.nonce, remote.ciphertextSha256, remote.byteSize),
+            credentials.vaultKey, remote.appId, remote.schemaVersion
+        )
+        val matches = try { snapshotBridge.fingerprint(plaintext) == local.fingerprint }
+            finally { plaintext.fill(0) }
+        ensureCurrentOwner(credentials)
+        if (!matches) return false
+        val metadata = CloudSyncMetadata(remote.revision, local.fingerprint, nowMillis())
+        credentialStore.write(credentials.copy(syncMetadata = metadata))
+        mutableState.value = readyState(credentials.copy(syncMetadata = metadata), "本机与云端数据一致")
+        return true
     }
 
     private suspend fun upload(
