@@ -5,13 +5,13 @@
 
 > 工程事实以当前代码与适用验证为准。独立GitHub仓库与本地monorepo历史不同，代码等价由逐文件输入证明。
 
-### GitHub v1.0.17发布（2026-10-16）
+### GitHub v1.0.17发布（2026-10-16，已完成）
 
-- 用户授权“打包上传GitHub”；因v1.0.16已发布，本次升为v1.0.17/code19。Release冻结APK SHA256为17fa3439f55cbae85d6b59d6e34c80ade95d0a5b6f0ff0dac3be166c5c5fec1c；119894091字节，历史兼容证书、非debuggable。冻结后不重建或重签。
-- 完整1668项：1667通过、1既有真实ZIP夹具缺失跳过；Android测试源码编译、Release Lint与构建通过。733项源码输入见[清单](releases/v1.0.17-source-inputs.json)，[发布验证](releases/v1.0.17-verification.json)。
-- 任务专用可见Android15模拟器安装并回读APK一致，经正常CSV导入3条合成账本，总支出46.80元：首页/流水/图表一致，白底导出面板本月选中清晰且有选中语义；未配目录导出停留应用反馈，不启动目录选择器。README四图全部来自同一冻结包与合成数据，无真实消费/账号/模型请求。
-- 本轮未操作主设备、未覆盖安装、未修改用户账单或真实云。主设备仍为此前2ce27dc0/code18；真机新UI、物理手势与云同步新路径未在本发布阶段验收。
-- GitHub独立快照分支codex/nanfengji-v1-0-17-release-20261016；源码、PR/main、Release和下载回读依次确认，远端结果以本节后续发布回执为准。
+- [v1.0.17正式Release](https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.17)已发布；[源码PR#25](https://github.com/nanzhufeng/Nanfengji-Android/pull/25)已合入main。Code baseline：`d7c1c5142f3adfad1918747c81acc6707350bf70`（发布标签指向该提交；后续仅文档回执）。本地monorepo原有WIP保留，未推送错误根目录历史。
+- v1.0.17/code19，APK119894091字节；SHA256 `17fa3439f55cbae85d6b59d6e34c80ade95d0a5b6f0ff0dac3be166c5c5fec1c`。非debuggable Release，沿用历史Android Debug兼容证书。服务端摘要与完整下载回读均匹配冻结原件；最终仅1个APK资产，未覆盖旧版本。[发布回执](releases/v1.0.17-publication.json)。
+- 733项构建输入与远端发布源码一致；完整1668项中1667通过、1既有真实ZIP夹具缺失跳过，Android测试源码编译、Release Lint与构建通过。冻结后未重建或重签；网络长连接重置后以29块暂存草稿，由GitHub服务器校验拼回相同原字节，临时分块与辅助分支已删除。
+- README四张当前Release截图来自任务独立可见Android15模拟器：1140×2616/442dpi/font1.0；正常CSV导入3条合成账本，总支出46.80元，首页/流水/图表一致。白底导出面板本月选中清晰且有选中语义；未配目录导出不启动目录选择器。安装包回读一致，无真实消费/账号/模型请求，任务模拟器已关闭。
+- 本发布阶段未安装主设备、未改写用户账单或真实云。主设备仍为此前2ce27dc0/code18；v1.0.17真机新UI、物理手势、真实模型和新云路径验收NOT RUN。后续安装须按当前明确授权和保数据门禁执行。[验证范围](releases/v1.0.17-verification.json)、[源码输入](releases/v1.0.17-source-inputs.json)。
 
 ### 统一导出设置、无原图备份与云同步确认修复（2026-10-16，当前）
 
