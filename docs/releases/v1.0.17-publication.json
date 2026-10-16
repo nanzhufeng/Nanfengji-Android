@@ -1,0 +1,50 @@
+{
+  "date": "2026-10-16",
+  "repository": "nanzhufeng/Nanfengji-Android",
+  "release": "https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.17",
+  "releaseId": 414781610,
+  "tag": "v1.0.17",
+  "versionName": "1.0.17",
+  "versionCode": 19,
+  "releaseCommit": "d7c1c5142f3adfad1918747c81acc6707350bf70",
+  "sourcePr": "https://github.com/nanzhufeng/Nanfengji-Android/pull/25",
+  "publishedAt": "2026-10-16T10:25:53Z",
+  "draft": false,
+  "prerelease": false,
+  "asset": {
+    "id": 646970779,
+    "name": "20261016_Nanfengji-Android_v1.0.17_CompatibilityUpdate.apk",
+    "bytes": 119894091,
+    "sha256": "17fa3439f55cbae85d6b59d6e34c80ade95d0a5b6f0ff0dac3be166c5c5fec1c",
+    "serverDigest": "sha256:17fa3439f55cbae85d6b59d6e34c80ade95d0a5b6f0ff0dac3be166c5c5fec1c",
+    "downloadMatchesFrozen": true
+  },
+  "sourceInputsMatch": 733,
+  "readmeScreenshotsMatch": 4,
+  "tests": {
+    "tests": 1668,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+  "signatureIdentity": "Historical Android Debug compatibility certificate",
+  "debuggable": false,
+  "transport": {
+    "assemblyRun": "https://github.com/nanzhufeng/Nanfengji-Android/actions/runs/38887097993",
+    "conclusion": "success",
+    "verifiedChunks": 29,
+    "temporaryChunksRemoved": 29,
+    "helperBranchRemoved": true,
+    "finalAssetCount": 1,
+    "exactFrozenBytesReassembled": true,
+    "rebuiltOrResigned": false
+  },
+  "mainDeviceInstallationThisPhase": "NOT RUN",
+  "userLedgerChangedThisPhase": false,
+  "verificationGaps": [
+    "One pre-existing real ZIP fixture unavailable: skipped unit test.",
+    "No v1.0.17 main-device physical gesture, new UI, real AI service or cloud conflict acceptance in this publishing phase."
+  ],
+  "checkedAt": "2026-10-16T10:26:49.907155+00:00"
+}
