@@ -1,12 +1,14 @@
 <!-- nanfengji-contract-role: state -->
 > 当前任务接续；能力／安装快照见[PROJECT_STATUS](PROJECT_STATUS.md)，规则见[合同索引](contracts/README.md)。
 
-# 当前交接：GitHub v1.0.18发布（2026-10-18）
+# 当前交接：v1.0.18已发布（2026-10-18）
 
-用户已明确授权“打包上传GitHub”，按默认发布合同完成当前源码PR／main、真实合成数据README图、新版本正式Release及APK下载回读。独立仓库nanzhufeng/Nanfengji-Android为private；本地父仓库历史不能直接推送。独立发布目录从远端main `ccf533c3e032c6c90f7c16ce53d200b6464a0bda`建立，当前最新Release为v1.0.17，v1.0.18尚无同名版本。
+用户“打包上传GitHub”范围已完成：独立仓库源码[PR #27](https://github.com/nanzhufeng/Nanfengji-Android/pull/27)已合入main，正式[Release v1.0.18](https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.18)设为latest；标签准确指向发布源码`7e5fa3b2f14858e40571ca46330ece7764ba21c5`。1200项发布文件／776项应用输入／4张README图远端逐项匹配。准确安装包摘要、签名、资产ID和下载回读见[发布回执](releases/v1.0.18-publication.json)。
 
-最终包复用已验56dd1565候选，1.0.18/code20、non-debuggable、历史Android Debug兼容证书，完整SHA与776项输入见[发布验证](releases/v1.0.18-verification.json)。没有重建／重签，原自动门禁按日期复用；本次独立可见Android15模拟器安装SHA一致，真实CSV导入3条合成账本／46.80元供README四图。本轮无主设备或真实模型／云动作。
+冻结包56dd1565原字节交付，1.0.18/code20、non-debuggable、沿用历史Android Debug兼容证书，非独立生产签名；没有重建或重签。下载大小／SHA／server digest一致，Release仅一个APK。直传及部分gh请求超时后保留成功进度，curl IPv4／HTTP1.1完成剩余传输，runner验证每块及完整SHA再上传；30块临时资产和本次helper分支已清理，原超时底层原因未确认。临时workflow没有进入main。
 
-完整复盘、AGENTS与五Skill已完成，旧档案原文归档；14项维护测试通过。此轮应显式提交本项目文档／截图／发布记录，排除父级其他项目WIP、已跟踪verification／artifacts、私密配置／数据库／缓存／APK。先检查候选清单、源码逐文件摘要与秘密模式，再推独立发布分支，不执行旧rsync／force清理脚本。
+本次独立Android15模拟器实际CSV导入3条合成账本，解析3／导入3／拒绝0，四页总额46.80元一致；字体图示与阴影已可见核对，AVD精确清理。自动门禁1713通过／1既有夹具跳过等按2026-10-18候选证据复用，本轮新执行14项维护测试、255文档注册、1418链接／12锚点及776输入保真。没有connected执行、主设备／真实模型／账号云动作。
 
-待完成：截图联系表与页面核对、发布快照、PR与main、正式Release APK、远端SHA／大小／digest／标签和README回读，随后固化发布回执；不得提前写PUBLISHED。当前原开关根因、69条分类、岛外收回及实机／真实服务缺口保持，完整复盘的本机证据目录为verification/project-retrospective-20261018-work。
+完整复盘、长期AGENTS与五Skill已纳入本地文档checkpoint；本地父仓库历史未推送，其他项目WIP保留。发布回执与当前状态属于发布收尾文档，随后独立固化，不变更标签、安装包或应用输入；本轮不继续新功能、重构、手机安装或跨项目同步。
+
+原开关触发源UNKNOWN、69条分类缺原值、饮食新分类未命名、岛外收回、全皮肤／字体／物理手势／折叠／触觉／长期OEM及真实服务缺口保持未关闭。本机机器证据：verification/github-release-20261018-work；后续按新任务与当前领域正文处理。
