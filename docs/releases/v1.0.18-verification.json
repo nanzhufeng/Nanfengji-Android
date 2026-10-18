@@ -94,7 +94,12 @@
     "additionalLocalFontPopupReview": "PASS on same isolated emulator: small/standard/large icons visible, broad shadow fades outward; not physical-device acceptance"
   },
   "realModelOrAccountCloudThisPublish": "NOT RUN",
-  "publication": "PREPARED; source PR, main and Release still pending",
+  "publication": {
+    "status": "PUBLISHED",
+    "release": "https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.18",
+    "releaseCommit": "7e5fa3b2f14858e40571ca46330ece7764ba21c5",
+    "receipt": "v1.0.18-publication.json"
+  },
   "gaps": [
     "Original intermittent accessibility switch disable root cause remains unknown",
     "Physical gestures/fold/haptic, full skin-page-font matrix and long OEM acceptance incomplete",

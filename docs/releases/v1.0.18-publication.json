@@ -1,0 +1,81 @@
+{
+  "date": "2026-10-18",
+  "repository": "nanzhufeng/Nanfengji-Android",
+  "release": "https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.18",
+  "releaseId": 416231794,
+  "tag": "v1.0.18",
+  "versionName": "1.0.18",
+  "versionCode": 20,
+  "releaseCommit": "7e5fa3b2f14858e40571ca46330ece7764ba21c5",
+  "sourcePr": "https://github.com/nanzhufeng/Nanfengji-Android/pull/27",
+  "publishedAt": "2026-10-18T05:18:12Z",
+  "draft": false,
+  "prerelease": false,
+  "latestVerified": true,
+  "asset": {
+    "id": 652557626,
+    "name": "20261018_Nanfengji-Android_v1.0.18_CompatibilityUpdate.apk",
+    "bytes": 120476179,
+    "sha256": "56dd156518b3a222bd1c24d0258da86af0e6f5ae448eb219a773c043a1e78d9c",
+    "serverDigest": "sha256:56dd156518b3a222bd1c24d0258da86af0e6f5ae448eb219a773c043a1e78d9c",
+    "downloadUrl": "https://github.com/nanzhufeng/Nanfengji-Android/releases/download/v1.0.18/20261018_Nanfengji-Android_v1.0.18_CompatibilityUpdate.apk",
+    "downloadMatchesFrozen": true
+  },
+  "sourceSnapshotFilesMatched": 1200,
+  "sourceInputsMatch": 776,
+  "sourceInputs": "v1.0.18-final-source-inputs.json",
+  "readmeScreenshotsMatch": 4,
+  "tests": {
+    "execution": "REUSED 2026-10-18 exact-source gate; not rerun or rebuilt during publishing",
+    "tests": 1714,
+    "passed": 1713,
+    "skipped": 1,
+    "skipReason": "Existing private ZIP fixture absent",
+    "androidTest": "Source compilation only; no connected execution",
+    "releaseLint": {
+      "Error": 0,
+      "Warning": 100,
+      "Information": 5
+    },
+    "assembleRelease": "PASS; prior dated evidence"
+  },
+  "newChecks": {
+    "maintenanceTestsPassed": 14,
+    "contractDocumentsRegistered": 255,
+    "localLinksChecked": 1418,
+    "anchorsChecked": 12,
+    "businessInputsUnchanged": 776,
+    "emulator": "Exact frozen APK installed/readback SHA match; actual CSV import 3/3, 0 rejected, CNY46.80 on four views; font popup also reviewed",
+    "emulatorCleanup": "Exact task-owned AVD stopped and removed"
+  },
+  "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+  "signatureIdentity": "Historical Android Debug compatibility certificate; not independent production signing",
+  "debuggable": false,
+  "transport": {
+    "directFullUpload": "150-second timeout; failed attempts retained in local evidence",
+    "resumedPieces": true,
+    "encoding": "First 4MiB split into two base64 transport envelopes; remainder raw, every transport SHA and full reconstructed SHA checked",
+    "pieces": 30,
+    "verifiedPieces": 30,
+    "assemblyRun": "https://github.com/nanzhufeng/Nanfengji-Android/actions/runs/39099994196",
+    "conclusion": "success",
+    "temporaryPiecesRemoved": 30,
+    "helperBranchRemoved": true,
+    "finalAssetCount": 1,
+    "exactFrozenBytesReassembled": true,
+    "rebuiltOrResigned": false,
+    "networkBoundary": "Curl IPv4/HTTP1.1 succeeded for pending uploads; original intermittent gh upload timeout root cause unconfirmed"
+  },
+  "mainDeviceInstallationThisPhase": "NOT RUN; prior installation evidence is separate",
+  "realModelCloudThisPhase": "NOT RUN",
+  "userLedgerChangedThisPhase": false,
+  "verificationGaps": [
+    "One pre-existing private ZIP fixture skipped",
+    "Original intermittent accessibility switch disable root cause UNKNOWN",
+    "Current full skin/page/font, physical gesture/fold/haptic and long OEM acceptance incomplete",
+    "Current true models/accounts/cloud acceptance not run",
+    "69 categories lacking reliable originals and outside-island collapse remain open"
+  ],
+  "documentationBoundary": "This receipt and state updates follow the source release commit; they do not retag, rebuild or change app inputs",
+  "checkedAt": "2026-10-18T05:19:20.317083+00:00"
+}

@@ -10,7 +10,7 @@
 - 当前配置：1.0.18／code20，Room schema33；配置／迁移链由源码持有。[App构建](../app/build.gradle.kts)、[数据库](../app/src/main/java/com/nanzhufeng/expensecapture/data/db/AppDatabase.kt)。
 - 当前冻结输入：776项，[已纳入Git的逐文件清单](contracts/checkpoint-source-inputs-2026-10-18.json)。本轮合同／checkpoint前后逐项一致；旧774项清单只属于原候选。
 - 已安装候选：SHA-256 `56dd156518b3a222bd1c24d0258da86af0e6f5ae448eb219a773c043a1e78d9c`，非debuggable Release，沿用现装历史兼容证书；不能称为独立生产签名身份。[冻结元数据](../verification/shadow-sync-overlay-20261018-work/frozen-apk.json)。
-- 同步：本地代码与文档checkpoint保留；本地monorepo当前分支无upstream。2026-10-18发布任务已查询独立GitHub：main为`ccf533c3e032c6c90f7c16ce53d200b6464a0bda`，最新Release为v1.0.17；v1.0.18发布候选正在准备，尚未宣称已发布。
+- 同步：独立GitHub源码PR #27已合入main，v1.0.18正式Release／latest及标签已核验；发布源码提交`7e5fa3b2f14858e40571ca46330ece7764ba21c5`。本地父仓库分支仍无upstream，不推送该历史；发布回执文档后续单独固化，不改变应用输入。
 
 ## 本轮完整复盘与已完成checkpoint
 
@@ -18,9 +18,11 @@
 
 本次随后完整复盘：盘点1,204个文件，扫描1,125个第一方文本，核对当前分支244条／全部本地可达引用245条项目提交范围；私密配置仅统计元数据。已更新[完整开发档案](南枫记完整开发档案.md)、长期AGENTS、五类项目Skill及[迁移经验](可迁移开发经验.md)，旧档案归档。范围／检查／未确认项见[机器汇总](../verification/project-retrospective-20261018-work/retrospective-summary.json)。复盘阶段的文档整理已完成，随后纳入本次发布候选；应用输入保持776项不变。复盘阶段没有新构建、设备或远端动作，后续发布按下面单独记录。
 
-## GitHub v1.0.18发布准备
+## GitHub v1.0.18发布交付
 
-用户已明确要求“打包上传GitHub”。本次复用56dd1565冻结包原字节，非debuggable／包版本／兼容证书重新验签；独立可见模拟器安装base.apk SHA一致，经真实表格入口导入3条合成账本用于四页README预览。主设备、真实模型／账号云本轮NOT RUN，不重建或重签已验包。[发布验证](releases/v1.0.18-verification.json)、[当前截图](screenshots/README.md)。源码／PR／main／新标签／Release／下载摘要尚待完成核验，完成后写独立发布回执。
+[源码PR #27](https://github.com/nanzhufeng/Nanfengji-Android/pull/27)已合并，[v1.0.18](https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.18)已正式发布并核验为latest。源码1200个文件、776项应用输入与4张README图逐项匹配；APK复用56dd1565原字节，下载大小／SHA／server digest一致，仅保留目标APK附件。30个临时传输块、helper分支及本次独立模拟器已清理。[发布回执](releases/v1.0.18-publication.json)、[验证边界](releases/v1.0.18-verification.json)。
+
+本次独立可见模拟器经真实CSV入口导入3条合成账本，四页总额46.80元一致，字体弹窗图示和渐隐阴影已可见核对。主设备、物理触觉、真实模型／账号云本轮NOT RUN；原自动门禁按日期／候选复用，没有重建或重签。兼容证书与独立生产签名继续分开披露。
 
 ## 当前能力与唯一正文
 
@@ -54,4 +56,4 @@
 
 - 等用户确认当前阴影／图标与马达体验，异常按准确候选复现。
 - 有新故障证据时沿唯一所有者排查，维持主设备隔离和数据门禁。
-- 完成本次已授权GitHub源码、README截图与Release的反向核验后停止；不自动操作手机或真实服务。
+- 本次发布已完成反向核验；后续仅按新任务范围操作，不自动安装手机或验证真实服务。
