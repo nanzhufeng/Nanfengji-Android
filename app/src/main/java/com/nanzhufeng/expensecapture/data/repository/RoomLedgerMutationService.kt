@@ -363,7 +363,7 @@ class RoomLedgerMutationService(
                 if (duplicate != null) {
                     LedgerMutationResult.Duplicate(duplicate.id)
                 } else {
-                    LedgerMutationResult.Created(persistWithRateSnapshot(row.toExpenseEntity()))
+                    LedgerMutationResult.Created(persistWithRateSnapshot(row.toExpenseEntity(), canonicalCategory = current))
                 }
             }
         }
@@ -813,12 +813,16 @@ class RoomLedgerMutationService(
 
     private suspend fun persistWithRateSnapshot(
         entity: ExpenseEntity,
-        previous: ExpenseEntity? = null
+        previous: ExpenseEntity? = null,
+        canonicalCategory: CategoryChoice? = null
     ): Long {
-        val choice = CategoryChoice(entity.l1Category, entity.l2Category)
-        val catalog = categoryCatalogProvider()
-        val current = if (catalog != null) catalog.canonicalChoice(choice) ?: choice
+        // An import already owns one current category snapshot for the entire operation.
+        val current = canonicalCategory ?: run {
+            val choice = CategoryChoice(entity.l1Category, entity.l2Category)
+            val catalog = categoryCatalogProvider()
+            if (catalog != null) catalog.canonicalChoice(choice) ?: choice
             else CategoryCatalog.normalizeStoredChoice(choice.l1, choice.l2)
+        }
         val canonical = entity.copy(l2Category = current.l2)
         val prepared = rateSnapshots.prepare(canonical, previous)
         if (prepared.id <= 0L) return expenseDao.insert(prepared)

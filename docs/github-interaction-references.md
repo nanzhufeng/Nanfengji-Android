@@ -1,5 +1,6 @@
-<!-- nanfengji-contract-role: reference -->
-> 领域参考：不覆盖当前领域合同；[合同索引](contracts/README.md)。
+<!-- nanfengji-contract-role: history -->
+> 历史研究／验收：本文只代表原记录日期，旧“当前”、颜色值和候选计划不覆盖现行实现；[合同索引](contracts/README.md)。
+> 当前规则读[所属领域](dynamic-island-feedback.md)，本轮不改写原历史证据。
 
 # GitHub 交互参考与南枫记适配清单
 

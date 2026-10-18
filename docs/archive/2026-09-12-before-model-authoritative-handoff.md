@@ -6,7 +6,7 @@
 ## 2026-09-11 v1.0.5 已发布
 
 - GitHub PR #15 已合入 `main`：`49d7b2a48854d2e46e85e4585c1fddca49c29c4d`；`v1.0.5` 标签指向同一提交，Release 已正式发布（仓库仍为私有）。
-- 发布页：<https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.5>。APK 与校验文件从 `<local-path>` 英文短路径上传，GitHub 远端摘要与下载回验 SHA-256 均一致；APK 为 `119048022` 字节。
+- 发布页：<https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.5>。APK 与校验文件从 `/Users/nanzhufeng/GitHub/Nanfengji-Android/` 英文短路径上传，GitHub 远端摘要与下载回验 SHA-256 均一致；APK 为 `119048022` 字节。
 
 - 发布版本为 `1.0.5 / 7`；本轮只递增版本元数据、更新 README 实机预览及过期的千问色板测试断言，功能代码沿用上一已覆盖验收版本。
 - 定向 JVM 回归 23 项通过，Release 构建通过。未重跑完整回归或外部真实模型调用。

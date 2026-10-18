@@ -27,7 +27,7 @@ class NanfengAiSettingsPresentationContractTest {
         assertTrue(source.contains("key = \"ai-usage-history\""))
         assertTrue(source.contains("title = \"模型设置\""))
         assertTrue(source.contains("title = \"调用记录\""))
-        assertTrue(source.contains("Column(modifier = modifier)"))
+        assertTrue(source.contains("Column(modifier = modifier.statusBarsPadding())"))
         assertTrue(source.contains(".weight(1f)"))
         assertTrue(source.contains("contentAlignment = Alignment.Center"))
         assertFalse(source.contains("AiServiceMenuEntry("))
@@ -37,7 +37,7 @@ class NanfengAiSettingsPresentationContractTest {
 
     @Test
     fun groupedServiceMenuUsesTheVerifiedActionGroupSurfaceAndDividerRecipe() {
-        assertTrue(actionGroupSource.contains("val shape = RoundedCornerShape(18.dp)"))
+        assertTrue(actionGroupSource.contains("val shape = RoundedCornerShape(22.dp)"))
         assertTrue(actionGroupSource.contains(".whiteCardShadow(shape)"))
         assertTrue(actionGroupSource.contains("CardDefaults.cardColors(containerColor = colors.calendarSurface)"))
         assertTrue(actionGroupSource.contains("colors.outline.copy(alpha = 0.72f)"))

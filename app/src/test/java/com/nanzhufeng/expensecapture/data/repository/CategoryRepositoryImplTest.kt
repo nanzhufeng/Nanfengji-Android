@@ -5,6 +5,7 @@ import com.nanzhufeng.expensecapture.data.db.ManagedCategoryEntity
 import com.nanzhufeng.expensecapture.domain.model.L1Category
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,6 +14,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CategoryRepositoryImplTest {
+    @Test fun managerAndEntryKeepCustomCategoriesBeforeOtherWithoutChangingStoredOrder() = runTest {
+        val dao = FakeCategoryDao()
+        val repository = CategoryRepositoryImpl(dao, nowProvider = { 9000L })
+        repository.ensureSeeded()
+        val pets = repository.addL1("分类顺序测试宠物")
+        val travel = repository.addL1("分类顺序测试旅行")
+        val storedBefore = dao.listAll()
+        val expectedTail = listOf(pets, travel, L1Category.OTHER_ABNORMAL)
+        val manager = repository.observeAllGroups().first().map { it.l1 }
+        val entry = repository.observeEnabledGroups().first().map { it.l1 }
+        assertEquals(expectedTail, manager.takeLast(3))
+        assertEquals(manager, entry)
+        assertEquals(entry, repository.enabledGroupsSnapshot().map { it.l1 })
+        assertEquals(storedBefore, dao.listAll())
+    }
+
     @Test fun renamedDefaultKeepsItsDisplayOrderAndDefaultSelection() = runTest {
         val repository = CategoryRepositoryImpl(FakeCategoryDao(), nowProvider = { 1000L })
         repository.ensureSeeded()

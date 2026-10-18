@@ -65,7 +65,7 @@ class EventTypeLearningMigrationTest {
                 old.version = fromVersion
             }
             database = Room.databaseBuilder(context, AppDatabase::class.java, name).allowMainThreadQueries()
-                .addMigrations(AppDatabase.MIGRATION_28_29, AppDatabase.MIGRATION_29_30, AppDatabase.MIGRATION_30_31, AppDatabase.MIGRATION_31_32).build()
+                .addMigrations(*AppDatabase.MIGRATIONS).build()
             val saved = requireNotNull(database.expenseDao().findById(id))
             assertEquals(32.5, saved.amount, 0.0)
             assertEquals("历史商户", saved.merchant)

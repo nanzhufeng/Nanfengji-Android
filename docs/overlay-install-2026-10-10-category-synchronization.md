@@ -10,7 +10,7 @@
 - OPPO PKH120，序列号 `3B157F009E800000`，包名 `com.nanzhufeng.expensecapture`；版本v1.0.15 /code17。
 - `pm install -r --user 0 /data/local/tmp/nanfengji-category-sync-20261010-01a12391.apk`仅执行一次，返回`Success`；临时APK精确删除并确认不存在。
 - 不可调试Release兼容更新包，沿用已核验现装的旧Android Debug证书；这不是正式发布签名。未安装Debug或仪器辅助包。
-- 冻结产物：`./artifacts/delivery/20261010-category-sync-overlay-01a12391/20261010_南枫记-Android_v1.0.15_兼容更新版_分类同步修复.apk`。
+- 冻结产物：`/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/artifacts/delivery/20261010-category-sync-overlay-01a12391/20261010_南枫记-Android_v1.0.15_兼容更新版_分类同步修复.apk`。
 - SHA-256：`3a27e34c2d271bd01402d1652425446d378e4d303fe7c16ba592f0b028e30940`；大小：119730171字节。
 - 证书SHA-256：`0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`。推送前后哈希一致；安装后回拉实际base.apk，验签通过，哈希与冻结包字节一致。
 - 产物旁保存`artifact-metadata.json`、`signature-verification.txt`、`SHA256SUMS.txt`、`install-evidence.json`；诊断目录`/tmp/nanfengji-category-sync-overlay-20261010-01a12391`。

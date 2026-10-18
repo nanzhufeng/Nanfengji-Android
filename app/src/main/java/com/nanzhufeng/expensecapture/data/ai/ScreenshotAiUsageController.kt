@@ -19,6 +19,8 @@ class ScreenshotAiUsageController(
     private val correctionLearningDao: CorrectionLearningDao? = null,
     private val nowMillis: () -> Long = System::currentTimeMillis
 ) {
+    val usageCount: Flow<Int> = usageDao.observeCount()
+
     /** 调用账本是完整历史，不在读取层截断为“最近五条”或“最近一百条”。 */
     val usageHistory: Flow<List<AiUsageEntity>> = usageDao.observeAll()
     /** 本地修正事件与真实调用账本分开读取，UI 可在同一入口诚实展示两类事实。 */

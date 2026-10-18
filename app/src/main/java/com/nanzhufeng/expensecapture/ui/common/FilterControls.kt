@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +52,7 @@ fun FilterBar(
         modifier = modifier
             .fillMaxWidth()
             .height(FilterBarHeight)
+            .softLayerShadow(plateShape, elevation = 7.dp, ambientAlpha = 0x12, spotAlpha = 0x24)
             .clip(plateShape)
             .background(
                 brush = filterBarPlate(colors.background, colors.textPrimary),
@@ -76,15 +78,17 @@ fun FilterBar(
     }
 }
 
-internal fun filterBarPlate(background: Color, textPrimary: Color): Brush =
-    Brush.verticalGradient(
+internal fun filterBarPlate(background: Color, textPrimary: Color): Brush {
+    val base = lerp(background, Color.White, if (background.luminance() < 0.2f) 0.08f else 0.72f)
+    return Brush.verticalGradient(
         colorStops = arrayOf(
-            0f to lerp(background, textPrimary, 0.035f),
-            0.52f to lerp(background, textPrimary, 0.050f),
-            0.80f to lerp(background, textPrimary, 0.046f),
-            1f to lerp(background, textPrimary, 0.042f)
+            0f to lerp(base, textPrimary, 0.006f),
+            0.52f to lerp(base, textPrimary, 0.014f),
+            0.80f to lerp(base, textPrimary, 0.011f),
+            1f to lerp(base, textPrimary, 0.009f)
         )
     )
+}
 
 @Composable
 fun FilterBarItem(
@@ -143,9 +147,7 @@ fun SelectionSheetOption(
     ) {
         Box(
             modifier = Modifier
-                .size(28.dp)
-                .clip(iconContainerShape)
-                .background(accent.copy(alpha = if (selected) 0.15f else 0.07f)),
+                .size(30.dp),
             contentAlignment = Alignment.Center
         ) {
             icon()

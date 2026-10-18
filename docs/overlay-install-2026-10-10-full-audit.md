@@ -4,7 +4,7 @@
 # 南枫记全盘修复包保数据覆盖安装（2026-10-10）
 
 - 当前用户明确授权“覆盖安装”；目标为已连接的 OPPO PKH120 主设备，仅安装主 APK，未运行 connected Android 测试、Debug/仪器部署、卸载、清数据或主动启动。
-- 产物：`./artifacts/delivery/20261010-overlay-01a12391/20261010_南枫记-Android_v1.0.15_兼容更新版_全盘修复.apk`，119697403 字节；v1.0.15 / code17，包名 `com.nanzhufeng.expensecapture`，不可调试 Release。
+- 产物：`/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/artifacts/delivery/20261010-overlay-01a12391/20261010_南枫记-Android_v1.0.15_兼容更新版_全盘修复.apk`，119697403 字节；v1.0.15 / code17，包名 `com.nanzhufeng.expensecapture`，不可调试 Release。
 - 签名边界：沿用现装旧 Android Debug 证书的 **Release 兼容更新包**，不是正式签名。现装、用户级 Gradle App 命名空间配置、冻结包及安装回读包证书一致。构建使用已核验现装证书的 compatibilityUpdateCertificateSha256 门禁；未变更签名或绕过证书匹配。
 - 证书 SHA-256：`0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`。
 - 冻结 APK SHA-256：`db6a4a43c5d170e1c4638fea2ee6a3b17de48f59cb9563255a490b085088b21a`。先完成全部构建并冻结，再安装；安装后拉回实际 base.apk，字节哈希与冻结 APK 完全一致。冻结后未再次构建/重签。

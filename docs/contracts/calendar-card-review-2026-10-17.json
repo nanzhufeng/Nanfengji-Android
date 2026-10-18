@@ -1,0 +1,158 @@
+{
+  "date": "2026-10-17",
+  "scope": "Local calendar card visual correction; no main-device install or GitHub publication",
+  "verificationScope": "WORKTREE",
+  "monorepoBase": "be25b10e839b61ced23c5c72a21a80a6ee60a35a",
+  "compiledInputs": {
+    "count": 733,
+    "baseManifest": "../releases/v1.0.17-source-inputs.json",
+    "onlyChangedInput": "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt",
+    "beforeSha256": "a8718d8e448339412315b5c81ae6e56d0ded2670e4e3ec0562e917169ef4ccd0",
+    "afterSha256": "5961b2c57cd89d282cc92d8ad4e89d6e5142f0c419c0818bfd38a0ffb0340e28"
+  },
+  "change": {
+    "border": "removed 1dp outline at alpha 0.42",
+    "nativeElevationDp": {
+      "before": 2,
+      "after": 0
+    },
+    "radiusDp": {
+      "before": 10,
+      "after": 18
+    },
+    "radiusReference": "HomeSpendingOverview / GroupedActionCard 18dp",
+    "sharedSoftShadow": "whiteCardShadow retained with the same 18dp shape",
+    "calendarDataAndControlsChanged": false
+  },
+  "build": {
+    "tests": {
+      "tests": 1668,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "compileDebugAndroidTestKotlin": "PASS (compile only)",
+    "lintRelease": "PASS",
+    "assembleRelease": "PASS",
+    "connectedTests": "NOT RUN; forbidden"
+  },
+  "candidate": {
+    "versionName": "1.0.17",
+    "versionCode": 19,
+    "sha256": "839addfa807a1ae3f6d76390e5b5431d9e5a102f9036de82613e3e88be7b10e6",
+    "bytes": 119894091,
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "identity": "historical Android Debug compatibility certificate",
+    "debuggable": false,
+    "emulatorInstalledApkMatches": true,
+    "frozenLocalArtifact": "verification/calendar-card-20261017-839addfa/Nanfengji-calendar-candidate.apk"
+  },
+  "ui": {
+    "avd": "NanfengjiRelease20261016",
+    "android": 15,
+    "phoneViewport": "1140x2616 / 442dpi / font1.0",
+    "expandedViewport": "2248x2480 / 442dpi / font1.0",
+    "pairedBeforeAfter": [
+      "01-before-charcoal.png",
+      "05-after-charcoal-top.png"
+    ],
+    "phoneSkins": [
+      "玄岩浮影",
+      "青林木语",
+      "枫绯凝霜",
+      "绛绡叠韵",
+      "铜棕弦影",
+      "青玉流岚",
+      "墨夜静谧"
+    ],
+    "expandedSkin": "玄岩浮影",
+    "observations": [
+      "Visible hard outer rim removed in the paired phone comparison",
+      "All four corners use 18dp matching the overview card",
+      "Shared surface and soft shadow retained",
+      "No calendar content change; visible month total remains CNY46.80",
+      "Seven phone skins reviewed by contact sheet; dark and expanded views checked separately"
+    ],
+    "syntheticLedgerRowCount": 3,
+    "syntheticTotalCny": "46.80",
+    "emulatorOriginalSkinRestored": true,
+    "emulatorOriginalViewportRestored": true,
+    "taskEmulatorStopped": true
+  },
+  "evidence": [
+    {
+      "path": "verification/calendar-card-20261017-839addfa/01-before-charcoal.png",
+      "sha256": "cc7bbab816805380d762c29a6648c79275973eab832d6f48e130a60352384e55"
+    },
+    {
+      "path": "verification/calendar-card-20261017-839addfa/05-after-charcoal-top.png",
+      "sha256": "2688bc5e8281cc60a976bf4236ecf6163ee12a1f2df722abd372b8482ec4d629"
+    },
+    {
+      "path": "verification/calendar-card-20261017-839addfa/06-after-focus.png",
+      "sha256": "00fb6c300fe491bb10caa04f6b10448d0369d2f79672ca67140a6aded6c3199f"
+    },
+    {
+      "path": "verification/calendar-card-20261017-839addfa/07-after-skin-1.png",
+      "sha256": "3c90d1f62acefc178ca1f87acc31231a748739486f57a45d7e9d28127d5ab6fc"
+    },
+    {
+      "path": "verification/calendar-card-20261017-839addfa/08-after-skin-2.png",
+      "sha256": "785c2e72b96c21e0df69e49283c02fa40549e4099638e43a4ff2e98f8d62a4dd"
+    },
+    {
+      "path": "verification/calendar-card-20261017-839addfa/09-after-skin-3.png",
+      "sha256": "ccced47984d4b3085e8a322622682143b9713d20fb0d1b986536c3e5e75773b6"
+    },
+    {
+      "path": "verification/calendar-card-20261017-839addfa/10-after-skin-4.png",
+      "sha256": "bbc9adb2934695a062c4b42999c17c3f48cd50b8384ef003f5e198ff9fa36ed9"
+    },
+    {
+      "path": "verification/calendar-card-20261017-839addfa/11-after-skin-5.png",
+      "sha256": "df10adf81370f4d3f7419e9ec6d9c7d0c572920178fa9eecbe6f98c241241373"
+    },
+    {
+      "path": "verification/calendar-card-20261017-839addfa/12-after-skin-6.png",
+      "sha256": "eb595aae646389821e47781f5cf8ebe82d0b1d4a4214fce999174f66fae6c3f2"
+    },
+    {
+      "path": "verification/calendar-card-20261017-839addfa/15-after-expanded-card.png",
+      "sha256": "5e9c7d82bbdb887ee826a27df5f613b326b71efe7e33ef0e5338567eb32e15b5"
+    },
+    {
+      "path": "verification/calendar-card-20261017-839addfa/comparison-contact.jpg",
+      "sha256": "91b81df8e0b3954763703160d25ecb3d19492c9b900b16e787adbbec26327b7c"
+    },
+    {
+      "path": "verification/calendar-card-20261017-839addfa/skin-contact.jpg",
+      "sha256": "3a3608eb6cc094339b1ebd70dc58e9fa8e476f49292d69674fc4ae113e6791ac"
+    },
+    {
+      "path": "verification/calendar-card-20261017-839addfa/expanded-contact.jpg",
+      "sha256": "e9291cd4e99f99930d244f91a567b30e886be4b34890871291f88c0ff90bc023"
+    },
+    {
+      "path": "verification/calendar-card-20261017-839addfa/16-synthetic-ledger-check.png",
+      "sha256": "9d37bbcc45ba669564cca2224bad2a9147a31694b2a8b79d867a21a15820c4df"
+    }
+  ],
+  "mainDeviceTouched": false,
+  "userLedgerChanged": false,
+  "githubPublished": false,
+  "gaps": [
+    "Main-device installation and physical-device visual acceptance NOT RUN",
+    "Expanded viewport was reviewed in charcoal skin only",
+    "One pre-existing private real-ZIP fixture missing: skipped test"
+  ],
+  "documentationChecks": {
+    "registeredMarkdown": 235,
+    "domains": 14,
+    "registryErrors": 0,
+    "localLinksChecked": 99,
+    "missingLinks": 0,
+    "inputsChecked": 733,
+    "inputsChangedAfterFreeze": 0,
+    "priorReleaseHistoryRegistrationGapCorrected": true
+  }
+}

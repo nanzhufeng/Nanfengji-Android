@@ -13,7 +13,7 @@
 - 系统服务名称简化为“南枫记一键采集”，说明缩短且保留用途、数据与可关闭信息；“授权与导入”的入口状态从“待验收”改为“手势验证”。
 - 测试覆盖状态提示、不误报就绪、服务详情 Intent 精确目标、OEM 回退及失败。24 项定向回归通过，0 失败/错误/跳过；Release Kotlin 编译、lintRelease、git diff --check 通过。
 - 命令：`:app:testDebugUnitTest --tests '*CaptureAccessibilitySetupTest*' --tests '*ShortcutProbe*' --tests '*ScreenCaptureAccessibilityServiceTest*' --tests '*SettingsSkinCoverageContractTest*' :app:compileReleaseKotlin :app:lintRelease`；Android Studio JBR，max-workers=2。
-- 证据：`<local-path>`。未生成交付包/安装/启用系统权限；未验收 OPPO 系统设置直达或真机视觉，未提交/上传。
+- 证据：`/Users/nanzhufeng/.codex/artifacts/nanfengji-capture-setup-20260918`。未生成交付包/安装/启用系统权限；未验收 OPPO 系统设置直达或真机视觉，未提交/上传。
 - 平台依据：Android AccessibilityService 官方 API Lifecycle 明确要求用户在设置启用；AOSP AccessibilityDetailsSettingsFragment 读取 Intent.EXTRA_COMPONENT_NAME 的字符串。直达动作非所有 OEM 都支持，已保留回退。
 - [上一交接](2026-09-18-before-capture-setup-handoff.md)：此前紧凑灵动岛、分类记忆、暗色按钮等仍待用户明确安装指令。
 

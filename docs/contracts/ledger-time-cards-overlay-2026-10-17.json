@@ -1,0 +1,101 @@
+{
+  "checkedAt": "2026-10-17T19:04:39+08:00",
+  "authorization": "User explicitly said 覆盖安装 for final f39b5e4c time-card UI candidate on 2026-10-17",
+  "checks": {
+    "countsUnchanged": true,
+    "evidenceDigestsUnchanged": true,
+    "settingsUnchanged": true,
+    "identityUnchanged": true,
+    "installedApkMatches": true,
+    "sameCertificate": true,
+    "temporaryApkRemoved": true
+  },
+  "before": {
+    "counts": {
+      "kind": "header",
+      "ledgerRows": 14089,
+      "correctionRows": 452,
+      "directoryRows": 74,
+      "confirmedDraftRows": 0,
+      "legacyCorrectionRows": 9,
+      "repairRows": 10086
+    },
+    "digests": {
+      "ledger": "dae3cc6b55649513df5d2c397d006c78cb2bc9d292605ae8aca6f203d169e52a",
+      "directory": "c4c8fd1644421867c532ef54930edc480f17a0c5290ee862f9866e9216242d5c",
+      "repairRecord": "78efa51cd2cd0c0a8190f1396bd4724ab86c49f4eba7972557d148508a12e116",
+      "legacyCorrection": "f420d1aadf32f8faf1484583ea18d8925ab66b909c0ac92dba4503cd816368e4",
+      "correction": "fa0d18cf3d6a17d746cf907f3b1ac4c4c7c56d34db776cf5d1489b7de0e42b5e"
+    },
+    "settingsSha256": {
+      "accessibility_enabled": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+      "enabled_accessibility_services": "a2b1bff6ca67d16813e17418f3bcab09cbee97c6f5572a5e5c549722668fe36a",
+      "accessibility_gesture_targets": "38d85543dc311ed72c1738524e9f28186d4e5c1cdfbdc5bc889d7ccd3550b001",
+      "accessibility_shortcut_target_service": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "accessibility_button_targets": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "identity": [
+      "ceDataInode=1663076 deDataInode=1153036",
+      "firstInstallTime=2026-07-09 00:49:35",
+      "firstInstallTime=1970-01-01 08:00:00"
+    ],
+    "version": [
+      "versionCode=19 minSdk=29 targetSdk=35",
+      "versionName=1.0.17"
+    ]
+  },
+  "after": {
+    "counts": {
+      "kind": "header",
+      "ledgerRows": 14089,
+      "correctionRows": 452,
+      "directoryRows": 74,
+      "confirmedDraftRows": 0,
+      "legacyCorrectionRows": 9,
+      "repairRows": 10086
+    },
+    "digests": {
+      "ledger": "dae3cc6b55649513df5d2c397d006c78cb2bc9d292605ae8aca6f203d169e52a",
+      "directory": "c4c8fd1644421867c532ef54930edc480f17a0c5290ee862f9866e9216242d5c",
+      "repairRecord": "78efa51cd2cd0c0a8190f1396bd4724ab86c49f4eba7972557d148508a12e116",
+      "legacyCorrection": "f420d1aadf32f8faf1484583ea18d8925ab66b909c0ac92dba4503cd816368e4",
+      "correction": "fa0d18cf3d6a17d746cf907f3b1ac4c4c7c56d34db776cf5d1489b7de0e42b5e"
+    },
+    "settingsSha256": {
+      "accessibility_enabled": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+      "enabled_accessibility_services": "a2b1bff6ca67d16813e17418f3bcab09cbee97c6f5572a5e5c549722668fe36a",
+      "accessibility_gesture_targets": "38d85543dc311ed72c1738524e9f28186d4e5c1cdfbdc5bc889d7ccd3550b001",
+      "accessibility_shortcut_target_service": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "accessibility_button_targets": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "identity": [
+      "ceDataInode=1663076 deDataInode=1153036",
+      "firstInstallTime=2026-07-09 00:49:35",
+      "firstInstallTime=1970-01-01 08:00:00"
+    ],
+    "version": [
+      "versionCode=19 minSdk=29 targetSdk=35",
+      "versionName=1.0.17"
+    ]
+  },
+  "candidateSha256": "f39b5e4cffa877f7c1587198d0efd4c1d0cc2f1937ff8840fa45594173957181",
+  "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+  "uiAutomaticallyLaunched": false,
+  "modelsManuallyTriggered": false,
+  "captureManuallyTriggered": false,
+  "automaticBackgroundNetworkCalls": "NOT ASSESSED",
+  "initialTimelineRegistered": true,
+  "serviceConnected": true,
+  "episodeCause": "UNKNOWN",
+  "originalFailureFixed": false,
+  "realUiAcceptance": "NOT RUN; UI was not automatically launched",
+  "realGestureCaptureAcceptance": "NOT RUN",
+  "evidenceDigestScope": [
+    "ledger",
+    "directory",
+    "repairRecord",
+    "legacyCorrection",
+    "correction"
+  ],
+  "settingsScope": "Five accessibility secure settings hashed before and after; not all app preferences"
+}

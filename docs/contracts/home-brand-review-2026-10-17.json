@@ -1,0 +1,290 @@
+{
+  "date": "2026-10-17",
+  "status": "LOCAL ONLY; restored brand layout, automated build gates and targeted isolated visual verification complete",
+  "request": "Restore the home Nanfengji brand composition and deleted month context; home branding is exempt from centered navigation-title policy.",
+  "candidate": {
+    "avd": "NanfengjiHomeBrand_01a148c9",
+    "emulator": "emulator-5584",
+    "emulatorPid": 49312,
+    "createdAvd": true,
+    "installedReadbackMatches": true,
+    "candidateApk": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/home-brand-20261017-d0ab3880/Nanfengji-home-brand.apk",
+    "candidateSha256": "d0ab3880809e141c4a6831eff01ef562e2783b92b8469d7cfdfbaa986428a682",
+    "candidateCertificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "tests": {
+      "tests": 1709,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "sourceInputCount": 771,
+    "evidenceRoot": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/home-brand-20261017-d0ab3880"
+  },
+  "implementation": "HomeMasthead restored left alignment and original year/month line, 16dp top/8dp gap/24dp bottom; adaptive artwork foreground and real status inset retained. No fixed navigation title row.",
+  "restorationReference": "verification/ui-unification-20261017-93d95082/source-inputs.tar.gz: HomeScreen.kt/HomeMasthead",
+  "monthConsumptionOverview": "Existing 本月消费 overview tile and HomeUiState.monthTotal consumer unchanged; restored deleted brand line is the original year/month context, not a new fabricated statistic.",
+  "sourceScope": {
+    "baseline": "0a5a036b",
+    "candidate": "d0ab3880809e141c4a6831eff01ef562e2783b92b8469d7cfdfbaa986428a682",
+    "changedInputs": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeScreen.kt"
+    ],
+    "onlyHomeMastheadFunctionChanged": true,
+    "allOtherInputsIncludingCategoryAssetsAndSecondaryHeaderIdentical": true
+  },
+  "buildGates": [
+    "testDebugUnitTest",
+    "compileDebugAndroidTestKotlin (compile only)",
+    "lintRelease",
+    "assembleRelease"
+  ],
+  "tests": {
+    "tests": 1709,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "legacyBaselineAudit": {
+    "passed": 17,
+    "total": 19,
+    "failedChecks": [
+      "hero-fixed-geometry",
+      "formal-raster-artwork"
+    ],
+    "interpretation": "Pre-existing static baseline mismatch: script requires retired HeroCardHeight/HeroCardShape/HeroContentPadding literals and painterResource; current shared artwork intentionally decodes asynchronously. Only HomeMasthead changed from 0a5a036b; these owners are byte-identical. Not reported as a passing gate.",
+    "sourceEquivalence": "source-scope.json",
+    "actualBuildGates": "full-build.log",
+    "scriptNotModified": true
+  },
+  "boundaries": {
+    "noMainDeviceInstallation": true,
+    "noMainDeviceUiAutomation": true,
+    "noLedgerOrStorageMutation": true,
+    "commitPushPublish": false
+  },
+  "verificationGaps": [
+    "Main phone not updated; last authorized overlay remains ba4d2db8",
+    "Physical folded-device acceptance not run",
+    "Capture-switch actual shutdown trigger still unresolved"
+  ],
+  "cleanupPending": false,
+  "runtimeCases": {
+    "candidate": "d0ab3880809e141c4a6831eff01ef562e2783b92b8469d7cfdfbaa986428a682",
+    "cases": [
+      {
+        "case": "brand-skin-0",
+        "brandBounds": [
+          55,
+          188,
+          202,
+          248
+        ],
+        "restoredMonthBounds": [
+          55,
+          270,
+          217,
+          306
+        ],
+        "restoredMonthText": "2026年10月",
+        "leftAligned": true,
+        "dateBelowBrand": true,
+        "monthConsumptionOverviewStillPresent": true
+      },
+      {
+        "case": "brand-skin-1",
+        "brandBounds": [
+          55,
+          188,
+          202,
+          248
+        ],
+        "restoredMonthBounds": [
+          55,
+          270,
+          217,
+          306
+        ],
+        "restoredMonthText": "2026年10月",
+        "leftAligned": true,
+        "dateBelowBrand": true,
+        "monthConsumptionOverviewStillPresent": true
+      },
+      {
+        "case": "brand-skin-2",
+        "brandBounds": [
+          55,
+          188,
+          202,
+          248
+        ],
+        "restoredMonthBounds": [
+          55,
+          270,
+          217,
+          306
+        ],
+        "restoredMonthText": "2026年10月",
+        "leftAligned": true,
+        "dateBelowBrand": true,
+        "monthConsumptionOverviewStillPresent": true
+      },
+      {
+        "case": "brand-skin-3",
+        "brandBounds": [
+          55,
+          188,
+          202,
+          248
+        ],
+        "restoredMonthBounds": [
+          55,
+          270,
+          217,
+          306
+        ],
+        "restoredMonthText": "2026年10月",
+        "leftAligned": true,
+        "dateBelowBrand": true,
+        "monthConsumptionOverviewStillPresent": true
+      },
+      {
+        "case": "brand-skin-4",
+        "brandBounds": [
+          55,
+          188,
+          202,
+          248
+        ],
+        "restoredMonthBounds": [
+          55,
+          270,
+          217,
+          306
+        ],
+        "restoredMonthText": "2026年10月",
+        "leftAligned": true,
+        "dateBelowBrand": true,
+        "monthConsumptionOverviewStillPresent": true
+      },
+      {
+        "case": "brand-skin-5",
+        "brandBounds": [
+          55,
+          188,
+          202,
+          248
+        ],
+        "restoredMonthBounds": [
+          55,
+          270,
+          217,
+          306
+        ],
+        "restoredMonthText": "2026年10月",
+        "leftAligned": true,
+        "dateBelowBrand": true,
+        "monthConsumptionOverviewStillPresent": true
+      },
+      {
+        "case": "brand-skin-6",
+        "brandBounds": [
+          55,
+          188,
+          202,
+          248
+        ],
+        "restoredMonthBounds": [
+          55,
+          270,
+          217,
+          306
+        ],
+        "restoredMonthText": "2026年10月",
+        "leftAligned": true,
+        "dateBelowBrand": true,
+        "monthConsumptionOverviewStillPresent": true
+      },
+      {
+        "case": "brand-narrow-large",
+        "brandBounds": [
+          55,
+          177,
+          223,
+          245
+        ],
+        "restoredMonthBounds": [
+          55,
+          267,
+          247,
+          311
+        ],
+        "restoredMonthText": "2026年10月",
+        "leftAligned": true,
+        "dateBelowBrand": true,
+        "monthConsumptionOverviewStillPresent": true
+      },
+      {
+        "case": "brand-expanded-large",
+        "brandBounds": [
+          55,
+          185,
+          223,
+          253
+        ],
+        "restoredMonthBounds": [
+          55,
+          275,
+          247,
+          319
+        ],
+        "restoredMonthText": "2026年10月",
+        "leftAligned": true,
+        "dateBelowBrand": true,
+        "monthConsumptionOverviewStillPresent": true
+      }
+    ],
+    "unchangedOtherPageTitle": {
+      "title": "记一笔",
+      "bounds": [
+        188,
+        202,
+        952,
+        262
+      ],
+      "centerX": 570.0
+    },
+    "noBillSaved": true,
+    "onlyTaskAvd": true,
+    "viewportRestored": "1140x2616/442dpi;font1.0",
+    "finalSkin": "墨夜静谧"
+  },
+  "candidateIdentity": {
+    "packageLine": "package: name='com.nanzhufeng.expensecapture' versionCode='19' versionName='1.0.17' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'",
+    "debuggable": false,
+    "sha256": "d0ab3880809e141c4a6831eff01ef562e2783b92b8469d7cfdfbaa986428a682",
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "installedReadbackMatches": true
+  },
+  "visualContactReviewed": "home-brand-contact.jpg (seven skins, narrow/expanded font1.3, unchanged centered entry title)",
+  "documentationChecks": {
+    "registry": {
+      "registered_documents": 236,
+      "domains": 14,
+      "errors": []
+    },
+    "linksAndInputs": {
+      "local_links_checked": 158,
+      "missing_links": [],
+      "business_inputs_checked": 771,
+      "business_inputs_changed": []
+    }
+  },
+  "cleanup": {
+    "avd": "NanfengjiHomeBrand_01a148c9",
+    "serial": "emulator-5584",
+    "exactNameVerified": true,
+    "stoppedAndDeleted": true,
+    "avdFilesAbsent": true,
+    "otherDevicesUntouched": true
+  }
+}

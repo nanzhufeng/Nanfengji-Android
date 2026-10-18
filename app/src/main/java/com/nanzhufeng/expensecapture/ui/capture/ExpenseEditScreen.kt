@@ -1,5 +1,6 @@
 package com.nanzhufeng.expensecapture.ui.capture
 
+import com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader
 import android.content.Context
 import android.text.Editable
 import android.text.InputType
@@ -7,7 +8,6 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,6 +52,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -74,14 +75,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -114,7 +109,6 @@ import com.nanzhufeng.expensecapture.ui.common.accessibleContentColor
 import com.nanzhufeng.expensecapture.ui.common.AppDatePickerHost
 import com.nanzhufeng.expensecapture.ui.common.appDatePickerColors
 import com.nanzhufeng.expensecapture.ui.common.rememberAppDatePickerState
-import com.nanzhufeng.expensecapture.ui.theme.LocalAppIconScale
 import com.nanzhufeng.expensecapture.ui.common.rememberAppHapticFeedback
 import com.nanzhufeng.expensecapture.ui.common.showAppDatePicker
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
@@ -194,10 +188,26 @@ fun ExpenseEditScreen(
     val currentCategories = remember(managedGroups) {
         managedGroups.toRuntimeCategoryCatalog()
     }
-    fun currentL2For(l1: L1Category, value: String): String = if (categoryGroups.isEmpty()) value
-    else currentCategories.canonicalChoice(
-        com.nanzhufeng.expensecapture.domain.model.CategoryChoice(l1, value)
-    )?.l2 ?: value
+    val canonicalSelectedName = currentCategories.canonicalChoice(
+        com.nanzhufeng.expensecapture.domain.model.CategoryChoice(category, l2Category)
+    )?.l2 ?: l2Category
+    var selectedL2Key by rememberSaveable(draftKey, category, l2Category) {
+        mutableStateOf(managedGroups.firstOrNull { it.l1 == category }?.l2Options
+            ?.firstOrNull { it.name == canonicalSelectedName }?.key)
+    }
+    LaunchedEffect(managedGroups, category, l2Category) {
+        if (selectedL2Key == null) {
+            selectedL2Key = managedGroups.firstOrNull { it.l1 == category }?.l2Options
+                ?.firstOrNull { it.name == canonicalSelectedName }?.key
+        }
+    }
+    fun currentL2For(l1: L1Category, value: String): String {
+        val canonicalName = if (categoryGroups.isEmpty()) value else currentCategories.canonicalChoice(
+            com.nanzhufeng.expensecapture.domain.model.CategoryChoice(l1, value)
+        )?.l2 ?: value
+        return currentCategoryName(managedGroups, l1,
+            selectedL2Key.takeIf { l1 == category && value == l2Category }, canonicalName)
+    }
     fun defaultL2For(l1: L1Category): String =
         managedGroups.firstOrNull { it.l1 == l1 }?.defaultL2Name()
             .takeUnless { it.isNullOrBlank() }
@@ -213,7 +223,7 @@ fun ExpenseEditScreen(
     val categorySummary = if (entryType == EditEntryType.INCOME) {
         effectiveL2
     } else {
-        listOf(effectiveCategory.label, effectiveL2)
+        listOf(managedGroups.firstOrNull { it.l1 == effectiveCategory }?.label ?: effectiveCategory.label, effectiveL2)
             .filter { it.isNotBlank() }
             .joinToString(" · ")
     }
@@ -304,53 +314,37 @@ fun ExpenseEditScreen(
                         .then(readingMaxWidth?.let { Modifier.widthIn(max = it) } ?: Modifier)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp)
-                        .padding(top = 16.dp),
+                        .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "‹",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = colors.textPrimary,
-                    modifier = Modifier.clickable(onClick = onBack)
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isNew) "记一笔" else "编辑流水",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.textPrimary
-                    )
-                    Text(
-                        text = ExpenseEditInteractionPolicy.description(entryType.eventType),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary
-                    )
-                }
-                        Box {
-                            IconButton(onClick = { overflowMenuVisible = true }) {
-                                Text("⋮", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
-                            }
-                            DropdownMenu(
-                                expanded = overflowMenuVisible,
-                                onDismissRequest = { overflowMenuVisible = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text(if (hiddenFromDefaultViews) "恢复到列表" else "从列表移除") },
-                                    onClick = {
-                                        overflowMenuVisible = false
-                                        if (hiddenFromDefaultViews) {
-                                            hiddenFromDefaultViews = false
-                                            if (!saveInProgress && canSave) saveCurrentDraft()
-                                        } else {
-                                            removeFromListConfirmationVisible = true
+                    SecondaryPageHeader(
+                        title = if (isNew) "记一笔" else "编辑流水",
+                        onBack = onBack,
+                        trailingContent = {
+                            Box {
+                                IconButton(onClick = { overflowMenuVisible = true }) {
+                                    com.nanzhufeng.expensecapture.ui.theme.AppIcon(androidx.compose.material.icons.Icons.Rounded.MoreVert, contentDescription = "更多", tint = colors.textPrimary)
+                                }
+                                DropdownMenu(
+                                    expanded = overflowMenuVisible,
+                                    onDismissRequest = { overflowMenuVisible = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(if (hiddenFromDefaultViews) "恢复到列表" else "从列表移除") },
+                                        onClick = {
+                                            overflowMenuVisible = false
+                                            if (hiddenFromDefaultViews) {
+                                                hiddenFromDefaultViews = false
+                                                if (!saveInProgress && canSave) saveCurrentDraft()
+                                            } else {
+                                                removeFromListConfirmationVisible = true
+                                            }
                                         }
-                                    }
-                                )
+                                    )
+                                }
                             }
                         }
-                    }
+                    )
 
                     EntryTypeTabs(
                 selected = entryType,
@@ -1093,8 +1087,8 @@ internal fun ExpenseCategoryPicker(
 ) {
     val colors = LocalAppSkinTokens.current
     val availableGroups = categoryGroups.ifEmpty { fallbackManagedCategoryGroups() }
-    // 兜底分类始终放在最后，其余分类保留用户已有的相对顺序。
-    val availableL1 = availableGroups.map { it.l1 }.sortedBy { it == L1Category.OTHER_ABNORMAL }
+    // Management and entry share the repository's display order (Other last).
+    val availableL1 = availableGroups.map { it.l1 }
     val l2Options = availableGroups.firstOrNull { it.l1 == category }?.l2Options.orEmpty()
     Column(
         modifier = Modifier
@@ -1126,8 +1120,9 @@ internal fun ExpenseCategoryPicker(
             CategoryRail(
                 items = availableL1,
                 selected = category,
-                label = { it.label },
+                label = { id -> availableGroups.first { it.l1 == id }.label },
                 mark = { categoryMark(it) },
+                icon = { primaryCategoryIcon(it) },
                 accent = { categoryAccent(it) },
                 onSelect = onCategory
             )
@@ -1137,13 +1132,14 @@ internal fun ExpenseCategoryPicker(
                     .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                CategorySelectionHeader(category = category, selectedL2 = selectedL2)
+                CategorySelectionHeader(category = category, selectedL2 = selectedL2, label = availableGroups.firstOrNull { it.l1 == category }?.label ?: category.label)
                 CategoryOptionGrid(
                     items = l2Options.map { option ->
                         val item = option.name
-                        val kind = iconKindForOption(item, item)
+                        val presentation = secondaryCategoryPresentation(category, item)
+                        val kind = presentation.icon
                         IconTileSpec(
-                            label = item,
+                            label = presentation.label,
                             mark = l2Mark(item),
                             accent = iconPrimaryColor(kind, categoryAccent(category)),
                             selected = selectedL2 == item,
@@ -1158,10 +1154,10 @@ internal fun ExpenseCategoryPicker(
 }
 
 @Composable
-private fun CategorySelectionHeader(category: L1Category, selectedL2: String) {
+private fun CategorySelectionHeader(category: L1Category, selectedL2: String, label: String) {
     val colors = LocalAppSkinTokens.current
     val accent = colors.readableAccent(categoryAccent(category))
-    val iconKind = iconKindForOption(category.label, categoryMark(category))
+    val iconKind = primaryCategoryIcon(category)
     val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier
@@ -1185,16 +1181,13 @@ private fun CategorySelectionHeader(category: L1Category, selectedL2: String) {
     ) {
         Box(
             modifier = Modifier
-                .size(26.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(accent.copy(alpha = 0.11f))
-                .border(1.dp, colors.decorativeSurface.copy(alpha = 0.72f), RoundedCornerShape(8.dp)),
+                .size(30.dp),
             contentAlignment = Alignment.Center
         ) {
-            FlatIcon(kind = iconKind, color = accent, modifier = Modifier.size(18.dp))
+            FlatIcon(kind = iconKind, color = accent, modifier = Modifier.size(26.dp))
         }
         Text(
-            "${category.label} · $selectedL2",
+            "$label · $selectedL2",
             modifier = Modifier.weight(1f),
             fontSize = 12.sp,
             color = colors.textSecondary,
@@ -1310,21 +1303,10 @@ private fun CategoryOptionTile(item: IconTileSpec, modifier: Modifier = Modifier
     ) {
         Box(
             modifier = Modifier
-                .size(30.dp)
-                .softLayerShadow(RoundedCornerShape(10.dp), elevation = 2.dp, ambientAlpha = 0x02, spotAlpha = 0x05)
-                .clip(RoundedCornerShape(10.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            colors.decorativeSurface.copy(alpha = 0.98f),
-                            accent.copy(alpha = if (item.selected) 0.22f else 0.13f)
-                        )
-                    )
-                )
-                .border(1.dp, colors.decorativeSurface.copy(alpha = 0.82f), RoundedCornerShape(10.dp)),
+                .size(32.dp),
             contentAlignment = Alignment.Center
         ) {
-            FlatIcon(kind = item.iconKind, color = accent, modifier = Modifier.size(21.dp))
+            FlatIcon(kind = item.iconKind, color = accent, modifier = Modifier.size(28.dp))
         }
         Text(
             item.label,
@@ -1755,75 +1737,6 @@ private val TimeWheelViewportHeight = 138.dp
 private val TimeWheelItemHeight = 44.dp
 private val TimeWheelContentPadding = (TimeWheelViewportHeight - TimeWheelItemHeight) / 2
 
-enum class FlatIconKind {
-    FOOD,
-    BREAKFAST,
-    MEAL,
-    DRINK,
-    FRUIT,
-    GROUP_MEAL,
-    TRANSPORT,
-    CAR,
-    TRAIN,
-    PLANE,
-    FUEL,
-    BIKE,
-    HOME,
-    WATER,
-    REPAIR,
-    SOFA,
-    SHOPPING_BAG,
-    DEVICE,
-    BOTTLE,
-    BOX,
-    MEMBERSHIP,
-    AI_KNOT,
-    CHATGPT,
-    CLAUDE,
-    APPLE,
-    MUSIC,
-    PLANET,
-    JD_BAG,
-    ENTERTAINMENT,
-    GAME,
-    MOVIE,
-    TRAVEL,
-    BOOK,
-    COURSE,
-    CERTIFICATE,
-    REFERENCE,
-    STUDY_TOOL,
-    TOOL,
-    SOCIAL,
-    GIFT,
-    HEALTH,
-    MEDICINE,
-    SHIELD,
-    DONATION,
-    INCOME_WORK,
-    INCOME_INVEST,
-    INCOME_INTEREST,
-    LUCK,
-    MANUAL_PEN,
-    WECHAT,
-    ALIPAY,
-    BANK_CARD,
-    CREDIT_CARD,
-    MEITUAN,
-    TAOBAO,
-    PINDUODUO,
-    TABLE_FILE,
-    CURRENCY_CNY,
-    CURRENCY_USD,
-    CURRENCY_HKD,
-    CALENDAR,
-    STATS_ALL,
-    STATS_TODAY,
-    STATS_WEEK,
-    STATS_YEAR,
-    OTHER
-}
-
 enum class SelectionIconKey {
     ALL,
     TODAY,
@@ -1855,670 +1768,6 @@ fun iconKindForSelection(key: SelectionIconKey): FlatIconKind = when (key) {
     SelectionIconKey.BAR -> FlatIconKind.STATS_WEEK
 }
 
-@Composable
-fun FlatIcon(
-    kind: FlatIconKind,
-    color: Color,
-    modifier: Modifier = Modifier,
-    useIntrinsicPalette: Boolean = true
-) {
-    val iconScale = LocalAppIconScale.current
-    Canvas(
-        modifier = modifier.graphicsLayer {
-            scaleX = iconScale
-            scaleY = iconScale
-        }
-    ) {
-        val unit = size.minDimension
-        val sw = (unit * 0.085f).coerceAtLeast(1.3f)
-        val thin = (unit * 0.055f).coerceAtLeast(1f)
-        val c = center
-        val color = if (useIntrinsicPalette) iconPrimaryColor(kind, color) else color
-        val secondary = if (useIntrinsicPalette) iconSecondaryColor(kind, color) else color.copy(alpha = 0.72f)
-        val soft = secondary.copy(alpha = 0.24f)
-        val pale = color.copy(alpha = 0.10f)
-
-        fun roundedRect(left: Float, top: Float, width: Float, height: Float, radius: Float, fill: Color = pale) {
-            drawRoundRect(
-                color = fill,
-                topLeft = Offset(left, top),
-                size = Size(width, height),
-                cornerRadius = CornerRadius(radius, radius)
-            )
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(left, top),
-                size = Size(width, height),
-                cornerRadius = CornerRadius(radius, radius),
-                style = Stroke(width = thin)
-            )
-        }
-
-        fun sparkle(cx: Float, cy: Float, r: Float) {
-            drawLine(color, Offset(cx, cy - r), Offset(cx, cy + r), strokeWidth = thin, cap = StrokeCap.Round)
-            drawLine(color, Offset(cx - r, cy), Offset(cx + r, cy), strokeWidth = thin, cap = StrokeCap.Round)
-        }
-
-        drawCircle(secondary.copy(alpha = 0.12f), unit * 0.18f, Offset(unit * 0.68f, unit * 0.31f))
-        when (kind) {
-            FlatIconKind.FOOD -> {
-                drawCircle(soft, unit * 0.33f, c)
-                drawArc(color, 20f, 140f, false, Offset(unit * 0.18f, unit * 0.25f), Size(unit * 0.64f, unit * 0.55f), style = Stroke(sw, cap = StrokeCap.Round))
-                drawLine(color, Offset(unit * 0.25f, unit * 0.74f), Offset(unit * 0.75f, unit * 0.74f), sw, cap = StrokeCap.Round)
-            }
-            FlatIconKind.BREAKFAST -> {
-                drawCircle(soft, unit * 0.15f, Offset(unit * 0.35f, unit * 0.32f))
-                repeat(6) { i ->
-                    val rad = Math.toRadians((i * 60).toDouble())
-                    drawLine(
-                        color,
-                        Offset(unit * 0.35f + kotlin.math.cos(rad).toFloat() * unit * 0.19f, unit * 0.32f + kotlin.math.sin(rad).toFloat() * unit * 0.19f),
-                        Offset(unit * 0.35f + kotlin.math.cos(rad).toFloat() * unit * 0.25f, unit * 0.32f + kotlin.math.sin(rad).toFloat() * unit * 0.25f),
-                        thin,
-                        cap = StrokeCap.Round
-                    )
-                }
-                roundedRect(unit * 0.32f, unit * 0.56f, unit * 0.42f, unit * 0.16f, unit * 0.08f)
-            }
-            FlatIconKind.MEAL -> {
-                drawCircle(soft, unit * 0.22f, c)
-                drawCircle(color, unit * 0.24f, c, style = Stroke(thin))
-                drawLine(color, Offset(unit * 0.24f, unit * 0.24f), Offset(unit * 0.24f, unit * 0.78f), thin, cap = StrokeCap.Round)
-                drawLine(color, Offset(unit * 0.76f, unit * 0.24f), Offset(unit * 0.76f, unit * 0.78f), thin, cap = StrokeCap.Round)
-                drawLine(color, Offset(unit * 0.20f, unit * 0.34f), Offset(unit * 0.28f, unit * 0.34f), thin, cap = StrokeCap.Round)
-            }
-            FlatIconKind.DRINK -> {
-                roundedRect(unit * 0.30f, unit * 0.34f, unit * 0.38f, unit * 0.44f, unit * 0.09f)
-                drawLine(color, Offset(unit * 0.58f, unit * 0.30f), Offset(unit * 0.72f, unit * 0.18f), thin, cap = StrokeCap.Round)
-                drawLine(color.copy(alpha = 0.55f), Offset(unit * 0.36f, unit * 0.50f), Offset(unit * 0.62f, unit * 0.50f), thin, cap = StrokeCap.Round)
-            }
-            FlatIconKind.FRUIT -> {
-                drawCircle(soft, unit * 0.18f, Offset(unit * 0.42f, unit * 0.58f))
-                drawCircle(soft, unit * 0.18f, Offset(unit * 0.60f, unit * 0.58f))
-                drawCircle(color.copy(alpha = 0.25f), unit * 0.08f, Offset(unit * 0.55f, unit * 0.36f))
-                drawLine(color, Offset(unit * 0.51f, unit * 0.42f), Offset(unit * 0.57f, unit * 0.30f), thin, cap = StrokeCap.Round)
-            }
-            FlatIconKind.GROUP_MEAL -> {
-                roundedRect(unit * 0.26f, unit * 0.42f, unit * 0.48f, unit * 0.24f, unit * 0.10f)
-                drawCircle(soft, unit * 0.08f, Offset(unit * 0.27f, unit * 0.30f))
-                drawCircle(soft, unit * 0.08f, Offset(unit * 0.73f, unit * 0.30f))
-                drawCircle(soft, unit * 0.08f, Offset(unit * 0.50f, unit * 0.26f))
-            }
-            FlatIconKind.TRANSPORT, FlatIconKind.CAR -> {
-                roundedRect(unit * 0.20f, unit * 0.42f, unit * 0.60f, unit * 0.24f, unit * 0.10f)
-                drawLine(color, Offset(unit * 0.33f, unit * 0.42f), Offset(unit * 0.42f, unit * 0.28f), thin, cap = StrokeCap.Round)
-                drawLine(color, Offset(unit * 0.42f, unit * 0.28f), Offset(unit * 0.62f, unit * 0.28f), thin, cap = StrokeCap.Round)
-                drawCircle(color, unit * 0.055f, Offset(unit * 0.34f, unit * 0.70f))
-                drawCircle(color, unit * 0.055f, Offset(unit * 0.66f, unit * 0.70f))
-            }
-            FlatIconKind.TRAIN -> {
-                roundedRect(unit * 0.28f, unit * 0.20f, unit * 0.44f, unit * 0.56f, unit * 0.10f)
-                drawLine(color, Offset(unit * 0.36f, unit * 0.38f), Offset(unit * 0.64f, unit * 0.38f), thin, cap = StrokeCap.Round)
-                drawLine(color, Offset(unit * 0.40f, unit * 0.84f), Offset(unit * 0.50f, unit * 0.74f), thin, cap = StrokeCap.Round)
-                drawLine(color, Offset(unit * 0.60f, unit * 0.84f), Offset(unit * 0.50f, unit * 0.74f), thin, cap = StrokeCap.Round)
-            }
-            FlatIconKind.PLANE -> {
-                val path = Path().apply {
-                    moveTo(unit * 0.18f, unit * 0.56f)
-                    lineTo(unit * 0.82f, unit * 0.28f)
-                    lineTo(unit * 0.64f, unit * 0.62f)
-                    lineTo(unit * 0.74f, unit * 0.78f)
-                    lineTo(unit * 0.50f, unit * 0.66f)
-                    lineTo(unit * 0.30f, unit * 0.78f)
-                    close()
-                }
-                drawPath(path, soft)
-                drawPath(path, color, style = Stroke(thin, cap = StrokeCap.Round))
-            }
-            FlatIconKind.FUEL -> {
-                roundedRect(unit * 0.28f, unit * 0.24f, unit * 0.32f, unit * 0.52f, unit * 0.08f)
-                drawLine(color, Offset(unit * 0.60f, unit * 0.34f), Offset(unit * 0.76f, unit * 0.46f), thin, cap = StrokeCap.Round)
-                drawLine(color, Offset(unit * 0.76f, unit * 0.46f), Offset(unit * 0.76f, unit * 0.72f), thin, cap = StrokeCap.Round)
-            }
-            FlatIconKind.BIKE -> {
-                drawCircle(color, unit * 0.14f, Offset(unit * 0.32f, unit * 0.66f), style = Stroke(thin))
-                drawCircle(color, unit * 0.14f, Offset(unit * 0.70f, unit * 0.66f), style = Stroke(thin))
-                drawLine(color, Offset(unit * 0.32f, unit * 0.66f), Offset(unit * 0.48f, unit * 0.46f), thin)
-                drawLine(color, Offset(unit * 0.48f, unit * 0.46f), Offset(unit * 0.70f, unit * 0.66f), thin)
-                drawLine(color, Offset(unit * 0.48f, unit * 0.46f), Offset(unit * 0.58f, unit * 0.66f), thin)
-            }
-            FlatIconKind.HOME -> {
-                val roof = Path().apply {
-                    moveTo(unit * 0.18f, unit * 0.48f)
-                    lineTo(unit * 0.50f, unit * 0.20f)
-                    lineTo(unit * 0.82f, unit * 0.48f)
-                }
-                drawPath(roof, color, style = Stroke(sw, cap = StrokeCap.Round))
-                roundedRect(unit * 0.30f, unit * 0.46f, unit * 0.40f, unit * 0.32f, unit * 0.06f)
-            }
-            FlatIconKind.WATER -> {
-                val drop = Path().apply {
-                    moveTo(unit * 0.50f, unit * 0.18f)
-                    cubicTo(unit * 0.25f, unit * 0.48f, unit * 0.28f, unit * 0.78f, unit * 0.50f, unit * 0.82f)
-                    cubicTo(unit * 0.72f, unit * 0.78f, unit * 0.75f, unit * 0.48f, unit * 0.50f, unit * 0.18f)
-                }
-                drawPath(drop, soft)
-                drawPath(drop, color, style = Stroke(thin))
-            }
-            FlatIconKind.REPAIR -> {
-                drawLine(color, Offset(unit * 0.25f, unit * 0.75f), Offset(unit * 0.72f, unit * 0.28f), sw, cap = StrokeCap.Round)
-                drawCircle(soft, unit * 0.12f, Offset(unit * 0.72f, unit * 0.28f))
-            }
-            FlatIconKind.SOFA -> {
-                roundedRect(unit * 0.22f, unit * 0.46f, unit * 0.56f, unit * 0.22f, unit * 0.10f)
-                drawLine(color, Offset(unit * 0.30f, unit * 0.72f), Offset(unit * 0.30f, unit * 0.80f), thin)
-                drawLine(color, Offset(unit * 0.70f, unit * 0.72f), Offset(unit * 0.70f, unit * 0.80f), thin)
-            }
-            FlatIconKind.SHOPPING_BAG, FlatIconKind.JD_BAG -> {
-                roundedRect(unit * 0.28f, unit * 0.34f, unit * 0.44f, unit * 0.46f, unit * 0.08f)
-                drawArc(color, 200f, 140f, false, Offset(unit * 0.36f, unit * 0.18f), Size(unit * 0.28f, unit * 0.28f), style = Stroke(thin, cap = StrokeCap.Round))
-                if (kind == FlatIconKind.JD_BAG) drawLine(color, Offset(unit * 0.40f, unit * 0.58f), Offset(unit * 0.60f, unit * 0.58f), sw, cap = StrokeCap.Round)
-            }
-            FlatIconKind.DEVICE -> {
-                roundedRect(unit * 0.30f, unit * 0.18f, unit * 0.40f, unit * 0.64f, unit * 0.08f)
-                drawLine(color.copy(alpha = 0.60f), Offset(unit * 0.42f, unit * 0.72f), Offset(unit * 0.58f, unit * 0.72f), thin, cap = StrokeCap.Round)
-            }
-            FlatIconKind.BOTTLE -> {
-                roundedRect(unit * 0.38f, unit * 0.26f, unit * 0.24f, unit * 0.54f, unit * 0.08f)
-                drawLine(color, Offset(unit * 0.42f, unit * 0.22f), Offset(unit * 0.58f, unit * 0.22f), thin, cap = StrokeCap.Round)
-            }
-            FlatIconKind.BOX -> {
-                val path = Path().apply {
-                    moveTo(unit * 0.50f, unit * 0.18f)
-                    lineTo(unit * 0.78f, unit * 0.34f)
-                    lineTo(unit * 0.78f, unit * 0.66f)
-                    lineTo(unit * 0.50f, unit * 0.82f)
-                    lineTo(unit * 0.22f, unit * 0.66f)
-                    lineTo(unit * 0.22f, unit * 0.34f)
-                    close()
-                }
-                drawPath(path, soft)
-                drawPath(path, color, style = Stroke(thin))
-                drawLine(color, Offset(unit * 0.50f, unit * 0.18f), Offset(unit * 0.50f, unit * 0.50f), thin)
-            }
-            FlatIconKind.MEMBERSHIP, FlatIconKind.AI_KNOT -> {
-                listOf(
-                    Offset(unit * 0.50f, unit * 0.20f),
-                    Offset(unit * 0.76f, unit * 0.50f),
-                    Offset(unit * 0.50f, unit * 0.80f),
-                    Offset(unit * 0.24f, unit * 0.50f)
-                ).forEach { node ->
-                    drawLine(color.copy(alpha = 0.75f), c, node, thin, cap = StrokeCap.Round)
-                    drawCircle(soft, unit * 0.10f, node)
-                    drawCircle(color, unit * 0.035f, node)
-                }
-                drawCircle(color.copy(alpha = 0.22f), unit * 0.10f, c)
-            }
-            FlatIconKind.CHATGPT -> {
-                val nodes = listOf(0f, 60f, 120f, 180f, 240f, 300f).map { deg ->
-                    val rad = Math.toRadians(deg.toDouble())
-                    Offset(c.x + kotlin.math.cos(rad).toFloat() * unit * 0.24f, c.y + kotlin.math.sin(rad).toFloat() * unit * 0.24f)
-                }
-                nodes.forEachIndexed { index, node ->
-                    drawLine(color.copy(alpha = 0.72f), node, nodes[(index + 1) % nodes.size], thin, cap = StrokeCap.Round)
-                    drawCircle(soft, unit * 0.085f, node)
-                }
-                drawCircle(color, unit * 0.055f, c)
-            }
-            FlatIconKind.CLAUDE -> {
-                drawCircle(soft, unit * 0.17f, c)
-                repeat(8) { i ->
-                    val rad = Math.toRadians((i * 45).toDouble())
-                    drawLine(
-                        color,
-                        Offset(c.x + kotlin.math.cos(rad).toFloat() * unit * 0.24f, c.y + kotlin.math.sin(rad).toFloat() * unit * 0.24f),
-                        Offset(c.x + kotlin.math.cos(rad).toFloat() * unit * 0.36f, c.y + kotlin.math.sin(rad).toFloat() * unit * 0.36f),
-                        thin,
-                        cap = StrokeCap.Round
-                    )
-                }
-            }
-            FlatIconKind.APPLE -> {
-                drawCircle(color.copy(alpha = 0.24f), unit * 0.22f, Offset(unit * 0.46f, unit * 0.58f))
-                drawCircle(color.copy(alpha = 0.30f), unit * 0.20f, Offset(unit * 0.60f, unit * 0.58f))
-                drawCircle(Color.White.copy(alpha = 0.96f), unit * 0.085f, Offset(unit * 0.72f, unit * 0.47f))
-                drawArc(color, 210f, 125f, false, Offset(unit * 0.50f, unit * 0.22f), Size(unit * 0.22f, unit * 0.18f), style = Stroke(thin, cap = StrokeCap.Round))
-                drawCircle(secondary.copy(alpha = 0.44f), unit * 0.06f, Offset(unit * 0.47f, unit * 0.42f))
-            }
-            FlatIconKind.MUSIC -> {
-                drawLine(color, Offset(unit * 0.62f, unit * 0.20f), Offset(unit * 0.62f, unit * 0.64f), sw, cap = StrokeCap.Round)
-                drawLine(color, Offset(unit * 0.62f, unit * 0.20f), Offset(unit * 0.76f, unit * 0.28f), sw, cap = StrokeCap.Round)
-                drawCircle(soft, unit * 0.13f, Offset(unit * 0.44f, unit * 0.68f))
-            }
-            FlatIconKind.PLANET -> {
-                drawCircle(soft, unit * 0.20f, c)
-                drawArc(color, 160f, 220f, false, Offset(unit * 0.18f, unit * 0.36f), Size(unit * 0.64f, unit * 0.32f), style = Stroke(thin, cap = StrokeCap.Round))
-                sparkle(unit * 0.74f, unit * 0.28f, unit * 0.07f)
-            }
-            FlatIconKind.ENTERTAINMENT -> {
-                drawCircle(soft, unit * 0.23f, c)
-                drawCircle(color, unit * 0.035f, Offset(unit * 0.40f, unit * 0.45f))
-                drawCircle(color, unit * 0.035f, Offset(unit * 0.60f, unit * 0.45f))
-                drawArc(color, 25f, 130f, false, Offset(unit * 0.35f, unit * 0.45f), Size(unit * 0.30f, unit * 0.25f), style = Stroke(thin, cap = StrokeCap.Round))
-            }
-            FlatIconKind.GAME -> {
-                roundedRect(unit * 0.22f, unit * 0.40f, unit * 0.56f, unit * 0.28f, unit * 0.13f)
-                drawLine(color, Offset(unit * 0.34f, unit * 0.54f), Offset(unit * 0.46f, unit * 0.54f), thin, cap = StrokeCap.Round)
-                drawLine(color, Offset(unit * 0.40f, unit * 0.48f), Offset(unit * 0.40f, unit * 0.60f), thin, cap = StrokeCap.Round)
-                drawCircle(color, unit * 0.035f, Offset(unit * 0.63f, unit * 0.50f))
-                drawCircle(color, unit * 0.035f, Offset(unit * 0.70f, unit * 0.58f))
-            }
-            FlatIconKind.MOVIE -> {
-                roundedRect(unit * 0.23f, unit * 0.28f, unit * 0.54f, unit * 0.44f, unit * 0.08f)
-                repeat(3) { i -> drawLine(color, Offset(unit * (0.30f + i * 0.16f), unit * 0.28f), Offset(unit * (0.38f + i * 0.16f), unit * 0.42f), thin) }
-            }
-            FlatIconKind.TRAVEL -> {
-                roundedRect(unit * 0.30f, unit * 0.34f, unit * 0.40f, unit * 0.42f, unit * 0.08f)
-                drawArc(color, 190f, 160f, false, Offset(unit * 0.38f, unit * 0.18f), Size(unit * 0.24f, unit * 0.24f), style = Stroke(thin, cap = StrokeCap.Round))
-            }
-            FlatIconKind.BOOK -> {
-                roundedRect(unit * 0.24f, unit * 0.24f, unit * 0.24f, unit * 0.52f, unit * 0.05f)
-                roundedRect(unit * 0.52f, unit * 0.24f, unit * 0.24f, unit * 0.52f, unit * 0.05f)
-            }
-            FlatIconKind.COURSE -> {
-                roundedRect(unit * 0.20f, unit * 0.34f, unit * 0.60f, unit * 0.38f, unit * 0.07f)
-                drawPath(
-                    Path().apply {
-                        moveTo(unit * 0.50f, unit * 0.16f)
-                        lineTo(unit * 0.80f, unit * 0.30f)
-                        lineTo(unit * 0.50f, unit * 0.44f)
-                        lineTo(unit * 0.20f, unit * 0.30f)
-                        close()
-                    },
-                    color.copy(alpha = 0.25f)
-                )
-                drawLine(color, Offset(unit * 0.64f, unit * 0.36f), Offset(unit * 0.64f, unit * 0.70f), thin, cap = StrokeCap.Round)
-            }
-            FlatIconKind.CERTIFICATE -> {
-                roundedRect(unit * 0.28f, unit * 0.20f, unit * 0.44f, unit * 0.56f, unit * 0.08f)
-                drawCircle(color.copy(alpha = 0.26f), unit * 0.10f, Offset(unit * 0.50f, unit * 0.42f))
-                drawLine(color, Offset(unit * 0.38f, unit * 0.62f), Offset(unit * 0.62f, unit * 0.62f), thin, cap = StrokeCap.Round)
-            }
-            FlatIconKind.REFERENCE -> {
-                roundedRect(unit * 0.28f, unit * 0.18f, unit * 0.44f, unit * 0.64f, unit * 0.08f)
-                drawLine(color, Offset(unit * 0.38f, unit * 0.38f), Offset(unit * 0.62f, unit * 0.38f), thin, cap = StrokeCap.Round)
-                drawLine(color, Offset(unit * 0.38f, unit * 0.50f), Offset(unit * 0.62f, unit * 0.50f), thin, cap = StrokeCap.Round)
-                sparkle(unit * 0.68f, unit * 0.68f, unit * 0.09f)
-            }
-            FlatIconKind.STUDY_TOOL -> {
-                drawLine(color, Offset(unit * 0.28f, unit * 0.70f), Offset(unit * 0.68f, unit * 0.30f), sw, cap = StrokeCap.Round)
-                drawLine(secondary, Offset(unit * 0.22f, unit * 0.78f), Offset(unit * 0.44f, unit * 0.78f), thin, cap = StrokeCap.Round)
-                drawLine(secondary, Offset(unit * 0.70f, unit * 0.26f), Offset(unit * 0.78f, unit * 0.34f), thin, cap = StrokeCap.Round)
-            }
-            FlatIconKind.TOOL -> {
-                drawLine(color, Offset(unit * 0.25f, unit * 0.72f), Offset(unit * 0.70f, unit * 0.27f), sw, cap = StrokeCap.Round)
-                drawCircle(soft, unit * 0.12f, Offset(unit * 0.32f, unit * 0.65f))
-            }
-            FlatIconKind.SOCIAL -> {
-                drawCircle(soft, unit * 0.13f, Offset(unit * 0.38f, unit * 0.42f))
-                drawCircle(soft, unit * 0.13f, Offset(unit * 0.62f, unit * 0.42f))
-                drawArc(color, 200f, 140f, false, Offset(unit * 0.30f, unit * 0.48f), Size(unit * 0.40f, unit * 0.32f), style = Stroke(thin, cap = StrokeCap.Round))
-            }
-            FlatIconKind.GIFT -> {
-                roundedRect(unit * 0.24f, unit * 0.42f, unit * 0.52f, unit * 0.34f, unit * 0.06f)
-                drawLine(color, Offset(unit * 0.50f, unit * 0.42f), Offset(unit * 0.50f, unit * 0.76f), thin)
-                drawLine(color, Offset(unit * 0.24f, unit * 0.54f), Offset(unit * 0.76f, unit * 0.54f), thin)
-                drawCircle(soft, unit * 0.08f, Offset(unit * 0.40f, unit * 0.34f))
-                drawCircle(soft, unit * 0.08f, Offset(unit * 0.60f, unit * 0.34f))
-            }
-            FlatIconKind.HEALTH -> {
-                drawLine(color, Offset(unit * 0.50f, unit * 0.24f), Offset(unit * 0.50f, unit * 0.76f), sw, cap = StrokeCap.Round)
-                drawLine(color, Offset(unit * 0.24f, unit * 0.50f), Offset(unit * 0.76f, unit * 0.50f), sw, cap = StrokeCap.Round)
-                drawCircle(soft, unit * 0.28f, c)
-            }
-            FlatIconKind.MEDICINE -> {
-                drawRoundRect(color = soft, topLeft = Offset(unit * 0.25f, unit * 0.42f), size = Size(unit * 0.50f, unit * 0.20f), cornerRadius = CornerRadius(unit * 0.10f, unit * 0.10f))
-                drawLine(color, Offset(unit * 0.32f, unit * 0.62f), Offset(unit * 0.68f, unit * 0.42f), thin, cap = StrokeCap.Round)
-            }
-            FlatIconKind.SHIELD -> {
-                val path = Path().apply {
-                    moveTo(unit * 0.50f, unit * 0.18f)
-                    lineTo(unit * 0.76f, unit * 0.30f)
-                    cubicTo(unit * 0.72f, unit * 0.62f, unit * 0.64f, unit * 0.76f, unit * 0.50f, unit * 0.84f)
-                    cubicTo(unit * 0.36f, unit * 0.76f, unit * 0.28f, unit * 0.62f, unit * 0.24f, unit * 0.30f)
-                    close()
-                }
-                drawPath(path, soft)
-                drawPath(path, color, style = Stroke(thin))
-            }
-            FlatIconKind.DONATION -> {
-                drawCircle(soft, unit * 0.15f, Offset(unit * 0.40f, unit * 0.45f))
-                drawCircle(soft, unit * 0.15f, Offset(unit * 0.60f, unit * 0.45f))
-                drawLine(color, Offset(unit * 0.30f, unit * 0.66f), Offset(unit * 0.70f, unit * 0.66f), sw, cap = StrokeCap.Round)
-            }
-            FlatIconKind.INCOME_WORK -> {
-                roundedRect(unit * 0.24f, unit * 0.36f, unit * 0.52f, unit * 0.34f, unit * 0.07f)
-                drawArc(color, 180f, 180f, false, Offset(unit * 0.40f, unit * 0.22f), Size(unit * 0.20f, unit * 0.18f), style = Stroke(thin))
-            }
-            FlatIconKind.INCOME_INVEST -> {
-                drawLine(color, Offset(unit * 0.24f, unit * 0.72f), Offset(unit * 0.42f, unit * 0.56f), sw, cap = StrokeCap.Round)
-                drawLine(color, Offset(unit * 0.42f, unit * 0.56f), Offset(unit * 0.55f, unit * 0.62f), sw, cap = StrokeCap.Round)
-                drawLine(color, Offset(unit * 0.55f, unit * 0.62f), Offset(unit * 0.78f, unit * 0.34f), sw, cap = StrokeCap.Round)
-            }
-            FlatIconKind.INCOME_INTEREST -> {
-                drawCircle(soft, unit * 0.22f, Offset(unit * 0.42f, unit * 0.48f))
-                drawCircle(color, unit * 0.22f, Offset(unit * 0.58f, unit * 0.58f), style = Stroke(thin))
-                drawLine(color, Offset(unit * 0.35f, unit * 0.65f), Offset(unit * 0.70f, unit * 0.30f), thin, cap = StrokeCap.Round)
-            }
-            FlatIconKind.LUCK -> {
-                sparkle(unit * 0.50f, unit * 0.50f, unit * 0.28f)
-                drawCircle(soft, unit * 0.18f, c)
-            }
-            FlatIconKind.MANUAL_PEN -> {
-                drawLine(color, Offset(unit * 0.30f, unit * 0.74f), Offset(unit * 0.70f, unit * 0.34f), sw, cap = StrokeCap.Round)
-                drawLine(color.copy(alpha = 0.45f), Offset(unit * 0.25f, unit * 0.78f), Offset(unit * 0.52f, unit * 0.78f), thin, cap = StrokeCap.Round)
-            }
-            FlatIconKind.WECHAT -> {
-                drawCircle(soft, unit * 0.20f, Offset(unit * 0.42f, unit * 0.45f))
-                drawCircle(color.copy(alpha = 0.16f), unit * 0.18f, Offset(unit * 0.62f, unit * 0.57f))
-                drawCircle(color, unit * 0.025f, Offset(unit * 0.36f, unit * 0.42f))
-                drawCircle(color, unit * 0.025f, Offset(unit * 0.48f, unit * 0.42f))
-            }
-            FlatIconKind.ALIPAY -> {
-                roundedRect(unit * 0.24f, unit * 0.24f, unit * 0.52f, unit * 0.52f, unit * 0.12f)
-                drawLine(color, Offset(unit * 0.34f, unit * 0.42f), Offset(unit * 0.66f, unit * 0.42f), thin, cap = StrokeCap.Round)
-                drawLine(color, Offset(unit * 0.50f, unit * 0.30f), Offset(unit * 0.42f, unit * 0.66f), sw, cap = StrokeCap.Round)
-                drawArc(color, 15f, 130f, false, Offset(unit * 0.34f, unit * 0.42f), Size(unit * 0.34f, unit * 0.24f), style = Stroke(thin, cap = StrokeCap.Round))
-            }
-            FlatIconKind.BANK_CARD, FlatIconKind.CREDIT_CARD -> {
-                roundedRect(unit * 0.18f, unit * 0.32f, unit * 0.64f, unit * 0.42f, unit * 0.08f)
-                drawLine(color, Offset(unit * 0.22f, unit * 0.44f), Offset(unit * 0.78f, unit * 0.44f), thin)
-                if (kind == FlatIconKind.CREDIT_CARD) drawCircle(color.copy(alpha = 0.28f), unit * 0.075f, Offset(unit * 0.64f, unit * 0.60f))
-            }
-            FlatIconKind.MEITUAN -> {
-                roundedRect(unit * 0.28f, unit * 0.32f, unit * 0.44f, unit * 0.40f, unit * 0.12f)
-                drawArc(color, 205f, 130f, false, Offset(unit * 0.36f, unit * 0.18f), Size(unit * 0.28f, unit * 0.24f), style = Stroke(thin, cap = StrokeCap.Round))
-                drawCircle(color.copy(alpha = 0.35f), unit * 0.035f, Offset(unit * 0.42f, unit * 0.52f))
-                drawCircle(color.copy(alpha = 0.35f), unit * 0.035f, Offset(unit * 0.58f, unit * 0.52f))
-            }
-            FlatIconKind.TAOBAO -> {
-                roundedRect(unit * 0.24f, unit * 0.40f, unit * 0.52f, unit * 0.34f, unit * 0.08f)
-                drawLine(color, Offset(unit * 0.22f, unit * 0.38f), Offset(unit * 0.78f, unit * 0.38f), sw, cap = StrokeCap.Round)
-                drawLine(color.copy(alpha = 0.55f), Offset(unit * 0.34f, unit * 0.52f), Offset(unit * 0.66f, unit * 0.52f), thin, cap = StrokeCap.Round)
-            }
-            FlatIconKind.PINDUODUO -> {
-                drawCircle(soft, unit * 0.11f, Offset(unit * 0.40f, unit * 0.40f))
-                drawCircle(soft, unit * 0.11f, Offset(unit * 0.60f, unit * 0.40f))
-                drawCircle(soft, unit * 0.11f, Offset(unit * 0.40f, unit * 0.60f))
-                drawCircle(soft, unit * 0.11f, Offset(unit * 0.60f, unit * 0.60f))
-                drawLine(color, Offset(unit * 0.40f, unit * 0.40f), Offset(unit * 0.60f, unit * 0.60f), thin, cap = StrokeCap.Round)
-                drawLine(color, Offset(unit * 0.60f, unit * 0.40f), Offset(unit * 0.40f, unit * 0.60f), thin, cap = StrokeCap.Round)
-            }
-            FlatIconKind.TABLE_FILE -> {
-                roundedRect(unit * 0.24f, unit * 0.22f, unit * 0.52f, unit * 0.58f, unit * 0.08f)
-                drawLine(color, Offset(unit * 0.24f, unit * 0.40f), Offset(unit * 0.76f, unit * 0.40f), thin)
-                drawLine(color, Offset(unit * 0.42f, unit * 0.22f), Offset(unit * 0.42f, unit * 0.80f), thin)
-                drawLine(color, Offset(unit * 0.58f, unit * 0.22f), Offset(unit * 0.58f, unit * 0.80f), thin)
-            }
-            FlatIconKind.CURRENCY_CNY -> {
-                drawCircle(soft, unit * 0.30f, c)
-                drawCircle(color.copy(alpha = 0.20f), unit * 0.16f, c)
-                sparkle(unit * 0.40f, unit * 0.38f, unit * 0.08f)
-                drawLine(color, Offset(unit * 0.42f, unit * 0.55f), Offset(unit * 0.66f, unit * 0.55f), thin, cap = StrokeCap.Round)
-                drawLine(color, Offset(unit * 0.36f, unit * 0.66f), Offset(unit * 0.62f, unit * 0.66f), thin, cap = StrokeCap.Round)
-            }
-            FlatIconKind.CURRENCY_USD -> {
-                drawCircle(soft, unit * 0.30f, c)
-                roundedRect(unit * 0.28f, unit * 0.34f, unit * 0.44f, unit * 0.30f, unit * 0.07f, color.copy(alpha = 0.12f))
-                drawLine(color, Offset(unit * 0.34f, unit * 0.44f), Offset(unit * 0.66f, unit * 0.44f), thin, cap = StrokeCap.Round)
-                drawLine(color, Offset(unit * 0.34f, unit * 0.54f), Offset(unit * 0.66f, unit * 0.54f), thin, cap = StrokeCap.Round)
-                drawCircle(color.copy(alpha = 0.35f), unit * 0.045f, Offset(unit * 0.50f, unit * 0.49f))
-            }
-            FlatIconKind.CURRENCY_HKD -> {
-                drawCircle(soft, unit * 0.30f, c)
-                repeat(5) { i ->
-                    val rad = Math.toRadians((i * 72 - 90).toDouble())
-                    val petal = Offset(c.x + kotlin.math.cos(rad).toFloat() * unit * 0.13f, c.y + kotlin.math.sin(rad).toFloat() * unit * 0.13f)
-                    drawCircle(color.copy(alpha = 0.25f), unit * 0.085f, petal)
-                }
-                drawCircle(color, unit * 0.045f, c)
-            }
-            FlatIconKind.CALENDAR -> {
-                roundedRect(unit * 0.24f, unit * 0.26f, unit * 0.52f, unit * 0.50f, unit * 0.09f)
-                drawLine(color, Offset(unit * 0.24f, unit * 0.42f), Offset(unit * 0.76f, unit * 0.42f), thin)
-                drawCircle(color.copy(alpha = 0.35f), unit * 0.045f, Offset(unit * 0.42f, unit * 0.58f))
-                drawCircle(color.copy(alpha = 0.35f), unit * 0.045f, Offset(unit * 0.58f, unit * 0.58f))
-            }
-            FlatIconKind.STATS_ALL -> {
-                repeat(3) { index ->
-                    val y = unit * (0.30f + index * 0.20f)
-                    drawCircle(secondary.copy(alpha = 0.45f), unit * 0.05f, Offset(unit * 0.28f, y))
-                    drawLine(color, Offset(unit * 0.40f, y), Offset(unit * 0.74f, y), thin, cap = StrokeCap.Round)
-                }
-            }
-            FlatIconKind.STATS_TODAY -> {
-                drawCircle(soft, unit * 0.28f, c)
-                drawCircle(color, unit * 0.26f, c, style = Stroke(thin))
-                drawLine(color, c, Offset(unit * 0.50f, unit * 0.34f), thin, cap = StrokeCap.Round)
-                drawLine(color, c, Offset(unit * 0.63f, unit * 0.56f), thin, cap = StrokeCap.Round)
-            }
-            FlatIconKind.STATS_WEEK -> {
-                val bars = listOf(0.28f to 0.62f, 0.44f to 0.46f, 0.60f to 0.32f)
-                bars.forEach { (x, top) ->
-                    drawRoundRect(
-                        color = color.copy(alpha = 0.22f),
-                        topLeft = Offset(unit * x, unit * top),
-                        size = Size(unit * 0.10f, unit * (0.76f - top)),
-                        cornerRadius = CornerRadius(unit * 0.04f, unit * 0.04f)
-                    )
-                    drawLine(color, Offset(unit * (x + 0.05f), unit * top), Offset(unit * (x + 0.05f), unit * 0.76f), thin, cap = StrokeCap.Round)
-                }
-            }
-            FlatIconKind.STATS_YEAR -> {
-                drawCircle(soft, unit * 0.30f, c)
-                drawArc(color, -90f, 230f, false, Offset(unit * 0.20f, unit * 0.20f), Size(unit * 0.60f, unit * 0.60f), style = Stroke(sw, cap = StrokeCap.Round))
-                drawLine(secondary, c, Offset(unit * 0.68f, unit * 0.42f), thin, cap = StrokeCap.Round)
-                drawLine(secondary, c, Offset(unit * 0.45f, unit * 0.72f), thin, cap = StrokeCap.Round)
-            }
-            FlatIconKind.OTHER -> {
-                drawCircle(soft, unit * 0.22f, c)
-                sparkle(unit * 0.50f, unit * 0.50f, unit * 0.17f)
-            }
-        }
-    }
-}
-
-fun iconKindForCategorySummary(l1: L1Category, l2: String): FlatIconKind =
-    if (l1 == L1Category.INCOME) iconKindForIncome(l2) else iconKindForOption(l2.ifBlank { l1.label }, categoryMark(l1))
-
-private fun iconKindForIncome(label: String): FlatIconKind = when {
-    label.contains("奖金") -> FlatIconKind.LUCK
-    label.contains("外包") -> FlatIconKind.TOOL
-    label.contains("工资") || label.contains("职业") -> FlatIconKind.INCOME_WORK
-    label.contains("投资") -> FlatIconKind.INCOME_INVEST
-    label.contains("利息") -> FlatIconKind.INCOME_INTEREST
-    label.contains("礼金") -> FlatIconKind.GIFT
-    label.contains("意外") -> FlatIconKind.LUCK
-    else -> FlatIconKind.INCOME_WORK
-}
-
-fun iconKindForSource(source: SourceType): FlatIconKind = when (source) {
-    SourceType.MANUAL -> FlatIconKind.MANUAL_PEN
-    SourceType.WECHAT_PAY -> FlatIconKind.WECHAT
-    SourceType.ALIPAY -> FlatIconKind.ALIPAY
-    SourceType.BANK_CARD -> FlatIconKind.BANK_CARD
-    SourceType.CREDIT_CARD -> FlatIconKind.CREDIT_CARD
-    SourceType.JD_BAITIAO -> FlatIconKind.JD_BAG
-    SourceType.MEITUAN_MONTHLY_PAY -> FlatIconKind.MEITUAN
-    SourceType.TAOBAO -> FlatIconKind.TAOBAO
-    SourceType.PINDUODUO -> FlatIconKind.PINDUODUO
-    SourceType.CSV, SourceType.XLSX -> FlatIconKind.TABLE_FILE
-    SourceType.IMAGE -> FlatIconKind.CALENDAR
-    SourceType.SUBSCRIPTION_PLAN -> FlatIconKind.AI_KNOT
-    SourceType.UNKNOWN -> FlatIconKind.OTHER
-}
-
-private fun iconKindForRegion(region: Region): FlatIconKind = when (region) {
-    Region.CN -> FlatIconKind.CURRENCY_CNY
-    Region.US -> FlatIconKind.CURRENCY_USD
-    Region.HK -> FlatIconKind.CURRENCY_HKD
-}
-
-private fun iconKindForOption(label: String, mark: String = ""): FlatIconKind {
-    val text = "$label $mark"
-    return when {
-        text.contains("职业收入") -> FlatIconKind.INCOME_WORK
-        text.contains("其他收入") -> FlatIconKind.INCOME_INVEST
-        text.contains("ChatGPT", ignoreCase = true) -> FlatIconKind.CHATGPT
-        text.contains("Claude", ignoreCase = true) -> FlatIconKind.CLAUDE
-        text.contains("Apple", ignoreCase = true) -> FlatIconKind.APPLE
-        text.contains("酷狗") -> FlatIconKind.MUSIC
-        text.contains("知识星球") -> FlatIconKind.PLANET
-        text.contains("京东") -> FlatIconKind.JD_BAG
-        text.contains("AI", ignoreCase = true) || text.contains("会员") || text.contains("订阅") -> FlatIconKind.AI_KNOT
-        text.contains("早餐") -> FlatIconKind.BREAKFAST
-        text.contains("正餐") || text.contains("饭") || text.contains("餐") -> FlatIconKind.MEAL
-        text.contains("饮料") || text.contains("咖啡") || text.contains("茶") -> FlatIconKind.DRINK
-        text.contains("零食") || text.contains("水果") -> FlatIconKind.FRUIT
-        text.contains("外卖") || text.contains("聚餐") -> FlatIconKind.GROUP_MEAL
-        text.contains("饮食") -> FlatIconKind.FOOD
-        text.contains("公交") || text.contains("打车") || text.contains("出行交通") -> FlatIconKind.CAR
-        text.contains("地铁") || text.contains("高铁") || text.contains("火车") -> FlatIconKind.TRAIN
-        text.contains("飞机") -> FlatIconKind.PLANE
-        text.contains("加油") || text.contains("停车") -> FlatIconKind.FUEL
-        text.contains("共享") -> FlatIconKind.BIKE
-        text.contains("房租") || text.contains("房贷") || text.contains("居住") -> FlatIconKind.HOME
-        text.contains("水电") || text.contains("燃气") -> FlatIconKind.WATER
-        text.contains("物业") || text.contains("维修") -> FlatIconKind.REPAIR
-        text.contains("家居") || text.contains("家电") -> FlatIconKind.SOFA
-        text.contains("衣物") || text.contains("电商") || text.contains("购物") -> FlatIconKind.SHOPPING_BAG
-        text.contains("数码") || text.contains("硬件") -> FlatIconKind.DEVICE
-        text.contains("个护") || text.contains("清洁") -> FlatIconKind.BOTTLE
-        text.contains("日用") || text.contains("百货") -> FlatIconKind.BOX
-        text.contains("娱乐") || text.contains("休闲") || text.contains("玩乐") -> FlatIconKind.ENTERTAINMENT
-        text.contains("游戏") -> FlatIconKind.GAME
-        text.contains("电影") || text.contains("演出") -> FlatIconKind.MOVIE
-        text.contains("旅游") || text.contains("度假") -> FlatIconKind.TRAVEL
-        text.contains("课程") -> FlatIconKind.COURSE
-        text.contains("书籍") -> FlatIconKind.BOOK
-        text.contains("考试") || text.contains("证书") -> FlatIconKind.CERTIFICATE
-        text.contains("专业资料") || text.contains("资料") -> FlatIconKind.REFERENCE
-        text.contains("学习工具") -> FlatIconKind.STUDY_TOOL
-        text.contains("学习") -> FlatIconKind.COURSE
-        text.contains("工具") -> FlatIconKind.TOOL
-        text.contains("红包") || text.contains("礼金") || text.contains("礼物") -> FlatIconKind.GIFT
-        text.contains("人情") || text.contains("社交") || text.contains("聚会") || text.contains("会费") -> FlatIconKind.SOCIAL
-        text.contains("药") || text.contains("医疗") || text.contains("医院") || text.contains("健康") -> FlatIconKind.HEALTH
-        text.contains("保险") -> FlatIconKind.SHIELD
-        text.contains("捐") || text.contains("公益") -> FlatIconKind.DONATION
-        text.contains("话费") || text.contains("通信") -> FlatIconKind.DEVICE
-        text.contains("宽带") || text.contains("网络") -> FlatIconKind.PLANET
-        text.contains("微信") -> FlatIconKind.WECHAT
-        text.contains("支付宝") -> FlatIconKind.ALIPAY
-        text.contains("银行卡") -> FlatIconKind.BANK_CARD
-        text.contains("信用卡") -> FlatIconKind.CREDIT_CARD
-        text.contains("美团") -> FlatIconKind.MEITUAN
-        text.contains("淘宝") -> FlatIconKind.TAOBAO
-        text.contains("拼多多") -> FlatIconKind.PINDUODUO
-        text.contains("表格") || text.contains("CSV", ignoreCase = true) || text.contains("XLSX", ignoreCase = true) -> FlatIconKind.TABLE_FILE
-        else -> FlatIconKind.OTHER
-    }
-}
-
-private fun iconPrimaryColor(kind: FlatIconKind, fallback: Color): Color = when (kind) {
-    FlatIconKind.FOOD -> Color(0xFFE47A42)
-    FlatIconKind.BREAKFAST -> Color(0xFFD99A32)
-    FlatIconKind.MEAL -> Color(0xFFC55F46)
-    FlatIconKind.DRINK -> Color(0xFF587B79)
-    FlatIconKind.FRUIT -> Color(0xFF7A8366)
-    FlatIconKind.GROUP_MEAL -> Color(0xFFB56B52)
-    FlatIconKind.TRANSPORT -> Color(0xFF4F8FD8)
-    FlatIconKind.CAR -> Color(0xFF3D78B8)
-    FlatIconKind.TRAIN -> Color(0xFF6879C7)
-    FlatIconKind.PLANE -> Color(0xFF4C9CB7)
-    FlatIconKind.FUEL -> Color(0xFFC17847)
-    FlatIconKind.BIKE -> Color(0xFF637E79)
-    FlatIconKind.HOME -> Color(0xFF6C8270)
-    FlatIconKind.WATER -> Color(0xFF3B9DBB)
-    FlatIconKind.REPAIR -> Color(0xFFC58545)
-    FlatIconKind.SOFA -> Color(0xFF8B7468)
-    FlatIconKind.SHOPPING_BAG -> Color(0xFFD95F82)
-    FlatIconKind.JD_BAG -> Color(0xFFC8525A)
-    FlatIconKind.DEVICE -> Color(0xFF526FC2)
-    FlatIconKind.BOTTLE -> Color(0xFF9A6BC0)
-    FlatIconKind.BOX -> Color(0xFFC77A43)
-    FlatIconKind.MEMBERSHIP, FlatIconKind.AI_KNOT -> Color(0xFFB45AE3)
-    FlatIconKind.CHATGPT -> Color(0xFF587B70)
-    FlatIconKind.CLAUDE -> Color(0xFFE06B3C)
-    FlatIconKind.APPLE -> Color(0xFF4A5362)
-    FlatIconKind.MUSIC -> Color(0xFF8C58E8)
-    FlatIconKind.PLANET -> Color(0xFF6B63D9)
-    FlatIconKind.ENTERTAINMENT, FlatIconKind.GAME, FlatIconKind.MOVIE, FlatIconKind.TRAVEL -> Color(0xFF7E6BE8)
-    FlatIconKind.BOOK -> Color(0xFF5C78DB)
-    FlatIconKind.COURSE -> Color(0xFF428FC8)
-    FlatIconKind.CERTIFICATE -> Color(0xFFB06AC9)
-    FlatIconKind.REFERENCE -> Color(0xFF587B79)
-    FlatIconKind.STUDY_TOOL, FlatIconKind.TOOL -> Color(0xFFE18B45)
-    FlatIconKind.SOCIAL, FlatIconKind.GIFT -> Color(0xFFE39745)
-    FlatIconKind.HEALTH, FlatIconKind.MEDICINE, FlatIconKind.SHIELD -> Color(0xFF587B79)
-    FlatIconKind.DONATION -> Color(0xFFC47D4C)
-    FlatIconKind.INCOME_WORK, FlatIconKind.INCOME_INVEST, FlatIconKind.INCOME_INTEREST, FlatIconKind.LUCK -> Color(0xFF637E79)
-    FlatIconKind.MANUAL_PEN -> Color(0xFF67878A)
-    FlatIconKind.WECHAT -> Color(0xFF658271)
-    FlatIconKind.ALIPAY -> Color(0xFF3D8FEA)
-    FlatIconKind.BANK_CARD -> Color(0xFF6D67D8)
-    FlatIconKind.CREDIT_CARD -> Color(0xFFE65B71)
-    FlatIconKind.MEITUAN -> Color(0xFFE5A13F)
-    FlatIconKind.TAOBAO -> Color(0xFFE98234)
-    FlatIconKind.PINDUODUO -> Color(0xFFE45865)
-    FlatIconKind.TABLE_FILE -> Color(0xFFE08B3E)
-    FlatIconKind.CURRENCY_CNY -> Color(0xFFE16C45)
-    FlatIconKind.CURRENCY_USD -> Color(0xFF637E79)
-    FlatIconKind.CURRENCY_HKD -> Color(0xFFD55C95)
-    FlatIconKind.CALENDAR -> Color(0xFF4F93DF)
-    FlatIconKind.STATS_ALL -> Color(0xFF5B87D8)
-    FlatIconKind.STATS_TODAY -> Color(0xFFE06A65)
-    FlatIconKind.STATS_WEEK -> Color(0xFFE0953E)
-    FlatIconKind.STATS_YEAR -> Color(0xFF637E79)
-    FlatIconKind.OTHER -> fallback
-}
-
-private fun iconSecondaryColor(kind: FlatIconKind, primary: Color): Color = when (kind) {
-    FlatIconKind.BREAKFAST -> Color(0xFFF2B64D)
-    FlatIconKind.DRINK -> Color(0xFF70C7D8)
-    FlatIconKind.FRUIT -> Color(0xFFFFB274)
-    FlatIconKind.PLANE, FlatIconKind.TRAIN, FlatIconKind.CAR -> Color(0xFF7BC8F2)
-    FlatIconKind.WATER -> Color(0xFF71CFE4)
-    FlatIconKind.REPAIR, FlatIconKind.TOOL -> Color(0xFFE2A85A)
-    FlatIconKind.JD_BAG, FlatIconKind.CREDIT_CARD, FlatIconKind.PINDUODUO -> Color(0xFFFFC2CC)
-    FlatIconKind.CHATGPT -> Color(0xFFB6CCC2)
-    FlatIconKind.CLAUDE -> Color(0xFFFFC08D)
-    FlatIconKind.APPLE -> Color(0xFFCBD2DE)
-    FlatIconKind.MUSIC -> Color(0xFFF0A9DF)
-    FlatIconKind.PLANET -> Color(0xFF93D3F5)
-    FlatIconKind.GIFT, FlatIconKind.LUCK -> Color(0xFFF4C55D)
-    FlatIconKind.HEALTH, FlatIconKind.MEDICINE -> Color(0xFFBCCECB)
-    FlatIconKind.INCOME_INVEST -> Color(0xFFC3CCB6)
-    FlatIconKind.COURSE -> Color(0xFFBCCECB)
-    FlatIconKind.BOOK -> Color(0xFFAEC3F5)
-    FlatIconKind.CERTIFICATE -> Color(0xFFE7B3D9)
-    FlatIconKind.REFERENCE -> Color(0xFFBCCECB)
-    FlatIconKind.STUDY_TOOL -> Color(0xFFF2BE79)
-    FlatIconKind.STATS_ALL -> Color(0xFF9DB9F5)
-    FlatIconKind.STATS_TODAY -> Color(0xFFFFB1A1)
-    FlatIconKind.STATS_WEEK -> Color(0xFFF5CB83)
-    FlatIconKind.STATS_YEAR -> Color(0xFFC1CFBF)
-    FlatIconKind.CURRENCY_HKD -> Color(0xFFF1A6CA)
-    else -> primary.copy(alpha = 0.72f)
-}
-
-private fun compactRailLabel(label: String): String = when (label) {
-    "饮食消费" -> "饮食"
-    "出行交通" -> "出行"
-    "居住生活" -> "居住"
-    "购物消费" -> "购物"
-    "会员订阅" -> "会员"
-    "娱乐休闲" -> "娱乐"
-    "学习成长" -> "学习"
-    "人情社交" -> "社交"
-    "医疗健康" -> "医疗"
-    "通信网络" -> "通信"
-    "捐赠支出" -> "捐赠"
-    "其他" -> "其他"
-    "职业收入" -> "职业"
-    "其他收入" -> "其他"
-    else -> label.take(2)
-}
 
 private fun EditEntryType.accentColor(@Suppress("UNUSED_PARAMETER") defaultAccent: Color): Color =
     eventType.entryAccentColor()
@@ -2530,6 +1779,7 @@ private fun <T> CategoryRail(
     label: (T) -> String,
     mark: (T) -> String,
     accent: (T) -> Color,
+    icon: ((T) -> FlatIconKind)? = null,
     onSelect: (T) -> Unit
 ) {
     val colors = LocalAppSkinTokens.current
@@ -2551,7 +1801,7 @@ private fun <T> CategoryRail(
     ) {
         items.forEach { item ->
             val active = selected == item
-            val kind = iconKindForOption(label(item), mark(item))
+            val kind = icon?.invoke(item) ?: iconKindForOption(label(item), mark(item))
             val color = colors.readableAccent(iconPrimaryColor(kind, accent(item)))
             Column(
                 modifier = Modifier
@@ -2587,31 +1837,23 @@ private fun <T> CategoryRail(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(27.dp)
-                        .softLayerShadow(RoundedCornerShape(9.dp), elevation = if (active) 3.dp else 1.dp, ambientAlpha = 0x02, spotAlpha = 0x07)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(color.copy(alpha = if (active) 0.20f else 0.09f))
-                        .border(
-                            1.dp,
-                            colors.decorativeSurface.copy(alpha = if (active) 0.82f else 0.38f),
-                            RoundedCornerShape(9.dp)
-                        ),
+                        .size(32.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     FlatIcon(
                         kind = kind,
                         color = color,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(28.dp)
                     )
                 }
                 Text(
-                    compactRailLabel(label(item)),
+                    label(item),
                     fontSize = 10.sp,
                     color = if (active) color else colors.textSecondary,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    softWrap = false
+                    maxLines = 2,
+                    softWrap = true
                 )
             }
         }
@@ -2716,13 +1958,10 @@ private fun IconOptionTile(
         ) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(resolvedAccent.copy(alpha = if (selected) 0.18f else 0.10f))
-                    .border(1.dp, colors.decorativeSurface.copy(alpha = 0.74f), RoundedCornerShape(15.dp)),
+                    .size(40.dp),
                 contentAlignment = Alignment.Center
             ) {
-                FlatIcon(kind = iconKind, color = resolvedAccent, modifier = Modifier.size(30.dp))
+                FlatIcon(kind = iconKind, color = resolvedAccent, modifier = Modifier.size(34.dp))
             }
             Text(
                 label,

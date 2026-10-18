@@ -21,7 +21,7 @@ class AnalyticsFilterAssemblyContractTest {
             "ReportFilterSheet.CHART",
             "ReportFilterSheet.DIMENSION"
         ).forEach { assertTrue("缺少 $it", bar.contains(it)) }
-        assertTrue(source.contains("ChartMode.PIE -> ReportCard"))
+        assertTrue(source.contains("ChartMode.PIE -> DonutChart"))
         assertTrue(source.contains("DonutChart("))
         assertTrue(source.contains("SelectionSheetOption("))
         assertFalse(source.contains("private fun ReportBottomFilterItem("))

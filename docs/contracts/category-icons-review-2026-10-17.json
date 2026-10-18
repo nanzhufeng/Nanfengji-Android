@@ -1,0 +1,939 @@
+{
+  "date": "2026-10-17",
+  "status": "LOCAL ONLY; implementation, full automated gates and targeted isolated UI verification complete; main-device UI acceptance not run",
+  "candidate": {
+    "avd": "NanfengjiCategoryIcons_01a148c9",
+    "emulator": "emulator-5584",
+    "emulatorPid": 46758,
+    "createdAvd": true,
+    "installedReadbackMatches": true,
+    "candidateApk": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/category-icons-20261017-0a5a036b/Nanfengji-category-icons.apk",
+    "candidateSha256": "0a5a036b8e50149cc0bcf0ec8c3f903375a8426c6b057be7b9f3f4dc1bfa7189",
+    "candidateCertificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "tests": {
+      "tests": 1709,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "sourceInputCount": 771,
+    "evidenceRoot": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/category-icons-20261017-0a5a036b"
+  },
+  "rootCause": "Secondary icon resolver used a broad substring chain. Four finance labels matched no case and all fell through to MoreHoriz. Broad matches also collapsed network/donation and other semantic distinctions. Three brand favicons were undersized.",
+  "inventory": {
+    "readOnlyMainDeviceDirectoryRows": 74,
+    "enabledExpenseSecondary": 60,
+    "customEnabledSecondary": 0,
+    "defaultExpenseSecondary": 60,
+    "defaultIncomeSecondary": 7,
+    "primaryCategoryIcons": 14,
+    "incomeGroupIcons": 2,
+    "categoryArtworkCount": 83
+  },
+  "design": {
+    "secondary": [
+      {
+        "l1": "FOOD",
+        "label": "外卖",
+        "kind": "GROUP_MEAL",
+        "glyph": "TakeoutDining"
+      },
+      {
+        "l1": "FOOD",
+        "label": "烟酒茶",
+        "kind": "DRINK",
+        "glyph": "WineBar"
+      },
+      {
+        "l1": "FOOD",
+        "label": "零食水果",
+        "kind": "FRUIT",
+        "glyph": "Tabler filled cherry, MIT; category_snack_fruit vector"
+      },
+      {
+        "l1": "FOOD",
+        "label": "早中晚餐",
+        "kind": "MEAL",
+        "glyph": "SetMeal"
+      },
+      {
+        "l1": "TRANSPORT",
+        "label": "打车公交",
+        "kind": "CAR",
+        "glyph": "DirectionsCar"
+      },
+      {
+        "l1": "TRANSPORT",
+        "label": "地铁高铁",
+        "kind": "TRAIN",
+        "glyph": "Train"
+      },
+      {
+        "l1": "TRANSPORT",
+        "label": "飞机出行",
+        "kind": "PLANE",
+        "glyph": "Flight"
+      },
+      {
+        "l1": "TRANSPORT",
+        "label": "充电加油停车",
+        "kind": "FUEL",
+        "glyph": "EvStation"
+      },
+      {
+        "l1": "TRANSPORT",
+        "label": "共享出行",
+        "kind": "BIKE",
+        "glyph": "PedalBike"
+      },
+      {
+        "l1": "LIVING",
+        "label": "房租房贷",
+        "kind": "RENT",
+        "glyph": "RealEstateAgent"
+      },
+      {
+        "l1": "LIVING",
+        "label": "水电燃气",
+        "kind": "WATER",
+        "glyph": "WaterDrop"
+      },
+      {
+        "l1": "LIVING",
+        "label": "物业维修",
+        "kind": "REPAIR",
+        "glyph": "Handyman"
+      },
+      {
+        "l1": "LIVING",
+        "label": "家居家电",
+        "kind": "SOFA",
+        "glyph": "Weekend"
+      },
+      {
+        "l1": "LIVING",
+        "label": "生活杂费",
+        "kind": "LIVING_BILLS",
+        "glyph": "ReceiptLong"
+      },
+      {
+        "l1": "SHOPPING",
+        "label": "衣物鞋包",
+        "kind": "CLOTHING",
+        "glyph": "Checkroom"
+      },
+      {
+        "l1": "SHOPPING",
+        "label": "数码硬件",
+        "kind": "DEVICE",
+        "glyph": "Devices"
+      },
+      {
+        "l1": "SHOPPING",
+        "label": "个护清洁",
+        "kind": "BOTTLE",
+        "glyph": "Sanitizer"
+      },
+      {
+        "l1": "SHOPPING",
+        "label": "日用百货",
+        "kind": "BOX",
+        "glyph": "Inventory2"
+      },
+      {
+        "l1": "SHOPPING",
+        "label": "电商购物",
+        "kind": "SHOPPING_CART",
+        "glyph": "ShoppingCart"
+      },
+      {
+        "l1": "MEMBERSHIP",
+        "label": "AI",
+        "kind": "AI_KNOT",
+        "glyph": "AutoAwesome"
+      },
+      {
+        "l1": "MEMBERSHIP",
+        "label": "OpenRouter",
+        "kind": "OPENROUTER",
+        "glyph": "official brand asset"
+      },
+      {
+        "l1": "MEMBERSHIP",
+        "label": "ChatGPT",
+        "kind": "CHATGPT",
+        "glyph": "official brand asset"
+      },
+      {
+        "l1": "MEMBERSHIP",
+        "label": "Claude",
+        "kind": "CLAUDE",
+        "glyph": "official brand asset"
+      },
+      {
+        "l1": "MEMBERSHIP",
+        "label": "Apple",
+        "kind": "APPLE",
+        "glyph": "official brand asset"
+      },
+      {
+        "l1": "MEMBERSHIP",
+        "label": "酷狗",
+        "kind": "KUGOU",
+        "glyph": "official brand asset"
+      },
+      {
+        "l1": "MEMBERSHIP",
+        "label": "知识星球",
+        "kind": "KNOWLEDGE_PLANET",
+        "glyph": "official brand asset"
+      },
+      {
+        "l1": "MEMBERSHIP",
+        "label": "京东",
+        "kind": "JD_BAG",
+        "glyph": "official brand asset"
+      },
+      {
+        "l1": "MEMBERSHIP",
+        "label": "其他会员",
+        "kind": "MEMBER_CARD",
+        "glyph": "CardMembership"
+      },
+      {
+        "l1": "ENTERTAINMENT",
+        "label": "休闲玩乐",
+        "kind": "LEISURE",
+        "glyph": "Celebration"
+      },
+      {
+        "l1": "ENTERTAINMENT",
+        "label": "游戏充值",
+        "kind": "GAME",
+        "glyph": "SportsEsports"
+      },
+      {
+        "l1": "ENTERTAINMENT",
+        "label": "电影演出",
+        "kind": "MOVIE",
+        "glyph": "Theaters"
+      },
+      {
+        "l1": "ENTERTAINMENT",
+        "label": "旅游度假",
+        "kind": "TRAVEL",
+        "glyph": "Luggage"
+      },
+      {
+        "l1": "ENTERTAINMENT",
+        "label": "数字内容",
+        "kind": "DIGITAL_CONTENT",
+        "glyph": "VideoLibrary"
+      },
+      {
+        "l1": "LEARNING",
+        "label": "课程培训",
+        "kind": "COURSE",
+        "glyph": "School"
+      },
+      {
+        "l1": "LEARNING",
+        "label": "书籍资料",
+        "kind": "BOOK",
+        "glyph": "MenuBook"
+      },
+      {
+        "l1": "LEARNING",
+        "label": "考试证书",
+        "kind": "CERTIFICATE",
+        "glyph": "WorkspacePremium"
+      },
+      {
+        "l1": "LEARNING",
+        "label": "专业资料",
+        "kind": "REFERENCE",
+        "glyph": "LibraryBooks"
+      },
+      {
+        "l1": "LEARNING",
+        "label": "学习工具",
+        "kind": "STUDY_TOOL",
+        "glyph": "DesignServices"
+      },
+      {
+        "l1": "SOCIAL",
+        "label": "红包礼金",
+        "kind": "RED_ENVELOPE",
+        "glyph": "Mail"
+      },
+      {
+        "l1": "SOCIAL",
+        "label": "礼物",
+        "kind": "GIFT",
+        "glyph": "Redeem"
+      },
+      {
+        "l1": "SOCIAL",
+        "label": "聚会",
+        "kind": "PARTY",
+        "glyph": "Liquor"
+      },
+      {
+        "l1": "SOCIAL",
+        "label": "组织会费",
+        "kind": "ORGANIZATION",
+        "glyph": "AccountTree"
+      },
+      {
+        "l1": "SOCIAL",
+        "label": "社交往来",
+        "kind": "SOCIAL_EXCHANGE",
+        "glyph": "Handshake"
+      },
+      {
+        "l1": "HEALTH",
+        "label": "药品",
+        "kind": "MEDICINE",
+        "glyph": "Medication"
+      },
+      {
+        "l1": "HEALTH",
+        "label": "门诊医院",
+        "kind": "HOSPITAL",
+        "glyph": "LocalHospital"
+      },
+      {
+        "l1": "HEALTH",
+        "label": "体检",
+        "kind": "CHECKUP",
+        "glyph": "MonitorHeart"
+      },
+      {
+        "l1": "HEALTH",
+        "label": "保险",
+        "kind": "SHIELD",
+        "glyph": "VerifiedUser"
+      },
+      {
+        "l1": "HEALTH",
+        "label": "健康用品",
+        "kind": "HEALTH_SUPPLIES",
+        "glyph": "MedicalServices"
+      },
+      {
+        "l1": "DIGITAL_SERVICE",
+        "label": "手机话费",
+        "kind": "PHONE",
+        "glyph": "PhoneIphone"
+      },
+      {
+        "l1": "DIGITAL_SERVICE",
+        "label": "宽带网络",
+        "kind": "BROADBAND",
+        "glyph": "Router"
+      },
+      {
+        "l1": "DIGITAL_SERVICE",
+        "label": "网络服务",
+        "kind": "NETWORK_SERVICE",
+        "glyph": "CloudQueue"
+      },
+      {
+        "l1": "DONATION",
+        "label": "公益捐赠",
+        "kind": "CHARITY",
+        "glyph": "Favorite"
+      },
+      {
+        "l1": "DONATION",
+        "label": "寺庙香火",
+        "kind": "TEMPLE",
+        "glyph": "TempleBuddhist"
+      },
+      {
+        "l1": "DONATION",
+        "label": "其他捐赠",
+        "kind": "COMMUNITY_SUPPORT",
+        "glyph": "Diversity1"
+      },
+      {
+        "l1": "FINANCE",
+        "label": "投资亏损",
+        "kind": "INVESTMENT_LOSS",
+        "glyph": "TrendingDown"
+      },
+      {
+        "l1": "FINANCE",
+        "label": "赔偿罚款",
+        "kind": "FINE",
+        "glyph": "Gavel"
+      },
+      {
+        "l1": "FINANCE",
+        "label": "缴税",
+        "kind": "TAX",
+        "glyph": "RequestQuote"
+      },
+      {
+        "l1": "FINANCE",
+        "label": "贷款",
+        "kind": "LOAN",
+        "glyph": "CreditScore"
+      },
+      {
+        "l1": "OTHER_ABNORMAL",
+        "label": "其他消费",
+        "kind": "OTHER_EXPENSE",
+        "glyph": "Receipt"
+      },
+      {
+        "l1": "OTHER_ABNORMAL",
+        "label": "意外损失",
+        "kind": "LOSS",
+        "glyph": "ReportProblem"
+      },
+      {
+        "l1": "INCOME",
+        "label": "工资收入",
+        "kind": "INCOME_WORK",
+        "glyph": "Work"
+      },
+      {
+        "l1": "INCOME",
+        "label": "奖金收入",
+        "kind": "BONUS",
+        "glyph": "EmojiEvents"
+      },
+      {
+        "l1": "INCOME",
+        "label": "外包收入",
+        "kind": "TOOL",
+        "glyph": "Construction"
+      },
+      {
+        "l1": "INCOME",
+        "label": "投资收入",
+        "kind": "INCOME_INVEST",
+        "glyph": "TrendingUp"
+      },
+      {
+        "l1": "INCOME",
+        "label": "利息收入",
+        "kind": "INCOME_INTEREST",
+        "glyph": "Percent"
+      },
+      {
+        "l1": "INCOME",
+        "label": "礼金收入",
+        "kind": "GIFT_INCOME",
+        "glyph": "MarkEmailRead"
+      },
+      {
+        "l1": "INCOME",
+        "label": "意外来钱",
+        "kind": "WINDFALL",
+        "glyph": "Paid"
+      }
+    ],
+    "primary": {
+      "FOOD": {
+        "kind": "FOOD",
+        "glyph": "Restaurant"
+      },
+      "TRANSPORT": {
+        "kind": "TRANSPORT",
+        "glyph": "DirectionsBus"
+      },
+      "LIVING": {
+        "kind": "HOME",
+        "glyph": "Home"
+      },
+      "SHOPPING": {
+        "kind": "SHOPPING_BAG",
+        "glyph": "ShoppingBag"
+      },
+      "MEMBERSHIP": {
+        "kind": "MEMBERSHIP",
+        "glyph": "Loyalty"
+      },
+      "ENTERTAINMENT": {
+        "kind": "ENTERTAINMENT",
+        "glyph": "Attractions"
+      },
+      "LEARNING": {
+        "kind": "LEARNING",
+        "glyph": "AutoStories"
+      },
+      "SOCIAL": {
+        "kind": "SOCIAL",
+        "glyph": "Groups"
+      },
+      "HEALTH": {
+        "kind": "HEALTH",
+        "glyph": "HealthAndSafety"
+      },
+      "DIGITAL_SERVICE": {
+        "kind": "NETWORK",
+        "glyph": "DevicesOther"
+      },
+      "DONATION": {
+        "kind": "DONATION",
+        "glyph": "VolunteerActivism"
+      },
+      "FINANCE": {
+        "kind": "FINANCE",
+        "glyph": "AccountBalanceWallet"
+      },
+      "OTHER_ABNORMAL": {
+        "kind": "OTHER",
+        "glyph": "Category"
+      },
+      "INCOME": {
+        "kind": "INCOME",
+        "glyph": "Payments"
+      }
+    },
+    "incomeGroupNavigation": {
+      "职业收入": {
+        "kind": "INCOME_EMPLOYMENT",
+        "glyph": "BusinessCenter"
+      },
+      "其他收入": {
+        "kind": "INCOME_OTHER",
+        "glyph": "AccountBalance"
+      }
+    }
+  },
+  "gates": [
+    "testDebugUnitTest (1708 passed; one existing private ZIP fixture skip)",
+    "compileDebugAndroidTestKotlin (compile only)",
+    "lintRelease",
+    "assembleRelease"
+  ],
+  "redEvidence": "icons-red.log; two original symptom tests failed before replacement",
+  "greenEvidence": "four CategoryIconCoverageTest behavior/renderer tests plus CategoryPresentationTest; complete suite passed",
+  "pathUniqueness": "83 category identities compared using actual ImageVector pathData or distinct real resource identity; 14 brand-resource variants additionally have distinct SHA256s",
+  "expensePicker": {
+    "candidate": "024c624f9453feb7c10a7661b18a9214c4250d1447f0ea48d2a7a84b86dba041",
+    "cases": [
+      {
+        "l1": "FOOD",
+        "visibleSecondaryLabels": [
+          "外卖",
+          "烟酒茶",
+          "零食水果",
+          "早中晚餐"
+        ],
+        "allOptionsPresent": true
+      },
+      {
+        "l1": "TRANSPORT",
+        "visibleSecondaryLabels": [
+          "打车公交",
+          "地铁高铁",
+          "飞机出行",
+          "充电加油停车",
+          "共享出行"
+        ],
+        "allOptionsPresent": true
+      },
+      {
+        "l1": "LIVING",
+        "visibleSecondaryLabels": [
+          "房租房贷",
+          "水电燃气",
+          "物业维修",
+          "家居家电",
+          "生活杂费"
+        ],
+        "allOptionsPresent": true
+      },
+      {
+        "l1": "SHOPPING",
+        "visibleSecondaryLabels": [
+          "衣物鞋包",
+          "数码硬件",
+          "个护清洁",
+          "日用百货",
+          "电商购物"
+        ],
+        "allOptionsPresent": true
+      },
+      {
+        "l1": "MEMBERSHIP",
+        "visibleSecondaryLabels": [
+          "AI",
+          "OpenRouter",
+          "ChatGPT",
+          "Claude",
+          "Apple",
+          "酷狗",
+          "知识星球",
+          "京东",
+          "其他会员"
+        ],
+        "allOptionsPresent": true
+      },
+      {
+        "l1": "ENTERTAINMENT",
+        "visibleSecondaryLabels": [
+          "休闲玩乐",
+          "游戏充值",
+          "电影演出",
+          "旅游度假",
+          "数字内容"
+        ],
+        "allOptionsPresent": true
+      },
+      {
+        "l1": "LEARNING",
+        "visibleSecondaryLabels": [
+          "课程培训",
+          "书籍资料",
+          "考试证书",
+          "专业资料",
+          "学习工具"
+        ],
+        "allOptionsPresent": true
+      },
+      {
+        "l1": "SOCIAL",
+        "visibleSecondaryLabels": [
+          "红包礼金",
+          "礼物",
+          "聚会",
+          "组织会费",
+          "社交往来"
+        ],
+        "allOptionsPresent": true
+      },
+      {
+        "l1": "HEALTH",
+        "visibleSecondaryLabels": [
+          "药品",
+          "门诊医院",
+          "体检",
+          "保险",
+          "健康用品"
+        ],
+        "allOptionsPresent": true
+      },
+      {
+        "l1": "DIGITAL_SERVICE",
+        "visibleSecondaryLabels": [
+          "手机话费",
+          "宽带网络",
+          "网络服务"
+        ],
+        "allOptionsPresent": true
+      },
+      {
+        "l1": "DONATION",
+        "visibleSecondaryLabels": [
+          "公益捐赠",
+          "寺庙香火",
+          "其他捐赠"
+        ],
+        "allOptionsPresent": true
+      },
+      {
+        "l1": "FINANCE",
+        "visibleSecondaryLabels": [
+          "投资亏损",
+          "赔偿罚款",
+          "缴税",
+          "贷款"
+        ],
+        "allOptionsPresent": true
+      },
+      {
+        "l1": "OTHER_ABNORMAL",
+        "visibleSecondaryLabels": [
+          "其他消费",
+          "意外损失"
+        ],
+        "allOptionsPresent": true
+      }
+    ],
+    "expenseLabelsVisible": 60,
+    "noBillSaved": true,
+    "onlyTaskAvd": true
+  },
+  "sourceEquivalence": {
+    "priorCandidate": "024c624f",
+    "final": "0a5a036b8e50149cc0bcf0ec8c3f903375a8426c6b057be7b9f3f4dc1bfa7189",
+    "changedInputs": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CapturePanelScreen.kt"
+    ],
+    "allCategoryRendererCatalogAndAssetInputsIdentical": true
+  },
+  "assetManifest": [
+    {
+      "trackName": "酷狗音乐 - 就是歌多",
+      "trackId": 472208016,
+      "bundleId": "com.kugou.kugou1002",
+      "sellerName": "Guangzhou KuGou Technology  CO. , LTD",
+      "artworkUrl512": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/ad/3a/d4/ad3ad455-06c1-eaa5-7c47-a99169cb599d/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.jpg",
+      "trackViewUrl": "https://apps.apple.com/cn/app/%E9%85%B7%E7%8B%97%E9%9F%B3%E4%B9%90-%E5%B0%B1%E6%98%AF%E6%AD%8C%E5%A4%9A/id472208016?uo=4",
+      "lookupUrl": "https://itunes.apple.com/lookup?id=472208016&country=cn",
+      "downloadUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/ad/3a/d4/ad3ad455-06c1-eaa5-7c47-a99169cb599d/AppIcon-0-0-1x_U007epad-0-1-85-220.png/1024x1024bb.jpg",
+      "downloadBytes": 74975,
+      "resource": "app/src/main/res/drawable-nodpi/brand_kugou.png",
+      "originalSha256": "2dca119b8432b184305f78a10ae604172861c0428daae0080a012918261c4edb",
+      "sha256": "361c603243c6d27f6423e61baccded288f91269ac8dc73372b67a0db8c5eee13",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "unchangedOriginalBytes": false,
+      "sourceFormat": "JPEG",
+      "resourceFormat": "PNG",
+      "unchangedDecodedPixels": true,
+      "decodedPixelsSha256": "7dbe916c0bb8aa3c57a65e6a78d054d17837134a21a0bf1fe37fc12255e9247a",
+      "sourceSha256": "2015bd0980b0e60329f8e3087b136d1c1fab5ba5f03aa7940990f3437c3b7f95"
+    },
+    {
+      "trackName": "知识星球 - 连接一千位铁杆粉丝",
+      "trackId": 1039749242,
+      "bundleId": "com.unnoo.quan",
+      "sellerName": "ShenZhen DaChengTianXia Information Technology Co., LTD",
+      "artworkUrl512": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/ff/55/bf/ff55bff5-52ee-1f43-dd83-b0939a1968b5/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+      "trackViewUrl": "https://apps.apple.com/cn/app/%E7%9F%A5%E8%AF%86%E6%98%9F%E7%90%83-%E8%BF%9E%E6%8E%A5%E4%B8%80%E5%8D%83%E4%BD%8D%E9%93%81%E6%9D%86%E7%B2%89%E4%B8%9D/id1039749242?uo=4",
+      "lookupUrl": "https://itunes.apple.com/lookup?id=1039749242&country=cn",
+      "downloadUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/ff/55/bf/ff55bff5-52ee-1f43-dd83-b0939a1968b5/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/1024x1024bb.jpg",
+      "downloadBytes": 41421,
+      "resource": "app/src/main/res/drawable-nodpi/brand_knowledge_planet.png",
+      "originalSha256": "1deeccf9461304a3f2c084c072c17562803ca25ca8ec7feb9fdd8cb691c7897e",
+      "sha256": "b3cbd7e13e69b5e18ee2443413e5307c4e6920ee4758275077d286794f64ccdd",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "unchangedOriginalBytes": false,
+      "sourceFormat": "JPEG",
+      "resourceFormat": "PNG",
+      "unchangedDecodedPixels": true,
+      "decodedPixelsSha256": "ab4d988ae1bc93867be68729ff99ef6e78ccb7379c6cf21519f46621c87cea2a",
+      "sourceSha256": "4f70aba4297efd89c4e57d581c85afca69835e4474e66ed438b5346391242b9e"
+    },
+    {
+      "platform": "jd",
+      "publisherPage": "https://play.google.com/store/apps/details?id=com.jingdong.app.mall",
+      "downloadUrl": "https://play-lh.googleusercontent.com/MVNzUB7mgDUrhhOaWap-oCnP1lEK5XGnr3k3q6ilS2ZoNQ7JI7utMb_aA15e2Bsqy7fzAlPI6hyEMKROpFgkfw=s1024",
+      "resolution": [
+        512,
+        512
+      ],
+      "resource": "app/src/main/res/drawable-nodpi/brand_jd.png",
+      "sourceSha256": "473dde3440b483e772d480c0d1db568521dc5631890a3fe5b86efc488a13aa18",
+      "sha256": "1395e529cca340a95864b51f47e6e2abd1e350ce3570cdc72174ea6e83a25bf1",
+      "decodedPixelsSha256": "aa7b50bf0fb768a7b77e271249d8a5265f5fe346f1bfe001bc1054490f617d8a",
+      "unchangedDecodedPixels": true,
+      "containsCampaignText": false,
+      "originalFaviconSha256": "9244626c77a8e4596e6ab6bb4b2076242f982c4a9824e5a9de171cdf71cb7085",
+      "rejectedAppleCampaignArtwork": "64f725f73a02e43868893b75eb02ac0345db0bae2ff64f9f38b7b96cbcdf5f4a"
+    }
+  ],
+  "scope": {
+    "baselineCandidate": "ba4d2db8",
+    "candidate": "0a5a036b8e50149cc0bcf0ec8c3f903375a8426c6b057be7b9f3f4dc1bfa7189",
+    "sourceInputCount": 771,
+    "changedInputs": [
+      "app/src/main/assets/licenses/tabler-icons-LICENSE.txt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CapturePanelScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CategoryIconCatalog.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CategoryPresentation.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/FlatIcons.kt",
+      "app/src/main/res/drawable-nodpi/brand_jd.png",
+      "app/src/main/res/drawable-nodpi/brand_knowledge_planet.png",
+      "app/src/main/res/drawable-nodpi/brand_kugou.png",
+      "app/src/main/res/drawable/category_snack_fruit.xml",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/capture/CategoryIconCoverageTest.kt"
+    ]
+  },
+  "consumers": [
+    "ExpenseEditScreen category grid and income picker",
+    "CategoryManagerScreen rows and primary rail",
+    "ExpenseCard ledger/category summary",
+    "CapturePanelScreen primary category filter now calls primaryCategoryIcon"
+  ],
+  "visualContactsReviewed": [
+    "official-assets-contact.jpg (first candidate; JD promotional asset subsequently rejected)",
+    "jd-clean-candidates-contact.jpg (selected pure official Google Play JOY)",
+    "expense-icons-contact.jpg (all 60 options on 024c624f; final renderer/catalog/assets byte-equivalent)",
+    "final-extra-icons-contact.jpg (10 final candidate cases; management/income/narrow/expanded/dark)"
+  ],
+  "verificationGaps": [
+    "Current final UI package not installed on main phone; previous ba4d2db8 remains the last authorized overlay",
+    "No physical fold/gesture, real model/cloud/account or long term capture stability acceptance",
+    "Unknown future custom category names keep existing semantic/parent fallback; distinct custom icons not automatically guaranteed",
+    "Capture-switch actual shutdown trigger remains unresolved; this increment changes presentation only"
+  ],
+  "mainDevice": {
+    "onlyReadOnlyCategoryInventoryUsed": true,
+    "noInstallOrUiAutomation": true,
+    "noLedgerMutation": true
+  },
+  "delivery": {
+    "commit": false,
+    "push": false,
+    "publish": false
+  },
+  "extraCases": {
+    "candidate": "0a5a036b8e50149cc0bcf0ec8c3f903375a8426c6b057be7b9f3f4dc1bfa7189",
+    "cases": [
+      {
+        "case": "manager-FINANCE",
+        "labels": [
+          "投资亏损",
+          "赔偿罚款",
+          "缴税",
+          "贷款"
+        ],
+        "allVisible": true
+      },
+      {
+        "case": "manager-DIGITAL_SERVICE",
+        "labels": [
+          "手机话费",
+          "宽带网络",
+          "网络服务"
+        ],
+        "allVisible": true
+      },
+      {
+        "case": "manager-DONATION",
+        "labels": [
+          "公益捐赠",
+          "寺庙香火",
+          "其他捐赠"
+        ],
+        "allVisible": true
+      },
+      {
+        "case": "income-职业收入",
+        "labels": [
+          "工资收入",
+          "奖金收入",
+          "外包收入"
+        ],
+        "allVisible": true
+      },
+      {
+        "case": "income-其他收入",
+        "labels": [
+          "投资收入",
+          "利息收入",
+          "礼金收入",
+          "意外来钱"
+        ],
+        "allVisible": true
+      },
+      {
+        "case": "narrow-large-finance",
+        "labels": [
+          "投资亏损",
+          "赔偿罚款",
+          "缴税",
+          "贷款"
+        ],
+        "allVisible": true
+      },
+      {
+        "case": "expanded-membership",
+        "labels": [
+          "AI",
+          "OpenRouter",
+          "ChatGPT",
+          "Claude",
+          "Apple",
+          "酷狗",
+          "知识星球",
+          "京东",
+          "其他会员"
+        ],
+        "allVisible": true
+      },
+      {
+        "case": "dark-MEMBERSHIP",
+        "labels": [
+          "AI",
+          "OpenRouter",
+          "ChatGPT",
+          "Claude",
+          "Apple",
+          "酷狗",
+          "知识星球",
+          "京东",
+          "其他会员"
+        ],
+        "allVisible": true
+      },
+      {
+        "case": "dark-DIGITAL_SERVICE",
+        "labels": [
+          "手机话费",
+          "宽带网络",
+          "网络服务"
+        ],
+        "allVisible": true
+      },
+      {
+        "case": "dark-DONATION",
+        "labels": [
+          "公益捐赠",
+          "寺庙香火",
+          "其他捐赠"
+        ],
+        "allVisible": true
+      }
+    ],
+    "noBillSaved": true,
+    "noNetworkOrAccountOrModelAction": true,
+    "onlyTaskAvd": true,
+    "viewports": [
+      "1140x2616/442dpi",
+      "1060x2400;font1.3",
+      "2248x2480;font1.0"
+    ],
+    "endSkin": "墨夜静谧"
+  },
+  "primaryFilterCase": {
+    "candidate": "0a5a036b8e50149cc0bcf0ec8c3f903375a8426c6b057be7b9f3f4dc1bfa7189",
+    "primaryFilterRuntimeOpened": true,
+    "primaryIconProjection": "primaryCategoryIcon; no default secondary substitution",
+    "sourceChangeFrom024c624f": "CapturePanelScreen.kt only",
+    "noLedgerWritesOrFilterDataSeed": true,
+    "lastOtherCategoryVisibleAfterScroll": true,
+    "all13PrimaryChoicesAccessible": true
+  },
+  "candidateIdentity": {
+    "packageLine": "package: name='com.nanzhufeng.expensecapture' versionCode='19' versionName='1.0.17' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'",
+    "debuggable": false,
+    "sha256": "0a5a036b8e50149cc0bcf0ec8c3f903375a8426c6b057be7b9f3f4dc1bfa7189",
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "installedReadbackMatches": true
+  },
+  "cleanupPending": false,
+  "cleanup": {
+    "avd": "NanfengjiCategoryIcons_01a148c9",
+    "serial": "emulator-5584",
+    "exactNameVerified": true,
+    "stoppedAndDeleted": true,
+    "avdFilesAbsent": true,
+    "otherDevicesUntouched": true
+  },
+  "documentationChecks": {
+    "registry": {
+      "registered_documents": 236,
+      "domains": 14,
+      "errors": []
+    },
+    "linksAndInputs": {
+      "local_links_checked": 148,
+      "missing_links": [],
+      "business_inputs_checked": 771,
+      "business_inputs_changed": []
+    }
+  }
+}

@@ -18,7 +18,7 @@ class UnifiedFormBoundaryContractTest {
             .sumOf { Regex("fun ExpenseEditScreen\\(").findAll(it.readText()).count() }
 
         assertEquals(1, declarations)
-        assertTrue(editor.contains("text = if (isNew) \"记一笔\" else \"编辑流水\""))
+        assertTrue(editor.contains("title = if (isNew) \"记一笔\" else \"编辑流水\""))
         assertTrue(editor.contains("if (amountPadVisible)"))
         assertTrue(editor.contains("onSave("))
     }

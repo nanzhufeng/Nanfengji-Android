@@ -15,6 +15,8 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -26,6 +28,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.nanzhufeng.expensecapture.ui.common.AppForwardIcon
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import com.nanzhufeng.expensecapture.ui.theme.AppIcon as Icon
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +55,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nanzhufeng.expensecapture.ui.common.FluidSpring
 import com.nanzhufeng.expensecapture.ui.common.AppHapticEvent
@@ -364,7 +375,7 @@ fun DonutChart(
             onClick = { onRowClick(selectedRow.first) }
         )
         LegendRows(
-            rows = rows.take(9),
+            rows = rows.take(13),
             total = total,
             selectedIndex = selectedIndex,
             onSelect = {
@@ -426,39 +437,19 @@ private fun SelectedPieSummary(
     onClick: () -> Unit
 ) {
     val colors = LocalAppSkinTokens.current
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .softLayerShadow(RoundedCornerShape(16.dp), elevation = 7.dp, ambientAlpha = 0x08, spotAlpha = 0x16)
-                .clip(RoundedCornerShape(16.dp))
-                .background(colors.surfaceRaised.copy(alpha = 0.98f))
-                .border(1.dp, color.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
-                .padding(horizontal = 14.dp, vertical = 5.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                "%.2f%%".format(percent * 100.0),
-                style = MaterialTheme.typography.bodyMedium,
-                color = color,
-                fontWeight = FontWeight.Bold
-            )
+        Box(Modifier.size(8.dp).background(color, CircleShape))
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
+            Text("%.2f%%".format(percent * 100.0), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
         }
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(18.dp))
-                .clickable(onClick = onClick)
-                .padding(horizontal = 10.dp, vertical = 3.dp),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(label, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-            Text(MoneyText.cny(value), style = MaterialTheme.typography.titleSmall, color = color, fontWeight = FontWeight.Bold)
-            Text("›", style = MaterialTheme.typography.titleMedium, color = colors.textSecondary)
-        }
+        Text(MoneyText.cny(value), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, fontWeight = FontWeight.Bold)
+        Icon(AppForwardIcon, "查看分类明细", Modifier.size(18.dp), tint = colors.textSecondary)
     }
 }
 
@@ -482,14 +473,14 @@ fun HorizontalBarChart(
             return@Column
         }
 
-        val total = rows.sumOf { it.second }.coerceAtLeast(0.01)
-        val max = rows.maxOf { it.second }.coerceAtLeast(0.01)
+        val total = rows.sumOf { it.second }.takeIf { it > 0.0 } ?: 1.0
+        val max = rows.maxOf { it.second }
         rows.take(10).forEachIndexed { index, row ->
             BarRow(
                 label = row.first,
                 value = row.second,
                 percent = row.second / total,
-                fraction = (row.second / max).toFloat(),
+                fraction = chartBarFraction(row.second, max),
                 color = chartPalette[index % chartPalette.size],
                 onClick = { onRowClick(row.first) }
             )
@@ -507,35 +498,55 @@ private fun LegendRows(
 ) {
     val colors = LocalAppSkinTokens.current
     val chartPalette = colors.chartPalette
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val labelStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
+    val percentStyle = MaterialTheme.typography.labelSmall
+    val widths = remember(rows, total, labelStyle, percentStyle, density) {
+        fun measured(text: String, style: TextStyle) = with(density) { measurer.measure(text, style).size.width.toDp() } + 2.dp
+        Triple(
+            rows.maxOfOrNull { measured(it.first, labelStyle) } ?: 48.dp,
+            rows.maxOfOrNull { measured(MoneyText.cny(it.second), labelStyle) } ?: 0.dp,
+            rows.maxOfOrNull { measured("%.1f%%".format(it.second / total * 100.0), percentStyle) } ?: 0.dp
+        )
+    }
+    val maximum = rows.maxOfOrNull { it.second.takeIf(Double::isFinite) ?: 0.0 } ?: 0.0
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val labelWidth = minOf(maxWidth * .32f, maxOf(48.dp, widths.first))
     Column(verticalArrangement = Arrangement.spacedBy(PieLegendRowSpacing)) {
         rows.forEachIndexed { index, row ->
             val color = chartPalette[index % chartPalette.size]
             val selected = index == selectedIndex
+            val fraction = chartBarFraction(row.second, maximum)
             PressableRow(onClick = { onSelect(index) }) {
-                Box(
-                    modifier = Modifier
-                        .height(10.dp)
-                        .weight(0.08f)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(color)
-                )
                 Text(
-                    row.first,
-                    modifier = Modifier.weight(1f),
+                    row.first, modifier = Modifier.width(labelWidth),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                     color = if (selected) color else colors.textPrimary
                 )
-                Text("%.1f%%".format(row.second / total * 100.0), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                Box(Modifier.weight(1f).height(10.dp)) {
+                    // Keep one shared scale while leaving breathing room after the longest bar.
+                    Box(Modifier.fillMaxWidth(0.88f)) {
+                    if (fraction > 0f) Box(
+                        Modifier.fillMaxWidth(fraction).height(10.dp)
+                            .clip(RoundedCornerShape(percent = 50)).background(color)
+                            .semantics { contentDescription = "${row.first}金额比例条" }
+                    )
+                }
+                }
+                Text("%.1f%%".format(row.second / total * 100.0), Modifier.width(widths.third),
+                    style = percentStyle, color = colors.textSecondary, textAlign = TextAlign.End)
                 Text(
                     MoneyText.cny(row.second),
-                    modifier = Modifier.clickable { onOpen(row.first) },
-                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.width(widths.second).clickable { onOpen(row.first) },
+                    style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End,
                     color = if (selected) color else colors.textPrimary,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                 )
             }
         }
+    }
     }
 }
 
@@ -563,7 +574,7 @@ private fun BarRow(
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(fraction.coerceIn(0.03f, 1f))
+                    .fillMaxWidth(fraction.coerceIn(0f, 1f))
                     .height(6.dp)
                     .clip(RoundedCornerShape(4.dp))
                     .background(color)
@@ -584,6 +595,7 @@ private fun PressableRow(onClick: () -> Unit, content: @Composable RowScope.() -
             .scale(scale)
             .clickable(interactionSource = source, indication = null, onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(9.dp),
+        verticalAlignment = Alignment.CenterVertically,
         content = content
     )
 }

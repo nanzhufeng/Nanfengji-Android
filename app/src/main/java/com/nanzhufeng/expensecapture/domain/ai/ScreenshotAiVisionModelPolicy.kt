@@ -5,7 +5,9 @@ object ScreenshotAiVisionModelPolicy {
     fun filter(providerId: ScreenshotAiProviderId, modelIds: List<String>): List<String> = when (providerId) {
         ScreenshotAiProviderId.DEEPSEEK -> modelIds.filter { it == "deepseek-flash" }
         ScreenshotAiProviderId.QWEN -> modelIds.filter(::isApprovedZhipuModel)
-        ScreenshotAiProviderId.OPEN_ROUTER -> modelIds
+        ScreenshotAiProviderId.OPEN_ROUTER -> ScreenshotAiModelPresets.forProvider(providerId)
+            .map { it.model }
+            .filter(modelIds.toSet()::contains)
         ScreenshotAiProviderId.NANFENG_AI -> emptyList()
     }
 

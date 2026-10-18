@@ -74,7 +74,7 @@
 **Files:**
 - Modify: `docs/dev-handoff.md`
 - Modify: `docs/user-preference-rules.md`
-- Create: `C:<local-path><timestamp>-copyable-input-rule.md`
+- Create: `C:/Users/Administrator/.codex/memories/extensions/ad_hoc/notes/<timestamp>-copyable-input-rule.md`
 
 - [x] Record the copyable-input rule as an app-wide and future-app design constraint.
 - [x] Build the debug APK, overlay-install it only to the emulator, then reopen the app.

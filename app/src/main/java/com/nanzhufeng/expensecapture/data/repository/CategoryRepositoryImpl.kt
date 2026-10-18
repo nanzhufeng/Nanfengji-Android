@@ -134,7 +134,9 @@ class CategoryRepositoryImpl(
         val rows = if (enabledOnly) filter { it.enabled } else this
         val byParent = rows.filter { it.level == 2 }
             .groupBy { it.parentKey }
-        return rows.filter { it.level == 1 }.sortedBy { it.sortOrder }.mapNotNull { l1Row ->
+        // One display projection for management, entry and batch consumers; persisted ranks/keys stay intact.
+        return rows.filter { it.level == 1 }.sortedBy { it.sortOrder }
+            .sortedBy { it.l1Category == L1Category.OTHER_ABNORMAL }.mapNotNull { l1Row ->
             val l1 = l1Row.l1Category
             l1.updateLabel(l1Row.name)
             if (enabledOnly && !l1Row.enabled) return@mapNotNull null

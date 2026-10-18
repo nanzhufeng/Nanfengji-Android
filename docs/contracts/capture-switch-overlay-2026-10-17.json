@@ -1,0 +1,102 @@
+{
+  "checkedAt": "2026-10-17T15:50:46+08:00",
+  "authorization": "User said 继续 in response to explicit same-signature preserve-data overlay request on 2026-10-17",
+  "checks": {
+    "countsUnchanged": false,
+    "evidenceDigestsUnchanged": false,
+    "settingsUnchanged": true,
+    "identityUnchanged": true,
+    "installedApkMatches": true,
+    "sameCertificate": true,
+    "temporaryApkRemoved": true
+  },
+  "before": {
+    "counts": {
+      "kind": "header",
+      "ledgerRows": 14088,
+      "correctionRows": 451,
+      "directoryRows": 74,
+      "confirmedDraftRows": 0,
+      "legacyCorrectionRows": 9,
+      "repairRows": 10086
+    },
+    "digests": {
+      "ledger": "7ed6527b1827cd95bcc09b8ef700c37f2b6db4ebdb23598cf02b5455e20ad89b",
+      "directory": "c4c8fd1644421867c532ef54930edc480f17a0c5290ee862f9866e9216242d5c",
+      "repairRecord": "78efa51cd2cd0c0a8190f1396bd4724ab86c49f4eba7972557d148508a12e116",
+      "legacyCorrection": "f420d1aadf32f8faf1484583ea18d8925ab66b909c0ac92dba4503cd816368e4",
+      "correction": "e174abf5bd90aa20dda757ecd77390c77d370ed804a6226d39facf0f4f1629d1"
+    },
+    "settingsSha256": {
+      "accessibility_enabled": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+      "enabled_accessibility_services": "a2b1bff6ca67d16813e17418f3bcab09cbee97c6f5572a5e5c549722668fe36a",
+      "accessibility_gesture_targets": "38d85543dc311ed72c1738524e9f28186d4e5c1cdfbdc5bc889d7ccd3550b001",
+      "accessibility_shortcut_target_service": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "accessibility_button_targets": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "identity": [
+      "ceDataInode=1663076 deDataInode=1153036",
+      "firstInstallTime=2026-07-09 00:49:35",
+      "firstInstallTime=1970-01-01 08:00:00"
+    ],
+    "version": [
+      "versionCode=18 minSdk=29 targetSdk=35",
+      "versionName=1.0.16"
+    ]
+  },
+  "after": {
+    "counts": {
+      "kind": "header",
+      "ledgerRows": 14088,
+      "correctionRows": 452,
+      "directoryRows": 74,
+      "confirmedDraftRows": 0,
+      "legacyCorrectionRows": 9,
+      "repairRows": 10086
+    },
+    "digests": {
+      "ledger": "7ed6527b1827cd95bcc09b8ef700c37f2b6db4ebdb23598cf02b5455e20ad89b",
+      "directory": "c4c8fd1644421867c532ef54930edc480f17a0c5290ee862f9866e9216242d5c",
+      "repairRecord": "78efa51cd2cd0c0a8190f1396bd4724ab86c49f4eba7972557d148508a12e116",
+      "legacyCorrection": "f420d1aadf32f8faf1484583ea18d8925ab66b909c0ac92dba4503cd816368e4",
+      "correction": "fa0d18cf3d6a17d746cf907f3b1ac4c4c7c56d34db776cf5d1489b7de0e42b5e"
+    },
+    "settingsSha256": {
+      "accessibility_enabled": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+      "enabled_accessibility_services": "a2b1bff6ca67d16813e17418f3bcab09cbee97c6f5572a5e5c549722668fe36a",
+      "accessibility_gesture_targets": "38d85543dc311ed72c1738524e9f28186d4e5c1cdfbdc5bc889d7ccd3550b001",
+      "accessibility_shortcut_target_service": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "accessibility_button_targets": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "identity": [
+      "ceDataInode=1663076 deDataInode=1153036",
+      "firstInstallTime=2026-07-09 00:49:35",
+      "firstInstallTime=1970-01-01 08:00:00"
+    ],
+    "version": [
+      "versionCode=19 minSdk=29 targetSdk=35",
+      "versionName=1.0.17"
+    ]
+  },
+  "candidateSha256": "836cda80771b2f1d687d3071f91734360b3f8741033bd4d77a3ef6838c242060",
+  "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+  "uiAutomaticallyLaunched": false,
+  "modelsTriggered": false,
+  "captureTriggered": false,
+  "initialTimelineRegistered": true,
+  "serviceConnected": true,
+  "episodeCause": "UNKNOWN",
+  "originalFailureFixed": false,
+  "preservationException": {
+    "kind": "ONE_LOCAL_HISTORICAL_LEARNING_EVENT_ADDED",
+    "before": 451,
+    "after": 452,
+    "allOriginalCorrectionRowsUnchanged": true,
+    "singleAdditionReconstructsExactBeforeDigest": true,
+    "source": "Existing Application.onCreate schedules CorrectionLearningBackfillScheduler; CorrectionLearningHistoricalBackfill.processNextBatch writes HISTORICAL_BACKFILL locally without model calls",
+    "ledgerDigestUnchanged": true,
+    "actionsAfterDetection": "Only read-only evidence; no rollback, restore, clear, reinstall, UI or capture action."
+  },
+  "automaticBackgroundNetworkCalls": "NOT MEASURED; installer did not trigger capture/model requests",
+  "preservationResult": "PASS_EXISTING_DATA_WITH_EXPLAINED_LOCAL_ADDITION"
+}

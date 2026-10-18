@@ -1,5 +1,8 @@
 package com.nanzhufeng.expensecapture.ui.settings
 
+import androidx.compose.foundation.layout.statusBarsPadding
+
+import com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -106,21 +109,16 @@ fun SubscriptionPlansScreen(
 
     BackHandler(onBack = onBack)
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize().statusBarsPadding()) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp)
-                .padding(top = 40.dp, bottom = 96.dp),
+                .padding(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    TextButton(onClick = onBack) { Text("‹ 返回") }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("定期扣款计划", fontWeight = FontWeight.Bold)
-                    }
-                }
+                SecondaryPageHeader(title = "定期扣款计划", onBack = onBack)
             }
             state.message?.let { message ->
                 item {
@@ -194,8 +192,8 @@ private fun SubscriptionPlanCard(
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.size(42.dp).background(accent.copy(alpha = 0.13f), CircleShape), contentAlignment = Alignment.Center) {
-                FlatIcon(FlatIconKind.AI_KNOT, accent, Modifier.size(23.dp))
+            Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                FlatIcon(FlatIconKind.CALENDAR, accent, Modifier.size(30.dp))
             }
             Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
                 Text(plan.merchant, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
@@ -238,23 +236,15 @@ private fun SubscriptionPlanEditorPage(
         ?: "${draft.l1Category.label} · ${draft.l2Category}"
 
     Column(
-        modifier = modifier
+        modifier = modifier.statusBarsPadding()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(top = 40.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = onBack, enabled = !saving) { Text("‹ 返回") }
-            Text(
-                if (plan.id == 0L) "添加定期扣款" else "编辑定期扣款",
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
+        SecondaryPageHeader(
+            title = if (plan.id == 0L) "添加定期扣款" else "编辑定期扣款",
+            onBack = onBack,
+            backEnabled = !saving,
+            modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)
+        )
         Column(
             modifier = Modifier
                 .weight(1f)

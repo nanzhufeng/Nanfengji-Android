@@ -1,5 +1,5 @@
-<!-- nanfengji-contract-role: reference -->
-> 领域参考：不覆盖当前领域合同；[合同索引](contracts/README.md)。
+<!-- nanfengji-contract-role: history -->
+> 历史通知样本／设备记录：原实时监听状态与MVP规则仅属于原日期，不代表当前Release；[合同索引](contracts/README.md)。当前入口读[架构地图](architecture-governance.md)。
 
 # Notification Sample Validation
 

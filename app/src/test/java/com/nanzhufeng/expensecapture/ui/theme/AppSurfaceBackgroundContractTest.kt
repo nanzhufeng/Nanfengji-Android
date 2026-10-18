@@ -55,8 +55,8 @@ class AppSurfaceBackgroundContractTest {
         assertTrue(AppSurfaceStyle.transitionEndStop <= 0.46f)
         assertFalse(background.contains("R.mipmap.ic_launcher"))
         assertFalse(background.contains("showWatermark"))
-        assertTrue(activity.contains("ExpenseCaptureTheme(skin = selectedSkin, fontSize = selectedFontSize) {\n                AppSurfaceBackground"))
-        assertFalse(activity.contains("navigationState.selectedTab == MainTab.HOME ||"))
+        assertTrue(Regex("""ExpenseCaptureTheme\(\s*skin = selectedSkin,\s*fontSize = selectedFontSize,[\s\S]*?\) \{\s*AppSurfaceBackground""").containsMatchIn(activity))
+        assertTrue(Regex("""AppSurfaceBackground\s*\{""").findAll(activity).count() == 1)
     }
 
     @Test

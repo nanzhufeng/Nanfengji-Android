@@ -1,0 +1,236 @@
+{
+  "date": "2026-10-17 08:54 +08:00",
+  "scope": "Home-only main navigation; ledger/reports/settings as secondary pages; local WORKTREE only",
+  "monorepoBase": "be25b10e839b61ced23c5c72a21a80a6ee60a35a",
+  "branch": "fix/screenshot-cold-start-audit",
+  "verificationScope": "WORKTREE",
+  "change": {
+    "navigationOwner": "AppNavigationState.showMainNavigation / AppNavigationViewModel.back",
+    "mainNavigationOnlyOnHome": true,
+    "secondaryHeader": "SecondaryPageHeader; centered title, 48dp native back button",
+    "filterPlacement": "6dp above navigationBars safe inset; scrolling content 64dp clearance",
+    "settingsSafety": "SettingsScreen owns navigationBars inset for root and child pages; content margin 24dp",
+    "pieLegendLimit": {
+      "before": 9,
+      "after": 13
+    },
+    "previousCalendarCorrectionPreserved": true,
+    "ledgerWritesChanged": false
+  },
+  "entryMatrix": {
+    "homeNavigation": "Affected: ledger, reports, settings secondary entry",
+    "homeSpendingAndCalendarLedgerLinks": "Affected: same secondary ledger and back path",
+    "editorReportDetailAndSettingsChildren": "Preserved nested return order",
+    "captureImportExportBackupAndPersistence": "No production logic change",
+    "windowAndFontScale": "Verified separately below"
+  },
+  "compiledInputs": {
+    "count": 734,
+    "manifest": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/secondary-pages-20261017-391a6352/source-inputs.json",
+    "changedSincePublishedV17": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/MainActivity.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/AnalyticsScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/SimpleCharts.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CapturePanelScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SecondaryPageHeader.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/navigation/AppNavigationState.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/navigation/MainBottomBar.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsScreen.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/architecture/SettingsExportVisibilityContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/navigation/BottomNavigationGlassContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/UiPolishSourceContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/viewmodel/AppNavigationViewModelTest.kt"
+    ],
+    "unchangedAfterFreeze": true
+  },
+  "build": {
+    "tests": {
+      "tests": 1669,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "skipReason": "Existing private real-ZIP fixture absent",
+    "compileDebugAndroidTestKotlin": "PASS (compile only)",
+    "lintRelease": "PASS",
+    "assembleRelease": "PASS",
+    "log": "/tmp/nanfengji-secondary-final-20261017.log",
+    "duration": "1m 24s",
+    "connectedAndroidTest": "PROHIBITED; NOT RUN"
+  },
+  "candidate": {
+    "path": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/secondary-pages-20261017-391a6352/Nanfengji-secondary-pages-candidate.apk",
+    "sha256": "391a6352d47751e406526fc202640d86c94a9c5d5c55274744fc0039ffbbb517",
+    "bytes": 119894091,
+    "versionName": "1.0.17",
+    "versionCode": 19,
+    "debuggable": false,
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "emulatorReadbackMatches": true
+  },
+  "qa": {
+    "environment": "Task-owned visible Android 15 emulator; identity verified before actions",
+    "phone": {
+      "pixels": "1140x2616",
+      "densityDpi": 442,
+      "fontScale": 1.0
+    },
+    "skins": [
+      "玄岩浮影",
+      "青林木语",
+      "枫绯凝霜",
+      "绛绡叠韵",
+      "铜棕弦影",
+      "青玉流岚",
+      "墨夜静谧"
+    ],
+    "secondarySkinPageCases": 21,
+    "finalNavigationCases": [
+      {
+        "case": "50-final-home",
+        "pass": true
+      },
+      {
+        "case": "51-home-create-editor",
+        "pass": true
+      },
+      {
+        "case": "52-home-create-back",
+        "pass": true
+      },
+      {
+        "case": "53-final-ledger-filter",
+        "pass": true
+      },
+      {
+        "case": "54-final-ledger-editor",
+        "pass": true
+      },
+      {
+        "case": "55-final-editor-back",
+        "pass": true
+      },
+      {
+        "case": "56-final-home-back",
+        "pass": true
+      },
+      {
+        "case": "57-final-13-legend",
+        "pass": true
+      },
+      {
+        "case": "58-final-last-legend-detail",
+        "pass": true
+      },
+      {
+        "case": "59-final-report-detail-back",
+        "pass": true
+      },
+      {
+        "case": "60-final-settings-child",
+        "pass": true
+      },
+      {
+        "case": "61-final-settings-child-back",
+        "pass": true
+      },
+      {
+        "case": "62-final-home",
+        "pass": true
+      }
+    ],
+    "viewportCases": [
+      {
+        "case": "70-expanded-home",
+        "pass": true
+      },
+      {
+        "case": "71-expanded-ledger",
+        "pass": true
+      },
+      {
+        "case": "71-expanded-reports",
+        "pass": true
+      },
+      {
+        "case": "71-report-resize-to-phone",
+        "pass": true
+      },
+      {
+        "case": "71-report-resize-to-expanded",
+        "pass": true
+      },
+      {
+        "case": "71-expanded-settings",
+        "pass": true
+      },
+      {
+        "case": "72-large-font-ledger",
+        "pass": true
+      },
+      {
+        "case": "72-large-font-reports",
+        "pass": true
+      },
+      {
+        "case": "72-large-font-settings",
+        "pass": true
+      }
+    ],
+    "expanded": {
+      "pixels": "2248x2480",
+      "densityDpi": 442,
+      "pages": 3
+    },
+    "largeFont": {
+      "scale": 1.3,
+      "pages": 3
+    },
+    "activeReportResizes": "expanded → phone → expanded retains report destination",
+    "legend": "All 13 category labels visible after scroll; final membership entry opens its detail",
+    "syntheticLedger": {
+      "rows": 29,
+      "spendingCny": 488.8,
+      "originalRows": 3,
+      "importedSyntheticRows": 26,
+      "editorSaves": 0
+    },
+    "filterBeforeAfterSameViewport": {
+      "beforeLabelY": [
+        2339,
+        2380
+      ],
+      "afterLabelY": [
+        2452,
+        2493
+      ],
+      "downPixels": 113
+    },
+    "preview": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/secondary-pages-20261017-391a6352/ui/final-roots-contact.jpg",
+    "viewportRestored": true,
+    "emulatorStopped": true
+  },
+  "evidenceBoundary": {
+    "mainDeviceInstall": "NOT RUN; no current authorization requested or used",
+    "mainDeviceBillsModified": false,
+    "githubCommitPushOrPublication": "NOT RUN",
+    "physicalGestureAcceptance": "NOT RUN",
+    "everyNestedSettingsPageVisualReview": "NOT RUN; Sources path verified as representative",
+    "previousCandidate": {
+      "sha256": "98ce82fed23bdd3e3d735045f7c0ed16e7219f5f1f4912fc2d995b66635c917d",
+      "apk": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/secondary-pages-20261017-98ce82fe/Nanfengji-secondary-pages-candidate.apk",
+      "reason": "Settings child pages now share navigationBars safe inset at SettingsScreen boundary"
+    },
+    "preliminaryRouteCases": "14 cases on superseded package; final 13 cases and all skin/viewport cases rerun on final bytes"
+  },
+  "automationNotes": [
+    "Initial after-install back click found Home already visible; no action was performed.",
+    "Synthetic legacy import produced duplicate visible category labels; editor probe changed to a unique row, and portable synthetic fixture established all 13 categories. No production importer change."
+  ],
+  "sync": {
+    "checkedAt": "2026-10-17 08:54 +08:00",
+    "workingTreeEntriesBeforeReportWrite": 183,
+    "remote": "LOCAL ONLY; monorepo branch has no upstream; remote publication not refreshed this task"
+  }
+}

@@ -1,5 +1,9 @@
 package com.nanzhufeng.expensecapture.ui.settings
 
+import androidx.compose.foundation.layout.statusBarsPadding
+
+import com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader
+import com.nanzhufeng.expensecapture.ui.common.BackIconButton
 import android.text.InputType
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -20,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,8 +75,8 @@ internal fun ImageImportReviewScreen(
 ) {
     val colors = LocalAppSkinTokens.current
     val haptics = rememberAppHapticFeedback()
-    val result = state.reviewResult
-    val cards = ImageImportReviewPresentationPolicy.cards(state.source.unresolvedGroups, state.draft)
+    val result = remember(state.source, state.draft) { state.reviewResult }
+    val cards = remember(state.source, state.draft) { ImageImportReviewPresentationPolicy.cards(state.source.unresolvedGroups, state.draft) }
     val orderCards = cards.filter { it.kind == ImageImportReviewCardKind.ORDER }
     val noticeCards = cards.filter { it.kind == ImageImportReviewCardKind.NOTICE }
     val days = orderCards.mapNotNull { it.group.day }.distinct().sorted()
@@ -84,24 +89,14 @@ internal fun ImageImportReviewScreen(
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 40.dp, end = 16.dp, bottom = 24.dp),
+        modifier = modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    "‹ 图片订单确认",
-                    modifier = Modifier.clickable(onClick = onBack),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.textPrimary
-                )
-                Text(
-                    "已成功导入的流水不受影响；这里只确认剩余订单和核对提醒。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.textSecondary
-                )
+                SecondaryPageHeader(title = "图片订单确认", onBack = onBack)
+
                 Button(
                     onClick = onReanalyze,
                     modifier = Modifier.fillMaxWidth()
@@ -243,9 +238,7 @@ internal fun ImageImportReviewScreen(
                     color = colors.textSecondary
                 )
             }
-            OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
-                Text("返回最近导入报告")
-            }
+            BackIconButton(onClick = onBack, contentDescription = "返回最近导入报告")
         }
     }
 }

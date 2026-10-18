@@ -1,5 +1,9 @@
 package com.nanzhufeng.expensecapture.ui.settings
 
+import androidx.compose.foundation.layout.statusBarsPadding
+
+import com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader
+import com.nanzhufeng.expensecapture.ui.common.BackIconButton
 import android.text.InputType
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -61,20 +65,19 @@ fun BackupRestoreScreen(
 ) {
     val colors = LocalAppSkinTokens.current
     BackHandler(onBack = onBack)
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().statusBarsPadding()) {
         val readingMaxWidth = readingMaxWidthFor(maxWidth)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 modifier = Modifier
                     .then(readingMaxWidth?.let { Modifier.widthIn(max = it) } ?: Modifier)
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = BackupRestoreTopPadding),
+                    .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(BackupRestoreCardSpacing)
             ) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("账本备份与恢复", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text("备份账本与证据记录，或从备份恢复。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        SecondaryPageHeader(title = "账本备份与恢复", onBack = onBack)
                     }
                 }
                 item {
@@ -269,7 +272,7 @@ private fun ResultCard(state: BackupRestoreUiState, onDismiss: () -> Unit) {
     SettingSurface("处理结果", state.primaryMessage) {
         if (state.errorMessage.isNotBlank()) Text(state.errorMessage, style = MaterialTheme.typography.bodySmall, color = SuishoujiColors.DustyRed, fontWeight = FontWeight.SemiBold)
         if (state.permissionMessages.isNotEmpty()) PermissionList(state.permissionMessages)
-        Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("返回备份与恢复") }
+        BackIconButton(onClick = onDismiss, contentDescription = "返回备份与恢复")
     }
 }
 

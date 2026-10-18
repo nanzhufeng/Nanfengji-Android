@@ -42,7 +42,7 @@ class FilterControlsContractTest {
         assertFalse("承托板不得用实线边界撞向中央圆球", bar.contains(".border("))
         assertFalse("承托板不得用透明渐隐掩盖中央圆球缺陷", source.contains("background.copy(alpha = 0f)"))
         assertFalse("承托板必须保留清晰实体边界", source.contains("Color.Transparent"))
-        assertTrue("承托板底缘必须保持不透明灰色", source.contains("1f to lerp(background, textPrimary, 0.042f)"))
+        assertTrue("承托板底缘必须保持不透明灰色", source.contains("1f to lerp(base, textPrimary, 0.009f)"))
         assertFalse("筛选按钮后方不得恢复高不透明白底", bar.contains("colors.surface.copy(alpha = 0.98f)"))
         assertFalse("筛选承托板不得恢复旧版宽大胶囊", bar.contains("RoundedCornerShape(22.dp)"))
         assertTrue("流水与图表筛选栏必须拥有完全相同的显式高度", source.contains("internal val FilterBarHeight = 41.dp"))

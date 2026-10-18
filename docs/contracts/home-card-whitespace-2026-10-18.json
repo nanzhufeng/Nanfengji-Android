@@ -1,0 +1,56 @@
+{
+  "checkedAt": "2026-10-18T09:12:26+08:00",
+  "authorization": "Explicit user request 覆盖安装 following the reported remaining whitespace",
+  "status": "OVERLAY_AND_PRESERVATION_VERIFIED",
+  "versionName": "1.0.18",
+  "versionCode": 20,
+  "candidatePath": "app/build/outputs/apk/nanfeng/20261018_南枫记-Android_v1.0.18_兼容更新版.apk",
+  "candidateSha256": "b91b3f0d75ae59d013cbcb374172db1a59627a9b067cfcf12ae769e8064a2c7c",
+  "candidateBytes": 120459795,
+  "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+  "nonDebuggable": true,
+  "device": {
+    "model": "PKH120 (Find N5)",
+    "androidRelease": "16",
+    "transport": "USB"
+  },
+  "layoutChanges": [
+    "The side-by-side calendar body now reserves only the rows rendered by the selected period instead of always reserving six weeks.",
+    "Day rows include the actual leading weekday blanks; month, week and year grids use their own column counts.",
+    "The trend header uses its natural height, and the chart body consumes the remaining matched height so no fixed header or footer gap remains."
+  ],
+  "checks": {
+    "compileDebugKotlin": "PASS",
+    "targetedSpendingCalendarTests": "PASS",
+    "assembleRelease": "PASS",
+    "releaseLintVital": "PASS",
+    "packageVersion": "1.0.18/code20",
+    "packageCertificate": "Compatibility update certificate matches the previously installed identity",
+    "sameCertificate": true,
+    "installedApkMatches": true,
+    "ceDataInodeUnchanged": true,
+    "deDataInodeUnchanged": true,
+    "firstInstallTimeUnchanged": true,
+    "temporaryApkRemoved": true
+  },
+  "before": {
+    "versionName": "1.0.18",
+    "versionCode": 20,
+    "ceDataInode": 1663076,
+    "deDataInode": 1153036,
+    "firstInstallTime": "2026-07-09 00:49:35"
+  },
+  "after": {
+    "versionName": "1.0.18",
+    "versionCode": 20,
+    "ceDataInode": 1663076,
+    "deDataInode": 1153036,
+    "firstInstallTime": "2026-07-09 00:49:35",
+    "lastUpdateTime": "2026-10-18 09:12:26",
+    "installedSha256": "b91b3f0d75ae59d013cbcb374172db1a59627a9b067cfcf12ae769e8064a2c7c"
+  },
+  "deviceInstall": "PASS; pm install -r --user 0, data preserved",
+  "realUiAcceptance": "NOT RUN; user has not confirmed this candidate",
+  "uiAutomaticallyLaunched": false,
+  "githubPublished": false
+}

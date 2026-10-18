@@ -1,0 +1,127 @@
+{
+  "date": "2026-10-17T15:47:29+08:00",
+  "status": "PARTIAL_DIAGNOSIS_NOT_FIXED",
+  "originalSymptom": "用户截图系统快捷启用关闭；用户确认已手动重开。",
+  "originalFailureReproduced": false,
+  "episodeCause": "UNKNOWN",
+  "codeBaseline": "be25b10e839b61ced23c5c72a21a80a6ee60a35a",
+  "verificationScope": "WORKTREE",
+  "protectedWip": "Existing settings, icons, performance and other pending changes retained. No commit/push/release.",
+  "currentDevice": {
+    "android": "16",
+    "colorOS": "V16.1.0",
+    "appVersion": "1.0.16 (18)",
+    "appProcessUptime": "22h",
+    "systemServerUptime": "36d4h",
+    "serviceBound": true,
+    "userConsent": true,
+    "userEnabled": true,
+    "gestureAssigned": true,
+    "controllerCount": 1,
+    "controllerFailure": null,
+    "exitInfo": "16 retained exits are historical package updates; none confirms a crash at failure time",
+    "logCoverage": "15:23–15:37; does not cover screenshot 10:35",
+    "apkSha256": "2ce27dc0e216d74870cf2abdfc23a290ebadf74ee29226698e2dd7443b918e8f"
+  },
+  "hypotheses": [
+    {
+      "name": "process crash or ordinary background kill",
+      "result": "No supporting evidence for this episode; process survived through failure and manual recovery. Unbind does not imply process death."
+    },
+    {
+      "name": "OEM sideload policy",
+      "result": "Mechanism confirmed in current-device OplusRiskAccessibilityController; enabled, target not exempt, ADB initiating source. Disables sideload_app services at startup/unlock. Cannot explain today from this startup branch while system_server has run 36 days."
+    },
+    {
+      "name": "password manager rewrite",
+      "result": "Last writer com.coloros.codebook confirmed. Actual helper reads existing list and adds/removes only its own services; last-writer attribution does not establish cause or a race."
+    },
+    {
+      "name": "application resets enabled choice",
+      "result": "Current production failure/unbind/destroy paths do not call disable; existing lifecycle tests pass. Does not reconstruct past system settings."
+    },
+    {
+      "name": "settings navigation hits permission toggle",
+      "result": "Current system OplusShortcutPreference has distinct row navigation and switch click handling. No evidence of an erroneous permission action at failure time."
+    }
+  ],
+  "implementation": {
+    "owner": "CaptureServiceDiagnostics",
+    "boundedEvents": 64,
+    "persisted": true,
+    "observerContinuesAfterUnbindWhileAppAlive": true,
+    "fields": "fixed event enum, time, uptime, pid, own authorization/binding/connection/choice booleans",
+    "sensitiveContent": false,
+    "systemSettingsWrites": false,
+    "restoreAuthorization": false,
+    "automaticCaptureOrModel": false,
+    "limitation": "Asynchronous apply may lose last events on abrupt process death; no history can identify an external settings writer on its own. Diagnostic improvement is not a fix for the original switch-off."
+  },
+  "targetedTests": {
+    "tests": 41,
+    "failed": 0
+  },
+  "red": "Three assertions failed against no-op diagnostic seam. This reproduced absent history, not the original OEM switch-off.",
+  "fullTests": {
+    "tests": 1694,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "build": {
+    "debugAndroidTestSourceCompilation": "PASS",
+    "releaseLint": "PASS",
+    "releaseAssemble": "PASS",
+    "connectedAndroidTests": "NEVER RUN"
+  },
+  "emulator": {
+    "serial": "emulator-5584",
+    "serviceConnect": true,
+    "systemRevocation": true,
+    "unbindWhileProcessAlive": true,
+    "historyAfterProcessDeath": true,
+    "installedReadbackMatches": true,
+    "realGesture": false,
+    "realOemDisable": false,
+    "modelCalls": 0,
+    "userData": false,
+    "ownedAvdCleaned": true
+  },
+  "candidate": {
+    "path": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/capture-switch-20261017-836cda80/Nanfengji-capture-diagnostics.apk",
+    "sha256": "836cda80771b2f1d687d3071f91734360b3f8741033bd4d77a3ef6838c242060",
+    "applicationId": "com.nanzhufeng.expensecapture",
+    "version": "1.0.17 (19)",
+    "debuggable": false,
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "matchesCurrentDeviceCertificate": true,
+    "inputs": 746,
+    "inputChangesSince65556a16": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/ExpenseCaptureApplication.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/capture/CaptureServiceDiagnostics.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/capture/ScreenCaptureAccessibilityService.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/screenshot/ScreenshotPipelineAuditProvider.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/data/capture/CaptureServiceDiagnosticsTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/data/screenshot/ScreenshotPipelineAuditAccessTest.kt"
+    ],
+    "sourceInputsVerifiedAfterBuild": true,
+    "includesExistingUninstalledChanges": true,
+    "databaseUpgrade": "Current worktree includes schema32->33 nonunique dedup index migration from preceding task; installing this candidate also installs the pending UI/performance changes. Old schema32 APK must not be blindly reinstalled afterward."
+  },
+  "mainDevice": {
+    "readOnlyMetadata": true,
+    "installed": true,
+    "settingsChanged": false,
+    "uiAutomation": false,
+    "uiautomator": false,
+    "billsChanged": false,
+    "modelCalls": 0,
+    "installedSha256": "836cda80771b2f1d687d3071f91734360b3f8741033bd4d77a3ef6838c242060",
+    "installationReceipt": "capture-switch-overlay-2026-10-17.json",
+    "newDiagnosticTimelineRegistered": true,
+    "existingLedgerUnchanged": true,
+    "localHistoricalLearningEventsAdded": 1
+  },
+  "next": "Diagnostic candidate is installed with current authorization. Await actual recurrence; if it occurs, read persistent capture-service/recent plus current service/system metadata before user recovery if possible. Original cause remains UNKNOWN; no claim of complete fix.",
+  "evidenceRoot": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/capture-switch-20261017-836cda80"
+}

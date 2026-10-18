@@ -10,7 +10,7 @@ class AppSkinCoverageContractTest {
 
     private val coverageMatrix = mapOf(
         "applicationShell" to listOf(
-            Surface("MainActivity.kt", "ExpenseCaptureTheme(skin = selectedSkin, fontSize = selectedFontSize)"),
+            Surface("MainActivity.kt", "skin = selectedSkin,"),
             Surface("ui/theme/Theme.kt", "LocalAppSkinTokens provides tokens"),
             Surface("ui/common/AppSurfaceBackground.kt", "LocalAppSkinTokens.current"),
             Surface("ui/navigation/MainBottomBar.kt", "LocalAppSkinTokens.current")
@@ -96,6 +96,7 @@ class AppSkinCoverageContractTest {
         val allowedLiteralFiles = setOf(
             "ui/theme/AppSkin.kt",
             "ui/capture/ExpenseEditScreen.kt",
+            "ui/capture/FlatIcons.kt", // Existing category/source palette moved to the shared glyph owner.
             "ui/common/SuishoujiStyle.kt"
         )
         productionUiFiles().forEach { file ->

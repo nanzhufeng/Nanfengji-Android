@@ -187,16 +187,12 @@ private fun DiagnosticScreen(
     val safe = beforeSnapshot != null && afterSnapshot != null && beforeSnapshot.diff(afterSnapshot).isEmpty()
     AppSurfaceBackground {
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).statusBarsPadding().padding(top = 18.dp, bottom = 24.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).statusBarsPadding().padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                TextButton(onClick = onBack) { Text("返回") }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("图片 OCR 诊断（不写账）", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                    Text("仅运行识别与裁决；不写流水、不改统计、不删除图片", style = MaterialTheme.typography.bodySmall, color = SuishoujiColors.DustyRed)
-                }
-            }
+            com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader(
+                title = "图片 OCR 诊断（不写账）", onBack = onBack,
+            )
             DiagnosticCard {
                 Text("诊断模式", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

@@ -1,0 +1,1468 @@
+{
+  "date": "2026-10-17",
+  "status": "LOCAL ONLY; implementation/build/isolated visual validation complete",
+  "candidate": {
+    "avd": "NanfengjiTimeCards_01a148c9",
+    "emulator": "emulator-5584",
+    "emulatorPid": 50750,
+    "createdAvd": true,
+    "installedReadbackMatches": true,
+    "candidateApk": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/ledger-time-cards-20261017-f39b5e4c/Nanfengji-ledger-time-cards.apk",
+    "candidateSha256": "f39b5e4cffa877f7c1587198d0efd4c1d0cc2f1937ff8840fa45594173957181",
+    "candidateCertificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "tests": {
+      "tests": 1709,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "sourceInputCount": 771,
+    "evidenceRoot": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/ledger-time-cards-20261017-f39b5e4c"
+  },
+  "rootCause": "The earlier continuous viewport repair removed LedgerGroupCard clipping along with per-expense card styling. Time summaries became full-width flat rows. The user only intended concrete bill rows to lose individual cards.",
+  "implementation": [
+    "LedgerGroupCard restores 24dp rounded time-summary cards, fills the existing viewport horizontally, adjacent gaps reduced from 16dp to 8dp",
+    "LedgerGroupExpander owns decorative 32dp/10dp rounded frame, subtle fill/outline/shadow and double chevron; direction and emphasis follow expanded state",
+    "Whole summary card retains click handling and clipped press indication; concrete bills remain embedded; fixed viewport shape/state/pagination/data unchanged"
+  ],
+  "sourceScope": {
+    "baseline": "d0ab3880",
+    "candidate": "f39b5e4cffa877f7c1587198d0efd4c1d0cc2f1937ff8840fa45594173957181",
+    "changedInputs": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CapturePanelScreen.kt"
+    ],
+    "onlyTimeSummaryCardExpanderAndImportsChanged": true,
+    "expenseCardEmbeddedRowsAndViewportUnchanged": true,
+    "otherFeaturesAndDataInputsIdentical": true
+  },
+  "syntheticFixture": {
+    "rows": 120,
+    "months": "2026-01 through 2026-10",
+    "rowsPerMonth": 12,
+    "normalFilePickerImport": true,
+    "imported": 120,
+    "rejected": 0,
+    "onlyTaskAvd": true
+  },
+  "tests": {
+    "tests": 1709,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "gates": [
+    "testDebugUnitTest",
+    "compileDebugAndroidTestKotlin (compile only)",
+    "lintRelease",
+    "assembleRelease"
+  ],
+  "visualContactsReviewed": [
+    "time-cards-compare-contact.jpg (intermediate 06b23663 restoration)",
+    "final-dark-contact.jpg",
+    "final-time-cards-contact.jpg (9 final cases)"
+  ],
+  "automationNotes": [
+    "Initial helper assumed latest month December. Actual synthetic fixture covers Jan–Oct. Replaced the hardcoded selector with the visible expansion label; original failed helper log preserved; application source unchanged.",
+    "First final helper assumed activity recreation retained all-collapsed state; actual activity restored the first month expanded. Normalized through existing visible controls; no application source change.",
+    "Ledger navigation recreation also resets expansion to the existing default. Final light checks likewise normalize the visible state; initial state-assumption logs retained, with no source repair needed.",
+    "Configuration recreation retains the existing monthly default. Renamed the narrow monthly capture to its actual mode and added a fresh post-configuration weekly selection with an explicit actual-filter assertion."
+  ],
+  "boundaries": {
+    "mainLedgerUntouched": true,
+    "commitPushPublish": false,
+    "mainDeviceNotInstalledOrAutomatedAtLocalReview": true
+  },
+  "verificationGaps": [
+    "Main-device UI/gesture acceptance NOT RUN; authorized overlay and data preservation passed separately",
+    "Capture-switch original shutdown trigger remains unresolved"
+  ],
+  "cleanupPending": false,
+  "intermediateRestoration": {
+    "candidate": "06b23663",
+    "beforeAfter": {
+      "baselineCandidate": "d0ab3880",
+      "candidate": "06b23663b1b2b511320f111ea56101bb205840bdcf3dee72640595e994f1ae85",
+      "beforeExpandedBounds": [
+        0,
+        541,
+        1140,
+        699
+      ],
+      "beforeCollapsedBounds": [
+        0,
+        541,
+        1140,
+        699
+      ],
+      "afterExpandedBounds": [
+        33,
+        541,
+        1107,
+        699
+      ],
+      "afterCollapsedBounds": [
+        33,
+        541,
+        1107,
+        699
+      ],
+      "restoredInsetTimeCardsInBothStates": true,
+      "flatExpenseRowsVisibleWhenExpanded": true,
+      "syntheticFixture": {
+        "rows": 120,
+        "importedNormallyThroughFilePicker": true,
+        "rejectedRows": 0
+      },
+      "onlyTaskAvd": true
+    },
+    "matrix": {
+      "candidate": "06b23663b1b2b511320f111ea56101bb205840bdcf3dee72640595e994f1ae85",
+      "cases": [
+        {
+          "case": "monthly-collapsed",
+          "timeCards": [
+            {
+              "label": "展开10月",
+              "bounds": [
+                33,
+                541,
+                1107,
+                699
+              ]
+            },
+            {
+              "label": "展开9月",
+              "bounds": [
+                33,
+                743,
+                1107,
+                901
+              ]
+            },
+            {
+              "label": "展开8月",
+              "bounds": [
+                33,
+                945,
+                1107,
+                1103
+              ]
+            },
+            {
+              "label": "展开7月",
+              "bounds": [
+                33,
+                1147,
+                1107,
+                1305
+              ]
+            },
+            {
+              "label": "展开6月",
+              "bounds": [
+                33,
+                1349,
+                1107,
+                1507
+              ]
+            },
+            {
+              "label": "展开5月",
+              "bounds": [
+                33,
+                1551,
+                1107,
+                1709
+              ]
+            },
+            {
+              "label": "展开4月",
+              "bounds": [
+                33,
+                1753,
+                1107,
+                1911
+              ]
+            },
+            {
+              "label": "展开3月",
+              "bounds": [
+                33,
+                1955,
+                1107,
+                2113
+              ]
+            },
+            {
+              "label": "展开2月",
+              "bounds": [
+                33,
+                2157,
+                1107,
+                2315
+              ]
+            }
+          ],
+          "sameSharedCardMargins": true
+        },
+        {
+          "case": "monthly-collapsed-scroll",
+          "timeCards": [
+            {
+              "label": "展开9月",
+              "bounds": [
+                33,
+                577,
+                1107,
+                735
+              ]
+            },
+            {
+              "label": "展开8月",
+              "bounds": [
+                33,
+                779,
+                1107,
+                937
+              ]
+            },
+            {
+              "label": "展开7月",
+              "bounds": [
+                33,
+                981,
+                1107,
+                1139
+              ]
+            },
+            {
+              "label": "展开6月",
+              "bounds": [
+                33,
+                1183,
+                1107,
+                1341
+              ]
+            },
+            {
+              "label": "展开5月",
+              "bounds": [
+                33,
+                1385,
+                1107,
+                1543
+              ]
+            },
+            {
+              "label": "展开4月",
+              "bounds": [
+                33,
+                1587,
+                1107,
+                1745
+              ]
+            },
+            {
+              "label": "展开3月",
+              "bounds": [
+                33,
+                1789,
+                1107,
+                1947
+              ]
+            },
+            {
+              "label": "展开2月",
+              "bounds": [
+                33,
+                1991,
+                1107,
+                2149
+              ]
+            },
+            {
+              "label": "展开1月",
+              "bounds": [
+                33,
+                2193,
+                1107,
+                2351
+              ]
+            }
+          ],
+          "sameSharedCardMargins": true
+        },
+        {
+          "case": "monthly-older-expanded",
+          "timeCards": [
+            {
+              "label": "收起9月",
+              "bounds": [
+                33,
+                563,
+                1107,
+                721
+              ]
+            }
+          ],
+          "sameSharedCardMargins": true
+        },
+        {
+          "case": "yearly-expanded",
+          "timeCards": [
+            {
+              "label": "收起2026年",
+              "bounds": [
+                33,
+                541,
+                1107,
+                699
+              ]
+            }
+          ],
+          "sameSharedCardMargins": true
+        },
+        {
+          "case": "quarterly-expanded",
+          "timeCards": [
+            {
+              "label": "收起2026年 第4季",
+              "bounds": [
+                33,
+                541,
+                1107,
+                699
+              ]
+            }
+          ],
+          "sameSharedCardMargins": true
+        },
+        {
+          "case": "weekly-expanded",
+          "timeCards": [
+            {
+              "label": "收起10月 第42周",
+              "bounds": [
+                33,
+                541,
+                1107,
+                699
+              ]
+            },
+            {
+              "label": "展开10月 第41周",
+              "bounds": [
+                33,
+                997,
+                1107,
+                1155
+              ]
+            },
+            {
+              "label": "展开9月 第40周",
+              "bounds": [
+                33,
+                1199,
+                1107,
+                1357
+              ]
+            },
+            {
+              "label": "展开9月 第37周",
+              "bounds": [
+                33,
+                1401,
+                1107,
+                1559
+              ]
+            },
+            {
+              "label": "展开8月 第36周",
+              "bounds": [
+                33,
+                1603,
+                1107,
+                1761
+              ]
+            },
+            {
+              "label": "展开8月 第33周",
+              "bounds": [
+                33,
+                1805,
+                1107,
+                1963
+              ]
+            },
+            {
+              "label": "展开8月 第32周",
+              "bounds": [
+                33,
+                2007,
+                1107,
+                2165
+              ]
+            },
+            {
+              "label": "展开7月 第31周",
+              "bounds": [
+                33,
+                2209,
+                1107,
+                2367
+              ]
+            }
+          ],
+          "sameSharedCardMargins": true
+        },
+        {
+          "case": "narrow-large-monthly",
+          "timeCards": [
+            {
+              "label": "收起10月",
+              "bounds": [
+                33,
+                552,
+                1027,
+                724
+              ]
+            }
+          ],
+          "sameSharedCardMargins": true
+        },
+        {
+          "case": "expanded-monthly",
+          "timeCards": [
+            {
+              "label": "收起10月",
+              "bounds": [
+                33,
+                538,
+                2215,
+                696
+              ]
+            }
+          ],
+          "sameSharedCardMargins": true
+        },
+        {
+          "case": "dark-monthly-expanded",
+          "timeCards": [
+            {
+              "label": "收起10月",
+              "bounds": [
+                33,
+                541,
+                1107,
+                699
+              ]
+            }
+          ],
+          "sameSharedCardMargins": true
+        },
+        {
+          "case": "dark-monthly-collapsed",
+          "timeCards": [
+            {
+              "label": "展开10月",
+              "bounds": [
+                33,
+                541,
+                1107,
+                699
+              ]
+            },
+            {
+              "label": "展开9月",
+              "bounds": [
+                33,
+                743,
+                1107,
+                901
+              ]
+            },
+            {
+              "label": "展开8月",
+              "bounds": [
+                33,
+                945,
+                1107,
+                1103
+              ]
+            },
+            {
+              "label": "展开7月",
+              "bounds": [
+                33,
+                1147,
+                1107,
+                1305
+              ]
+            },
+            {
+              "label": "展开6月",
+              "bounds": [
+                33,
+                1349,
+                1107,
+                1507
+              ]
+            },
+            {
+              "label": "展开5月",
+              "bounds": [
+                33,
+                1551,
+                1107,
+                1709
+              ]
+            },
+            {
+              "label": "展开4月",
+              "bounds": [
+                33,
+                1753,
+                1107,
+                1911
+              ]
+            },
+            {
+              "label": "展开3月",
+              "bounds": [
+                33,
+                1955,
+                1107,
+                2113
+              ]
+            },
+            {
+              "label": "展开2月",
+              "bounds": [
+                33,
+                2157,
+                1107,
+                2315
+              ]
+            }
+          ],
+          "sameSharedCardMargins": true
+        }
+      ],
+      "noRealDataOrDeviceTouched": true,
+      "syntheticRows": 120,
+      "viewports": [
+        "1140x2616/442dpi",
+        "1060x2400;font1.3",
+        "2248x2480;font1.0"
+      ],
+      "originalViewportRestored": true
+    }
+  },
+  "spacingComparison": {
+    "baselineCandidate": "06b23663",
+    "candidate": "f39b5e4c",
+    "beforeGapsPx": [
+      44,
+      44,
+      44,
+      44,
+      44,
+      44,
+      44,
+      44
+    ],
+    "afterGapsPx": [
+      22,
+      22,
+      22,
+      22,
+      22,
+      22,
+      22,
+      22,
+      22
+    ],
+    "sameDensityDpi": 442,
+    "halvedExactly": true,
+    "beforeSideInsetsPx": [
+      33,
+      33
+    ],
+    "afterSideInsetsPx": [
+      0,
+      0
+    ],
+    "interpretation": "Only adjacent collapsed cards are expected 22px apart at 442dpi; expanded bill content occupies additional space."
+  },
+  "finalUiCases": {
+    "candidate": "f39b5e4cffa877f7c1587198d0efd4c1d0cc2f1937ff8840fa45594173957181",
+    "cases": [
+      {
+        "case": "final-dark-collapsed",
+        "cards": [
+          {
+            "label": "展开10月",
+            "bounds": [
+              0,
+              541,
+              1140,
+              707
+            ],
+            "iconBounds": [
+              1029,
+              601,
+              1076,
+              648
+            ]
+          },
+          {
+            "label": "展开9月",
+            "bounds": [
+              0,
+              729,
+              1140,
+              895
+            ],
+            "iconBounds": [
+              1029,
+              789,
+              1076,
+              836
+            ]
+          },
+          {
+            "label": "展开8月",
+            "bounds": [
+              0,
+              917,
+              1140,
+              1083
+            ],
+            "iconBounds": [
+              1029,
+              977,
+              1076,
+              1024
+            ]
+          },
+          {
+            "label": "展开7月",
+            "bounds": [
+              0,
+              1105,
+              1140,
+              1271
+            ],
+            "iconBounds": [
+              1029,
+              1165,
+              1076,
+              1212
+            ]
+          },
+          {
+            "label": "展开6月",
+            "bounds": [
+              0,
+              1293,
+              1140,
+              1459
+            ],
+            "iconBounds": [
+              1029,
+              1353,
+              1076,
+              1400
+            ]
+          },
+          {
+            "label": "展开5月",
+            "bounds": [
+              0,
+              1481,
+              1140,
+              1647
+            ],
+            "iconBounds": [
+              1029,
+              1541,
+              1076,
+              1588
+            ]
+          },
+          {
+            "label": "展开4月",
+            "bounds": [
+              0,
+              1669,
+              1140,
+              1835
+            ],
+            "iconBounds": [
+              1029,
+              1729,
+              1076,
+              1776
+            ]
+          },
+          {
+            "label": "展开3月",
+            "bounds": [
+              0,
+              1857,
+              1140,
+              2023
+            ],
+            "iconBounds": [
+              1029,
+              1917,
+              1076,
+              1964
+            ]
+          },
+          {
+            "label": "展开2月",
+            "bounds": [
+              0,
+              2045,
+              1140,
+              2211
+            ],
+            "iconBounds": [
+              1029,
+              2105,
+              1076,
+              2152
+            ]
+          },
+          {
+            "label": "展开1月",
+            "bounds": [
+              0,
+              2233,
+              1140,
+              2399
+            ],
+            "iconBounds": [
+              1029,
+              2293,
+              1076,
+              2340
+            ]
+          }
+        ],
+        "fullWidth": true,
+        "visibleHeaderSeparationPx": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ],
+        "collapsedAdjacentGapPx": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ],
+        "actualMode": "按月⌄"
+      },
+      {
+        "case": "final-dark-expanded",
+        "cards": [
+          {
+            "label": "收起10月",
+            "bounds": [
+              0,
+              541,
+              1140,
+              707
+            ],
+            "iconBounds": [
+              1029,
+              601,
+              1076,
+              648
+            ]
+          }
+        ],
+        "fullWidth": true,
+        "visibleHeaderSeparationPx": [],
+        "collapsedAdjacentGapPx": [],
+        "actualMode": "按月⌄"
+      },
+      {
+        "case": "final-light-collapsed",
+        "cards": [
+          {
+            "label": "展开10月",
+            "bounds": [
+              0,
+              541,
+              1140,
+              707
+            ],
+            "iconBounds": [
+              1029,
+              601,
+              1076,
+              648
+            ]
+          },
+          {
+            "label": "展开9月",
+            "bounds": [
+              0,
+              729,
+              1140,
+              895
+            ],
+            "iconBounds": [
+              1029,
+              789,
+              1076,
+              836
+            ]
+          },
+          {
+            "label": "展开8月",
+            "bounds": [
+              0,
+              917,
+              1140,
+              1083
+            ],
+            "iconBounds": [
+              1029,
+              977,
+              1076,
+              1024
+            ]
+          },
+          {
+            "label": "展开7月",
+            "bounds": [
+              0,
+              1105,
+              1140,
+              1271
+            ],
+            "iconBounds": [
+              1029,
+              1165,
+              1076,
+              1212
+            ]
+          },
+          {
+            "label": "展开6月",
+            "bounds": [
+              0,
+              1293,
+              1140,
+              1459
+            ],
+            "iconBounds": [
+              1029,
+              1353,
+              1076,
+              1400
+            ]
+          },
+          {
+            "label": "展开5月",
+            "bounds": [
+              0,
+              1481,
+              1140,
+              1647
+            ],
+            "iconBounds": [
+              1029,
+              1541,
+              1076,
+              1588
+            ]
+          },
+          {
+            "label": "展开4月",
+            "bounds": [
+              0,
+              1669,
+              1140,
+              1835
+            ],
+            "iconBounds": [
+              1029,
+              1729,
+              1076,
+              1776
+            ]
+          },
+          {
+            "label": "展开3月",
+            "bounds": [
+              0,
+              1857,
+              1140,
+              2023
+            ],
+            "iconBounds": [
+              1029,
+              1917,
+              1076,
+              1964
+            ]
+          },
+          {
+            "label": "展开2月",
+            "bounds": [
+              0,
+              2045,
+              1140,
+              2211
+            ],
+            "iconBounds": [
+              1029,
+              2105,
+              1076,
+              2152
+            ]
+          },
+          {
+            "label": "展开1月",
+            "bounds": [
+              0,
+              2233,
+              1140,
+              2399
+            ],
+            "iconBounds": [
+              1029,
+              2293,
+              1076,
+              2340
+            ]
+          }
+        ],
+        "fullWidth": true,
+        "visibleHeaderSeparationPx": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ],
+        "collapsedAdjacentGapPx": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ],
+        "actualMode": "按月⌄"
+      },
+      {
+        "case": "final-light-expanded",
+        "cards": [
+          {
+            "label": "收起10月",
+            "bounds": [
+              0,
+              541,
+              1140,
+              707
+            ],
+            "iconBounds": [
+              1029,
+              601,
+              1076,
+              648
+            ]
+          }
+        ],
+        "fullWidth": true,
+        "visibleHeaderSeparationPx": [],
+        "collapsedAdjacentGapPx": [],
+        "actualMode": "按月⌄"
+      },
+      {
+        "case": "final-light-scroll",
+        "cards": [
+          {
+            "label": "展开10月",
+            "bounds": [
+              0,
+              482,
+              1140,
+              648
+            ],
+            "iconBounds": [
+              1029,
+              542,
+              1076,
+              589
+            ]
+          },
+          {
+            "label": "展开9月",
+            "bounds": [
+              0,
+              670,
+              1140,
+              836
+            ],
+            "iconBounds": [
+              1029,
+              730,
+              1076,
+              777
+            ]
+          },
+          {
+            "label": "展开8月",
+            "bounds": [
+              0,
+              858,
+              1140,
+              1024
+            ],
+            "iconBounds": [
+              1029,
+              918,
+              1076,
+              965
+            ]
+          },
+          {
+            "label": "展开7月",
+            "bounds": [
+              0,
+              1046,
+              1140,
+              1212
+            ],
+            "iconBounds": [
+              1029,
+              1106,
+              1076,
+              1153
+            ]
+          },
+          {
+            "label": "展开6月",
+            "bounds": [
+              0,
+              1234,
+              1140,
+              1400
+            ],
+            "iconBounds": [
+              1029,
+              1294,
+              1076,
+              1341
+            ]
+          },
+          {
+            "label": "展开5月",
+            "bounds": [
+              0,
+              1422,
+              1140,
+              1588
+            ],
+            "iconBounds": [
+              1029,
+              1482,
+              1076,
+              1529
+            ]
+          },
+          {
+            "label": "展开4月",
+            "bounds": [
+              0,
+              1610,
+              1140,
+              1776
+            ],
+            "iconBounds": [
+              1029,
+              1670,
+              1076,
+              1717
+            ]
+          },
+          {
+            "label": "展开3月",
+            "bounds": [
+              0,
+              1798,
+              1140,
+              1964
+            ],
+            "iconBounds": [
+              1029,
+              1858,
+              1076,
+              1905
+            ]
+          },
+          {
+            "label": "展开2月",
+            "bounds": [
+              0,
+              1986,
+              1140,
+              2152
+            ],
+            "iconBounds": [
+              1029,
+              2046,
+              1076,
+              2093
+            ]
+          },
+          {
+            "label": "展开1月",
+            "bounds": [
+              0,
+              2174,
+              1140,
+              2340
+            ],
+            "iconBounds": [
+              1029,
+              2234,
+              1076,
+              2281
+            ]
+          }
+        ],
+        "fullWidth": true,
+        "visibleHeaderSeparationPx": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ],
+        "collapsedAdjacentGapPx": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ],
+        "actualMode": "按月⌄"
+      },
+      {
+        "case": "final-narrow-large-monthly",
+        "cards": [
+          {
+            "label": "收起10月",
+            "bounds": [
+              0,
+              552,
+              1060,
+              724
+            ],
+            "iconBounds": [
+              949,
+              615,
+              996,
+              662
+            ]
+          }
+        ],
+        "fullWidth": true,
+        "visibleHeaderSeparationPx": [],
+        "collapsedAdjacentGapPx": [],
+        "actualMode": "按月⌄"
+      },
+      {
+        "case": "final-expanded-monthly",
+        "cards": [
+          {
+            "label": "收起10月",
+            "bounds": [
+              0,
+              538,
+              2248,
+              704
+            ],
+            "iconBounds": [
+              2137,
+              598,
+              2184,
+              645
+            ]
+          }
+        ],
+        "fullWidth": true,
+        "visibleHeaderSeparationPx": [],
+        "collapsedAdjacentGapPx": [],
+        "actualMode": "按月⌄"
+      },
+      {
+        "case": "final-restored-monthly",
+        "cards": [
+          {
+            "label": "收起10月",
+            "bounds": [
+              0,
+              541,
+              1140,
+              707
+            ],
+            "iconBounds": [
+              1029,
+              601,
+              1076,
+              648
+            ]
+          }
+        ],
+        "fullWidth": true,
+        "visibleHeaderSeparationPx": [],
+        "collapsedAdjacentGapPx": [],
+        "actualMode": "按月⌄"
+      },
+      {
+        "case": "final-narrow-large-weekly",
+        "cards": [
+          {
+            "label": "收起10月 第42周",
+            "bounds": [
+              0,
+              552,
+              1060,
+              724
+            ],
+            "iconBounds": [
+              949,
+              615,
+              996,
+              662
+            ]
+          },
+          {
+            "label": "展开10月 第41周",
+            "bounds": [
+              0,
+              1064,
+              1060,
+              1236
+            ],
+            "iconBounds": [
+              949,
+              1127,
+              996,
+              1174
+            ]
+          },
+          {
+            "label": "展开9月 第40周",
+            "bounds": [
+              0,
+              1258,
+              1060,
+              1430
+            ],
+            "iconBounds": [
+              949,
+              1321,
+              996,
+              1368
+            ]
+          },
+          {
+            "label": "展开9月 第37周",
+            "bounds": [
+              0,
+              1452,
+              1060,
+              1624
+            ],
+            "iconBounds": [
+              949,
+              1515,
+              996,
+              1562
+            ]
+          },
+          {
+            "label": "展开8月 第36周",
+            "bounds": [
+              0,
+              1646,
+              1060,
+              1818
+            ],
+            "iconBounds": [
+              949,
+              1709,
+              996,
+              1756
+            ]
+          },
+          {
+            "label": "展开8月 第33周",
+            "bounds": [
+              0,
+              1840,
+              1060,
+              2012
+            ],
+            "iconBounds": [
+              949,
+              1903,
+              996,
+              1950
+            ]
+          },
+          {
+            "label": "展开8月 第32周",
+            "bounds": [
+              0,
+              2034,
+              1060,
+              2206
+            ],
+            "iconBounds": [
+              949,
+              2097,
+              996,
+              2144
+            ]
+          },
+          {
+            "label": "展开7月 第31周",
+            "bounds": [
+              0,
+              2228,
+              1060,
+              2400
+            ],
+            "iconBounds": [
+              949,
+              2323,
+              996,
+              2334
+            ]
+          }
+        ],
+        "fullWidth": true,
+        "visibleHeaderSeparationPx": [
+          340,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ],
+        "collapsedAdjacentGapPx": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22
+        ],
+        "actualMode": "按周⌄"
+      }
+    ]
+  },
+  "textIconOverlap": [
+    {
+      "case": "final-dark-collapsed",
+      "headersWithoutTextIconOverlap": 10
+    },
+    {
+      "case": "final-dark-expanded",
+      "headersWithoutTextIconOverlap": 1
+    },
+    {
+      "case": "final-light-collapsed",
+      "headersWithoutTextIconOverlap": 10
+    },
+    {
+      "case": "final-light-expanded",
+      "headersWithoutTextIconOverlap": 1
+    },
+    {
+      "case": "final-light-scroll",
+      "headersWithoutTextIconOverlap": 10
+    },
+    {
+      "case": "final-narrow-large-monthly",
+      "headersWithoutTextIconOverlap": 1
+    },
+    {
+      "case": "final-expanded-monthly",
+      "headersWithoutTextIconOverlap": 1
+    },
+    {
+      "case": "final-restored-monthly",
+      "headersWithoutTextIconOverlap": 1
+    },
+    {
+      "case": "final-narrow-large-weekly",
+      "headersWithoutTextIconOverlap": 8
+    }
+  ],
+  "registryCheck": {
+    "registered_documents": 236,
+    "domains": 14,
+    "errors": []
+  },
+  "docsCheck": {
+    "local_links_checked": 160,
+    "missing_links": [],
+    "business_inputs_checked": 771,
+    "business_inputs_changed": []
+  },
+  "cleanup": {
+    "avd": "NanfengjiTimeCards_01a148c9",
+    "serial": "emulator-5584",
+    "exactAvdNameAsserted": true,
+    "emulatorStoppedAndAbsent": true,
+    "avdAndIniDeleted": true,
+    "otherDevicesUntouched": true
+  },
+  "authorizedOverlay": {
+    "checkedAt": "2026-10-17T19:04:39+08:00",
+    "receipt": "ledger-time-cards-overlay-2026-10-17.json",
+    "candidateSha256": "f39b5e4cffa877f7c1587198d0efd4c1d0cc2f1937ff8840fa45594173957181",
+    "allPreservationChecksPassed": true,
+    "ledgerRows": 14089,
+    "uiNotAutomaticallyLaunched": true
+  }
+}

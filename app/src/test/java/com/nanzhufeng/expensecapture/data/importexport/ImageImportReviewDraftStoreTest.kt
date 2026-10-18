@@ -78,6 +78,22 @@ class ImageImportReviewDraftStoreTest {
         assertEquals("滴滴出租车服务", restored.draft.manualAdditions.single().event.merchant)
     }
 
+    @Test
+    fun largeDraftRetainsAllEvidenceAndMeasuresCodecWork() {
+        val rows = (0 until 14_000).map { event(19.95 + it, "fixture-$it", 19, 49) }
+        val session = ImageImportReviewDraftSession(
+            ImportReport(changedCount = 0, parsedCount = rows.size, pendingImageEvents = rows),
+            ImageImportReviewDraft(), day)
+        val start = System.nanoTime()
+        val payload = ImageImportReviewDraftCodec.encode(session)
+        val encoded = System.nanoTime()
+        val restored = ImageImportReviewDraftCodec.decode(payload)
+        val decoded = System.nanoTime()
+        assertEquals(session, restored)
+        assertEquals(14_000, restored!!.sourceReport.pendingImageEvents.size)
+        println("DRAFT_SCALE bytes=${payload.length} encodeMs=${(encoded-start)/1_000_000} decodeMs=${(decoded-encoded)/1_000_000}")
+    }
+
     private fun event(amount: Double, merchant: String, hour: Int, minute: Int) = ParsedExpenseEvent(
         amount = amount,
         merchant = merchant,

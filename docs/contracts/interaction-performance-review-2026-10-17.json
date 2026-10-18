@@ -1,0 +1,155 @@
+{
+  "date": "2026-10-17",
+  "status": "LOCAL ONLY",
+  "baseline": "be25b10e839b61ced23c5c72a21a80a6ee60a35a + WORKTREE",
+  "candidateSha256": "66960365478d5243f64b3895a2447bdb7939884deff26e497e9b6f6bc1513991",
+  "candidatePath": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/interaction-performance-20261017-66960365/Nanfengji-performance-candidate.apk",
+  "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+  "sourceInputs": 743,
+  "tests": {
+    "tests": 1688,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "gates": [
+    "testDebugUnitTest",
+    "compileDebugAndroidTestKotlin (source compile only)",
+    "lintRelease",
+    "assembleRelease"
+  ],
+  "navigationEvidence": "docs/contracts/navigation-motion-review-2026-10-17.json",
+  "changes": [
+    "Root page horizontal transitions and left/right gesture switching with child gesture priority",
+    "Async ordered/conflated image review drafts and stale restore guards",
+    "AI key/menu scoped reads and count-only history menu",
+    "One category snapshot per reviewed import operation",
+    "Original-resolution header artwork decoded off UI with 16 MiB weighted LRU",
+    "Additive nonunique dedup lookup index, database 32 to 33; current-row validation preserved"
+  ],
+  "nativePreservation": {
+    "candidateSha256": "66960365478d5243f64b3895a2447bdb7939884deff26e497e9b6f6bc1513991",
+    "installedReadbackMatches": true,
+    "databaseBefore": 32,
+    "databaseAfter": 33,
+    "allFieldsByteHashPreserved": true,
+    "sha256": "5f94066526eb1e2f3b696207ef961e1dad90b54844a85fbd1f26194fb754cf74",
+    "facts": {
+      "records": 14000,
+      "identities": 14000,
+      "total": 642930.0
+    },
+    "index": {
+      "seq": 0,
+      "name": "index_expenses_dedupGroupId",
+      "unique": 0,
+      "origin": "c",
+      "partial": 0
+    },
+    "queryPlan": "QUERY PLAN\n`--SEARCH expenses USING INDEX index_expenses_dedupGroupId (dedupGroupId=?)\n",
+    "mainDeviceTouched": false,
+    "syntheticAvd": "NanfengjiPerf20261017Task",
+    "startupOutput": "Starting: Intent { cmp=com.nanzhufeng.expensecapture/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: com.nanzhufeng.expensecapture/.MainActivity\nTotalTime: 908\nWaitTime: 909\nComplete\n"
+  },
+  "finalCandidateUiCases": [
+    {
+      "case": "final package home opens with preserved fixture",
+      "pass": true,
+      "candidate": "66960365"
+    },
+    {
+      "case": "ledger first open",
+      "pass": true,
+      "candidate": "66960365"
+    },
+    {
+      "case": "strict complete search text and exactly one result",
+      "pass": true,
+      "candidate": "66960365"
+    },
+    {
+      "case": "search clear",
+      "pass": true,
+      "candidate": "66960365"
+    },
+    {
+      "case": "search return restores ledger",
+      "pass": true,
+      "candidate": "66960365"
+    },
+    {
+      "case": "editor opens existing fixture",
+      "pass": true,
+      "candidate": "66960365"
+    },
+    {
+      "case": "editor cancel returns without save",
+      "pass": true,
+      "candidate": "66960365"
+    },
+    {
+      "case": "charts open with imported data",
+      "pass": true,
+      "candidate": "66960365"
+    },
+    {
+      "case": "chart back home",
+      "pass": true,
+      "candidate": "66960365"
+    }
+  ],
+  "rendererQualification": {
+    "sameApk": "18e44e9e",
+    "explicitHost": "Repeated No response to onStartJob; main waits in HWUI RenderProxy.setStopped",
+    "defaultAuto": "Same APK and dataset cold start 942ms, strict search/editor/chart cases pass; final candidate cold start 908ms",
+    "interpretation": "Environment-controlled diagnostic, not app speedup benchmark or physical-device guarantee"
+  },
+  "verificationGaps": [
+    "Physical OPPO install, physical gestures/folding and long-running behavior NOT RUN",
+    "Real account/cloud/model services NOT RUN",
+    "Export/backup/restore end-to-end matrix not rerun in this performance increment; existing tests ran",
+    "No before/after FPS or universal latency guarantee",
+    "One pre-existing private ZIP fixture missing and skipped"
+  ],
+  "delivery": {
+    "mainDeviceTouched": false,
+    "userLedgerTouched": false,
+    "commitPushPublish": false,
+    "olderSchema32ApkDowngrade": "Do not directly downgrade after schema33 migration"
+  },
+  "finalDuplicateReplay": {
+    "candidate": "66960365478d5243f64b3895a2447bdb7939884deff26e497e9b6f6bc1513991",
+    "all14000DuplicatesSkipped": true,
+    "allFieldsHashUnchanged": true,
+    "uiLabels": [
+      "南烛枫",
+      "‹ 授权与导入",
+      "一键采集",
+      "一键采集",
+      "双指上划 · 上下音量键",
+      "未设置",
+      "›",
+      "导入方式",
+      "从图片导入",
+      "识别订单与账单截图",
+      "›",
+      "从表格导入",
+      "支持 CSV 与 XLSX",
+      "›",
+      "手动记一笔",
+      "›",
+      "最近结果",
+      "最近导入报告",
+      "解析 14000 · 导入 0 · 拒绝 0",
+      "›"
+    ],
+    "diagnosticElapsedSeconds": 9.55,
+    "timingIsComparativeBenchmark": false
+  },
+  "finalContactSheetReviewed": true,
+  "cleanup": {
+    "avd": "NanfengjiPerf20261017Task",
+    "stoppedAndDeletedOnlyTaskCreatedAvd": true,
+    "mainDeviceTouched": false
+  }
+}

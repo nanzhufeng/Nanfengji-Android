@@ -49,7 +49,7 @@ import com.nanzhufeng.expensecapture.data.cloud.SupabaseNanfengCloudGateway
 import com.nanzhufeng.expensecapture.data.importexport.PortableSubscriptionArchive
 import com.nanzhufeng.expensecapture.data.importexport.PortableSubscriptionArchiveData
 import com.nanzhufeng.expensecapture.data.importexport.ImageTextRecognizer
-import com.nanzhufeng.expensecapture.data.importexport.ImageImportReviewDraftStore
+import com.nanzhufeng.expensecapture.data.importexport.AsyncImageImportReviewDraftStore
 import com.nanzhufeng.expensecapture.data.importexport.SharedPreferencesImageImportReviewDraftStore
 import com.nanzhufeng.expensecapture.data.evidence.ImageEvidenceIngestion
 import com.nanzhufeng.expensecapture.data.evidence.PrivateEvidenceStore
@@ -125,6 +125,9 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.map
 
 class ExpenseCaptureApplication : Application(), com.nanzhufeng.expensecapture.data.capture.ShortcutProbeOwner, com.nanzhufeng.expensecapture.data.capture.OneShotCaptureOwner {
+    internal val captureServiceDiagnostics by lazy {
+        com.nanzhufeng.expensecapture.data.capture.CaptureServiceDiagnostics(this)
+    }
     lateinit var appSkinPreferenceStore: AppSkinPreferenceStore
         private set
     lateinit var appFontSizePreferenceStore: AppFontSizePreferenceStore
@@ -175,7 +178,7 @@ class ExpenseCaptureApplication : Application(), com.nanzhufeng.expensecapture.d
     lateinit var subscriptionEditorDraftStore: SubscriptionEditorDraftStore
         private set
 
-    lateinit var imageImportReviewDraftStore: ImageImportReviewDraftStore
+    lateinit var imageImportReviewDraftStore: AsyncImageImportReviewDraftStore
         private set
 
     lateinit var notificationCaptureCoordinator: NotificationCaptureCoordinator
@@ -285,6 +288,9 @@ class ExpenseCaptureApplication : Application(), com.nanzhufeng.expensecapture.d
     override fun onCreate() {
         super.onCreate()
         val screenshotCaptureProcess = isScreenshotCaptureProcess()
+        if (!screenshotCaptureProcess && android.os.Build.VERSION.SDK_INT >= 34) {
+            runCatching { captureServiceDiagnostics.start() }
+        }
         if (screenshotCaptureProcess) {
             // ML Kit 的 AndroidX Startup provider 只在主进程自动初始化；独立截图进程必须
             // 在创建任何 TextRecognizer 前显式初始化，否则会收到截图却无法进入 OCR。
@@ -389,7 +395,10 @@ class ExpenseCaptureApplication : Application(), com.nanzhufeng.expensecapture.d
             applicationContext,
             enqueueCloudSyncAfterChange
         )
-        imageImportReviewDraftStore = SharedPreferencesImageImportReviewDraftStore(applicationContext)
+        imageImportReviewDraftStore = AsyncImageImportReviewDraftStore(
+            SharedPreferencesImageImportReviewDraftStore(applicationContext),
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+        )
         captureReviewRepository = RoomCaptureReviewRepository(
             dao = database.captureReviewDao(),
             screenshotEvidenceDao = database.screenshotEvidenceDao(),

@@ -1,0 +1,278 @@
+{
+  "date": "2026-10-17T09:47+08:00",
+  "scope": "Chart layout follows ledger material header and continuous edge-to-edge content; shared header extraction; local WORKTREE only",
+  "monorepoBase": "be25b10e839b61ced23c5c72a21a80a6ee60a35a",
+  "branch": "fix/screenshot-cold-start-audit",
+  "verificationScope": "WORKTREE",
+  "change": {
+    "headerOwner": "MaterialPageHeader shared by LedgerHeroHeader and AnalyticsScreen",
+    "chartHeader": "Centered 图表/back; current material artwork; spending total opens original detail; white status icons with shared protection",
+    "removed": "Standalone summary card and range/count/CNY metric pills",
+    "chartSurface": "Full-width continuous surface with 24dp top corners; donut/bar/selection/13-entry pie legend together; existing bottom filters preserved",
+    "selectedCategory": "Floating percentage pill merged into compact category/detail row with native arrow",
+    "statisticsOrLedgerWritesChanged": false
+  },
+  "compiledInputs": {
+    "count": 736,
+    "manifest": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/chart-layout-20261017-aa020c55/source-inputs.json",
+    "snapshot": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/chart-layout-20261017-aa020c55/source-inputs.tar.gz",
+    "snapshotSha256": "abc4b6e4aa1603dfdeb57a49b91e0386c16a706591eb845cd770ecfdd961d23f",
+    "changedSince0779dd80": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/MainActivity.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/AnalyticsScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/SimpleCharts.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/LedgerHeroHeader.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/MaterialPageHeader.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/analytics/AnalyticsFilterAssemblyContractTest.kt"
+    ],
+    "unchangedAfterFreeze": true
+  },
+  "build": {
+    "tests": {
+      "tests": 1671,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "skipReason": "Existing private real-ZIP fixture absent",
+    "compileDebugAndroidTestKotlin": "PASS (compile only)",
+    "lintRelease": "PASS",
+    "assembleRelease": "PASS",
+    "duration": "1m 31s",
+    "log": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/chart-layout-20261017-aa020c55/build.log",
+    "connectedAndroidTest": "PROHIBITED; NOT RUN"
+  },
+  "candidate": {
+    "path": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/chart-layout-20261017-aa020c55/Nanfengji-chart-layout-candidate.apk",
+    "sha256": "aa020c551586f36b18c76bda28d814fd21ccb2b61dec4e1695ce8b01a3862ecd",
+    "bytes": 119910475,
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "versionName": "1.0.17",
+    "versionCode": 19,
+    "debuggable": false,
+    "emulatorReadbackMatches": true
+  },
+  "qa": {
+    "environment": "Task-owned visible Android 15 AVD, emulator-5594; no main device commands",
+    "baseline": "Same task AVD and month/data/viewport before candidate installation; baseline APK not separately pulled this turn",
+    "sameDataComparison": {
+      "monthSpendingBefore": 488.8,
+      "monthSpendingAfter": 488.8,
+      "portrait": "1140x2616, 442dpi, font1.0",
+      "image": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/chart-layout-20261017-aa020c55/ui/chart-before-after-contact.jpg"
+    },
+    "syntheticLedger": {
+      "totalRows": 164,
+      "expenseRows": 160,
+      "incomeRows": 4,
+      "allSpending": 1235150.54,
+      "monthSpending": 488.8,
+      "todaySpending": 442.0,
+      "yearSpending": 1235140.54,
+      "importsOrBillMutationsThisTask": false
+    },
+    "cases": {
+      "functional": [
+        {
+          "case": "10-after-all",
+          "pass": true
+        },
+        {
+          "case": "11-range-sheet",
+          "pass": true
+        },
+        {
+          "case": "12-after-month",
+          "pass": true
+        },
+        {
+          "case": "13-total-detail",
+          "pass": true
+        },
+        {
+          "case": "14-total-detail-return",
+          "pass": true
+        },
+        {
+          "case": "15-all-category-legend",
+          "pass": true
+        },
+        {
+          "case": "16-category-detail",
+          "pass": true
+        },
+        {
+          "case": "17-category-detail-return",
+          "pass": true
+        },
+        {
+          "case": "18-chart-sheet",
+          "pass": true
+        },
+        {
+          "case": "19-bar-chart",
+          "pass": true
+        },
+        {
+          "case": "20-dimension-sheet",
+          "pass": true
+        },
+        {
+          "case": "21-source-chart",
+          "pass": true
+        },
+        {
+          "case": "22-currency-chart",
+          "pass": true
+        },
+        {
+          "case": "23-currency-detail",
+          "pass": true
+        },
+        {
+          "case": "24-currency-detail-return",
+          "pass": true
+        },
+        {
+          "case": "25-range-today",
+          "pass": true
+        },
+        {
+          "case": "25-range-year",
+          "pass": true
+        },
+        {
+          "case": "25-range-all",
+          "pass": true
+        },
+        {
+          "case": "25-range-month",
+          "pass": true
+        },
+        {
+          "case": "26-back-home",
+          "pass": true
+        },
+        {
+          "case": "27-shared-ledger-header",
+          "pass": true
+        },
+        {
+          "case": "28-independent-search",
+          "pass": true
+        },
+        {
+          "case": "29-search-back-ledger",
+          "pass": true
+        },
+        {
+          "case": "30-final-home",
+          "pass": true
+        }
+      ],
+      "skins": [
+        {
+          "case": "40-chart-skin-0",
+          "pass": true
+        },
+        {
+          "case": "40-chart-skin-1",
+          "pass": true
+        },
+        {
+          "case": "40-chart-skin-2",
+          "pass": true
+        },
+        {
+          "case": "40-chart-skin-3",
+          "pass": true
+        },
+        {
+          "case": "40-chart-skin-4",
+          "pass": true
+        },
+        {
+          "case": "40-chart-skin-5",
+          "pass": true
+        },
+        {
+          "case": "40-chart-skin-6",
+          "pass": true
+        }
+      ],
+      "viewports": [
+        {
+          "case": "60-expanded-chart",
+          "pass": true
+        },
+        {
+          "case": "61-expanded-bar",
+          "pass": true
+        },
+        {
+          "case": "62-chart-resize-phone",
+          "pass": true
+        },
+        {
+          "case": "63-chart-resize-expanded",
+          "pass": true
+        },
+        {
+          "case": "64-large-font-chart",
+          "pass": true
+        },
+        {
+          "case": "65-large-font-detail",
+          "pass": true
+        },
+        {
+          "case": "66-large-font-detail-return",
+          "pass": true
+        }
+      ]
+    },
+    "visualReview": "Before/after contact, all seven chart skins/status icons, expanded pie/bar and live resize, 1.3 font and detail return reviewed",
+    "sharedHeaderRegression": "Ledger and independent plain search open/back verified on final bytes"
+  },
+  "cleanup": {
+    "ownedEmulatorStopped": true,
+    "ownedSerial": "emulator-5594",
+    "noOtherEmulatorCommands": true,
+    "unrelated5592PresentBeforeAndAfter": true,
+    "ownFilesRemoved": [
+      "/sdcard/nanfengji-chart-window.xml"
+    ],
+    "originalSkinRestored": "玄岩浮影",
+    "viewportRestored": {
+      "size": "Physical size: 1140x2616",
+      "density": "Physical density: 442",
+      "fontScale": "1.0"
+    },
+    "leftAtHome": true,
+    "noUninstallOrClear": true
+  },
+  "evidenceBoundary": {
+    "mainDeviceInstall": "NOT RUN; no current authorization",
+    "userBills": "Untouched",
+    "physicalGestures": "NOT RUN",
+    "realCloudOrModel": "NOT RUN; UI scope only",
+    "physicalFoldWithModalOpen": "UNKNOWN; wm size simulation is not physical hinge acceptance",
+    "githubCommitPushRelease": "NOT RUN"
+  },
+  "automationNotes": [
+    "An initial freeze helper had a local baseline path typo; the following preinstall read-only assertion stopped on the old UI. Final functional run was restarted after signed install/readback.",
+    "Pie legend label selects a segment; native selected-category arrow opens the detail. The final test covers selection plus the detail arrow.",
+    "Range is preserved when returning to reports; final tests explicitly select each expected range instead of assuming reset.",
+    "The first expanded-screen chooser lookup occurred before the modal settled; bounded UI polling passed. The failed test cleanup resized with the modal opening and briefly retained its old window bounds; physical hinge/modal behavior remains UNKNOWN."
+  ],
+  "documentationChecks": {
+    "registeredDocuments": 235,
+    "domains": 14,
+    "registryErrors": 0,
+    "localLinksChecked": 127,
+    "missingLinks": 0,
+    "frozenInputsRechecked": 736,
+    "changedInputs": 0,
+    "scopedDiffWhitespace": "PASS"
+  }
+}

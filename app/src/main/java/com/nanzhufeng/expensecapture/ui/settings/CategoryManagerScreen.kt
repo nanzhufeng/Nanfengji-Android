@@ -1,5 +1,9 @@
 package com.nanzhufeng.expensecapture.ui.settings
 
+import com.nanzhufeng.expensecapture.ui.capture.primaryCategoryPresentation
+import com.nanzhufeng.expensecapture.ui.capture.secondaryCategoryPresentation
+import com.nanzhufeng.expensecapture.ui.theme.forHomeCardSurfaces
+import com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,6 +25,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import com.nanzhufeng.expensecapture.ui.common.AppButton as Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.foundation.shape.CircleShape
+import com.nanzhufeng.expensecapture.ui.theme.AppIcon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,6 +76,7 @@ fun CategoryManagerScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppSkinTokens.current
+    val surfaces = colors.forHomeCardSurfaces()
     BackHandler(onBack = onBack)
     var editRequest by remember { mutableStateOf<CategoryEditRequest?>(null) }
     val groups = state.groups.ifEmpty { state.enabledGroups }
@@ -77,26 +87,19 @@ fun CategoryManagerScreen(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 16.dp)
-            .padding(top = 16.dp, bottom = 10.dp),
+            .padding(bottom = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = "‹",
-                modifier = Modifier.clickable(onClick = onBack),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("管理分类", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                Text("管理一级与二级分类", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SecondaryPageHeader(
+            title = "管理分类",
+            onBack = onBack,
+            trailingContent = {
+                IconButton(onClick = onRestoreDefaults, modifier = Modifier.size(48.dp).clip(CircleShape)) {
+                    AppIcon(Icons.Rounded.Restore, contentDescription = "恢复默认", tint = colors.textPrimary)
+                }
             }
-            OutlinedButton(onClick = onRestoreDefaults) {
-                Text("恢复默认")
-            }
-        }
+        )
 
         state.message?.let { message ->
             Text(
@@ -131,35 +134,36 @@ fun CategoryManagerScreen(
                     .width(86.dp)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(18.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
+                    .background(surfaces.surfaceRaised)
                     .padding(vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 items(groups, key = { it.l1.name }) { group ->
                     val selected = group.l1 == selectedL1
+                    val presentation = primaryCategoryPresentation(group)
                     val accent = colors.readableAccent(categoryAccent(group.l1))
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 6.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(if (selected) accent.copy(alpha = 0.14f) else androidx.compose.ui.graphics.Color.Transparent)
+                            .background(if (selected) accent.copy(alpha = 0.07f) else androidx.compose.ui.graphics.Color.Transparent)
                             .clickable { onSelectL1(group.l1) }
                             .padding(vertical = 9.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         FlatIcon(
-                            kind = iconKindForCategorySummary(group.l1, group.defaultL2Name()),
+                            kind = presentation.icon,
                             color = accent,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(28.dp)
                         )
                         Text(
-                            group.label.take(4),
+                            presentation.label,
                             style = MaterialTheme.typography.labelSmall,
                             color = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -179,7 +183,7 @@ fun CategoryManagerScreen(
                         onClick = {
                             editRequest = CategoryEditRequest("新增二级分类", "") { name -> onAddL2(selectedL1, name) }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = categoryAccent(selectedL1), contentColor = com.nanzhufeng.expensecapture.ui.common.accessibleContentColor(categoryAccent(selectedL1), androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black))
+                        colors = ButtonDefaults.buttonColors(containerColor = categoryAccent(selectedL1), contentColor = androidx.compose.ui.graphics.Color.White)
                     ) {
                         Text("新增二级")
                     }
@@ -189,6 +193,7 @@ fun CategoryManagerScreen(
                     items(selectedGroup?.l2Options.orEmpty(), key = { it.key }) { item ->
                         L2CategoryRow(
                             item = item,
+                            l1 = selectedL1,
                             accent = colors.readableAccent(categoryAccent(selectedL1)),
                             onRename = {
                                 editRequest = CategoryEditRequest("修改二级分类", item.name) { name -> onRenameL2(item.key, name) }
@@ -216,30 +221,27 @@ fun CategoryManagerScreen(
 @Composable
 private fun L2CategoryRow(
     item: ManagedL2Category,
+    l1: L1Category,
     accent: androidx.compose.ui.graphics.Color,
     onRename: () -> Unit,
     onDisable: () -> Unit
 ) {
+    val surfaces = LocalAppSkinTokens.current.forHomeCardSurfaces()
+    val presentation = secondaryCategoryPresentation(l1, item.name)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = if (item.enabled) 0.92f else 0.45f))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.62f), RoundedCornerShape(16.dp))
+            .background(surfaces.surface.copy(alpha = if (item.enabled) 1f else 0.45f))
+            .border(1.dp, surfaces.divider.copy(alpha = 0.62f), RoundedCornerShape(16.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(99.dp))
-                .background(accent.copy(alpha = 0.10f))
-                .padding(horizontal = 8.dp, vertical = 4.dp)
-        ) {
-            Text(if (item.builtIn) "默认" else "自定", style = MaterialTheme.typography.labelSmall, color = accent, fontWeight = FontWeight.Bold)
-        }
+        FlatIcon(presentation.icon, accent, Modifier.size(28.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(item.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+            Text(presentation.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+            Text(if (item.builtIn) "默认" else "自定", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!item.enabled) {
                 Text("已删除，不再出现在记一笔选项", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

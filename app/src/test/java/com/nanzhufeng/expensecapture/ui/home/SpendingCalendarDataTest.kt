@@ -280,6 +280,33 @@ class SpendingCalendarDataTest {
         }
     }
 
+    @Test
+    fun dayGridRowsFollowTheVisibleMonthInsteadOfAlwaysReservingSixWeeks() {
+        fun rowsFor(date: LocalDate): Int {
+            val result = SpendingCalendarAggregator.items(
+                dailyAmounts = emptyMap(),
+                granularity = SpendingCalendarGranularity.DAY,
+                anchorDate = date
+            )
+            return spendingCalendarRowCount(result.items, SpendingCalendarGranularity.DAY)
+        }
+
+        assertEquals(5, rowsFor(LocalDate.of(2026, 10, 18)))
+        assertEquals(6, rowsFor(LocalDate.of(2026, 3, 18)))
+    }
+
+    @Test
+    fun monthGridRowsUseFourColumns() {
+        val result = SpendingCalendarAggregator.items(
+            dailyAmounts = emptyMap(),
+            granularity = SpendingCalendarGranularity.MONTH,
+            anchorDate = LocalDate.of(2026, 10, 18)
+        )
+
+        assertEquals(4, spendingCalendarColumnCount(SpendingCalendarGranularity.MONTH))
+        assertEquals(3, spendingCalendarRowCount(result.items, SpendingCalendarGranularity.MONTH))
+    }
+
     private fun amounts(vararg values: Pair<String, Double>): Map<LocalDate, Double> =
         values.associate { (date, amount) -> LocalDate.parse(date) to amount }
 }

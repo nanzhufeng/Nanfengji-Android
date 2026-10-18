@@ -32,6 +32,25 @@ data class SpendingCalendarResult(val items: List<SpendingPeriodItem>, val total
     val size: Int get() = items.size
 }
 
+internal fun spendingCalendarColumnCount(granularity: SpendingCalendarGranularity): Int = when (granularity) {
+    SpendingCalendarGranularity.DAY -> 7
+    SpendingCalendarGranularity.WEEK -> 3
+    SpendingCalendarGranularity.MONTH -> 4
+    SpendingCalendarGranularity.YEAR -> 5
+}
+
+internal fun spendingCalendarRowCount(
+    items: List<SpendingPeriodItem>,
+    granularity: SpendingCalendarGranularity
+): Int {
+    val columns = spendingCalendarColumnCount(granularity)
+    val leadingBlanks = if (granularity == SpendingCalendarGranularity.DAY) {
+        items.firstOrNull()?.startDate?.dayOfWeek?.value?.minus(1) ?: 0
+    } else 0
+    val trailingBlanks = (columns - ((leadingBlanks + items.size) % columns)) % columns
+    return ((leadingBlanks + items.size + trailingBlanks) / columns).coerceAtLeast(1)
+}
+
 data class SpendingCalendarDateRange(
     val startDate: LocalDate,
     val endDate: LocalDate

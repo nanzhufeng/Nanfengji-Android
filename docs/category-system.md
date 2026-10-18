@@ -3,17 +3,17 @@
 
 # 消费分类体系
 
-更新时间：2026-10-10
+更新时间：2026-10-18（合同复核，未改分类或账本）
 
 > ## 当前代码与已确认需求的冲突（优先）
 >
-> 南烛枫已确认：买菜、包装食品和偏原材料、需要制作的食品不应强行归“零食水果”或“外卖”，需要新增一个饮食二级分类。当前 `CategoryCatalog.expenseL2Options` 尚未包含该项；因此下方列表是**当前代码事实**，不是该需求已完成的证明。当前美团截图入账链路完成前，不在分类模块顺手实施；后续先共同确认名称和商品边界，再补迁移、分类器和回归。
+> 南烛枫已确认：买菜、包装食品和偏原材料、需要制作的食品不应强行归“零食水果”或“外卖”，需要新增一个饮食二级分类。当前 `CategoryCatalog.expenseL2Options` 尚未包含该项；因此下方列表是**当前代码事实**，不是该需求已完成的证明。该项是未实现需求，不绑定某次截图排错阶段；后续先共同确认名称和商品边界，再按独立功能增量补迁移、分类器和回归。
 
 ## 1. 当前状态
 
 分类不是草图，已经落地到代码和数据库。
 
-支出分类选择器的“其他”固定放在一级分类列表最后，其他项保留管理分类中的相对顺序；选择器内容底部保留 36dp 留白，并沿用宿主的导航栏安全区。此规则同时用于编辑流水和图表批量分类，不改数据库排序或已有流水分类。
+分类仓库的共享展示投影将“其他”固定放在一级分类列表最后，其余项保留持久排序；管理分类、记一笔及图表批量分类共用此顺序，不各自重排，不改数据库排序或已有流水分类。选择器内容底部保留 36dp 留白，并沿用宿主导航栏安全区。一级名称直接使用当前目录的完整名称，取消入口私有缩写；一级图标按稳定分类身份、二级图标按一级身份与完整二级名称经 CategoryIconCatalog 精确映射，再由 CategoryPresentation 统一投影，管理与选择使用同一映射。打开的记账草稿保存所选二级稳定 key，目录改名后按 key 更新显示与保存名称；缺失或停用身份不猜选同名项。历史引用的持久改名继续由分类仓库负责。
 
 关键文件：
 
@@ -113,7 +113,8 @@
 
 - `merchant`：原始交易对象/项目。
 - `normalizedMerchant`：归一化交易对象名。
-- `rawText`：备注/原始证据。
+- `rawText`：原始输入证据，不是用户最终备注。
+- `userRemark`：用户最终备注；null、显式空串和历史回退由LedgerRemarkPolicy持有。
 
 交易对象用于搜索、纠错、学习，不作为底部一级筛选。
 
@@ -134,7 +135,7 @@
 
 ## 8. 基金定投/投资扣款
 
-基金定投、基金申购、基金认购、买入、理财等关键词应识别为 `TRANSFER`。
+文本／通知适配中的基金定投、基金申购、基金认购、买入、理财等投资场景由现有事件分类器识别为 `TRANSFER`；这不是当前原图模型入口的本地关键词接管规则。主动采集的类型与类型修正匹配仍按模型合同。
 
 原因：
 
@@ -144,13 +145,12 @@
 
 ## 9. 默认分类优先级
 
-建议优先级：
+不同输入不共用一张宽泛优先级表：
 
-1. 用户手动修正过的分类。
-2. 历史随手记中同交易对象/同关键词的分类。
-3. 明确商品或服务关键词。
-4. 来源平台辅助判断。
-5. 无法判断进入其他。
+1. 手工／明确人工确认：使用当前有效目录中的明确选择，不被模型或学习反向覆盖。
+2. 当前主动窗口模型：模型与当前目录、有效备注分类记忆及字段学习共同进入既有裁决；[模型合同](screenshot-model-recording-contract.md)持有输入／最终可入账条件，[备注学习合同](contracts/remark-category-learning.md)持有匹配。不得用“同交易对象历史偏好优先”或“无法判断直接其他”代替该链。
+3. AutomaticCategoryDecisionCore：当前有效明确选择先决，已成立配送／商品语义、经上下文验证的个人偏好及模型候选按源码合议；语义冲突保留复核，不用来源或金额单独裁决。它不是让主动采集恢复OCR本地兜底的授权。
+4. 第三方CSV／XLSX、手动图片和通知使用各自输入适配与协议边界；可回导已确认值精确保真，原始文件优先级见下节，不把它套用到后续模型采集。
 
 补充规则：
 
@@ -186,7 +186,7 @@
 - `出行/公交地铁` -> 出行交通 > 打车公交；`行车交通/私家车费用` -> 出行交通 > 充电加油停车。
 - `出差旅游/住宿费` -> 娱乐休闲 > 旅游度假。
 
-真相层只读审计结果：12,988 笔支出中，12,501 笔可由明确备注/交易对象证据或上述高置信组合归档，覆盖率为 96.25%。剩余 487 笔、26 种组合继续保留“其他消费”，包括 `生活/其他`、`其他杂项/其他支出`、水果奶茶混合、飞机高铁混合、意外丢失和玄学等。现有 L2 无法诚实拆分时，不得为了提高覆盖率猜测分类。
+旧数据集的只读审计曾统计：12,988 笔支出中，12,501 笔可由明确备注/交易对象证据或上述高置信组合归档，覆盖率为 96.25%；这是该数据集证据，不是当前手机统计。其余 487 笔、26 种组合继续保留“其他消费”，包括 `生活/其他`、`其他杂项/其他支出`、水果奶茶混合、飞机高铁混合、意外丢失和玄学等。现有 L2 无法诚实拆分时，不得为了提高覆盖率猜测分类。
 
 后续可做轻量 ML，但必须：
 
@@ -204,3 +204,79 @@
 - `双门襟防风鹅绒服`：购物消费 > 衣物鞋包。
 - `基金定投扣款`：TRANSFER，不计入支出。
 - `港卡还款`、`美元信用卡还款`：默认非消费，避免重复统计。
+
+## 二级分类图标完整清单（2026-10-17）
+
+60项内置支出及7项收入各自明确分配图形，不依赖关键词先后顺序。14项一级图标、67项二级图标及2项收入组导航不复用图形；本轮对主设备有效60项支出目录只读核对，无自建项目。此规则约束当前内置目录，未知自建名称仍按现有语义/父类回退，不承诺任意未来自建名称可自动产生唯一图标。旧名称仅沿现有明确别名兼容，不改分类身份、顺序或账本。新增内置项必须补清单并通过完整覆盖及实际绘制路径去重回归。
+
+| 一级身份 | 二级分类 | 图形 |
+| --- | --- | --- |
+| FOOD | 外卖 | TakeoutDining |
+| FOOD | 烟酒茶 | WineBar |
+| FOOD | 零食水果 | Tabler filled cherry, MIT; category_snack_fruit vector |
+| FOOD | 早中晚餐 | SetMeal |
+| TRANSPORT | 打车公交 | DirectionsCar |
+| TRANSPORT | 地铁高铁 | Train |
+| TRANSPORT | 飞机出行 | Flight |
+| TRANSPORT | 充电加油停车 | EvStation |
+| TRANSPORT | 共享出行 | PedalBike |
+| LIVING | 房租房贷 | RealEstateAgent |
+| LIVING | 水电燃气 | WaterDrop |
+| LIVING | 物业维修 | Handyman |
+| LIVING | 家居家电 | Weekend |
+| LIVING | 生活杂费 | ReceiptLong |
+| SHOPPING | 衣物鞋包 | Checkroom |
+| SHOPPING | 数码硬件 | Devices |
+| SHOPPING | 个护清洁 | Sanitizer |
+| SHOPPING | 日用百货 | Inventory2 |
+| SHOPPING | 电商购物 | ShoppingCart |
+| MEMBERSHIP | AI | AutoAwesome |
+| MEMBERSHIP | OpenRouter | official brand asset |
+| MEMBERSHIP | ChatGPT | official brand asset |
+| MEMBERSHIP | Claude | official brand asset |
+| MEMBERSHIP | Apple | official brand asset |
+| MEMBERSHIP | 酷狗 | official brand asset |
+| MEMBERSHIP | 知识星球 | official brand asset |
+| MEMBERSHIP | 京东 | official brand asset |
+| MEMBERSHIP | 其他会员 | MemberGoldVip（共享FlatIcons；样式见UI合同） |
+| ENTERTAINMENT | 休闲玩乐 | Celebration |
+| ENTERTAINMENT | 游戏充值 | SportsEsports |
+| ENTERTAINMENT | 电影演出 | Theaters |
+| ENTERTAINMENT | 旅游度假 | Luggage |
+| ENTERTAINMENT | 数字内容 | VideoLibrary |
+| LEARNING | 课程培训 | School |
+| LEARNING | 书籍资料 | MenuBook |
+| LEARNING | 考试证书 | WorkspacePremium |
+| LEARNING | 专业资料 | LibraryBooks |
+| LEARNING | 学习工具 | DesignServices |
+| SOCIAL | 红包礼金 | Mail |
+| SOCIAL | 礼物 | Redeem |
+| SOCIAL | 聚会 | Liquor |
+| SOCIAL | 组织会费 | AccountTree |
+| SOCIAL | 社交往来 | Handshake |
+| HEALTH | 药品 | Medication |
+| HEALTH | 门诊医院 | LocalHospital |
+| HEALTH | 体检 | MonitorHeart |
+| HEALTH | 保险 | VerifiedUser |
+| HEALTH | 健康用品 | MedicalServices |
+| DIGITAL_SERVICE | 手机话费 | PhoneIphone |
+| DIGITAL_SERVICE | 宽带网络 | Router |
+| DIGITAL_SERVICE | 网络服务 | CloudQueue |
+| DONATION | 公益捐赠 | Favorite |
+| DONATION | 寺庙香火 | TempleBuddhist |
+| DONATION | 其他捐赠 | Diversity1 |
+| FINANCE | 投资亏损 | TrendingDown |
+| FINANCE | 赔偿罚款 | Gavel |
+| FINANCE | 缴税 | RequestQuote |
+| FINANCE | 贷款 | CreditScore |
+| OTHER_ABNORMAL | 其他消费 | Receipt |
+| OTHER_ABNORMAL | 意外损失 | ReportProblem |
+| INCOME | 工资收入 | Work |
+| INCOME | 奖金收入 | EmojiEvents |
+| INCOME | 外包收入 | Construction |
+| INCOME | 投资收入 | TrendingUp |
+| INCOME | 利息收入 | Percent |
+| INCOME | 礼金收入 | MarkEmailRead |
+| INCOME | 意外来钱 | Paid |
+
+零食水果使用 Tabler Icons 的[实心樱桃矢量](https://github.com/tabler/tabler-icons/blob/main/icons/filled/cherry.svg)，按[MIT许可](https://github.com/tabler/tabler-icons/blob/main/LICENSE)保留来源，完整许可随包保存于`app/src/main/assets/licenses/tabler-icons-LICENSE.txt`；会员皇冠及MemberGoldVip为按用户确认样式维护的应用内矢量，其他通用功能图形沿用 Material Rounded 矢量（Apache-2.0）。平台项沿用真实品牌资产，来源见[平台图标](brand-icon-sources.md)。

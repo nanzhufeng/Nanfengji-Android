@@ -330,7 +330,7 @@
   },
   "testRuntimeNote": "Added java.base/java.io add-opens only to local unit-test JVM for Robolectric SAF FileDescriptor support; no app runtime flags/permissions changed",
   "candidate": {
-    "path": "<local-path>",
+    "path": "/Users/nanzhufeng/.codex/artifacts/nanfengji-export-backup-20261016/Nanfengji-v1.0.16-BackupExport-54568393.apk",
     "sha256": "54568393f008f2685568f588250c4e7c70aae61e102d46f2dcdb075c2cfc3c78",
     "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
     "versionName": "1.0.16",
@@ -343,22 +343,22 @@
   "realBillsModified": false,
   "realBackupOrExportCreated": false,
   "realModelsCalled": false,
-  "sourceInputs": "<local-path>",
+  "sourceInputs": "/Users/nanzhufeng/.codex/artifacts/nanfengji-export-backup-20261016/source-inputs.json",
   "sourceInputsSha256": "e29dc84a24b87dde968defad34a9776f285505c76a4e875ed780b33e856f6a19",
   "qaImages": [
-    "<local-path>",
-    "<local-path>"
+    "/Users/nanzhufeng/.codex/artifacts/nanfengji-export-backup-20261016/long-remark.png",
+    "/Users/nanzhufeng/.codex/artifacts/nanfengji-export-backup-20261016/mixed-currency.png"
   ],
   "logs": [
-    "<local-path>",
-    "<local-path>",
-    "<local-path>",
-    "<local-path>",
-    "<local-path>",
-    "<local-path>",
-    "<local-path>",
-    "<local-path>",
-    "<local-path>"
+    "/Users/nanzhufeng/.codex/artifacts/nanfengji-export-backup-20261016/nanfengji-backup-one-shot-red-20261016.log",
+    "/Users/nanzhufeng/.codex/artifacts/nanfengji-export-backup-20261016/nanfengji-backup-one-shot-green-20261016.log",
+    "/Users/nanzhufeng/.codex/artifacts/nanfengji-export-backup-20261016/nanfengji-export-directory-red-20261016.log",
+    "/Users/nanzhufeng/.codex/artifacts/nanfengji-export-backup-20261016/nanfengji-export-directory-green-20261016.log",
+    "/Users/nanzhufeng/.codex/artifacts/nanfengji-export-backup-20261016/nanfengji-image-export-close-red-20261016.log",
+    "/Users/nanzhufeng/.codex/artifacts/nanfengji-export-backup-20261016/nanfengji-export-record-remarks-red-20261016.log",
+    "/Users/nanzhufeng/.codex/artifacts/nanfengji-export-backup-20261016/nanfengji-image-data-red-20261016.log",
+    "/Users/nanzhufeng/.codex/artifacts/nanfengji-export-backup-20261016/nanfengji-export-owner-red-20261016.log",
+    "/Users/nanzhufeng/.codex/artifacts/nanfengji-export-backup-20261016/nanfengji-export-backup-owner-final-build-20261016.log"
   ],
   "androidStorageReference": "https://developer.android.com/training/data-storage/shared/documents-files?hl=en",
   "verificationGaps": [

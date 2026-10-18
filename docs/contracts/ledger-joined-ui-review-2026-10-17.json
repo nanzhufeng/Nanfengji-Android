@@ -1,0 +1,537 @@
+{
+  "date": "2026-10-17",
+  "status": "LOCAL TARGETED UI/BUILD VERIFIED; SUBSEQUENT USER-AUTHORIZED MAIN-DEVICE OVERLAY VERIFIED",
+  "candidate": {
+    "avd": "NanfengjiJoined_01a148c9",
+    "emulator": "emulator-5584",
+    "emulatorPid": 54824,
+    "createdAvd": true,
+    "installedReadbackMatches": true,
+    "candidateApk": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/ledger-joined-group-20261017-14e54888/Nanfengji-ledger-joined-group.apk",
+    "candidateSha256": "14e548880a49a0fe1c2b7c41c16b9d6e1477e1789da82f8a515576181b1b80d8",
+    "candidateCertificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "tests": {
+      "tests": 1711,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "sourceInputCount": 774,
+    "evidenceRoot": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/ledger-joined-group-20261017-14e54888"
+  },
+  "requests": [
+    "Expanded time summary and its bills form a continuous surface",
+    "Compact monthly trend taller",
+    "Expand control reduced to 80 percent",
+    "Ledger back/search circular controls",
+    "Current official OpenRouter mark",
+    "OpenRouter model catalog limited to Luna/Haiku5.5/Sonnet5.5",
+    "Export actions on a settings secondary page",
+    "Font size in an anchored small popup with broad all-around soft shadow and no backdrop dim/blur",
+    "Black model choice text and distinct pale green/orange/purple surfaces for Luna/Haiku/Sonnet",
+    "Shared membership crown and other-membership identity card artwork"
+  ],
+  "rootCauses": {
+    "ledger": "Expanded summary incorrectly retained its closed-card bottom rounding and 4dp bottom gap",
+    "trend": "Aspect-ratio-constrained compact body loses most plot height to the separate date axis and safe bottom padding",
+    "models": "OPEN_ROUTER filtering branch returned the full server modelIds; persisted catalog reload also returned unfiltered values"
+  },
+  "sourceScope": {
+    "baseline": "f39b5e4c",
+    "candidate": "14e548880a49a0fe1c2b7c41c16b9d6e1477e1789da82f8a515576181b1b80d8",
+    "changedInputs": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/ai/SecureScreenshotAiSettings.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/domain/ai/ScreenshotAiVisionModelPolicy.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CapturePanelScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/FlatIcons.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/LedgerHeroHeader.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/MaterialPageHeader.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SelectionPopupPosition.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/FontSizePickerPopup.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengAiSettingsScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsActionGroup.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsScreen.kt",
+      "app/src/main/res/drawable/brand_openrouter.xml",
+      "app/src/main/res/drawable/brand_openrouter_dark.xml",
+      "app/src/test/java/com/nanzhufeng/expensecapture/architecture/SettingsExportVisibilityContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/data/ai/SecureScreenshotAiSettingsTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/domain/ai/ScreenshotAiVisionModelPolicyTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/settings/SettingsRootInteractionContractTest.kt"
+    ],
+    "addedInputs": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SelectionPopupPosition.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/FontSizePickerPopup.kt",
+      "app/src/main/res/drawable/brand_openrouter_dark.xml"
+    ],
+    "allOtherInputsUnchanged": true,
+    "databaseAndImportExportBusinessImplementationUnchanged": true,
+    "captureAndLearningRoutingUnchanged": true
+  },
+  "modelRegression": {
+    "publicSeams": [
+      "ScreenshotAiVisionModelPolicy.filter",
+      "SecureScreenshotAiSettings.modelCatalogs/config"
+    ],
+    "redLogs": [
+      "model-policy-red.log",
+      "model-cache-red.log"
+    ],
+    "greenLogs": [
+      "model-policy-green.log",
+      "model-cache-green.log"
+    ],
+    "pollutedRemoteAndLegacyCatalogsFiltered": true,
+    "approvedSavedConfigRetainedOnReload": true
+  },
+  "brandAssets": [
+    {
+      "officialSvg": "verification/ledger-joined-group-20261017-work/brand-sources/glyph-ink.svg",
+      "resource": "app/src/main/res/drawable/brand_openrouter.xml",
+      "sourceSha256": "91be6b8a91745f089bfe42b89a5cbcd4b666fca6473610f9a6c11a31bd7523bc",
+      "resourceSha256": "f8b4d7f3b923b5102abe4ec636cbdfa962e17b06278ff2ec40f4def4c4679a8a",
+      "officialPathAndColorPreserved": true,
+      "sourceAspectRatioPreserved": true,
+      "variant": "ink"
+    },
+    {
+      "officialSvg": "verification/ledger-joined-group-20261017-work/brand-sources/glyph-cloud.svg",
+      "resource": "app/src/main/res/drawable/brand_openrouter_dark.xml",
+      "sourceSha256": "385bbf00cd5718ad652fdfc05b4b4e7d0ea3a834cfd807e1133d3bee2b9a7c81",
+      "resourceSha256": "e23b82c4642a8b4679436bd61112bd100d99167e2bc84addd68b872e2ffcbe77",
+      "officialPathAndColorPreserved": true,
+      "sourceAspectRatioPreserved": true,
+      "variant": "cloud"
+    }
+  ],
+  "syntheticFixture": {
+    "rows": 120,
+    "normalNativeFilePickerImport": true,
+    "rejected": 0,
+    "months": "2026-01 through 2026-10"
+  },
+  "gates": [
+    "testDebugUnitTest",
+    "compileDebugAndroidTestKotlin (compile only)",
+    "lintRelease",
+    "assembleRelease"
+  ],
+  "tests": {
+    "tests": 1711,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "boundaries": {
+    "mainDeviceTouched": false,
+    "realLedgerTouched": false,
+    "realProviderRequests": false,
+    "commitPushPublish": false,
+    "scope": "Local development/emulator QA phase. Subsequent explicitly authorized main-device overlay is recorded separately below."
+  },
+  "verificationGaps": [
+    "Main-device UI/gestures NOT RUN; subsequent authorized overlay is installed and verified separately",
+    "Real AI/provider list service requests NOT RUN; offline fixture and local regressions only",
+    "Original capture-switch shutdown trigger remains unresolved"
+  ],
+  "cleanupPending": false,
+  "fontShadowRevision": "Explicit symmetric ambient rings, 24dp spread inside 28dp transparent window insets; user latest all-around request supersedes bottom-only.",
+  "intermediateUiCandidate": "42333192",
+  "homeUi": {
+    "candidate": "42333192f45b9a2d1ccdf98f6cb9d731df122057bc2b84cfc4fd99def339ef0e",
+    "compactBefore": [
+      113,
+      1843,
+      1027,
+      2129
+    ],
+    "compactAfter": [
+      113,
+      1593,
+      1027,
+      2129
+    ],
+    "compactPlotHeightIncreasePx": 250,
+    "expandedBefore": [
+      1173,
+      1043,
+      2171,
+      1618
+    ],
+    "expandedAfter": [
+      1173,
+      1043,
+      2171,
+      1618
+    ],
+    "expandedPlotHeightUnchanged": true,
+    "selectedDateAndLargeFontReviewedSeparately": true,
+    "actualWeeklyModeAsserted": true
+  },
+  "joinedSurface": {
+    "baseline": "f39b5e4c",
+    "candidate": "42333192",
+    "before": {
+      "header": [
+        0,
+        533,
+        1140,
+        699
+      ],
+      "dateText": [
+        44,
+        743,
+        163,
+        777
+      ],
+      "centerBelowHeaderRgb": [
+        247,
+        247,
+        247
+      ],
+      "bottomCornerRgb": [
+        247,
+        247,
+        247
+      ],
+      "headerInteriorRgb": [
+        255,
+        254,
+        252
+      ]
+    },
+    "after": {
+      "header": [
+        0,
+        533,
+        1140,
+        691
+      ],
+      "dateText": [
+        44,
+        724,
+        163,
+        758
+      ],
+      "centerBelowHeaderRgb": [
+        255,
+        254,
+        252
+      ],
+      "bottomCornerRgb": [
+        255,
+        254,
+        252
+      ],
+      "headerInteriorRgb": [
+        255,
+        254,
+        252
+      ]
+    },
+    "internalGapRemovedPx": 11,
+    "continuousSquareBottomSurfaceVerified": true,
+    "note": "Skin surface is warm white #FFFEFC, not literal #FFFFFF; compare seam/corner to the actual approved interior surface."
+  },
+  "settingsUi": {
+    "candidate": "42333192f45b9a2d1ccdf98f6cb9d731df122057bc2b84cfc4fd99def339ef0e",
+    "fontAppliesAndDismisses": true,
+    "fontRestoredToStandard": true,
+    "exportHasSecondaryRoute": true,
+    "allThreeExportActionsVisible": true,
+    "rangeSurvivesReturn": true,
+    "rootScrollPositionRetained": true,
+    "rootExportBoundsBefore": "[218,2241][370,2288]",
+    "rootExportBoundsAfter": "[218,2241][370,2288]"
+  },
+  "csvExport": {
+    "candidate": "42333192f45b9a2d1ccdf98f6cb9d731df122057bc2b84cfc4fd99def339ef0e",
+    "directoryChosenViaNativeSystemPicker": true,
+    "permissionGrantedOnlyOnTaskAvd": true,
+    "directory": "Documents",
+    "exportedRowCount": 120,
+    "sha256": "d81c48fc96b166903c4bffb1c17c66c4fbfd312b38d1478ed48db0d2525ea778",
+    "bytes": 12276,
+    "headerColumns": 10,
+    "initialAttempt": "Fresh AVD had no export directory. Existing safety gate correctly refused; configured directory through settings and reran successfully.",
+    "noMainDeviceOrRealLedgerUsed": true
+  },
+  "modelUi": {
+    "candidate": "42333192f45b9a2d1ccdf98f6cb9d731df122057bc2b84cfc4fd99def339ef0e",
+    "exactVisibleModelLabels": [
+      "OpenAI · GPT-6 Luna",
+      "Claude Haiku 5.5",
+      "Claude Sonnet 5.5"
+    ],
+    "onlyThreeModelOptions": true,
+    "noApiKeyAndNoLiveRequests": true,
+    "sharedCategoryBrandShownInLightSkin": true
+  },
+  "darkUi": {
+    "candidate": "42333192f45b9a2d1ccdf98f6cb9d731df122057bc2b84cfc4fd99def339ef0e",
+    "darkJoinedAndCollapsed": true,
+    "darkOpenRouterOfficialCloudGlyphShown": true,
+    "darkAndExpandedFontPopupShown": true,
+    "originalSkinViewportAndFontRestored": true,
+    "noMainDeviceTouched": true
+  },
+  "intermediateFontGeometry": {
+    "triggerRowBounds": [
+      50,
+      648,
+      1090,
+      830
+    ],
+    "firstPopupLabelTop": 916,
+    "popupIsBelowTrigger": true,
+    "backgroundComparisonRoi": [
+      40,
+      150,
+      1100,
+      638
+    ],
+    "backgroundMeanAbsoluteRgbDifference": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "backgroundDimAndBlurAbsentAtObservedRoi": true,
+    "shadowOnlyBelowPanelImplementation": true
+  },
+  "visualContactsReviewed": [
+    "layout-compare-contact.jpg (recaptured ready baseline)",
+    "settings-compare-contact.jpg (initial bottom-shadow stage)"
+  ],
+  "automationNotes": [
+    "Initial baseline PNG captured a loading frame while its following XML had reached ready. Preserved the original pair and repeated both exact releases on the same fixture with explicit readiness assertions and installed-package readback.",
+    "Fresh AVD had no export directory; existing gate correctly refused. Chose Documents through the native directory picker and read back a complete 120-row CSV.",
+    "UIAutomator occasionally returned null root; existing bounded fresh-dump retry succeeded.",
+    "Surface is warm white #FFFEFC. Pixel helper compares seam/corner to actual header interior rather than assuming literal #FFFFFF."
+  ],
+  "baselineRecapture": {
+    "onlyTaskAvd": true,
+    "rounds": [
+      {
+        "phase": "before-joined-expanded",
+        "sha256": "f39b5e4cffa877f7c1587198d0efd4c1d0cc2f1937ff8840fa45594173957181",
+        "installedReadbackMatches": true,
+        "readyStateAssertedBeforeScreenshot": true
+      },
+      {
+        "phase": "after-joined-expanded",
+        "sha256": "42333192f45b9a2d1ccdf98f6cb9d731df122057bc2b84cfc4fd99def339ef0e",
+        "installedReadbackMatches": true,
+        "readyStateAssertedBeforeScreenshot": true
+      }
+    ],
+    "reason": "First baseline screenshot captured a loading frame while its subsequent XML had reached ready. Preserved that pair and repeated the exact two releases on the same 120-row fixture after explicit readiness checks.",
+    "noBusinessDataRewritten": true
+  },
+  "finalIncrementScope": {
+    "baseline": "42333192",
+    "candidate": "14e548880a49a0fe1c2b7c41c16b9d6e1477e1789da82f8a515576181b1b80d8",
+    "changedInputs": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/FlatIcons.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/FontSizePickerPopup.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengAiSettingsScreen.kt"
+    ],
+    "unchangedInputCount": 771,
+    "priorUnchangedUiAndCsvEvidenceRemainApplicable": true
+  },
+  "supersededNativeShadowAttempt": {
+    "candidate": "6de2d9ee",
+    "observedFourSideMeanRgbChange": {
+      "top": 0.0212766,
+      "left": 1.04435,
+      "right": 1.56857,
+      "bottom": 2.6369
+    },
+    "finding": "Platform elevation produces almost no visible upper halo; replace with symmetric explicit ambient rings.",
+    "noBackdropDimOrBlurObserved": true
+  },
+  "finalFontUi": {
+    "candidate": "14e548880a49a0fe1c2b7c41c16b9d6e1477e1789da82f8a515576181b1b80d8",
+    "installedReadbackMatches": true,
+    "cases": [
+      "default small popup",
+      "expanded popup",
+      "narrow 1.3 system font popup",
+      "dark popup"
+    ],
+    "fontAppliesAndRestores": true,
+    "outsideTapDismisses": true,
+    "originalSkinViewportFontRestored": true
+  },
+  "finalShadowPixels": {
+    "candidate": "14e548880a49a0fe1c2b7c41c16b9d6e1477e1789da82f8a515576181b1b80d8",
+    "bodyBounds": [
+      334,
+      847,
+      1041,
+      1290
+    ],
+    "fourSideMeanRgbDifference": {
+      "top": 11.382978723404255,
+      "left": 10.388168641316708,
+      "right": 11.205301573516946,
+      "bottom": 11.382978723404255
+    },
+    "outsideBackdropMeanRgbDifference": 0.0,
+    "allSidesVisible": true,
+    "noBackdropDimOrBlur": true
+  },
+  "finalModelPalettePixels": {
+    "candidate": "14e548880a49a0fe1c2b7c41c16b9d6e1477e1789da82f8a515576181b1b80d8",
+    "cases": [
+      {
+        "skin": "light",
+        "rows": [
+          {
+            "title": "OpenAI · GPT-6 Luna",
+            "backgroundRgb": [
+              235,
+              246,
+              241
+            ],
+            "nearBlackTextPixels": 2159
+          },
+          {
+            "title": "Claude Haiku 5.5",
+            "backgroundRgb": [
+              251,
+              240,
+              235
+            ],
+            "nearBlackTextPixels": 1882
+          },
+          {
+            "title": "Claude Sonnet 5.5",
+            "backgroundRgb": [
+              244,
+              240,
+              253
+            ],
+            "nearBlackTextPixels": 2007
+          }
+        ]
+      },
+      {
+        "skin": "dark",
+        "rows": [
+          {
+            "title": "OpenAI · GPT-6 Luna",
+            "backgroundRgb": [
+              235,
+              246,
+              241
+            ],
+            "nearBlackTextPixels": 2159
+          },
+          {
+            "title": "Claude Haiku 5.5",
+            "backgroundRgb": [
+              251,
+              240,
+              235
+            ],
+            "nearBlackTextPixels": 1882
+          },
+          {
+            "title": "Claude Sonnet 5.5",
+            "backgroundRgb": [
+              244,
+              240,
+              253
+            ],
+            "nearBlackTextPixels": 2007
+          }
+        ]
+      }
+    ],
+    "threeDistinctPaleSurfacesAndBlackText": true
+  },
+  "finalModelAndMembershipUi": {
+    "candidate": "14e548880a49a0fe1c2b7c41c16b9d6e1477e1789da82f8a515576181b1b80d8",
+    "expectedModelLabels": [
+      "OpenAI · GPT-6 Luna",
+      "Claude Haiku 5.5",
+      "Claude Sonnet 5.5"
+    ],
+    "onlyThreeVisible": true,
+    "lightAndDarkModelsShown": true,
+    "sharedMembershipPrimaryAndSecondaryShown": true,
+    "originalSkinRestored": true,
+    "networkDisabledAndNoApiRequests": true
+  },
+  "visualContactReview": {
+    "finalSelectionContact": "verification/ledger-joined-group-20261017-work/final-selection-contact.jpg",
+    "eightFocusedNativeCapturesReviewed": true,
+    "fontPopupAllSidesDiffuseNoClipping": true,
+    "modelTextBlackAndThreeDistinctLightSurfacesBothSkins": true,
+    "membershipCrownAndPersonStarCardDistinctAndLegibleBothSkins": true,
+    "finalSmokeContact": "verification/ledger-joined-group-20261017-work/final-smoke-contact.jpg",
+    "finalJoinedTrendExportNativeCapturesReviewed": true
+  },
+  "uiBaselineHeuristicAudit": {
+    "audit": "global UI baseline heuristic",
+    "result": "17/19",
+    "failures": [
+      {
+        "check": "hero-fixed-geometry",
+        "alreadyAbsentInInstalledBaseline": true,
+        "reason": "Heuristic expects former HeroCard constants; user explicitly restored homepage brand composition."
+      },
+      {
+        "check": "formal-raster-artwork",
+        "baselineHasPainterResource": false,
+        "baselineHasCachedBitmapImageAndCrop": true,
+        "reason": "Heuristic only recognizes painterResource; current shared artwork uses cached bitmap Image with ContentScale.Crop."
+      }
+    ]
+  },
+  "installationReadbackNote": "First immediate post-install readback did not match; later independent readback matched the frozen candidate before UI acceptance. Initial mismatch log retained; cause not asserted.",
+  "finalSmokeUi": {
+    "candidate": "14e548880a49a0fe1c2b7c41c16b9d6e1477e1789da82f8a515576181b1b80d8",
+    "joinedLedgerReady": true,
+    "searchOpensAndReturns": true,
+    "compactCanvasBounds": [
+      113,
+      1593,
+      1027,
+      2129
+    ],
+    "exportSecondaryAllFormatsVisible": true,
+    "noBusinessWrites": true
+  },
+  "finalSourceIntegrity": {
+    "sourceInputs": 774,
+    "sourceChangesAfterFreeze": [],
+    "trailingWhitespace": [],
+    "apkSha256": "14e548880a49a0fe1c2b7c41c16b9d6e1477e1789da82f8a515576181b1b80d8",
+    "apkMatchesFrozen": true
+  },
+  "helperCorrections": [
+    "Initial smoke used system Back while the search IME was active, so it only hid the keyboard. Invalid ledger-as-trend frame and failed log retained; rerun uses explicit header Back at each route.",
+    "First newly designed vector compile had invalid builder API names; inspected the actual Compose PathBuilder API, corrected to quadTo/curveTo and reran full gates."
+  ],
+  "cleanup": {
+    "avd": "NanfengjiJoined_01a148c9",
+    "serial": "emulator-5584",
+    "installedApkReadbackBeforeCleanup": "14e548880a49a0fe1c2b7c41c16b9d6e1477e1789da82f8a515576181b1b80d8",
+    "matchesFrozenApk": true,
+    "serialAbsent": true,
+    "avdDirectoryAbsent": true,
+    "avdIniAbsent": true,
+    "onlyExactTaskOwnedTargetStoppedAndDeleted": true,
+    "mainDeviceTouched": false
+  },
+  "completedAt": "2026-10-17T20:10:25.233112+08:00",
+  "evidenceRoot": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/ledger-joined-group-20261017-14e54888",
+  "mainDeviceOverlay": {
+    "record": "docs/contracts/ledger-joined-overlay-2026-10-17.json",
+    "candidateSha256": "14e548880a49a0fe1c2b7c41c16b9d6e1477e1789da82f8a515576181b1b80d8",
+    "allPreservationChecksPassed": true,
+    "uiAutomaticallyLaunched": false,
+    "realUiAcceptance": "NOT RUN"
+  }
+}

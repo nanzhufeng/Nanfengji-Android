@@ -26,7 +26,8 @@ import androidx.compose.ui.unit.Density
 val LocalAppSkin = staticCompositionLocalOf { AppSkin.CHARCOAL_RELIEF }
 val LocalAppSkinTokens = staticCompositionLocalOf { AppSkin.CHARCOAL_RELIEF.tokens }
 val LocalAppSkinVisualRecipe = staticCompositionLocalOf { AppSkin.CHARCOAL_RELIEF.visualRecipe }
-val LocalAppIconScale = staticCompositionLocalOf { 1f }
+internal const val AppIconVisualScale = 0.85f
+val LocalAppIconScale = staticCompositionLocalOf { AppIconVisualScale }
 
 @Composable
 fun AppIcon(
@@ -70,9 +71,13 @@ fun AppIcon(
 fun ExpenseCaptureTheme(
     skin: AppSkin = AppSkin.CHARCOAL_RELIEF,
     fontSize: AppFontSize = AppFontSize.STANDARD,
+    statusBarUsesDarkIcons: Boolean? = null,
+    materialHeaderVisible: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val tokens = skin.tokens
+    val headerContrast = remember(skin) { com.nanzhufeng.expensecapture.ui.home.HeaderArtworkContrastState(skin.visualRecipe.headerTextScrimColor) }
+    val darkStatusIcons = statusBarUsesDarkIcons ?: if (materialHeaderVisible) headerContrast.statusBarDarkIcons else !tokens.isDark
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -80,8 +85,9 @@ fun ExpenseCaptureTheme(
             while (context is ContextWrapper && context !is Activity) context = context.baseContext
             (context as? Activity)?.window?.let { window ->
                 WindowCompat.getInsetsController(window, view).apply {
-                    isAppearanceLightStatusBars = !tokens.isDark
+                    isAppearanceLightStatusBars = darkStatusIcons
                     isAppearanceLightNavigationBars = !tokens.isDark
+                    if (android.os.Build.VERSION.SDK_INT >= 29) window.isStatusBarContrastEnforced = false
                 }
             }
         }
@@ -96,10 +102,11 @@ fun ExpenseCaptureTheme(
     }
     CompositionLocalProvider(
         LocalDensity provides appDensity,
-        LocalAppIconScale provides appIconScale(fontSize),
+        LocalAppIconScale provides appIconScale(fontSize) * AppIconVisualScale,
         LocalAppSkin provides skin,
         LocalAppSkinTokens provides tokens,
-        LocalAppSkinVisualRecipe provides visualRecipe
+        LocalAppSkinVisualRecipe provides visualRecipe,
+        com.nanzhufeng.expensecapture.ui.home.LocalHeaderArtworkContrast provides headerContrast
     ) {
         MaterialTheme(
             colorScheme = remember(tokens) { appColorScheme(tokens) },
@@ -123,7 +130,7 @@ internal fun appColorScheme(tokens: AppSkinTokens): ColorScheme =
         onSecondaryContainer = tokens.textPrimary,
         tertiary = tokens.success,
         onTertiary = tokens.onAccent,
-        background = tokens.background,
+        background = tokens.forMutedPageBackground().background,
         onBackground = tokens.textPrimary,
         surface = tokens.surface,
         onSurface = tokens.textPrimary,

@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -30,6 +30,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import com.nanzhufeng.expensecapture.ui.home.AppSkinHeaderArtwork
+import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinVisualRecipe
+import com.nanzhufeng.expensecapture.ui.common.MaterialPageHeader
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -63,8 +71,6 @@ import com.nanzhufeng.expensecapture.ui.common.rememberAppDatePickerState
 import com.nanzhufeng.expensecapture.ui.common.showAppDatePicker
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 import com.nanzhufeng.expensecapture.ui.presentation.MoneyText
-import com.nanzhufeng.expensecapture.ui.navigation.MainBottomFilterBarBottomInset
-import com.nanzhufeng.expensecapture.ui.navigation.MainBottomNavigationContentInset
 import com.nanzhufeng.expensecapture.viewmodel.AnalyticsUiState
 import com.nanzhufeng.expensecapture.viewmodel.AnalyticsReadStatus
 import com.nanzhufeng.expensecapture.viewmodel.BarMode
@@ -84,6 +90,7 @@ data class ReportDrilldown(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnalyticsScreen(
+    onBack: () -> Unit,
     state: AnalyticsUiState,
     onRangeChange: (ReportRange, String, String) -> Unit,
     onChartModeChange: (ChartMode) -> Unit,
@@ -93,6 +100,9 @@ fun AnalyticsScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppSkinTokens.current
+    val recipe = LocalAppSkinVisualRecipe.current
+    val density = LocalDensity.current
+    var heroHeight by remember { mutableIntStateOf(0) }
     var activeSheet by rememberSaveable { mutableStateOf<ReportFilterSheet?>(null) }
     var sheetBackdropVisible by rememberSaveable { mutableStateOf(false) }
     val sheetBackdropProgress by animateFloatAsState(
@@ -126,69 +136,51 @@ fun AnalyticsScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .navigationBarsPadding()
     ) {
+        AppSkinHeaderArtwork(recipe = recipe, trackHeaderContrast = true,
+            modifier = Modifier.fillMaxWidth().height(with(density) { heroHeight.toDp() } + 24.dp)
+                .blur(radius = sheetBackdropBlur, edgeTreatment = BlurredEdgeTreatment.Unbounded))
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .blur(
-                    radius = sheetBackdropBlur,
-                    edgeTreatment = BlurredEdgeTreatment.Unbounded
-                )
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(top = 40.dp, bottom = MainBottomNavigationContentInset + 58.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+            modifier = Modifier.fillMaxSize().blur(radius = sheetBackdropBlur, edgeTreatment = BlurredEdgeTreatment.Unbounded)
         ) {
-            Text("图表", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-            when (state.status) {
-                AnalyticsReadStatus.LOADING -> Text("正在更新图表…", color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
-                AnalyticsReadStatus.ERROR -> Text(state.errorMessage ?: "图表读取失败", color = colors.error, style = MaterialTheme.typography.bodySmall)
-                AnalyticsReadStatus.READY, AnalyticsReadStatus.EMPTY -> Unit
-            }
-
-            ReportTotalCard(
-                total = state.totalCny,
-                count = state.recordCount,
-                rangeLabel = reportRangeLabel(range, customStart, customEnd),
-                onClick = {
-                    onOpenDetail(
-                        ReportDrilldown(
-                            title = "总支出明细",
-                            query = state.query
-                        )
-                    )
-                }
-            )
-
-            Crossfade(targetState = chartMode, label = "report-chart-mode") { mode ->
-                when (mode) {
-                    ChartMode.PIE -> ReportCard {
-                        val chartRows = reportRowsFor(state, barMode)
-                        DonutChart(
-                            title = "${barMode.shortLabel}支出",
-                            total = state.totalCny,
-                            rows = chartRows,
-                            onCreateExpense = onCreateExpense,
-                            onRowClick = { label ->
-                                onOpenDetail(
-                                    ReportDrilldown(
-                                        title = "$label 明细",
-                                        query = state.detailQuery(barMode, label)
-                                    )
-                                )
-                            }
-                        )
+            Column(Modifier.onSizeChanged { heroHeight = it.height }) {
+                    MaterialPageHeader(title = "图表", onBack = onBack, circleBackButton = true) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            .semantics { contentDescription = "查看总支出明细" }
+                            .clickable { onOpenDetail(ReportDrilldown("总支出明细", state.query)) }) {
+                            Text("支出", style = MaterialTheme.typography.labelSmall,
+                                color = androidx.compose.material3.LocalContentColor.current.copy(alpha = 0.82f))
+                            Text(if (state.status == AnalyticsReadStatus.LOADING) "—" else MoneyText.cny(state.totalCny),
+                                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                                color = androidx.compose.material3.LocalContentColor.current)
+                        }
                     }
-
-                    ChartMode.BAR -> ReportCard {
-                        val chartRows = reportRowsFor(state, barMode)
-                        HorizontalBarChart(
-                            title = barMode.label,
-                            rows = chartRows,
+            }
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .background(colors.surface)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp).padding(top = 18.dp, bottom = 64.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                when (state.status) {
+                    AnalyticsReadStatus.LOADING -> Text("正在更新图表…", color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    AnalyticsReadStatus.ERROR -> Text(state.errorMessage ?: "图表读取失败", color = colors.error, style = MaterialTheme.typography.bodySmall)
+                    AnalyticsReadStatus.READY, AnalyticsReadStatus.EMPTY -> Unit
+                }
+                Crossfade(targetState = chartMode, label = "report-chart-mode") { mode ->
+                    val chartRows = reportRowsFor(state, barMode)
+                    when (mode) {
+                        ChartMode.PIE -> DonutChart(
+                            title = "${barMode.shortLabel}支出", total = state.totalCny, rows = chartRows,
                             onCreateExpense = onCreateExpense,
-                            onRowClick = { label ->
-                                onOpenDetail(ReportDrilldown(title = "$label 明细", query = state.detailQuery(barMode, label)))
-                            }
+                            onRowClick = { label -> onOpenDetail(ReportDrilldown("$label 明细", state.detailQuery(barMode, label))) }
+                        )
+                        ChartMode.BAR -> HorizontalBarChart(
+                            title = barMode.label, rows = chartRows, onCreateExpense = onCreateExpense,
+                            onRowClick = { label -> onOpenDetail(ReportDrilldown("$label 明细", state.detailQuery(barMode, label))) }
                         )
                     }
                 }
@@ -206,7 +198,7 @@ fun AnalyticsScreen(
                     edgeTreatment = BlurredEdgeTreatment.Unbounded
                 )
                 .padding(horizontal = 16.dp)
-                .padding(bottom = MainBottomFilterBarBottomInset),
+                .padding(bottom = 6.dp),
             onOpen = {
                 activeSheet = it
                 sheetBackdropVisible = true
@@ -357,69 +349,6 @@ private fun ReportSheetOption(
     onClick = onClick
 )
 
-@Composable
-private fun ReportTotalCard(
-    total: Double,
-    count: Int,
-    rangeLabel: String,
-    onClick: () -> Unit
-) {
-    val colors = LocalAppSkinTokens.current
-    GlassCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            colors.surfaceRaised,
-                            colors.surface,
-                            colors.background
-                        )
-                    )
-                )
-                .padding(16.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("总支出", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary, fontWeight = FontWeight.SemiBold)
-                Text(
-                    MoneyText.cny(total),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = colors.textPrimary
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ReportMetricPill("范围", rangeLabel, SuishoujiColors.WarmOrange)
-                    ReportMetricPill("流水", "${count}条", SuishoujiColors.MossGreen)
-                    ReportMetricPill("口径", "人民币", SuishoujiColors.MistBlue)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReportMetricPill(label: String, value: String, accent: Color) {
-    val colors = LocalAppSkinTokens.current
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(99.dp))
-            .background(colors.surfaceRaised)
-            .border(1.dp, accent.copy(alpha = 0.18f), RoundedCornerShape(99.dp))
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = accent.copy(alpha = 0.92f), fontWeight = FontWeight.Bold)
-        Text(value, style = MaterialTheme.typography.labelSmall, color = colors.textPrimary.copy(alpha = 0.88f), fontWeight = FontWeight.Bold)
-    }
-}
-
 private fun reportSheetAccent(sheet: ReportFilterSheet): Color = when (sheet) {
     ReportFilterSheet.RANGE -> SuishoujiColors.WarmOrange
     ReportFilterSheet.CHART -> SuishoujiColors.MossGreen
@@ -483,30 +412,6 @@ internal fun ReportDetailLoadTrigger(
         if (size == 0) return@LaunchedEffect
         if (index <= 8) onLoadMore(LedgerPageDirection.NEWER)
         if (index >= size - 9) onLoadMore(LedgerPageDirection.OLDER)
-    }
-}
-
-@Composable
-private fun ReportCard(
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
-    content: @Composable () -> Unit
-) {
-    GlassCard(modifier = modifier.fillMaxWidth()) {
-        val contentModifier = if (onClick != null) {
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(14.dp)
-        } else {
-            Modifier.padding(14.dp)
-        }
-        Column(
-            modifier = contentModifier,
-            verticalArrangement = Arrangement.spacedBy(9.dp)
-        ) {
-            content()
-        }
     }
 }
 

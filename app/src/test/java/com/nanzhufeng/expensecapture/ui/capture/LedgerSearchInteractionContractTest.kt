@@ -6,17 +6,18 @@ import org.junit.Test
 
 class LedgerSearchInteractionContractTest {
     @Test
-    fun searchResetsTheOldExpansionBeforeApplyingTheNewQuery() {
+    fun independentSearchPageHasPlainSurfaceAndResetsItsOwnScrollOnQueryChange() {
         val source = File(
             "src/main/java/com/nanzhufeng/expensecapture/ui/capture/CapturePanelScreen.kt"
-        ).readText()
-        val searchBinding = source.substringAfter("LedgerSearchField(")
-            .substringBefore("LazyColumn(")
-
-        assertTrue(searchBinding.contains("resetExpansion()"))
-        assertTrue(searchBinding.indexOf("resetExpansion()") < searchBinding.indexOf("onSearchQueryChange(query)"))
-        assertTrue(searchBinding.contains("listState.scrollToItem(0)"))
-        assertTrue(searchBinding.indexOf("listState.scrollToItem(0)") < searchBinding.indexOf("onSearchQueryChange(query)"))
+        ).readText().substringAfter("fun LedgerSearchScreen(")
+        assertTrue(source.contains("background(colors.entryBackground)"))
+        assertTrue(source.contains("LaunchedEffect(state.filters.searchText) { listState.scrollToItem(0) }"))
+        assertTrue(source.contains("LedgerSearchField(state.filters.searchText, onQueryChange"))
+        assertTrue(!source.contains("AppSkinHeaderArtwork"))
+        assertTrue(!source.contains("LedgerHeroHeader"))
+        val activity = File("src/main/java/com/nanzhufeng/expensecapture/MainActivity.kt").readText()
+        assertTrue(activity.contains("onSearch = navigationViewModel::openLedgerSearch"))
+        assertTrue(activity.contains("remember(searchPresent)"))
     }
 
     @Test

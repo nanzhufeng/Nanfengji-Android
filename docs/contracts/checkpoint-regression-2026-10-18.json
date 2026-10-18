@@ -1,0 +1,78 @@
+{
+  "date": "2026-10-18 Asia/Shanghai",
+  "codeCheckpoint": "652926d301e5ff7b7229332c164f341d96bef9c8",
+  "builtFromHead": "a2f4637c656816aaf53d8473178ebfab48a76ddb",
+  "scope": "776 source inputs equal code checkpoint and installed candidate; build metadata differs",
+  "applicationVersion": "1.0.18/code20",
+  "schema": 33,
+  "sourceInputs": "checkpoint-source-inputs-2026-10-18.json",
+  "sourceCount": 776,
+  "sourceInputsSha256": "fc2ebf642927324a6b3ef261b1cd372ac7b7f50e5216f2219478cc44e00b7b55",
+  "codeIndexCheck": {
+    "inputCount": 776,
+    "allTrackedInIndex": true,
+    "allIndexSha256Match": true,
+    "stagedCodeFiles": 13,
+    "secretMarkerCheck": "PASS",
+    "unrelatedStaged": false
+  },
+  "tests": {
+    "tests": 1714,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "passed": 1713,
+  "skips": [
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.BillZipReviewReplayTest",
+      "test": "allRealCandidateGroupsKeepPrefilledFactsAndResolveIndependently"
+    }
+  ],
+  "androidTestSourceCompile": "PASS; compile only",
+  "lintRelease": {
+    "Warning": 100,
+    "Information": 5
+  },
+  "assembleRelease": "PASS",
+  "newLocalApk": {
+    "path": "verification/checkpoint-20261018-work/20261018_南枫记-Android_v1.0.18_最终回归_兼容更新版.apk",
+    "sha256": "38f40a6221d141a077f1d0dc815de34208c85dbead945a3fe430f4a16b1893fd",
+    "bytes": 120476179,
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "installedThisPhase": false
+  },
+  "installedCandidate": {
+    "sha256": "56dd156518b3a222bd1c24d0258da86af0e6f5ae448eb219a773c043a1e78d9c",
+    "sourceInputsMatch": true,
+    "evidence": "../../verification/shadow-sync-overlay-20261018-work/overlay-receipt.json",
+    "recheckedOnDeviceThisPhase": false
+  },
+  "emulatorUi": "NOT RUN",
+  "device": "NOT RUN",
+  "physicalHaptic": "NOT RUN",
+  "externalModelsCloud": "NOT RUN",
+  "remote": "UNKNOWN; no upstream and not queried",
+  "pushedOrPublished": false,
+  "documentation": {
+    "maintenanceToolTests": 14,
+    "registry": {
+      "registered_documents": 253,
+      "domains": 14,
+      "source_bindings_checked": 55,
+      "latest_semantic_audit": "docs/contracts/audit-2026-10-18.md",
+      "errors": []
+    },
+    "links": {
+      "local_links_checked": 1326,
+      "missing_links": [],
+      "anchors_checked": 12,
+      "missing_anchors": [],
+      "business_inputs_checked": 776,
+      "business_inputs_changed": []
+    },
+    "formalDistillation": "PASS; 27 local links, no placeholder/secret match",
+    "shellSyntax": "PASS; parsed only",
+    "gitWhitespace": "PASS"
+  }
+}

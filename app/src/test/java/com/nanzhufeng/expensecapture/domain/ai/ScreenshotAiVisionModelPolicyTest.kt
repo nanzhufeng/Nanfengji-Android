@@ -5,6 +5,18 @@ import org.junit.Test
 
 class ScreenshotAiVisionModelPolicyTest {
     @Test
+    fun openRouterCatalogKeepsOnlyApprovedDailyModelsInPresetOrder() {
+        assertEquals(
+            listOf("openai/gpt-6-luna", "anthropic/claude-haiku-5.5", "anthropic/claude-sonnet-5.5"),
+            ScreenshotAiVisionModelPolicy.filter(
+                ScreenshotAiProviderId.OPEN_ROUTER,
+                listOf("unused/text-model", "anthropic/claude-sonnet-5.5", "openai/gpt-6-luna",
+                    "unused/image-model", "anthropic/claude-haiku-5.5", "openai/gpt-6-luna")
+            )
+        )
+    }
+
+    @Test
     fun modelCatalogKeepsOnlyTheTwoUserApprovedZhipuModels() {
         assertEquals(
             listOf("deepseek-flash"),

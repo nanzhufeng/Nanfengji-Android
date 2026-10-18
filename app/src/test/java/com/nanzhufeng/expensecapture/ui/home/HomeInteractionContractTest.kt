@@ -18,24 +18,14 @@ class HomeInteractionContractTest {
     ).readText()
 
     @Test
-    fun spendingSummariesFollowTimeOrderAndKeepIndependentLedgerFilters() {
-        val expected = listOf(
-            "今天消费" to "LedgerDateFilter.TODAY",
-            "本周消费" to "LedgerDateFilter.WEEK",
-            "本月消费" to "LedgerDateFilter.MONTH",
-            "本年消费" to "LedgerDateFilter.YEAR"
-        )
-        val titlePositions = expected.map { (title, _) ->
-            homeSource.indexOf("title = \"$title\"")
-        }
-
-        assertTrue("首页统计卡片必须全部存在", titlePositions.all { it >= 0 })
-        assertTrue("首页统计卡片必须按今天、本周、本月、本年排列", titlePositions.zipWithNext().all { (a, b) -> a < b })
-        expected.forEachIndexed { index, (_, filter) ->
-            val sectionEnd = titlePositions.getOrNull(index + 1)?.takeIf { it > titlePositions[index] }
-                ?: homeSource.length
-            val section = homeSource.substring(titlePositions[index], sectionEnd)
-            assertTrue("每张统计卡片必须保留独立流水入口 $filter", section.contains(filter))
+    fun fourColorCodedCellsKeepTheExistingFourLedgerRanges() {
+        assertTrue(homeSource.contains("private fun HomeMasthead("))
+        assertTrue(homeSource.contains("amount(state.monthTotal)"))
+        assertTrue(homeSource.contains("amount(state.todayTotal)"))
+        assertTrue(homeSource.contains("amount(state.weekTotal)"))
+        assertTrue(homeSource.contains("amount(state.yearTotal)"))
+        listOf("TODAY", "WEEK", "MONTH", "YEAR").forEach {
+            assertTrue(homeSource.contains("LedgerDateFilter.$it"))
         }
     }
 
@@ -47,12 +37,12 @@ class HomeInteractionContractTest {
     }
 
     @Test
-    fun spendingSummariesUseTheSharedPanelWithFourIndependentItems() {
-        assertTrue("首页统计必须复用共享面板", homeSource.contains("GroupedActionCard("))
+    fun homeKeepsFourSummaryCellsAndRemovesDecorativeFeatureBadges() {
+        assertTrue(homeSource.contains("HomeSpendingOverview(state, onOpenLedger, onOpenHomeSpendingLedger)"))
         assertEquals(4, Regex("GroupedActionItem\\(").findAll(homeSource).count())
-        assertTrue("首页不得继续维护私有面板", !homeSource.contains("private fun SpendStatsPanel("))
-        assertTrue("首页不得继续维护私有单元格", !homeSource.contains("private fun SpendStatCell("))
-        assertTrue("业务页不得绕过共享单元格", !homeSource.contains("GroupedActionCell("))
+        assertFalse(homeSource.contains("HeroPill("))
+        assertFalse(homeSource.contains("NZF"))
+        assertFalse(homeSource.contains("平台消费自动归集"))
     }
 
     @Test
@@ -98,7 +88,8 @@ class HomeInteractionContractTest {
         assertTrue(homeSource.contains("AppSkinHeaderArtwork(recipe"))
         assertFalse(homeSource.contains("when (skin)"))
         assertFalse(homeSource.contains("when (LocalAppSkin"))
-        assertEquals(4, Regex("GroupedActionItem\\(").findAll(homeSource).count())
+        assertFalse(homeSource.contains("MaterialStatusBarProtection()"))
+        assertTrue(homeSource.contains("AdaptiveHeaderForeground {"))
     }
 
     @Test
@@ -115,9 +106,7 @@ class HomeInteractionContractTest {
 
     @Test
     fun homeWhiteCardsUseTheSameBrightCarrierAsTheSpendingCalendar() {
-        val overviewSource = File(
-            "src/main/java/com/nanzhufeng/expensecapture/ui/common/GroupedActionCard.kt"
-        ).readText()
+        val overviewSource = File("src/main/java/com/nanzhufeng/expensecapture/ui/common/GroupedActionCard.kt").readText()
         val monthlySection = homeSource.substringAfter("private fun MonthlyDailySpendCard(")
             .substringBefore("private fun buildMonthlyDailySpend(")
 

@@ -1,0 +1,328 @@
+{
+  "date": "2026-10-17T10:27+08:00",
+  "scope": "Homepage compact material masthead and restored four-cell expense overview; distinct modular calendar/trend cards; local WORKTREE only",
+  "monorepoBase": "be25b10e839b61ced23c5c72a21a80a6ee60a35a",
+  "branch": "fix/screenshot-cold-start-audit",
+  "verificationScope": "WORKTREE",
+  "change": {
+    "header": "Compact full-width material masthead, brand and month; smooth alpha fade into the actual global background,112dp tail; no solid target color or bottom clipping; no separate monthly headline",
+    "overview": "Original GroupedActionCard four same-level ranges, color-coded icons/amounts and dates retained; original callbacks",
+    "cards": "18dp independent calendar and trend; 12dp gaps; width cap1040dp; side by side at content width740dp",
+    "trendSelection": "HomeScreen rememberSaveable(currentDate) owns selected day across responsive reparenting; pointer input reads latest selection/callback",
+    "surfacePolicy": "AppSkin owns neutral homepage card carriers; calendar cell #FDFDFD (dark #282828); button/number colors unchanged. Shared backdrop tint retained per skin: Charcoal .08,Wood .015,Frost .045,Ribbon .035,Copper .06,Jade .025,Night .06",
+    "statisticsOrLedgerWritesChanged": false
+  },
+  "compiledInputs": {
+    "count": 736,
+    "manifest": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/home-design-20261017-78e7f8cd/source-inputs.json",
+    "snapshot": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/home-design-20261017-78e7f8cd/source-inputs.tar.gz",
+    "snapshotSha256": "ebf6044583c28af44e10ce82bee2d5defcf20fadf00513685f6620501f5f5579",
+    "changedSinceChartCandidate": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/MainActivity.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppSurfaceBackground.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/MaterialPageHeader.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/theme/AppSkin.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/UiLayoutMetricsTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/common/AppHapticFeedbackTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/home/HomeInteractionContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/home/HomeSkinLayoutContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/navigation/BottomNavigationGlassContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/AppSurfaceBackgroundContractTest.kt"
+    ],
+    "unchangedAfterFreeze": true
+  },
+  "build": {
+    "tests": {
+      "tests": 1670,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "skipReason": "Existing private real ZIP fixture absent",
+    "removedObsoleteTest": "Old fixed-height framed hero geometry assertion no longer applies",
+    "compileDebugAndroidTestKotlin": "PASS (compile only)",
+    "lintRelease": "PASS",
+    "assembleRelease": "PASS",
+    "log": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/home-design-20261017-78e7f8cd/build.log",
+    "connectedAndroidTest": "PROHIBITED; NOT RUN"
+  },
+  "candidate": {
+    "path": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/home-design-20261017-78e7f8cd/Nanfengji-home-design-candidate.apk",
+    "sha256": "78e7f8cd60ae76d24b97bb6f1e4334a9b7b2981f909eb5ea1d1bae822991d0af",
+    "bytes": 119926859,
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "debuggable": false,
+    "versionName": "1.0.17",
+    "versionCode": 19,
+    "emulatorReadbackMatches": true
+  },
+  "qa": {
+    "environment": "Task-owned visible Android15 AVD emulator-5594; existing164 synthetic rows,160expenses/4incomes; no imports or bill mutation actions",
+    "baseline": {
+      "sha256": "aa020c551586f36b18c76bda28d814fd21ccb2b61dec4e1695ce8b01a3862ecd",
+      "installedApkPulledAndMatched": true,
+      "sameViewport": "1140x2616/442dpi/font1.0",
+      "monthBeforeAndAfter": 488.8
+    },
+    "cases": {
+      "surface": [
+        {
+          "case": "50-neutral-home",
+          "pass": true
+        },
+        {
+          "case": "51-neutral-percentage",
+          "pass": true
+        },
+        {
+          "case": "51-neutral-selected-day",
+          "pass": true
+        },
+        {
+          "case": "52-neutral-month-route",
+          "pass": true
+        },
+        {
+          "case": "53-neutral-expanded",
+          "pass": true
+        },
+        {
+          "case": "54-neutral-large-font",
+          "pass": true
+        },
+        {
+          "case": "55-neutral-narrow-font",
+          "pass": true
+        },
+        {
+          "case": "56-neutral-ledger",
+          "pass": true
+        },
+        {
+          "case": "56-neutral-chart",
+          "pass": true
+        },
+        {
+          "case": "56-neutral-settings",
+          "pass": true
+        }
+      ],
+      "skin": [
+        {
+          "case": "40-home-skin-0",
+          "pass": true
+        },
+        {
+          "case": "40-home-skin-1",
+          "pass": true
+        }
+      ]
+    },
+    "priorSevenSkinProfiles": {
+      "sha256": "13994c8ce45794365b3226e5ced726e8b9f91bff87d3fed4593a14cf385717bf",
+      "evidence": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/home-design-20261017-13994c8c",
+      "cases": [
+        {
+          "case": "40-home-skin-0",
+          "pass": true
+        },
+        {
+          "case": "40-home-skin-1",
+          "pass": true
+        },
+        {
+          "case": "40-home-skin-2",
+          "pass": true
+        },
+        {
+          "case": "40-home-skin-3",
+          "pass": true
+        },
+        {
+          "case": "40-home-skin-4",
+          "pass": true
+        },
+        {
+          "case": "40-home-skin-5",
+          "pass": true
+        },
+        {
+          "case": "40-home-skin-6",
+          "pass": true
+        }
+      ],
+      "onlyLaterVisualChange": "Half calendar gray intensity again and remove ordinary grid hairline; profile/background/action/number tokens unchanged"
+    },
+    "priorBehavior": {
+      "candidateSha256": "b3b4e5f6c50432d6750924e83744a4b0e614f86876181da55b50dca35b4c4dc4",
+      "evidence": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/home-design-20261017-b3b4e5f6",
+      "cases": {
+        "functional": [
+          {
+            "case": "10-home-overview",
+            "pass": true
+          },
+          {
+            "case": "11-open-month",
+            "pass": true
+          },
+          {
+            "case": "12-return-month",
+            "pass": true
+          },
+          {
+            "case": "11-open-today",
+            "pass": true
+          },
+          {
+            "case": "12-return-today",
+            "pass": true
+          },
+          {
+            "case": "11-open-week",
+            "pass": true
+          },
+          {
+            "case": "12-return-week",
+            "pass": true
+          },
+          {
+            "case": "11-open-year",
+            "pass": true
+          },
+          {
+            "case": "12-return-year",
+            "pass": true
+          },
+          {
+            "case": "13-shared-chart",
+            "pass": true
+          },
+          {
+            "case": "14-shared-ledger",
+            "pass": true
+          },
+          {
+            "case": "15-plain-search",
+            "pass": true
+          },
+          {
+            "case": "16-home-trend",
+            "pass": true
+          }
+        ],
+        "adaptive": [
+          {
+            "case": "20-trend-select",
+            "pass": true
+          },
+          {
+            "case": "21-expanded-home",
+            "pass": true
+          },
+          {
+            "case": "22-phone-trend-preserved",
+            "pass": true
+          },
+          {
+            "case": "23-calendar-picker",
+            "pass": true
+          },
+          {
+            "case": "24-calendar-cancel",
+            "pass": true
+          },
+          {
+            "case": "25-calendar-previous",
+            "pass": true
+          },
+          {
+            "case": "26-calendar-long-press",
+            "pass": true
+          },
+          {
+            "case": "27-calendar-return",
+            "pass": true
+          },
+          {
+            "case": "28-large-font-home",
+            "pass": true
+          },
+          {
+            "case": "29-narrow-large-font-home",
+            "pass": true
+          }
+        ]
+      },
+      "fourRangeCallbacksAndTrendGestureSourceUnchanged": true,
+      "onlySurfaceAndBackdropInputsChanged": [
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppSurfaceBackground.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/theme/AppSkin.kt"
+      ]
+    },
+    "foregroundColorAssignmentsUnchanged": [
+      "primaryAccent",
+      "secondaryAccent",
+      "centerAction",
+      "textPrimary",
+      "textSecondary",
+      "textOnHeavy",
+      "calendarSelected",
+      "error",
+      "onAccent",
+      "actionContainer"
+    ],
+    "screenshots": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/home-design-20261017-78e7f8cd/ui",
+    "visualReview": "Contact sheets reviewed for same-data comparison, prior seven skin profiles, final two calendar-depth skins, expanded and narrow large-font layouts",
+    "cleanup": {
+      "ownedEmulatorStopped": true,
+      "ownedSerial": "emulator-5594",
+      "noOtherEmulatorCommands": true,
+      "unrelated5592PresentBeforeAndAfter": true,
+      "ownFilesRemoved": [
+        "/sdcard/nanfengji-home-window.xml"
+      ],
+      "originalSkinRestored": "玄岩浮影",
+      "viewportRestored": {
+        "size": "Physical size: 1140x2616",
+        "density": "Physical density: 442",
+        "fontScale": "1.0"
+      },
+      "leftAtHome": true,
+      "noUninstallOrClear": true
+    },
+    "calendarGrayDepth": {
+      "sourceColorBefore": "#FBFBFB",
+      "sourceColorAfter": "#FDFDFD",
+      "neutralGrayDistanceToWhite": "4 to 2 channel levels (half)",
+      "darkCellBefore": "#2B2B2B",
+      "darkCellAfter": "#282828",
+      "ordinaryHairlineRemoved": true,
+      "selectionAndPressedOutlinePreserved": true
+    }
+  },
+  "delivery": {
+    "mainDeviceInstalled": false,
+    "realBillsAccessedOrChanged": false,
+    "gitCommittedPushedOrPublished": false
+  },
+  "verificationGaps": [
+    "Main-device visual/gesture acceptance NOT RUN",
+    "Physical hinge/fold behavior NOT RUN; wm size changes verified",
+    "No new real accounts, models, cloud or bill writes tested"
+  ],
+  "documentationGates": {
+    "registeredDocuments": 235,
+    "domains": 14,
+    "registryErrors": 0,
+    "localLinksChecked": 130,
+    "missingLinks": 0,
+    "compiledInputsChecked": 736,
+    "compiledInputsChanged": 0,
+    "scopedGitWhitespaceCheck": "PASS"
+  }
+}

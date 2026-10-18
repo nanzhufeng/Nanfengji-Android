@@ -52,15 +52,17 @@ class LedgerQueryBoundaryContractTest {
     }
 
     @Test
-    fun governanceRegistersTheReadOwnerAndMigrationState() {
+    fun governanceRegistersTheReadOwnerAndBoundedQueryContract() {
         val governance = File(projectRoot, "docs/architecture-governance.md").readText()
+        val readOwners = governance.lineSequence()
+            .filter { it.startsWith("| 统一读取 |") }
+            .toList()
 
-        assertTrue(governance.contains("流水只读查询、汇总和分桶"))
-        assertTrue(governance.contains("LedgerQueryRepository"))
-        assertTrue(governance.contains("B4 已统一"))
-        assertTrue(governance.contains("实体窗口上限为 300"))
-        assertFalse(governance.contains("B0 已建立，页面迁移中"))
-        assertFalse(governance.contains("页面直接访问 `ExpenseDao`"))
+        assertEquals("governance must register exactly one read owner", 1, readOwners.size)
+        val readOwner = readOwners.single()
+        assertTrue(readOwner.contains("[LedgerQueryRepository]"))
+        assertTrue(readOwner.contains("data/repository/LedgerQueryRepository.kt"))
+        assertTrue("the public read contract must remain bounded", readOwner.contains("有界"))
     }
 
     private fun importsUnder(layer: String): List<Pair<String, String>> {

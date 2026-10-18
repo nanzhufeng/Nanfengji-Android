@@ -72,7 +72,7 @@ class AppHapticFeedbackTest {
         assertTrue(skinPicker.contains("AppHapticEvent.SNAP"))
         assertTrue(home.contains("AppHapticEvent.SNAP"))
         assertTrue(charts.contains("AppHapticEvent.SNAP"))
-        assertTrue(home.contains("nextDay != selectedDay"))
+        assertTrue(home.contains("nextDay != currentSelectedDay"))
         assertTrue(charts.contains("nextIndex != selectedIndex"))
 
         listOf(editor, datePicker, review, fileFeedback, skinPicker, home, charts).forEach { source ->
@@ -92,7 +92,7 @@ class AppHapticFeedbackTest {
             .substringAfter("val dragState = rememberDraggableState")
             .substringBefore("val selectedColor")
 
-        assertTrue(monthlySelector.contains("nextDay != selectedDay"))
+        assertTrue(monthlySelector.contains("nextDay != currentSelectedDay"))
         assertTrue(monthlySelector.contains("haptics.perform(AppHapticEvent.SNAP)"))
         assertTrue(pieDragLoop.contains("nextIndex != selectedIndex"))
         assertTrue(pieDragLoop.contains("haptics.perform(AppHapticEvent.SNAP)"))

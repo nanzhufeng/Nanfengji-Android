@@ -108,6 +108,29 @@ class AppTemporaryFileStoreTest {
     }
 
     @Test
+    fun `manual cleanup removes idle staging files and preserves active work ledger evidence and exports`() {
+        val store = AppTemporaryFileStore(cacheRoot, clock = { now })
+        val active = store.createFile(TemporaryPurpose.FULL_BACKUP, "active-", ".zip")
+        active.file.writeText("active")
+        val idle = File.createTempFile("idle-", ".zip", active.file.parentFile).apply { writeText("orphan") }
+        val ledger = cacheRoot.resolve("ledger.db").apply { writeText("ledger") }
+        val evidence = cacheRoot.resolve("evidence.png").apply { writeText("proof") }
+        val exported = cacheRoot.resolve("saved-backup.zip").apply { writeText("exported") }
+
+        val result = store.cleanupIdleNow()
+
+        assertFalse(idle.exists())
+        assertTrue(active.file.exists())
+        assertEquals(1, result.deletedItemCount)
+        assertEquals(6L, result.releasedBytes)
+        assertEquals(1, result.skippedActiveItemCount)
+        assertEquals("ledger", ledger.readText())
+        assertEquals("proof", evidence.readText())
+        assertEquals("exported", exported.readText())
+        active.close()
+    }
+
+    @Test
     fun `close returns structured residual when owned deletion fails`() {
         val store = AppTemporaryFileStore(
             cacheRoot = cacheRoot,

@@ -1,5 +1,6 @@
-<!-- nanfengji-contract-role: reference -->
-> 领域参考：不覆盖当前领域合同；[合同索引](contracts/README.md)。
+<!-- nanfengji-contract-role: history -->
+> 历史证据：全文中的“当前／最新”、版本、旧命令和能力描述只属于各自记录日期，不提供现行规则或操作授权；[合同索引](contracts/README.md)。
+> 当前实现与维护请从[现行入口](contracts/build-and-delivery.md)和[项目状态](PROJECT_STATUS.md)读取。原证据正文不改写。
 
 # Local Build And Device Check
 

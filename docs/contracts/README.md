@@ -36,4 +36,10 @@
 
 每次新增/修改规则：确认领域→修改唯一正文→更新来源和相邻入口→登记历史/状态边界→运行[合同检查](../../.agents/skills/sync-nanfengji-docs/scripts/check_contract_registry.py)和文档链接/业务输入检查。新增Markdown须在[registry.json](registry.json)登记类型和权威路径。检查保证结构/已知冲突短语不回流，不能代替语义或业务测试。
 
-[本轮统一记录](audit-2026-10-12.md)记录已修正冲突、源码依据、范围、验证与未确认项。
+[本地checkpoint增量沉淀](checkpoint-experience-audit-2026-10-18.md)与[最终回归](checkpoint-regression-2026-10-18.json)单独记录提交与验证，不取代领域正文。[最近语义审计](audit-2026-10-18.md)记录已修正冲突、源码依据、范围、验证与未确认项；[2026-10-17审计](audit-2026-10-17.md)与[2026-10-12审计](audit-2026-10-12.md)保留历史，不能替代当前复查。
+
+registry中的source_bindings只绑定当前所有者文件，不证明其中行为正确；latest_semantic_audit只指向已注册历史记录。所有contract／rule必须归属现行owner，自身为权威；其他authority不得终止于history或形成引用环。
+
+现有非registry的合同JSON是日期验收／覆盖／源码摘要等结构化证据，不提供现行规则或设备授权；新增规则型JSON须显式登记其责任与校验，不借报告文件形成第二权威。
+
+检查顺序：先运行检查工具的隔离测试，再运行check_contract_registry.py，最后validate_docs.py --check-anchors并传适用source-inputs清单和全部注册Markdown。锚点检查覆盖ATX标题、重复标题后缀及HTML id，跳过代码块示例；不验证引用式链接、外部链接或自然语言事实。

@@ -10,6 +10,9 @@ interface AiUsageDao {
     @Insert
     suspend fun insert(record: AiUsageEntity): Long
 
+    @Query("SELECT COUNT(*) FROM ai_usage_records")
+    fun observeCount(): Flow<Int>
+
     @Query("SELECT * FROM ai_usage_records ORDER BY createdAt DESC, id DESC")
     fun observeAll(): Flow<List<AiUsageEntity>>
 

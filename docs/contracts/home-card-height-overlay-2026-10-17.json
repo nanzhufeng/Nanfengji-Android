@@ -1,0 +1,119 @@
+{
+  "checkedAt": "2026-10-17T23:39:04.950093+08:00",
+  "authorization": "Explicit user request 覆盖安装 following disclosure of unresolved emulator ANR",
+  "status": "OVERLAY_AND_PRESERVATION_VERIFIED",
+  "versionName": "1.0.18",
+  "versionCode": 20,
+  "candidateSha256": "a85308702349d83a9a2be1ef55498a1d85a25356bfd2b963300efc5c38581ad2",
+  "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+  "nonDebuggable": true,
+  "checks": {
+    "countsUnchanged": true,
+    "businessDigestsUnchanged": true,
+    "accessibilitySettingsUnchanged": true,
+    "firstInstallAndDataIdentityUnchanged": true,
+    "installedApkMatches": true,
+    "sameCertificate": true,
+    "temporaryApkRemoved": true
+  },
+  "before": {
+    "version": [
+      "versionCode=19 minSdk=29 targetSdk=35",
+      "versionName=1.0.17"
+    ],
+    "identity": [
+      "User 0: ceDataInode=1663076 deDataInode=1153036 installed=true hidden=false suspended=false distractionFlags=0 stopped=false notLaunched=false enabled=0 ofs=0 pdm=false instant=false virtual=false quarantined=false",
+      "firstInstallTime=2026-07-09 00:49:35",
+      "User 999: ceDataInode=0 deDataInode=0 installed=false hidden=false suspended=false distractionFlags=0 stopped=false notLaunched=false enabled=0 ofs=0 pdm=false instant=false virtual=false quarantined=false",
+      "firstInstallTime=1970-01-01 08:00:00"
+    ],
+    "counts": {
+      "kind": "header",
+      "ledgerRows": 14089,
+      "correctionRows": 452,
+      "directoryRows": 74,
+      "confirmedDraftRows": 0,
+      "legacyCorrectionRows": 9,
+      "repairRows": 10086
+    },
+    "digests": {
+      "ledger": "dae3cc6b55649513df5d2c397d006c78cb2bc9d292605ae8aca6f203d169e52a",
+      "directory": "c4c8fd1644421867c532ef54930edc480f17a0c5290ee862f9866e9216242d5c",
+      "repairRecord": "78efa51cd2cd0c0a8190f1396bd4724ab86c49f4eba7972557d148508a12e116",
+      "legacyCorrection": "f420d1aadf32f8faf1484583ea18d8925ab66b909c0ac92dba4503cd816368e4",
+      "correction": "fa0d18cf3d6a17d746cf907f3b1ac4c4c7c56d34db776cf5d1489b7de0e42b5e"
+    },
+    "settingsSha256": {
+      "accessibility_enabled": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "enabled_accessibility_services": "119fdd4d96cfc8a1117917a612043648bdbed1198bcfc308cd8f5e01cd080e3c",
+      "accessibility_gesture_targets": "80a88f2abb570fbf908656e0373bb22c56ce70de3a3d44d20227de9c1ce81890",
+      "accessibility_shortcut_target_service": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "accessibility_button_targets": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    "installedSha256": "14e548880a49a0fe1c2b7c41c16b9d6e1477e1789da82f8a515576181b1b80d8",
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3"
+  },
+  "after": {
+    "version": [
+      "versionCode=20 minSdk=29 targetSdk=35",
+      "versionName=1.0.18"
+    ],
+    "identity": [
+      "User 0: ceDataInode=1663076 deDataInode=1153036 installed=true hidden=false suspended=false distractionFlags=0 stopped=false notLaunched=false enabled=0 ofs=0 pdm=false instant=false virtual=false quarantined=false",
+      "firstInstallTime=2026-07-09 00:49:35",
+      "User 999: ceDataInode=0 deDataInode=0 installed=false hidden=false suspended=false distractionFlags=0 stopped=false notLaunched=false enabled=0 ofs=0 pdm=false instant=false virtual=false quarantined=false",
+      "firstInstallTime=1970-01-01 08:00:00"
+    ],
+    "counts": {
+      "kind": "header",
+      "ledgerRows": 14089,
+      "correctionRows": 452,
+      "directoryRows": 74,
+      "confirmedDraftRows": 0,
+      "legacyCorrectionRows": 9,
+      "repairRows": 10086
+    },
+    "digests": {
+      "ledger": "dae3cc6b55649513df5d2c397d006c78cb2bc9d292605ae8aca6f203d169e52a",
+      "directory": "c4c8fd1644421867c532ef54930edc480f17a0c5290ee862f9866e9216242d5c",
+      "repairRecord": "78efa51cd2cd0c0a8190f1396bd4724ab86c49f4eba7972557d148508a12e116",
+      "legacyCorrection": "f420d1aadf32f8faf1484583ea18d8925ab66b909c0ac92dba4503cd816368e4",
+      "correction": "fa0d18cf3d6a17d746cf907f3b1ac4c4c7c56d34db776cf5d1489b7de0e42b5e"
+    },
+    "settingsSha256": {
+      "accessibility_enabled": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "enabled_accessibility_services": "119fdd4d96cfc8a1117917a612043648bdbed1198bcfc308cd8f5e01cd080e3c",
+      "accessibility_gesture_targets": "80a88f2abb570fbf908656e0373bb22c56ce70de3a3d44d20227de9c1ce81890",
+      "accessibility_shortcut_target_service": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "accessibility_button_targets": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    "installedSha256": "a85308702349d83a9a2be1ef55498a1d85a25356bfd2b963300efc5c38581ad2",
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3"
+  },
+  "uiAutomaticallyLaunched": false,
+  "captureTriggered": false,
+  "modelsManuallyTriggered": false,
+  "settingsWritten": false,
+  "userLedgerMutatedByTool": false,
+  "automaticBackgroundNetworkCalls": "NOT ASSESSED",
+  "realUiAcceptance": "NOT RUN; user has not confirmed this version",
+  "emulatorAnrRootCause": "UNKNOWN; installation success is not an ANR fix",
+  "githubPublished": false,
+  "automatedGates": {
+    "tests": {
+      "tests": 1711,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "passed": 1710,
+    "androidTest": "COMPILED ONLY",
+    "lintRelease": "PASS",
+    "assembleRelease": "PASS",
+    "runThisInstallPhase": false,
+    "sourceInputs": "docs/releases/v1.0.18-source-inputs.json",
+    "sourceCount": 774,
+    "sourceInputsStillMatch": true,
+    "evidenceRoot": "verification/home-card-release-20261017-work"
+  }
+}

@@ -9,7 +9,7 @@
 - 目标设备：OPPO PKH120，序列号 `3B157F009E800000`；包名 `com.nanzhufeng.expensecapture`。
 - `pm install -r --user 0 /data/local/tmp/nanfengji-category-20261010-01a12391.apk` 返回 `Success`，仅执行一次。设备临时包已精确删除并核验不存在。
 - v1.0.15 /code17，不可调试 Release 兼容更新包；沿用现装旧 Android Debug 证书，不能标为正式签名包。
-- 产物：`./artifacts/delivery/20261010-category-overlay-01a12391/20261010_南枫记-Android_v1.0.15_兼容更新版_分类顺序与底部留白.apk`。
+- 产物：`/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/artifacts/delivery/20261010-category-overlay-01a12391/20261010_南枫记-Android_v1.0.15_兼容更新版_分类顺序与底部留白.apk`。
 - SHA-256：`72ce10220176eec71f67ec4bce5f3ed421cf65046e94a62af03f4b624b0792ff`；大小：119697403字节。
 - 证书 SHA-256：`0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`。
 - 安装后回拉实际 base.apk，验签通过，哈希与冻结产物字节一致；冻结后未再构建或重签名。

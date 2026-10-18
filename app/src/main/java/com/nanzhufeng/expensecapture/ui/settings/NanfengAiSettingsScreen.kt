@@ -1,5 +1,8 @@
 package com.nanzhufeng.expensecapture.ui.settings
 
+import androidx.compose.foundation.layout.statusBarsPadding
+
+import com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,8 +22,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -61,6 +65,10 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.nanzhufeng.expensecapture.ui.common.SelectionPopupPosition
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.nanzhufeng.expensecapture.R
@@ -104,8 +112,6 @@ internal fun NanfengAiSettingsScreen(
 ) {
     val configs by settings.configs.collectAsState()
     val modelCatalogs by settings.modelCatalogs.collectAsState()
-    val usageRows by usageController.usageHistory.collectAsState(initial = emptyList())
-    val learningEvents by (usageController.correctionLearningHistory ?: flowOf(emptyList())).collectAsState(initial = emptyList())
     val learningStatus by settings.ledgerLearningStatus.collectAsState()
     var destination by rememberSaveable { mutableStateOf(AiServiceDestination.MENU) }
     BackHandler(enabled = destination != AiServiceDestination.MENU) {
@@ -113,14 +119,17 @@ internal fun NanfengAiSettingsScreen(
     }
 
     when (destination) {
-        AiServiceDestination.MENU -> AiServiceMenu(
+        AiServiceDestination.MENU -> {
+            val usageCount by usageController.usageCount.collectAsState(initial = 0)
+            AiServiceMenu(
             modifier = modifier.fillMaxSize(),
             configs = configs,
-            usageCount = usageRows.size,
+            usageCount = usageCount,
             onBack = onBack,
             onOpenSettings = { destination = AiServiceDestination.MODEL_SETTINGS },
             onOpenHistory = { destination = AiServiceDestination.USAGE_HISTORY }
         )
+        }
         AiServiceDestination.MODEL_SETTINGS -> AiModelSettingsPage(
             modifier = modifier.fillMaxSize(),
             configs = configs,
@@ -138,12 +147,16 @@ internal fun NanfengAiSettingsScreen(
             onLearningEnabledChange = settings::setLedgerLearningEnabled,
             onPersonalMemoryEnabledChange = settings::setPersonalCategoryMemoryEnabled
         )
-        AiServiceDestination.USAGE_HISTORY -> AiUsageHistoryPage(
+        AiServiceDestination.USAGE_HISTORY -> {
+            val usageRows by usageController.usageHistory.collectAsState(initial = emptyList())
+            val learningEvents by (usageController.correctionLearningHistory ?: flowOf(emptyList())).collectAsState(initial = emptyList())
+            AiUsageHistoryPage(
             modifier = modifier.fillMaxSize(),
             rows = usageRows,
             learningEvents = learningEvents,
             onBack = { destination = AiServiceDestination.MENU }
         )
+        }
     }
 }
 
@@ -158,7 +171,7 @@ private fun AiServiceMenu(
     onOpenSettings: () -> Unit,
     onOpenHistory: () -> Unit
 ) {
-    Column(modifier = modifier) {
+    Column(modifier = modifier.statusBarsPadding()) {
         AiSettingsPageHeader(title = "AI 模型服务", onBack = onBack)
         Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             SettingsActionGroup(
@@ -170,10 +183,10 @@ private fun AiServiceMenu(
                         accent = AiControlOrange,
                         icon = {
                             AppIcon(
-                                imageVector = Icons.Filled.Settings,
+                                imageVector = Icons.Rounded.Tune,
                                 contentDescription = null,
                                 tint = AiControlOrange,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(30.dp)
                             )
                         },
                         onClick = onOpenSettings
@@ -185,10 +198,10 @@ private fun AiServiceMenu(
                         accent = AiControlOrange,
                         icon = {
                             AppIcon(
-                                imageVector = Icons.Filled.FormatListBulleted,
+                                imageVector = Icons.Rounded.History,
                                 contentDescription = null,
                                 tint = AiControlOrange,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(30.dp)
                             )
                         },
                         onClick = onOpenHistory
@@ -202,24 +215,11 @@ private fun AiServiceMenu(
 
 @Composable
 private fun AiSettingsPageHeader(title: String, onBack: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = onBack) {
-            AppIcon(
-                imageVector = Icons.Filled.ArrowBack,
-                contentDescription = "返回",
-                tint = MaterialTheme.colorScheme.onSurface
-            )
-        }
-        Text(
-            title,
-            modifier = Modifier.padding(start = 10.dp),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
+    SecondaryPageHeader(
+        title = title,
+        onBack = onBack,
+        modifier = Modifier.padding(horizontal = 20.dp)
+    )
 }
 
 @Composable
@@ -243,9 +243,12 @@ private fun AiModelSettingsPage(
     val stored = configs.getValue(selectedProvider)
     var model by remember(selectedProvider, stored.model) { mutableStateOf(stored.model) }
     var enabled by remember(selectedProvider, stored.enabled) { mutableStateOf(stored.enabled) }
-    var apiKey by remember(selectedProvider, apiKeyFor(selectedProvider)) { mutableStateOf(apiKeyFor(selectedProvider).orEmpty()) }
+    var credentialRevision by remember { mutableStateOf(0L) }
+    val storedApiKey = remember(selectedProvider, stored, credentialRevision) { apiKeyFor(selectedProvider).orEmpty() }
+    var apiKey by remember(selectedProvider, storedApiKey) { mutableStateOf(storedApiKey) }
     var revealApiKey by remember(selectedProvider) { mutableStateOf(false) }
     var modelPickerVisible by rememberSaveable(selectedProvider) { mutableStateOf(false) }
+    var modelAnchorBounds by remember { mutableStateOf<Rect?>(null) }
     var pickerModelIds by rememberSaveable(selectedProvider) { mutableStateOf(emptyList<String>()) }
     var modelSyncing by rememberSaveable(selectedProvider) { mutableStateOf(false) }
     var saveNotice by rememberSaveable { mutableStateOf<String?>(null) }
@@ -258,14 +261,14 @@ private fun AiModelSettingsPage(
         ScreenshotAiVisionModelPolicy.filter(selectedProvider, listOf(stored.model))
     }
 
-    LaunchedEffect(selectedProvider, apiKey) {
-        if (apiKey.isBlank()) return@LaunchedEffect
+    LaunchedEffect(selectedProvider, storedApiKey) {
+        if (storedApiKey.isBlank()) return@LaunchedEffect
         modelSyncing = true
         val result = onRefreshModels(selectedProvider)
         modelSyncing = false
     }
 
-    Column(modifier = modifier) {
+    Column(modifier = modifier.statusBarsPadding()) {
         AiSettingsPageHeader(title = "模型设置", onBack = onBack)
         Column(
             modifier = Modifier
@@ -295,7 +298,8 @@ private fun AiModelSettingsPage(
                         pickerModelIds = availableModels
                         modelPickerVisible = true
                     },
-                    modifier = Modifier.fillMaxWidth().height(64.dp),
+                    modifier = Modifier.fillMaxWidth().height(64.dp)
+                        .onGloballyPositioned { modelAnchorBounds = it.boundsInWindow() },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.calendarSurface, contentColor = colors.textPrimary)
                 ) {
                     Text(
@@ -309,6 +313,7 @@ private fun AiModelSettingsPage(
                     AiProviderModelIdPickerPopup(
                         providerId = selectedProvider,
                         modelIds = pickerModelIds,
+                        anchorBounds = modelAnchorBounds,
                         onDismiss = { modelPickerVisible = false },
                         onSelect = { selected ->
                             model = selected
@@ -355,6 +360,7 @@ private fun AiModelSettingsPage(
                             ),
                             apiKey
                         )
+                        credentialRevision++
                         saveNotice = "${selectedProvider.displayName} 已保存"
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -432,14 +438,15 @@ private fun AiAccentSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit)
 private fun AiProviderModelIdPickerPopup(
     providerId: ScreenshotAiProviderId,
     modelIds: List<String>,
+    anchorBounds: Rect?,
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit
 ) {
-    NanfengWhiteSelectionPopup(onDismiss = onDismiss) {
+    NanfengWhiteSelectionPopup(anchorBounds = anchorBounds.takeIf { modelIds.size <= 3 }, onDismiss = onDismiss) {
         modelIds.forEach { modelId ->
             AiModelSelectionItem(
                 title = ScreenshotAiVisionModelPolicy.displayName(providerId, modelId),
-                style = aiModelVendorStyle(providerId)
+                style = aiModelChoiceStyle(providerId, modelId)
             ) { onSelect(modelId) }
         }
     }
@@ -470,7 +477,7 @@ private fun AiModelSelectionItem(
     onClick: () -> Unit
 ) {
     val colors = LocalAppSkinTokens.current
-    val displayStyle = if (colors.isDark) style.copy(
+    val displayStyle = if (colors.isDark && !style.keepLightSurface) style.copy(
         container = colors.surface,
         accent = colors.readableAccent(style.accent),
         title = colors.textPrimary,
@@ -495,21 +502,29 @@ private fun AiModelSelectionItem(
 private fun NanfengWhiteSelectionPopup(
     alignment: Alignment = Alignment.Center,
     offset: IntOffset = IntOffset.Zero,
+    anchorBounds: Rect? = null,
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
     // 少量模型应按内容收紧；仅在 OpenRouter 这类长列表时才占用可滚动的屏幕高度。
     val maxPopupHeight = LocalConfiguration.current.screenHeightDp.dp * 0.82f
+    val density = LocalDensity.current
+    val edge = with(density) { 8.dp.roundToPx() }
+    val gap = with(density) { 6.dp.roundToPx() }
+    val shadow = with(density) { 18.dp.roundToPx() }
+    val position = remember(anchorBounds, edge, gap, shadow, alignment, offset) {
+        SelectionPopupPosition(anchorBounds, edge, gap, shadow, alignment, offset)
+    }
+    val popupWidth = minOf(360.dp, LocalConfiguration.current.screenWidthDp.dp - 52.dp)
     Popup(
-        alignment = alignment,
-        offset = offset,
+        popupPositionProvider = position,
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true)
     ) {
         // Popup 的窗口边界会裁切自身阴影；预留透明边距，让短列表底部阴影自然淡出。
         Box(modifier = Modifier.padding(18.dp)) {
             Surface(
-                modifier = Modifier.widthIn(min = 280.dp, max = 360.dp).heightIn(max = maxPopupHeight),
+                modifier = Modifier.widthIn(min = 280.dp, max = popupWidth).heightIn(max = maxPopupHeight),
                 shape = RoundedCornerShape(20.dp),
                 color = LocalAppSkinTokens.current.modalSurface,
                 shadowElevation = 18.dp,
@@ -579,7 +594,7 @@ private fun AiUsageHistoryPage(
         CorrectionLearningRecordPresentation.visibleItems(learningEvents)
     }
 
-    Column(modifier = modifier) {
+    Column(modifier = modifier.statusBarsPadding()) {
         AiSettingsPageHeader(title = "费用与用量", onBack = onBack)
         Column(
             modifier = Modifier
@@ -799,8 +814,21 @@ internal data class AiModelVendorStyle(
     val container: Color,
     val accent: Color,
     val title: Color,
-    val summary: Color
+    val summary: Color,
+    val keepLightSurface: Boolean = false
 )
+
+/** The approved OpenRouter choices have distinct pale surfaces and black text in every skin. */
+internal fun aiModelChoiceStyle(providerId: ScreenshotAiProviderId, modelId: String): AiModelVendorStyle {
+    if (providerId != ScreenshotAiProviderId.OPEN_ROUTER) return aiModelVendorStyle(providerId)
+    val (surface, accent) = when (modelId) {
+        "openai/gpt-6-luna" -> SuishoujiColors.NanfengAiOpenAiSurface to SuishoujiColors.NanfengAiOpenAi
+        "anthropic/claude-haiku-5.5" -> SuishoujiColors.NanfengAiClaudeSurface to SuishoujiColors.NanfengAiClaude
+        "anthropic/claude-sonnet-5.5" -> SuishoujiColors.NanfengAiQwenSurface to SuishoujiColors.NanfengAiQwen
+        else -> return aiModelVendorStyle(providerId)
+    }
+    return AiModelVendorStyle(surface, accent, Color.Black, Color.Black, keepLightSurface = true)
+}
 
 internal fun aiModelVendorStyle(preset: ScreenshotAiModelPreset): AiModelVendorStyle {
     // OpenRouter 的命名为 deepseek/...、qwen/...；直连服务则是 deepseek-...、qwen...。

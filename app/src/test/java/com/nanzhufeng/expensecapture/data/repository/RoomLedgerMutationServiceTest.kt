@@ -688,6 +688,17 @@ class RoomLedgerMutationServiceTest {
     }
 
     @Test
+    fun reviewedImportReusesOneCategorySnapshotForTheWholeOperation() = runTest {
+        var catalogReads = 0
+        val fixture = Fixture(now = 9_000L, categoryCatalogProvider = { catalogReads++; null })
+        val rows = (1..20).map { importedDraft(dedupGroupId = "batch-$it", amount = it.toDouble()) }
+        val results = fixture.service.importReviewedRows(rows)
+        assertEquals(20, results.filterIsInstance<LedgerMutationResult.Created>().size)
+        assertEquals("One import must not seed/read the category catalog per row", 1, catalogReads)
+        assertEquals(rows.map { it.amount }, fixture.expenses.inserted.map { it.amount })
+    }
+
+    @Test
     fun reviewedImportReportsDuplicateAndAppliesRefundToOriginalExpense() = runTest {
         val fixture = Fixture(now = 9_000L)
         fixture.expenses.existing += expense(id = 7L, amount = 120.0).copy(
@@ -778,7 +789,8 @@ class RoomLedgerMutationServiceTest {
         correctionLearningWriter: CorrectionLearningWriter = NoopCorrectionLearningWriter,
         correctionLearningRecorder: LedgerCorrectionLearningRecorder = NoopLedgerCorrectionLearningRecorder,
         onAutomaticCorrectionRecorded: () -> Unit = {},
-        onAutomaticCorrectionRecoveryNeeded: () -> Unit = {}
+        onAutomaticCorrectionRecoveryNeeded: () -> Unit = {},
+        categoryCatalogProvider: suspend () -> com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog? = { null }
     ) {
         val calls = mutableListOf<String>()
         val expenses = FakeExpenseDao(calls)
@@ -810,6 +822,7 @@ class RoomLedgerMutationServiceTest {
             correctionLearningRecorder = correctionLearningRecorder,
             onAutomaticCorrectionRecorded = onAutomaticCorrectionRecorded,
             onAutomaticCorrectionRecoveryNeeded = onAutomaticCorrectionRecoveryNeeded,
+            categoryCatalogProvider = categoryCatalogProvider,
             nowMillis = { now }
         )
     }
