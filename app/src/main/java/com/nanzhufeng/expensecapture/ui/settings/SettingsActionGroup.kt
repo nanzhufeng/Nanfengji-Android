@@ -21,9 +21,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,7 +43,8 @@ internal data class SettingsActionItem(
     val showsDisclosure: Boolean = true,
     val accent: Color,
     val icon: @Composable () -> Unit,
-    val onClick: () -> Unit
+    val onClick: () -> Unit,
+    val onBoundsChanged: ((Rect) -> Unit)? = null
 )
 
 /**
@@ -57,7 +60,7 @@ internal fun SettingsActionGroup(
     if (items.isEmpty()) return
 
     val colors = LocalAppSkinTokens.current
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(22.dp)
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -77,8 +80,8 @@ internal fun SettingsActionGroup(
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .padding(start = 58.dp)
-                            .height(1.dp)
+                            .padding(start = 62.dp, end = 16.dp)
+                            .height(0.5.dp)
                             .background(colors.divider.copy(alpha = 0.72f))
                     )
                 }
@@ -93,19 +96,17 @@ private fun SettingsActionRow(item: SettingsActionItem) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 62.dp)
+            .onGloballyPositioned { coordinates -> item.onBoundsChanged?.invoke(coordinates.boundsInWindow()) }
+            .heightIn(min = 66.dp)
             .alpha(if (item.enabled) 1f else 0.52f)
             .clickable(enabled = item.enabled, role = Role.Button, onClick = item.onClick)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-        horizontalArrangement = Arrangement.spacedBy(11.dp),
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+        horizontalArrangement = Arrangement.spacedBy(13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(item.accent.copy(alpha = 0.10f))
-                .padding(7.dp),
+                .size(32.dp),
             contentAlignment = Alignment.Center
         ) {
             item.icon()

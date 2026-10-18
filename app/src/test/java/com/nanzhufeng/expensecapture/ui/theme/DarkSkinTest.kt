@@ -70,6 +70,21 @@ class DarkSkinTest {
         }
     }
 
+    @Test
+    fun filledActionsUseLightInkOnSolidColoredOrDarkSurfacesAndDarkInkOnLightSurfaces() {
+        AppSkin.entries.filterNot { it.tokens.isDark }.forEach { skin ->
+            listOf(Color(0xFF202A34), Color(0xFFF47A20), Color(0xFFE08B3E)).forEach { background ->
+                val requested = ButtonColors(background, Color.Black, Color.Gray, Color.Gray)
+                val actual = skinButtonColors(skin.tokens, requested)
+                assertEquals(background, actual.containerColor)
+                assertEquals(Color.White, actual.contentColor)
+                assertEquals(requested.disabledContainerColor, actual.disabledContainerColor)
+            }
+            val requested = ButtonColors(Color.White, Color.White, Color.Gray, Color.Gray)
+            assertEquals(Color.Black, skinButtonColors(skin.tokens, requested).contentColor)
+        }
+    }
+
     private fun contrast(a: Color, b: Color): Float =
         (maxOf(a.luminance(), b.luminance()) + 0.05f) / (minOf(a.luminance(), b.luminance()) + 0.05f)
 }

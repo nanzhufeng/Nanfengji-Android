@@ -1,0 +1,184 @@
+{
+  "date": "2026-10-17",
+  "status": "LOCAL ONLY; implementation/build/isolated visual validation complete",
+  "baseline": "be25b10e839b61ced23c5c72a21a80a6ee60a35a + WORKTREE",
+  "candidatePath": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/settings-icons-20261017-65556a16/Nanfengji-settings-candidate.apk",
+  "candidateSha256": "65556a164488059fa4374eabb6235cb9b2cffbb6359329a705c42d6e33e424b5",
+  "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+  "sourceInputCount": 744,
+  "tests": {
+    "tests": 1688,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "gates": [
+    "testDebugUnitTest",
+    "compileDebugAndroidTestKotlin (source compile only)",
+    "lintRelease",
+    "assembleRelease"
+  ],
+  "installedReadbackMatches": true,
+  "design": {
+    "groups": [
+      "外观",
+      "记录与智能",
+      "数据",
+      "关于"
+    ],
+    "skinStrip": "original component unchanged; same appearance group as font/display preference",
+    "glyphs": "79 distinct Material Rounded mappings, original primary palette exact",
+    "size": "global visual-only scale 0.85 times existing font choice scale; layout/hit areas retained",
+    "trays": "removed icon-only trays; selectable rows/tiles retain selected surfaces",
+    "accountSync": "CloudSync",
+    "backupRestore": "RestorePage"
+  },
+  "scope": {
+    "changedInputs": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/SimpleCharts.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CapturePanelScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseCard.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseEditScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/FlatIcons.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/LedgerHeroHeader.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/FilterControls.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/GroupedActionCard.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/MaterialPageHeader.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SecondaryPageHeader.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/CategoryManagerScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/DataCleanupSettingsScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengAiSettingsScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengCloudSettingsScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsActionGroup.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsSourceScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SubscriptionPlansScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/theme/Theme.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/settings/NanfengAiSettingsPresentationContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/settings/SettingsActionGroupContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/settings/SettingsRootInteractionContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/AppSkinCoverageContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/UiPolishSourceContractTest.kt"
+    ],
+    "paletteGroupsPreserved": 54,
+    "palettePrimaryColorsExactlyPreserved": true,
+    "visualScale": 0.85,
+    "geometryAndHitTargetsScaled": false,
+    "sourceHashDrift": []
+  },
+  "uiCases": [
+    {
+      "case": "four task groups; skin strip and current font retained",
+      "pass": true
+    },
+    {
+      "case": "font picker opens and back preserves group",
+      "pass": true
+    },
+    {
+      "case": "category entry and return",
+      "pass": true
+    },
+    {
+      "case": "AI entry and menu return",
+      "pass": true
+    },
+    {
+      "case": "data group and about remain reachable",
+      "pass": true
+    },
+    {
+      "case": "existing export panel still expands in data group",
+      "pass": true
+    },
+    {
+      "case": "cleanup destination opens without executing deletion",
+      "pass": true
+    }
+  ],
+  "reference": "User reference card layout plus two annotated icon images; adapted for existing native settings functions",
+  "baselineAudit": {
+    "result": "17/19 before implementation",
+    "preExistingFailures": [
+      "Old home fixed-hero geometry check",
+      "Old synchronous raster rendering check"
+    ],
+    "interpretation": "Prior accepted home layout/async artwork differ from that baseline script; not repaired back to old design"
+  },
+  "delivery": {
+    "mainDeviceTouched": false,
+    "realLedgerTouched": false,
+    "commitPushPublish": false
+  },
+  "verificationGaps": [
+    "Physical OPPO visual/gesture validation NOT RUN",
+    "Real cloud/account/model service actions NOT RUN",
+    "No destructive cleanup, restore or editing save executed",
+    "Populated ledger rows/report detail and real service actions not rerun in this UI-only increment"
+  ],
+  "skinCases": [
+    {
+      "skin": "玄岩浮影",
+      "rootPass": true
+    },
+    {
+      "skin": "青林木语",
+      "rootPass": true
+    },
+    {
+      "skin": "枫绯凝霜",
+      "rootPass": true
+    },
+    {
+      "skin": "绛绡叠韵",
+      "rootPass": true
+    },
+    {
+      "skin": "铜棕弦影",
+      "rootPass": true
+    },
+    {
+      "skin": "青玉流岚",
+      "rootPass": true
+    },
+    {
+      "skin": "墨夜静谧",
+      "rootPass": true
+    }
+  ],
+  "extraCases": [
+    {
+      "case": "editor category selector uses bare shared glyphs",
+      "pass": true
+    },
+    {
+      "case": "editor dismissed without saving",
+      "pass": true
+    },
+    {
+      "case": "phone font 1.3 keeps settings and current values readable",
+      "pass": true
+    },
+    {
+      "case": "expanded viewport and font 1.3 retain settings group",
+      "pass": true
+    },
+    {
+      "case": "original viewport/font restored",
+      "pass": true
+    }
+  ],
+  "contactSheetsReviewed": [
+    "final-settings-contact.jpg",
+    "final-skin-contact.jpg",
+    "final-extra-contact.jpg"
+  ],
+  "originalViewportFontAndSkinRestored": true,
+  "automationNotes": [
+    "Initial editor selector assertion expected a standalone category label; actual UI uses the existing combined category/subcategory label. Corrected the helper and reran the final UI checks. No app code changed for this assertion."
+  ],
+  "cleanup": {
+    "onlyTaskCreatedAvdStoppedAndDeleted": true,
+    "avd": "NanfengjiSettings20261017Task"
+  }
+}

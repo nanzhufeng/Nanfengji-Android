@@ -1,0 +1,2485 @@
+{
+  "date": "2026-10-17",
+  "status": "LOCAL implementation and isolated UI validation complete; authorized same-signature main-device overlay/readback/data preservation passed; real UI and capture failure acceptance pending",
+  "candidatePath": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/ui-unification-20261017-ba4d2db8/Nanfengji-ui-unified.apk",
+  "candidateSha256": "ba4d2db8538fdfdb9e3225a0ae04da6fa36d08a081701c95c300a418a79d7421",
+  "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+  "sourceInputCount": 767,
+  "tests": {
+    "tests": 1705,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "gates": [
+    "testDebugUnitTest",
+    "compileDebugAndroidTestKotlin (compile only)",
+    "lintRelease",
+    "assembleRelease"
+  ],
+  "installedReadbackMatches": true,
+  "categoryLiveCases": {
+    "primaryNamePropagated": true,
+    "selectedSecondaryRenameByKey": true,
+    "oldNameAbsent": true,
+    "draftPreservedThroughManager": true,
+    "noBillSaved": true,
+    "automationNote": "Initial ancestor lookup clicked first row rename; corrected to closest row bounds and verified EditText old value before mutating. Current selected row rename verified end to end."
+  },
+  "sourceEquivalence": {
+    "final": "ba4d2db8538fdfdb9e3225a0ae04da6fa36d08a081701c95c300a418a79d7421",
+    "changedFromIntermediate": {
+      "93d95082": [
+        "app/src/debug/java/com/nanzhufeng/expensecapture/debug/OcrDiagnosticActivity.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportions.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ReportDetailScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/SimpleCharts.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CapturePanelScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseEditScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/FlatIcons.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppButton.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/FilterControls.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/MaterialPageHeader.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SecondaryPageHeader.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeChartLayout.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/AboutScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/AppSkinPicker.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/BackupRestoreScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/CategoryManagerScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/DataCleanupSettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/ImageImportReviewScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengAiSettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengCloudSettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/OneShotCaptureSettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsSourceScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SubscriptionPlansScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/theme/Theme.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportionsTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/common/FilterControlsContractTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/home/HomeInteractionContractTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/home/HomeSkinLayoutContractTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/navigation/BottomNavigationGlassContractTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/settings/AboutScreenContractTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/settings/NanfengAiSettingsPresentationContractTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/AppSkinTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/DarkSkinTest.kt"
+      ],
+      "8bf57f10": [
+        "app/src/debug/java/com/nanzhufeng/expensecapture/debug/OcrDiagnosticActivity.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportions.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ReportDetailScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/SimpleCharts.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CapturePanelScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseEditScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/FlatIcons.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppButton.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/MaterialPageHeader.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SecondaryPageHeader.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeChartLayout.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/AboutScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/AppSkinPicker.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/BackupRestoreScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/CategoryManagerScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/DataCleanupSettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/ImageImportReviewScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengAiSettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengCloudSettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/OneShotCaptureSettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsSourceScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SubscriptionPlansScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/theme/Theme.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportionsTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/home/HomeInteractionContractTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/home/HomeSkinLayoutContractTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/settings/AboutScreenContractTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/settings/NanfengAiSettingsPresentationContractTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/AppSkinTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/DarkSkinTest.kt"
+      ],
+      "27d2f197": [
+        "app/src/debug/java/com/nanzhufeng/expensecapture/debug/OcrDiagnosticActivity.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportions.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ReportDetailScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/SimpleCharts.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CapturePanelScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseEditScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppButton.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/MaterialPageHeader.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SecondaryPageHeader.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeChartLayout.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/AboutScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/AppSkinPicker.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/BackupRestoreScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/CategoryManagerScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/DataCleanupSettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/ImageImportReviewScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengAiSettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengCloudSettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/OneShotCaptureSettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsSourceScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SubscriptionPlansScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/theme/Theme.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportionsTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/settings/AboutScreenContractTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/settings/NanfengAiSettingsPresentationContractTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/AppSkinTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/DarkSkinTest.kt"
+      ],
+      "6284ffcc": [
+        "app/src/debug/java/com/nanzhufeng/expensecapture/debug/OcrDiagnosticActivity.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportions.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ReportDetailScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/SimpleCharts.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CapturePanelScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseEditScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppButton.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/MaterialPageHeader.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SecondaryPageHeader.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeChartLayout.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/AboutScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/AppSkinPicker.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/BackupRestoreScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/CategoryManagerScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/DataCleanupSettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/ImageImportReviewScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengAiSettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengCloudSettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/OneShotCaptureSettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsSourceScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SubscriptionPlansScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/theme/Theme.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportionsTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/settings/NanfengAiSettingsPresentationContractTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/AppSkinTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/DarkSkinTest.kt"
+      ],
+      "300b8f02": [
+        "app/src/debug/java/com/nanzhufeng/expensecapture/debug/OcrDiagnosticActivity.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportions.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ReportDetailScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/SimpleCharts.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CapturePanelScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseEditScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/MaterialPageHeader.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SecondaryPageHeader.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeChartLayout.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/AboutScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/AppSkinPicker.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/BackupRestoreScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/CategoryManagerScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/ImageImportReviewScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengAiSettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengCloudSettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/OneShotCaptureSettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsSourceScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SubscriptionPlansScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/theme/Theme.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportionsTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/settings/NanfengAiSettingsPresentationContractTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/AppSkinTest.kt"
+      ],
+      "b686bf25": [
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportions.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/SimpleCharts.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SecondaryPageHeader.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeChartLayout.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/theme/Theme.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportionsTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/AppSkinTest.kt"
+      ],
+      "0998b5d3": [
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportions.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/SimpleCharts.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SecondaryPageHeader.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeChartLayout.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/theme/Theme.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportionsTest.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/AppSkinTest.kt"
+      ],
+      "56872c27": [
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportions.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/SimpleCharts.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SecondaryPageHeader.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeChartLayout.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeScreen.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportionsTest.kt"
+      ],
+      "e824a309": [
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportions.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/SimpleCharts.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SecondaryPageHeader.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeChartLayout.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportionsTest.kt"
+      ],
+      "57f52ce9": [
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportions.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/SimpleCharts.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SecondaryPageHeader.kt",
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt",
+        "app/src/test/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportionsTest.kt"
+      ],
+      "958c8e35": [
+        "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/SimpleCharts.kt"
+      ]
+    },
+    "interpretation": "Natural plot/card/date geometry unchanged from 57f52ce9, except calendar forward vector moved to the shared getter. Final adds real proportional legend layout and shared forward chevron; final legend amount/selection/font/width/dark UI matrix plus home plots rerun. Earlier geometry and business evidence retain original candidate IDs."
+  },
+  "design": [
+    "shared centered secondary header",
+    "shared full category names/icons/display order; Other last",
+    "stable category selection follows live rename",
+    "real platform assets without tint or fabricated glyphs",
+    "adaptive foreground from actual artwork without dark strips",
+    "continuous fixed ledger surface/outline",
+    "brighter shared filter plate with outer shadow",
+    "remove all page-title subtitles and home header month; shared header has no subtitle API",
+    "restore defaults uses accessible 48dp icon button",
+    "home page title centered; monochrome brand marks follow app skin independently of system night mode",
+    "About text scaled 0.85; complete source label measured to fit one cover-screen line with click/copy preserved",
+    "Add secondary-category action label explicitly white; existing category button background retained",
+    "AppButton resolves foreground from actual final fill in light and dark skins; cleanup route unified; regressions red then green",
+    "one shared chevron BackIcon vector and icon-only nested back controls",
+    "shared 48dp row and 8dp gap below true status inset; fixed per-page offsets removed",
+    "skin dialog centered title/close icon and edit overflow real MoreVert icon",
+    "All calendar top controls share 50-percent capsule clipping; actual vector period arrows, centered text and clipped press indication. ",
+    "Material background reuses forMutedPageBackground; subscription editor no longer bypasses neutral backdrop; seven-skin public theme regression red then green",
+    "Wide home measures calendar then trend exact same height in one layout pass; chart retains natural width-based aspect; extra space blank; narrow view keeps stacked layout",
+    "HomeChartLayout shares natural 160–240dp plot, header slot and separate highlight/tick rows; six-week calendar capacity and summary reserved; all visual/granularity/selection/zero-data switches retain card height.",
+    "Legend names move left; shared measured name/percentage/amount columns leave equal-width bar tracks; chartBarFraction uses exact amount/max with no 3% floor. Forward links use shared stemless AppForwardIcon.",
+    "Legend bars use a common 88% inner plot track; reserve 12% whitespace after maximum while preserving all amount ratios."
+  ],
+  "verificationGaps": [
+    "Physical OPPO visual/gesture and long-term stability NOT RUN",
+    "Live cloud/model/account actions NOT RUN",
+    "Image import populated review and ephemeral recent report runtime header NOT RUN; shared component/source compile verified"
+  ],
+  "delivery": {
+    "mainDeviceTouchedForThisUiIncrement": false,
+    "userLedgerTouchedForThisUiIncrement": false,
+    "commitPushPublish": false,
+    "authorizedMainDeviceOverlay": {
+      "authorization": "User explicitly requested 覆盖安装",
+      "candidateSha256": "ba4d2db8538fdfdb9e3225a0ae04da6fa36d08a081701c95c300a418a79d7421",
+      "receipt": "ui-unification-overlay-2026-10-17.json",
+      "allPreservationChecksPass": true,
+      "uiAutomaticallyLaunched": false,
+      "realUiAcceptance": "NOT RUN"
+    }
+  },
+  "captureSwitchInvestigation": "Still unresolved; diagnostics overlay receipt is separate, not a UI fix claim.",
+  "skinCasesBeforeCenteredHome": [
+    {
+      "skin": "玄岩浮影",
+      "homeRendered": true,
+      "windowAppearance": []
+    },
+    {
+      "skin": "青林木语",
+      "homeRendered": true,
+      "windowAppearance": []
+    },
+    {
+      "skin": "枫绯凝霜",
+      "homeRendered": true,
+      "windowAppearance": []
+    },
+    {
+      "skin": "绛绡叠韵",
+      "homeRendered": true,
+      "windowAppearance": []
+    },
+    {
+      "skin": "铜棕弦影",
+      "homeRendered": true,
+      "windowAppearance": []
+    },
+    {
+      "skin": "青玉流岚",
+      "homeRendered": true,
+      "windowAppearance": []
+    },
+    {
+      "skin": "墨夜静谧",
+      "homeRendered": true,
+      "windowAppearance": []
+    }
+  ],
+  "extraCasesBeforeCenteredHome": {
+    "finalLedgerExpandedCollapsedScrolled": true,
+    "finalBrighterFiltersLedgerAndCharts": true,
+    "realPlatformAndMembershipLogos": true,
+    "categoryHeaderNarrowLargeFont": "1060x2400;fontScale1.3",
+    "categoryAndEntryHeaderExpanded": "2248x2480; fontScale1.3",
+    "originalViewportAndFontRestored": true,
+    "noBillSaved": true
+  },
+  "surfaceCases": {
+    "viewportTopPx": 463,
+    "cornerStripSamples": 2340,
+    "samplesDifferingByMoreThan5Rgb": [
+      0,
+      0,
+      56
+    ],
+    "sameFixedGeometryAcrossExpandedCollapsedScrolled": true,
+    "note": "Antialiasing may differ at a one-pixel clipping boundary; exact byte equality not claimed.",
+    "syntheticImportRows": 120,
+    "syntheticTotal": "7380.00",
+    "noUserDevice": true
+  },
+  "workflowRule": {
+    "authority": "/Users/nanzhufeng/.codex/skills/design-apps-with-nanfengji-ui/references/ui-foundations.md",
+    "globalRoute": "/Users/nanzhufeng/.codex/AGENTS.md",
+    "memoryUpdate": {
+      "applicationState": "pending automatic consolidation; not claimed applied",
+      "notes": [
+        "/Users/nanzhufeng/.codex/memories_v2/extensions/ad_hoc/notes/2026-10-17-all-software-centered-page-titles.md",
+        "/Users/nanzhufeng/.codex/memories_v2/extensions/ad_hoc/notes/2026-10-17-all-software-chevron-back-icons.md",
+        "/Users/nanzhufeng/.codex/memories_v2/extensions/ad_hoc/notes/2026-10-17-all-software-icon-only-top-actions.md"
+      ],
+      "allWritten": true,
+      "globalAgentsAndSkillEffectiveNow": true,
+      "generatedMemoryFilesModified": false,
+      "statusScript": "Invoked after updates; legacy tool requires generated MEMORY.md absent in memories_v2; error retained."
+    },
+    "snapshot": "/Users/nanzhufeng/.codex/docs/codex-workflow/backups/2026-10-17-centered-page-titles",
+    "workflowHardErrors": false,
+    "pyYamlUnavailable": "standard-library validation used"
+  },
+  "scope": {
+    "baseline": "836cda80",
+    "changedInputs": [
+      "app/src/debug/java/com/nanzhufeng/expensecapture/debug/OcrDiagnosticActivity.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/MainActivity.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/repository/CategoryRepositoryImpl.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/AnalyticsScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportions.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ReportDetailScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/SimpleCharts.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CapturePanelScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CategoryPresentation.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseEditScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/FlatIcons.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/LedgerHeroHeader.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppButton.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/FilterControls.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/MaterialPageHeader.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SecondaryPageHeader.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/AppSkinHeaderArtwork.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HeaderArtworkContrast.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeChartLayout.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/navigation/RootPageHost.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/AboutScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/AppSkinPicker.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/BackupRestoreScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/CategoryManagerScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/DataCleanupSettingsScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/ImageImportReviewScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengAiSettingsScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengCloudSettingsScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/OneShotCaptureSettingsScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsSourceScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SubscriptionPlansScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/theme/Theme.kt",
+      "app/src/main/res/drawable-night/brand_apple.xml",
+      "app/src/main/res/drawable-night/brand_openai.xml",
+      "app/src/main/res/drawable-nodpi/brand_jd.png",
+      "app/src/main/res/drawable-nodpi/brand_knowledge_planet.png",
+      "app/src/main/res/drawable-nodpi/brand_kugou.png",
+      "app/src/main/res/drawable-nodpi/brand_meituan.png",
+      "app/src/main/res/drawable-nodpi/brand_pinduoduo.png",
+      "app/src/main/res/drawable/brand_alipay.xml",
+      "app/src/main/res/drawable/brand_apple.xml",
+      "app/src/main/res/drawable/brand_claude.xml",
+      "app/src/main/res/drawable/brand_openai.xml",
+      "app/src/main/res/drawable/brand_openrouter.xml",
+      "app/src/main/res/drawable/brand_taobao.xml",
+      "app/src/main/res/drawable/brand_wechat.xml",
+      "app/src/test/java/com/nanzhufeng/expensecapture/data/repository/CategoryRepositoryImplTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/UnifiedFormBoundaryContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/analytics/ChartBarProportionsTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/capture/CategoryPresentationTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseEditRemoveFromListContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/common/FilterControlsContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/home/HeaderArtworkContrastTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/home/HomeInteractionContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/home/HomeSkinLayoutContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/navigation/BottomNavigationGlassContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/settings/AboutScreenContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/settings/NanfengAiSettingsPresentationContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/settings/SettingsRootInteractionContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/AppSkinTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/DarkSkinTest.kt"
+    ]
+  },
+  "cleanTitleCases": {
+    "candidate": "6284ffccc874c3f99fde458abea9d0c579cefbc50001e03800fa8b21c85319a8",
+    "sharedHeaderHasNoSubtitle": true,
+    "restoreDefaultsIsIconOnlyWithAccessibilityName": true,
+    "narrowLargeFont": "1060x2400;fontScale1.3",
+    "expanded": "2248x2480;fontScale1.3",
+    "restoredViewport": "1140x2616;442dpi;fontScale1.0",
+    "entryCategoryAccountBackupRuntimePass": true,
+    "restoreDefaultsNotExecuted": true,
+    "noBillSaved": true
+  },
+  "aboutCases": {
+    "candidate": "6284ffccc874c3f99fde458abea9d0c579cefbc50001e03800fa8b21c85319a8",
+    "uniformTypographyScale": 0.85,
+    "coverViewport": "1060x2400;442dpi;fontScale1.3",
+    "sourceLinkFullText": "源码与更新：GitHub · nanzhufeng/Nanfengji-Android",
+    "sourceLinkAccessibilityTouchBounds": [
+      99,
+      1167,
+      952,
+      1300
+    ],
+    "sourceSingleLineVisualPass": true,
+    "contactSheetReviewed": "final-clean-about-contact.jpg",
+    "sourceActionTargetUnchanged": "https://github.com/nanzhufeng/Nanfengji-Android",
+    "originalViewportAndFontRestored": true,
+    "automationNote": "Initial line-height assertion incorrectly used accessibility touch bounds (48dp minimum), not rendered text bounds. Contact visual confirms one complete line; no app fix was needed."
+  },
+  "contrastCases": {
+    "candidate": "300b8f0271513e060873aa60e3321a21b85e19289fdaa47d18a04920c65e673e",
+    "lightAndDarkSkin": true,
+    "screens": [
+      "category add secondary",
+      "model actions",
+      "backup action",
+      "entry save active"
+    ],
+    "noSaveOrBackupExecuted": true,
+    "initialSkinRestored": true,
+    "viewportAndFontUnchanged": "1140x2616;442dpi;fontScale1.0"
+  },
+  "headerGeometryRed": {
+    "baselineCandidate": "300b8f02",
+    "modelTitleBounds": [
+      199,
+      86,
+      941,
+      146
+    ],
+    "statusBarBottomPx": 144,
+    "titleOverlapsStatusBar": true,
+    "cause": "AI header uses fixed 18dp padding without window status insets; other pages use inconsistent fixed padding or actual insets."
+  },
+  "headerGeometryFinal": {
+    "candidate": "b686bf257d72e704e63be3994afcf2a18cfea86af1cf2adafed1514c92f95330",
+    "cases": [
+      {
+        "case": "geometry-settings",
+        "title": "设置",
+        "bounds": [
+          188,
+          202,
+          952,
+          262
+        ],
+        "statusBarBottom": 144,
+        "expectedCenterY": 232.4,
+        "actualCenterY": 232.0,
+        "viewportWidth": 1140,
+        "pass": true
+      },
+      {
+        "case": "geometry-sources",
+        "title": "授权与导入",
+        "bounds": [
+          188,
+          202,
+          952,
+          262
+        ],
+        "statusBarBottom": 144,
+        "expectedCenterY": 232.4,
+        "actualCenterY": 232.0,
+        "viewportWidth": 1140,
+        "pass": true
+      },
+      {
+        "case": "geometry-one-shot",
+        "title": "一键采集",
+        "bounds": [
+          188,
+          202,
+          952,
+          262
+        ],
+        "statusBarBottom": 144,
+        "expectedCenterY": 232.4,
+        "actualCenterY": 232.0,
+        "viewportWidth": 1140,
+        "pass": true
+      },
+      {
+        "case": "geometry-ai-hub",
+        "title": "AI 模型服务",
+        "bounds": [
+          199,
+          202,
+          941,
+          262
+        ],
+        "statusBarBottom": 144,
+        "expectedCenterY": 232.4,
+        "actualCenterY": 232.0,
+        "viewportWidth": 1140,
+        "pass": true
+      },
+      {
+        "case": "geometry-models",
+        "title": "模型设置",
+        "bounds": [
+          199,
+          202,
+          941,
+          262
+        ],
+        "statusBarBottom": 144,
+        "expectedCenterY": 232.4,
+        "actualCenterY": 232.0,
+        "viewportWidth": 1140,
+        "pass": true
+      },
+      {
+        "case": "geometry-ai-history",
+        "title": "费用与用量",
+        "bounds": [
+          199,
+          202,
+          941,
+          262
+        ],
+        "statusBarBottom": 144,
+        "expectedCenterY": 232.4,
+        "actualCenterY": 232.0,
+        "viewportWidth": 1140,
+        "pass": true
+      },
+      {
+        "case": "geometry-subscriptions",
+        "title": "定期扣款计划",
+        "bounds": [
+          188,
+          202,
+          952,
+          262
+        ],
+        "statusBarBottom": 144,
+        "expectedCenterY": 232.4,
+        "actualCenterY": 232.0,
+        "viewportWidth": 1140,
+        "pass": true
+      },
+      {
+        "case": "geometry-subscription-editor",
+        "title": "添加定期扣款",
+        "bounds": [
+          188,
+          202,
+          952,
+          262
+        ],
+        "statusBarBottom": 144,
+        "expectedCenterY": 232.4,
+        "actualCenterY": 232.0,
+        "viewportWidth": 1140,
+        "pass": true
+      },
+      {
+        "case": "geometry-category",
+        "title": "管理分类",
+        "bounds": [
+          188,
+          202,
+          952,
+          262
+        ],
+        "statusBarBottom": 144,
+        "expectedCenterY": 232.4,
+        "actualCenterY": 232.0,
+        "viewportWidth": 1140,
+        "pass": true
+      },
+      {
+        "case": "geometry-category-large",
+        "title": "管理分类",
+        "bounds": [
+          188,
+          187,
+          872,
+          255
+        ],
+        "statusBarBottom": 133,
+        "expectedCenterY": 221.4,
+        "actualCenterY": 221.0,
+        "viewportWidth": 1060,
+        "pass": true
+      },
+      {
+        "case": "geometry-category-expanded",
+        "title": "管理分类",
+        "bounds": [
+          188,
+          195,
+          2060,
+          263
+        ],
+        "statusBarBottom": 141,
+        "expectedCenterY": 229.4,
+        "actualCenterY": 229.0,
+        "viewportWidth": 2248,
+        "pass": true
+      },
+      {
+        "case": "geometry-display",
+        "title": "显示偏好",
+        "bounds": [
+          188,
+          202,
+          952,
+          262
+        ],
+        "statusBarBottom": 144,
+        "expectedCenterY": 232.4,
+        "actualCenterY": 232.0,
+        "viewportWidth": 1140,
+        "pass": true
+      },
+      {
+        "case": "geometry-account",
+        "title": "南枫账号",
+        "bounds": [
+          188,
+          202,
+          952,
+          262
+        ],
+        "statusBarBottom": 144,
+        "expectedCenterY": 232.4,
+        "actualCenterY": 232.0,
+        "viewportWidth": 1140,
+        "pass": true
+      },
+      {
+        "case": "geometry-backup",
+        "title": "账本备份与恢复",
+        "bounds": [
+          188,
+          202,
+          952,
+          262
+        ],
+        "statusBarBottom": 144,
+        "expectedCenterY": 232.4,
+        "actualCenterY": 232.0,
+        "viewportWidth": 1140,
+        "pass": true
+      },
+      {
+        "case": "geometry-cleanup",
+        "title": "数据清理",
+        "bounds": [
+          188,
+          202,
+          952,
+          262
+        ],
+        "statusBarBottom": 144,
+        "expectedCenterY": 232.4,
+        "actualCenterY": 232.0,
+        "viewportWidth": 1140,
+        "pass": true
+      },
+      {
+        "case": "geometry-about",
+        "title": "关于",
+        "bounds": [
+          188,
+          207,
+          952,
+          257
+        ],
+        "statusBarBottom": 144,
+        "expectedCenterY": 232.4,
+        "actualCenterY": 232.0,
+        "viewportWidth": 1140,
+        "pass": true
+      },
+      {
+        "case": "geometry-home",
+        "title": "南枫记",
+        "bounds": [
+          497,
+          203,
+          644,
+          263
+        ],
+        "statusBarBottom": 144,
+        "expectedCenterY": 232.4,
+        "actualCenterY": 233.0,
+        "viewportWidth": 1140,
+        "pass": true
+      },
+      {
+        "case": "geometry-ledger",
+        "title": "流水",
+        "bounds": [
+          177,
+          203,
+          963,
+          263
+        ],
+        "statusBarBottom": 144,
+        "expectedCenterY": 232.4,
+        "actualCenterY": 233.0,
+        "viewportWidth": 1140,
+        "pass": true
+      },
+      {
+        "case": "geometry-charts",
+        "title": "图表",
+        "bounds": [
+          177,
+          203,
+          963,
+          263
+        ],
+        "statusBarBottom": 144,
+        "expectedCenterY": 232.4,
+        "actualCenterY": 233.0,
+        "viewportWidth": 1140,
+        "pass": true
+      },
+      {
+        "case": "geometry-entry",
+        "title": "记一笔",
+        "bounds": [
+          188,
+          202,
+          952,
+          262
+        ],
+        "statusBarBottom": 144,
+        "expectedCenterY": 232.4,
+        "actualCenterY": 232.0,
+        "viewportWidth": 1140,
+        "pass": true
+      }
+    ]
+  },
+  "topIconCases": {
+    "candidate": "b686bf257d72e704e63be3994afcf2a18cfea86af1cf2adafed1514c92f95330",
+    "backGlyph": "shared AppBackIcon = AutoMirrored.KeyboardArrowLeft vector; no stem or text glyph",
+    "topRestoreAndCloseAndMoreIconOnly": true,
+    "dialogTitleCenteredAndSubtitleRemoved": true,
+    "dialogCloseBounds": [
+      968,
+      884,
+      1024,
+      940
+    ],
+    "normalSettingsNestedBackRuntimePass": true,
+    "serviceOrBackupResultRoutes": "source compiled; no live cloud/image analysis or destructive restore invoked",
+    "viewportAndFontRestored": true,
+    "automationNote": "Initial script counted hardware Back without accounting for the IME. Resumed via the actual back icon and finished remaining chart/editor cases."
+  },
+  "titleCasesBeforeSafeInsets": [
+    {
+      "case": "category-live-manager",
+      "title": "管理分类",
+      "bounds": [
+        319,
+        161,
+        821,
+        221
+      ],
+      "centered": true
+    },
+    {
+      "case": "header-sources",
+      "title": "授权与导入",
+      "bounds": [
+        188,
+        147,
+        952,
+        207
+      ],
+      "centered": true
+    },
+    {
+      "case": "header-one-shot",
+      "title": "一键采集",
+      "bounds": [
+        188,
+        147,
+        952,
+        207
+      ],
+      "centered": true
+    },
+    {
+      "case": "header-ai-hub",
+      "title": "AI 模型服务",
+      "bounds": [
+        199,
+        86,
+        941,
+        146
+      ],
+      "centered": true
+    },
+    {
+      "case": "header-ai-models",
+      "title": "模型设置",
+      "bounds": [
+        199,
+        86,
+        941,
+        146
+      ],
+      "centered": true
+    },
+    {
+      "case": "header-ai-history",
+      "title": "费用与用量",
+      "bounds": [
+        199,
+        86,
+        941,
+        146
+      ],
+      "centered": true
+    },
+    {
+      "case": "header-subscriptions",
+      "title": "定期扣款计划",
+      "bounds": [
+        188,
+        147,
+        952,
+        207
+      ],
+      "centered": true
+    },
+    {
+      "case": "header-subscription-editor",
+      "title": "添加定期扣款",
+      "bounds": [
+        188,
+        147,
+        952,
+        207
+      ],
+      "centered": true
+    },
+    {
+      "case": "header-display",
+      "title": "显示偏好",
+      "bounds": [
+        188,
+        157,
+        952,
+        217
+      ],
+      "centered": true
+    },
+    {
+      "case": "header-account",
+      "title": "南枫账号",
+      "bounds": [
+        188,
+        113,
+        952,
+        173
+      ],
+      "centered": true
+    },
+    {
+      "case": "header-backup",
+      "title": "账本备份与恢复",
+      "bounds": [
+        188,
+        147,
+        952,
+        207
+      ],
+      "centered": true
+    },
+    {
+      "case": "header-cleanup",
+      "title": "数据清理",
+      "bounds": [
+        188,
+        113,
+        952,
+        173
+      ],
+      "centered": true
+    },
+    {
+      "case": "header-about",
+      "title": "关于",
+      "bounds": [
+        188,
+        147,
+        952,
+        207
+      ],
+      "centered": true
+    },
+    {
+      "case": "final-large-font-category",
+      "title": "管理分类",
+      "bounds": [
+        347,
+        209,
+        713,
+        277
+      ],
+      "centered": true
+    },
+    {
+      "case": "final-expanded-category",
+      "title": "管理分类",
+      "bounds": [
+        347,
+        217,
+        1901,
+        285
+      ],
+      "centered": true
+    },
+    {
+      "case": "final-expanded-entry",
+      "title": "记一笔",
+      "bounds": [
+        318,
+        217,
+        1931,
+        285
+      ],
+      "centered": true
+    }
+  ],
+  "centeredHomeCasesBeforeSafeInsets": [
+    {
+      "candidate": "27d2f197c875b464ce5d8ea255f70809e9a9d9f42d4357d59408f58d13d825b7",
+      "skin": "玄岩浮影",
+      "homeRendered": true,
+      "windowAppearance": []
+    },
+    {
+      "candidate": "27d2f197c875b464ce5d8ea255f70809e9a9d9f42d4357d59408f58d13d825b7",
+      "skin": "青林木语",
+      "homeRendered": true,
+      "windowAppearance": []
+    },
+    {
+      "candidate": "27d2f197c875b464ce5d8ea255f70809e9a9d9f42d4357d59408f58d13d825b7",
+      "skin": "枫绯凝霜",
+      "homeRendered": true,
+      "windowAppearance": []
+    },
+    {
+      "candidate": "27d2f197c875b464ce5d8ea255f70809e9a9d9f42d4357d59408f58d13d825b7",
+      "skin": "绛绡叠韵",
+      "homeRendered": true,
+      "windowAppearance": []
+    },
+    {
+      "candidate": "27d2f197c875b464ce5d8ea255f70809e9a9d9f42d4357d59408f58d13d825b7",
+      "skin": "铜棕弦影",
+      "homeRendered": true,
+      "windowAppearance": []
+    },
+    {
+      "candidate": "27d2f197c875b464ce5d8ea255f70809e9a9d9f42d4357d59408f58d13d825b7",
+      "skin": "青玉流岚",
+      "homeRendered": true,
+      "windowAppearance": []
+    },
+    {
+      "candidate": "27d2f197c875b464ce5d8ea255f70809e9a9d9f42d4357d59408f58d13d825b7",
+      "skin": "墨夜静谧",
+      "homeRendered": true,
+      "windowAppearance": []
+    }
+  ],
+  "centeredHomeCases": [
+    {
+      "candidate": "0998b5d3a3e4afb14d24db475cdd3ead7bd4579bca514a512c67f209cb4c23ea",
+      "skin": "玄岩浮影",
+      "homeRendered": true,
+      "titleBounds": [
+        497,
+        203,
+        644,
+        263
+      ],
+      "statusBarBottom": 144,
+      "windowAppearance": []
+    },
+    {
+      "candidate": "0998b5d3a3e4afb14d24db475cdd3ead7bd4579bca514a512c67f209cb4c23ea",
+      "skin": "青林木语",
+      "homeRendered": true,
+      "titleBounds": [
+        497,
+        203,
+        644,
+        263
+      ],
+      "statusBarBottom": 144,
+      "windowAppearance": []
+    },
+    {
+      "candidate": "0998b5d3a3e4afb14d24db475cdd3ead7bd4579bca514a512c67f209cb4c23ea",
+      "skin": "枫绯凝霜",
+      "homeRendered": true,
+      "titleBounds": [
+        497,
+        203,
+        644,
+        263
+      ],
+      "statusBarBottom": 144,
+      "windowAppearance": []
+    },
+    {
+      "candidate": "0998b5d3a3e4afb14d24db475cdd3ead7bd4579bca514a512c67f209cb4c23ea",
+      "skin": "绛绡叠韵",
+      "homeRendered": true,
+      "titleBounds": [
+        497,
+        203,
+        644,
+        263
+      ],
+      "statusBarBottom": 144,
+      "windowAppearance": []
+    },
+    {
+      "candidate": "0998b5d3a3e4afb14d24db475cdd3ead7bd4579bca514a512c67f209cb4c23ea",
+      "skin": "铜棕弦影",
+      "homeRendered": true,
+      "titleBounds": [
+        497,
+        203,
+        644,
+        263
+      ],
+      "statusBarBottom": 144,
+      "windowAppearance": []
+    },
+    {
+      "candidate": "0998b5d3a3e4afb14d24db475cdd3ead7bd4579bca514a512c67f209cb4c23ea",
+      "skin": "青玉流岚",
+      "homeRendered": true,
+      "titleBounds": [
+        497,
+        203,
+        644,
+        263
+      ],
+      "statusBarBottom": 144,
+      "windowAppearance": []
+    },
+    {
+      "candidate": "0998b5d3a3e4afb14d24db475cdd3ead7bd4579bca514a512c67f209cb4c23ea",
+      "skin": "墨夜静谧",
+      "homeRendered": true,
+      "titleBounds": [
+        497,
+        203,
+        644,
+        263
+      ],
+      "statusBarBottom": 144,
+      "windowAppearance": []
+    }
+  ],
+  "visualContactsReviewed": [
+    "final-header-geometry-contact.jpg (20 measured cases on b686bf25; source-equivalent final except calendar)",
+    "final-centered-skins-contact.jpg (all seven final candidate homes)",
+    "final-calendar-controls-contact.jpg (three viewports plus light/dark pressed controls)",
+    "matched-cards-before-after-contact.jpg (row crops; original absolute bounds preserved in XML)",
+    "final-matched-cards-contact.jpg",
+    "final-material-background-contact.jpg",
+    "stable-natural-chart-contact.jpg (natural plots, shared date baselines, whitespace; six actual views)",
+    "final-proportional-legend-contact.jpg (five final amount/selection/font/width/skin cases)",
+    "final-legend-breathing-contact.jpg (final ba4d2db8; normal, narrow large font, expanded; reviewed)"
+  ],
+  "calendarPillCases": {
+    "candidate": "0998b5d3a3e4afb14d24db475cdd3ead7bd4579bca514a512c67f209cb4c23ea",
+    "cases": [
+      {
+        "viewport": "1140x2616",
+        "fontScale": "1.0",
+        "datePreviousNextRoundTrip": true,
+        "datePickerCancelPreservesPeriod": true,
+        "allFourGranularitiesClickable": true,
+        "calendarAndChartViewsClickable": true,
+        "amountAndPercentageClickable": true,
+        "controlsInsideViewport": true
+      },
+      {
+        "viewport": "1060x2400",
+        "fontScale": "1.3",
+        "datePreviousNextRoundTrip": true,
+        "datePickerCancelPreservesPeriod": true,
+        "allFourGranularitiesClickable": true,
+        "calendarAndChartViewsClickable": true,
+        "amountAndPercentageClickable": true,
+        "controlsInsideViewport": true
+      },
+      {
+        "viewport": "2248x2480",
+        "fontScale": "1.0",
+        "datePreviousNextRoundTrip": true,
+        "datePickerCancelPreservesPeriod": true,
+        "allFourGranularitiesClickable": true,
+        "calendarAndChartViewsClickable": true,
+        "amountAndPercentageClickable": true,
+        "controlsInsideViewport": true
+      }
+    ],
+    "lightAndDarkPressCaptured": true,
+    "restoredViewport": "1140x2616/442dpi/font1.0",
+    "restoredSkin": "青林木语",
+    "noBillMutation": true
+  },
+  "materialBackgroundRegression": {
+    "red": "evidence/material-page-red.log",
+    "greenFullBuild": "build.log",
+    "pixelReadback": {
+      "before": [
+        235,
+        243,
+        233
+      ],
+      "after": [
+        247,
+        247,
+        247
+      ],
+      "point": [
+        570,
+        1800
+      ],
+      "sameViewport": true
+    },
+    "rootCause": "Material ColorScheme.background pointed to original AppSkinTokens.background while AppSurfaceBackground alone used forMutedPageBackground; subscription editor bypassed neutralization. Shared mapping now owns both."
+  },
+  "headerSourceEquivalence": [
+    {
+      "source": "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeScreen.kt",
+      "component": "HomeMasthead",
+      "unchangedFrom": "b686bf25",
+      "sha256": "52d4803ed8908aa20963f3cdcbec096940fa4fde48c69b6d3d32d62e855e32f0"
+    },
+    {
+      "source": "app/src/main/java/com/nanzhufeng/expensecapture/ui/theme/Theme.kt",
+      "component": "ExpenseCaptureTheme",
+      "unchangedFrom": "b686bf25",
+      "sha256": "722bdbbdd727d74889b2821ada8e8193db60f6b6e84e820517fa84a763a0fa16"
+    },
+    {
+      "source": "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SecondaryPageHeader.kt",
+      "component": "BackIconButton/SecondaryPageHeader/CenteredTitleBar entire implementation tail",
+      "unchangedFrom": "b686bf25",
+      "sha256": "95761d2eb39e3a37e43557cbc490456204360416219853f9a872bf19b7b9ae9d"
+    }
+  ],
+  "knownUnchangedBehavior": [
+    "Subscription editor navigation uses existing non-saveable editingPlan; activity recreation on font/size override returns to subscription list. Narrow visual check explicitly reopens editor. No input was entered or saved; preservation of this editor route across recreation is not claimed."
+  ],
+  "candidateIdentity": {
+    "packageLine": "package: name='com.nanzhufeng.expensecapture' versionCode='19' versionName='1.0.17' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'",
+    "debuggable": false,
+    "sha256": "ba4d2db8538fdfdb9e3225a0ae04da6fa36d08a081701c95c300a418a79d7421",
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3"
+  },
+  "evidenceRoot": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/ui-unification-20261017-ba4d2db8",
+  "cleanup": {
+    "name": "NanfengjiTrendFooter_01a148c9",
+    "serial": "emulator-5584",
+    "exactNameVerified": true,
+    "stopped": true,
+    "deleted": true,
+    "avdFilesAbsent": true,
+    "otherDevicesUntouched": true
+  },
+  "documentationCheck": {
+    "validator": "final-docs-check.txt",
+    "registry": "final-registry-check.txt",
+    "passed": true
+  },
+  "matchedCardsCasesBeforeNaturalFrames": {
+    "candidate": "56872c27e2df6e545a693e3729c855b352c65ea3d6331eb4fc0db9126cb97039",
+    "pairs": [
+      {
+        "case": "matched-cards-日",
+        "calendarBounds": [
+          44,
+          995,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          995,
+          2204,
+          2242
+        ],
+        "heightDifferencePx": 0
+      },
+      {
+        "case": "matched-cards-周",
+        "calendarBounds": [
+          44,
+          1129,
+          1107,
+          2238
+        ],
+        "trendBounds": [
+          1140,
+          1129,
+          2204,
+          2238
+        ],
+        "heightDifferencePx": 0
+      },
+      {
+        "case": "matched-cards-月",
+        "calendarBounds": [
+          44,
+          1041,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          1041,
+          2204,
+          2242
+        ],
+        "heightDifferencePx": 0
+      },
+      {
+        "case": "matched-cards-年",
+        "calendarBounds": [
+          44,
+          1129,
+          1107,
+          2124
+        ],
+        "trendBounds": [
+          1140,
+          1129,
+          2204,
+          2124
+        ],
+        "heightDifferencePx": 0
+      },
+      {
+        "case": "matched-cards-日",
+        "calendarBounds": [
+          44,
+          995,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          995,
+          2204,
+          2242
+        ],
+        "heightDifferencePx": 0
+      },
+      {
+        "case": "matched-cards-bars",
+        "calendarBounds": [
+          44,
+          1129,
+          1107,
+          2134
+        ],
+        "trendBounds": [
+          1140,
+          1129,
+          2204,
+          2134
+        ],
+        "heightDifferencePx": 0
+      },
+      {
+        "case": "matched-cards-calendar",
+        "calendarBounds": [
+          44,
+          995,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          995,
+          2204,
+          2242
+        ],
+        "heightDifferencePx": 0
+      },
+      {
+        "case": "matched-cards-trend-selected",
+        "calendarBounds": [
+          44,
+          995,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          995,
+          2204,
+          2242
+        ],
+        "heightDifferencePx": 0
+      },
+      {
+        "case": "matched-cards-expanded-large",
+        "calendarBounds": [
+          44,
+          969,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          969,
+          2204,
+          2242
+        ],
+        "heightDifferencePx": 0
+      },
+      {
+        "case": "matched-cards-dark",
+        "calendarBounds": [
+          44,
+          995,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          995,
+          2204,
+          2242
+        ],
+        "heightDifferencePx": 0
+      }
+    ],
+    "trendSelectionBefore": "10月17日",
+    "trendSelectionAfter": "10月28日",
+    "selectionPreservedAfterReflow": true,
+    "materialEditorLightDarkAndNarrow": true,
+    "allSevenMaterialPalettesCoveredByUnitRegression": true,
+    "restoredViewport": "1140x2616/442dpi;font1.0",
+    "restoredSkin": "青林木语",
+    "noBillOrSubscriptionSaved": true
+  },
+  "stableNaturalChartFrames": {
+    "candidate": "e824a3097b7a714de4d63cc5994f9b4a510c1de9de7a9d2c4a8ed090cd3969e3",
+    "cases": [
+      {
+        "case": "font-1.0-日-日历视图",
+        "heightPx": 1653,
+        "calendarBounds": [
+          44,
+          589,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          589,
+          2204,
+          2242
+        ]
+      },
+      {
+        "case": "font-1.0-日-条形图视图",
+        "heightPx": 1653,
+        "calendarBounds": [
+          44,
+          589,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          589,
+          2204,
+          2242
+        ],
+        "barPlot": [
+          77,
+          1043,
+          1074,
+          1618
+        ],
+        "linePlot": [
+          1173,
+          1043,
+          2171,
+          1618
+        ],
+        "dateRowLeft": [
+          166,
+          1717,
+          249,
+          1751
+        ],
+        "dateRowRight": [
+          1248,
+          1717,
+          1331,
+          1751
+        ],
+        "bottomClearancePx": 491
+      },
+      {
+        "case": "font-1.0-周-日历视图",
+        "heightPx": 1653,
+        "calendarBounds": [
+          44,
+          589,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          589,
+          2204,
+          2242
+        ]
+      },
+      {
+        "case": "font-1.0-周-条形图视图",
+        "heightPx": 1653,
+        "calendarBounds": [
+          44,
+          589,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          589,
+          2204,
+          2242
+        ],
+        "barPlot": [
+          77,
+          1043,
+          1074,
+          1618
+        ],
+        "linePlot": [
+          1173,
+          1043,
+          2171,
+          1618
+        ],
+        "dateRowLeft": [
+          229,
+          1717,
+          331,
+          1751
+        ],
+        "dateRowRight": [
+          1248,
+          1717,
+          1331,
+          1751
+        ],
+        "bottomClearancePx": 491
+      },
+      {
+        "case": "font-1.0-月-日历视图",
+        "heightPx": 1653,
+        "calendarBounds": [
+          44,
+          589,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          589,
+          2204,
+          2242
+        ]
+      },
+      {
+        "case": "font-1.0-月-条形图视图",
+        "heightPx": 1653,
+        "calendarBounds": [
+          44,
+          589,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          589,
+          2204,
+          2242
+        ],
+        "barPlot": [
+          77,
+          1043,
+          1074,
+          1618
+        ],
+        "linePlot": [
+          1173,
+          1043,
+          2171,
+          1618
+        ],
+        "dateRowLeft": [
+          188,
+          1717,
+          271,
+          1751
+        ],
+        "dateRowRight": [
+          1248,
+          1717,
+          1331,
+          1751
+        ],
+        "bottomClearancePx": 491
+      },
+      {
+        "case": "font-1.0-年-日历视图",
+        "heightPx": 1653,
+        "calendarBounds": [
+          44,
+          589,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          589,
+          2204,
+          2242
+        ]
+      },
+      {
+        "case": "font-1.0-年-条形图视图",
+        "heightPx": 1653,
+        "calendarBounds": [
+          44,
+          589,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          589,
+          2204,
+          2242
+        ],
+        "barPlot": [
+          77,
+          1043,
+          1074,
+          1618
+        ],
+        "linePlot": [
+          1173,
+          1043,
+          2171,
+          1618
+        ],
+        "dateRowLeft": [
+          176,
+          1717,
+          296,
+          1751
+        ],
+        "dateRowRight": [
+          1248,
+          1717,
+          1331,
+          1751
+        ],
+        "bottomClearancePx": 491
+      },
+      {
+        "case": "font-1.0-selected-bar",
+        "heightPx": 1653,
+        "calendarBounds": [
+          44,
+          589,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          589,
+          2204,
+          2242
+        ],
+        "barPlot": [
+          77,
+          1043,
+          1074,
+          1618
+        ],
+        "linePlot": [
+          1173,
+          1043,
+          2171,
+          1618
+        ],
+        "dateRowLeft": [
+          176,
+          1717,
+          296,
+          1751
+        ],
+        "dateRowRight": [
+          1248,
+          1717,
+          1331,
+          1751
+        ],
+        "bottomClearancePx": 491
+      },
+      {
+        "case": "font-1.0-empty-cycle",
+        "heightPx": 1653,
+        "calendarBounds": [
+          44,
+          589,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          589,
+          2204,
+          2242
+        ],
+        "barPlot": [
+          77,
+          1043,
+          1074,
+          1618
+        ],
+        "linePlot": [
+          1173,
+          1043,
+          2171,
+          1618
+        ],
+        "dateRowLeft": [
+          176,
+          1717,
+          296,
+          1751
+        ],
+        "dateRowRight": [
+          1248,
+          1717,
+          1331,
+          1751
+        ],
+        "bottomClearancePx": 491
+      },
+      {
+        "case": "font-1.3-日-日历视图",
+        "heightPx": 1684,
+        "calendarBounds": [
+          44,
+          558,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          558,
+          2204,
+          2242
+        ]
+      },
+      {
+        "case": "font-1.3-日-条形图视图",
+        "heightPx": 1684,
+        "calendarBounds": [
+          44,
+          558,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          558,
+          2204,
+          2242
+        ],
+        "barPlot": [
+          77,
+          1036,
+          1074,
+          1611
+        ],
+        "linePlot": [
+          1173,
+          1036,
+          2171,
+          1611
+        ],
+        "dateRowLeft": [
+          166,
+          1720,
+          249,
+          1760
+        ],
+        "dateRowRight": [
+          1248,
+          1720,
+          1331,
+          1760
+        ],
+        "bottomClearancePx": 482
+      },
+      {
+        "case": "font-1.3-周-日历视图",
+        "heightPx": 1684,
+        "calendarBounds": [
+          44,
+          558,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          558,
+          2204,
+          2242
+        ]
+      },
+      {
+        "case": "font-1.3-周-条形图视图",
+        "heightPx": 1684,
+        "calendarBounds": [
+          44,
+          558,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          558,
+          2204,
+          2242
+        ],
+        "barPlot": [
+          77,
+          1036,
+          1074,
+          1611
+        ],
+        "linePlot": [
+          1173,
+          1036,
+          2171,
+          1611
+        ],
+        "dateRowLeft": [
+          221,
+          1720,
+          339,
+          1760
+        ],
+        "dateRowRight": [
+          1248,
+          1720,
+          1331,
+          1760
+        ],
+        "bottomClearancePx": 482
+      },
+      {
+        "case": "font-1.3-月-日历视图",
+        "heightPx": 1684,
+        "calendarBounds": [
+          44,
+          558,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          558,
+          2204,
+          2242
+        ]
+      },
+      {
+        "case": "font-1.3-月-条形图视图",
+        "heightPx": 1684,
+        "calendarBounds": [
+          44,
+          558,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          558,
+          2204,
+          2242
+        ],
+        "barPlot": [
+          77,
+          1036,
+          1074,
+          1611
+        ],
+        "linePlot": [
+          1173,
+          1036,
+          2171,
+          1611
+        ],
+        "dateRowLeft": [
+          187,
+          1720,
+          272,
+          1760
+        ],
+        "dateRowRight": [
+          1248,
+          1720,
+          1331,
+          1760
+        ],
+        "bottomClearancePx": 482
+      },
+      {
+        "case": "font-1.3-年-日历视图",
+        "heightPx": 1684,
+        "calendarBounds": [
+          44,
+          558,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          558,
+          2204,
+          2242
+        ]
+      },
+      {
+        "case": "font-1.3-年-条形图视图",
+        "heightPx": 1684,
+        "calendarBounds": [
+          44,
+          558,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          558,
+          2204,
+          2242
+        ],
+        "barPlot": [
+          77,
+          1036,
+          1074,
+          1611
+        ],
+        "linePlot": [
+          1173,
+          1036,
+          2171,
+          1611
+        ],
+        "dateRowLeft": [
+          165,
+          1720,
+          307,
+          1760
+        ],
+        "dateRowRight": [
+          1248,
+          1720,
+          1331,
+          1760
+        ],
+        "bottomClearancePx": 482
+      },
+      {
+        "case": "font-1.3-selected-bar",
+        "heightPx": 1684,
+        "calendarBounds": [
+          44,
+          558,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          558,
+          2204,
+          2242
+        ],
+        "barPlot": [
+          77,
+          1036,
+          1074,
+          1611
+        ],
+        "linePlot": [
+          1173,
+          1036,
+          2171,
+          1611
+        ],
+        "dateRowLeft": [
+          165,
+          1720,
+          307,
+          1760
+        ],
+        "dateRowRight": [
+          1248,
+          1720,
+          1331,
+          1760
+        ],
+        "bottomClearancePx": 482
+      },
+      {
+        "case": "font-1.3-empty-cycle",
+        "heightPx": 1684,
+        "calendarBounds": [
+          44,
+          558,
+          1107,
+          2242
+        ],
+        "trendBounds": [
+          1140,
+          558,
+          2204,
+          2242
+        ],
+        "barPlot": [
+          77,
+          1036,
+          1074,
+          1611
+        ],
+        "linePlot": [
+          1173,
+          1036,
+          2171,
+          1611
+        ],
+        "dateRowLeft": [
+          165,
+          1720,
+          307,
+          1760
+        ],
+        "dateRowRight": [
+          1248,
+          1720,
+          1331,
+          1760
+        ],
+        "bottomClearancePx": 482
+      }
+    ],
+    "allModesSameHeightAtEachFont": true,
+    "naturalPlotHeightSharedNotStretched": true,
+    "bothPlotBoundsAndDateRowsAligned": true,
+    "separateHighlightAndTickRows": true,
+    "bottomWhitespaceRetained": true,
+    "narrowTrendRendered": true,
+    "syntheticRowsImportedNormally": 120,
+    "syntheticYearTotal": "7380.00",
+    "noUserDeviceOrLedgerTouched": true,
+    "noBillSavedAfterFixtureImport": true
+  },
+  "dateAxisClearance": [
+    {
+      "case": "stable-1.0-日-条形图视图",
+      "axisLabelsDoNotOverlapHorizontally": true,
+      "selectionAboveTickRow": true
+    },
+    {
+      "case": "stable-1.3-日-条形图视图",
+      "axisLabelsDoNotOverlapHorizontally": true,
+      "selectionAboveTickRow": true
+    },
+    {
+      "case": "stable-1.3-年-条形图视图",
+      "axisLabelsDoNotOverlapHorizontally": true,
+      "selectionAboveTickRow": true
+    }
+  ],
+  "stableChartFinalSmoke": {
+    "candidate": "57f52ce960cb7cf2cc32413614a8828fe899f82f0aa42e0cacc34b3c5f2d6103",
+    "installedReadbackMatches": true,
+    "cases": [
+      {
+        "case": "final-boundary-日-日历视图",
+        "heightPx": 1708,
+        "calendarBounds": [
+          44,
+          534,
+          1135,
+          2242
+        ],
+        "trendBounds": [
+          1168,
+          534,
+          2260,
+          2242
+        ]
+      },
+      {
+        "case": "final-boundary-日-条形图视图",
+        "heightPx": 1708,
+        "calendarBounds": [
+          44,
+          534,
+          1135,
+          2242
+        ],
+        "trendBounds": [
+          1168,
+          534,
+          2260,
+          2242
+        ],
+        "barPlot": [
+          77,
+          1012,
+          1102,
+          1602
+        ],
+        "linePlot": [
+          1201,
+          1012,
+          2227,
+          1602
+        ],
+        "dateRowLeft": [
+          166,
+          1711,
+          249,
+          1751
+        ],
+        "dateRowRight": [
+          1276,
+          1711,
+          1359,
+          1751
+        ],
+        "bottomClearancePx": 491
+      },
+      {
+        "case": "final-boundary-年-日历视图",
+        "heightPx": 1708,
+        "calendarBounds": [
+          44,
+          534,
+          1135,
+          2242
+        ],
+        "trendBounds": [
+          1168,
+          534,
+          2260,
+          2242
+        ]
+      },
+      {
+        "case": "final-boundary-年-条形图视图",
+        "heightPx": 1708,
+        "calendarBounds": [
+          44,
+          534,
+          1135,
+          2242
+        ],
+        "trendBounds": [
+          1168,
+          534,
+          2260,
+          2242
+        ],
+        "barPlot": [
+          77,
+          1012,
+          1102,
+          1602
+        ],
+        "linePlot": [
+          1201,
+          1012,
+          2227,
+          1602
+        ],
+        "dateRowLeft": [
+          167,
+          1711,
+          309,
+          1751
+        ],
+        "dateRowRight": [
+          1276,
+          1711,
+          1359,
+          1751
+        ],
+        "bottomClearancePx": 491
+      },
+      {
+        "case": "final-inner-standard-bar",
+        "heightPx": 1653,
+        "calendarBounds": [
+          44,
+          730,
+          1107,
+          2383
+        ],
+        "trendBounds": [
+          1140,
+          730,
+          2204,
+          2383
+        ],
+        "barPlot": [
+          77,
+          1184,
+          1074,
+          1759
+        ],
+        "linePlot": [
+          1173,
+          1184,
+          2171,
+          1759
+        ],
+        "dateRowLeft": [
+          166,
+          1858,
+          249,
+          1892
+        ],
+        "dateRowRight": [
+          1248,
+          1858,
+          1331,
+          1892
+        ],
+        "bottomClearancePx": 491
+      }
+    ],
+    "nearCompactThresholdViewport": "2304x2480;442dpi;font1.3",
+    "standardInner": "2248x2480;font1.0",
+    "restoredViewport": "1140x2616/442dpi;font1.0",
+    "onlyDeltaFromMatrixCandidate": "HomeChartLayout now reuses the 400dp compact-width owner; 2248px column unaffected; 2304px boundary rerun"
+  },
+  "proportionalLegendCases": {
+    "candidate": "958c8e350ccd2d3ab6d5aeab3d2f8d22ecf1152bde691e5a56e102d6e41256ca",
+    "cases": [
+      {
+        "case": "legend-final-default",
+        "barWidthsPx": {
+          "饮食消费": 586,
+          "居住生活": 159,
+          "购物消费": 79,
+          "学习成长": 40
+        },
+        "sharedStartX": 213,
+        "actualAmounts": {
+          "饮食消费": 7380.0,
+          "居住生活": 2000.0,
+          "购物消费": 1000.0,
+          "学习成长": 500.0
+        },
+        "proportionsMatchWithinPx": 1.5,
+        "allLabelsLeftOfBars": true
+      },
+      {
+        "case": "legend-final-selected",
+        "barWidthsPx": {
+          "饮食消费": 586,
+          "居住生活": 159,
+          "购物消费": 79,
+          "学习成长": 40
+        },
+        "sharedStartX": 213,
+        "actualAmounts": {
+          "饮食消费": 7380.0,
+          "居住生活": 2000.0,
+          "购物消费": 1000.0,
+          "学习成长": 500.0
+        },
+        "proportionsMatchWithinPx": 1.5,
+        "allLabelsLeftOfBars": true
+      },
+      {
+        "case": "legend-final-narrow-large",
+        "barWidthsPx": {
+          "饮食消费": 444,
+          "居住生活": 120,
+          "购物消费": 60,
+          "学习成长": 30
+        },
+        "sharedStartX": 230,
+        "actualAmounts": {
+          "饮食消费": 7380.0,
+          "居住生活": 2000.0,
+          "购物消费": 1000.0,
+          "学习成长": 500.0
+        },
+        "proportionsMatchWithinPx": 1.5,
+        "allLabelsLeftOfBars": true
+      },
+      {
+        "case": "legend-final-expanded",
+        "barWidthsPx": {
+          "饮食消费": 1694,
+          "居住生活": 459,
+          "购物消费": 230,
+          "学习成长": 115
+        },
+        "sharedStartX": 213,
+        "actualAmounts": {
+          "饮食消费": 7380.0,
+          "居住生活": 2000.0,
+          "购物消费": 1000.0,
+          "学习成长": 500.0
+        },
+        "proportionsMatchWithinPx": 1.5,
+        "allLabelsLeftOfBars": true
+      },
+      {
+        "case": "legend-final-dark",
+        "barWidthsPx": {
+          "饮食消费": 586,
+          "居住生活": 159,
+          "购物消费": 79,
+          "学习成长": 40
+        },
+        "sharedStartX": 213,
+        "actualAmounts": {
+          "饮食消费": 7380.0,
+          "居住生活": 2000.0,
+          "购物消费": 1000.0,
+          "学习成长": 500.0
+        },
+        "proportionsMatchWithinPx": 1.5,
+        "allLabelsLeftOfBars": true
+      }
+    ],
+    "forwardChevronRealIconAndDrilldownReturned": true,
+    "normalAndSelectedWidthsStable": true,
+    "lightDarkNarrowExpandedPass": true,
+    "naturalHomePlotsStillAligned": {
+      "bar": [
+        77,
+        1043,
+        1074,
+        1618
+      ],
+      "line": [
+        1173,
+        1043,
+        2171,
+        1618
+      ]
+    },
+    "syntheticFixturesRows": 123,
+    "syntheticYearTotal": "10880.00",
+    "onlyThreeAdditionalSyntheticRowsImportedThroughNormalFilePicker": true,
+    "noUserDeviceOrLedgerTouched": true,
+    "restoredViewport": "1140x2616/442dpi;font1.0",
+    "restoredSkin": "青林木语"
+  },
+  "chartBarRegression": {
+    "red": "evidence/chart-bar-proportions-red.log",
+    "green": "four behavior tests in final full unit suite",
+    "originalDefect": "Legend markers had constant width; existing horizontal bars forced a 3-percent minimum. Shared real amount/max fraction now has no minimum."
+  },
+  "cleanupPending": false,
+  "legendRightWhitespace": {
+    "reservedTrackFraction": 0.12,
+    "maximumTrackFill": 0.88,
+    "allBarsScaleTogether": true,
+    "onlyProductionDeltaFrom958c8e35": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/SimpleCharts.kt"
+    ],
+    "runtimeCases": {
+      "candidate": "ba4d2db8538fdfdb9e3225a0ae04da6fa36d08a081701c95c300a418a79d7421",
+      "cases": [
+        {
+          "case": "breathing-default",
+          "barWidthsPx": {
+            "饮食消费": 516,
+            "居住生活": 140,
+            "购物消费": 70,
+            "学习成长": 35
+          },
+          "sharedStartX": 213,
+          "actualAmounts": {
+            "饮食消费": 7380.0,
+            "居住生活": 2000.0,
+            "购物消费": 1000.0,
+            "学习成长": 500.0
+          },
+          "proportionsMatchWithinPx": 1.5,
+          "allLabelsLeftOfBars": true,
+          "longestTrackFill": 0.8803395107803202,
+          "rightWhitespacePx": 95,
+          "reservedTrackFraction": 0.12
+        },
+        {
+          "case": "breathing-narrow-large",
+          "barWidthsPx": {
+            "饮食消费": 391,
+            "居住生活": 106,
+            "购物消费": 53,
+            "学习成长": 26
+          },
+          "sharedStartX": 230,
+          "actualAmounts": {
+            "饮食消费": 7380.0,
+            "居住生活": 2000.0,
+            "购物消费": 1000.0,
+            "学习成长": 500.0
+          },
+          "proportionsMatchWithinPx": 1.5,
+          "allLabelsLeftOfBars": true,
+          "longestTrackFill": 0.880357997241845,
+          "rightWhitespacePx": 78,
+          "reservedTrackFraction": 0.12
+        },
+        {
+          "case": "breathing-expanded",
+          "barWidthsPx": {
+            "饮食消费": 1491,
+            "居住生活": 404,
+            "购物消费": 202,
+            "学习成长": 101
+          },
+          "sharedStartX": 213,
+          "actualAmounts": {
+            "饮食消费": 7380.0,
+            "居住生活": 2000.0,
+            "购物消费": 1000.0,
+            "学习成长": 500.0
+          },
+          "proportionsMatchWithinPx": 1.5,
+          "allLabelsLeftOfBars": true,
+          "longestTrackFill": 0.880093853066826,
+          "rightWhitespacePx": 228,
+          "reservedTrackFraction": 0.12
+        },
+        {
+          "case": "breathing-selected-before",
+          "barWidthsPx": {
+            "饮食消费": 516,
+            "居住生活": 140,
+            "购物消费": 70,
+            "学习成长": 35
+          },
+          "sharedStartX": 213,
+          "actualAmounts": {
+            "饮食消费": 7380.0,
+            "居住生活": 2000.0,
+            "购物消费": 1000.0,
+            "学习成长": 500.0
+          },
+          "proportionsMatchWithinPx": 1.5,
+          "allLabelsLeftOfBars": true
+        },
+        {
+          "case": "breathing-selected-after",
+          "barWidthsPx": {
+            "饮食消费": 516,
+            "居住生活": 140,
+            "购物消费": 70,
+            "学习成长": 35
+          },
+          "sharedStartX": 213,
+          "actualAmounts": {
+            "饮食消费": 7380.0,
+            "居住生活": 2000.0,
+            "购物消费": 1000.0,
+            "学习成长": 500.0
+          },
+          "proportionsMatchWithinPx": 1.5,
+          "allLabelsLeftOfBars": true
+        }
+      ],
+      "selectedWidthsStable": true,
+      "restoredViewport": "1140x2616/442dpi;font1.0",
+      "onlyTaskAvd": true
+    }
+  },
+  "automationNotesLegendBreathing": [
+    "Explicit MainActivity start used after monkey launcher returned 251; installed APK readback matched before launch. No application code change."
+  ],
+  "previousUiCleanup": {
+    "name": "NanfengjiHeaders_01a148c9",
+    "serial": "emulator-5584",
+    "exactNameVerified": true,
+    "stopped": true,
+    "deleted": true,
+    "avdFilesAbsent": true,
+    "otherDevicesUntouched": true
+  }
+}

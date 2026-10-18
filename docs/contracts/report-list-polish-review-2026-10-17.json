@@ -1,0 +1,228 @@
+{
+  "date": "2026-10-17",
+  "scope": "Shared report drilldown header/continuous list and swipe-action corners",
+  "monorepoBase": "be25b10e839b61ced23c5c72a21a80a6ee60a35a",
+  "branch": "fix/screenshot-cold-start-audit",
+  "compiledInputs": {
+    "count": 737,
+    "deltaFromC9de35e6": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ReportDetailScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseCard.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SecondaryPageHeader.kt"
+    ],
+    "manifest": "verification/ui-polish-20261017-47ecf24a/source-inputs.json",
+    "archive": "verification/ui-polish-20261017-47ecf24a/source-inputs.tar.gz",
+    "drift": []
+  },
+  "changes": {
+    "actions": "198dp combined action group clipped to 16dp; straight internal divisions; embedded background follows existing surface; independent card shadow placed after offset to move with card",
+    "reportHeaders": "Shared SecondaryPageHeader optional subtitle/trailing icon/back-enabled; centered title with 明细 suffix removed; return and multi-select native icons; selected count in subtitle; entry and exit selection retain existing owner",
+    "reportRows": "ReportDetailScreen reuses embedded ExpenseCard; full-width continuous surface with 24dp top corners and thin dividers; no per-row card gap or shadow",
+    "unchanged": "colors, amounts, filters, sort, paging, persistence and mutation callbacks"
+  },
+  "build": {
+    "tests": {
+      "tests": 1671,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "passed": 1670,
+    "skip": "existing missing private ZIP fixture",
+    "androidTestSourceCompilation": "PASS only; no execution",
+    "lintRelease": "PASS",
+    "assembleRelease": "PASS",
+    "log": "verification/ui-polish-20261017-47ecf24a/build.log"
+  },
+  "candidate": {
+    "path": "verification/ui-polish-20261017-47ecf24a/Nanfengji-ui-polish-candidate.apk",
+    "sha256": "47ecf24a2f73dfc9d38c9446647bed89932c7a476a851979a9b5c7a90c629cf2",
+    "bytes": 119959627,
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "debuggable": false,
+    "ownedEmulatorInstalledReadbackMatches": true
+  },
+  "qa": {
+    "scope": "owned visible AVD, Charcoal skin; synthetic ledger only",
+    "emulator": "emulator-5594",
+    "avd": "NanfengjiRelease20261016",
+    "cases": [
+      {
+        "case": "20-report-total",
+        "pass": true
+      },
+      {
+        "case": "21-report-rounded-clean",
+        "pass": true
+      },
+      {
+        "case": "22-report-multiple-selected",
+        "pass": true
+      },
+      {
+        "case": "23-report-multiple-exit",
+        "pass": true
+      },
+      {
+        "case": "24-report-category",
+        "pass": true
+      },
+      {
+        "case": "25-report-platform",
+        "pass": true
+      },
+      {
+        "case": "26-report-currency",
+        "pass": true
+      },
+      {
+        "case": "27-report-narrow-font",
+        "pass": true
+      },
+      {
+        "case": "28-report-wide-font",
+        "pass": true
+      },
+      {
+        "case": "28b-returned-chart",
+        "pass": true
+      },
+      {
+        "case": "29-ledger-rounded-clean",
+        "pass": true
+      },
+      {
+        "case": "30-home-after-polish",
+        "pass": true
+      },
+      {
+        "case": "31-default-shared-header",
+        "pass": true
+      }
+    ],
+    "reportTypes": [
+      "总支出",
+      "饮食消费",
+      "表格导入 platform",
+      "人民币 currency"
+    ],
+    "interactions": "native back and multi-select descriptions; centered title; selection zero/one/exit; no batch save or row action execution",
+    "viewports": [
+      "1140x2616/442dpi/font 1.0",
+      "1060x2400/font 1.3",
+      "2248x2480/font 1.3"
+    ],
+    "cornerPixels": {
+      "bounds": [
+        593,
+        622,
+        1139,
+        774
+      ],
+      "samples": [
+        {
+          "point": [
+            595,
+            624
+          ],
+          "rgb": [
+            255,
+            254,
+            253
+          ]
+        },
+        {
+          "point": [
+            1136,
+            624
+          ],
+          "rgb": [
+            255,
+            254,
+            253
+          ]
+        },
+        {
+          "point": [
+            595,
+            771
+          ],
+          "rgb": [
+            255,
+            254,
+            253
+          ]
+        },
+        {
+          "point": [
+            1136,
+            771
+          ],
+          "rgb": [
+            255,
+            254,
+            253
+          ]
+        }
+      ],
+      "allFourMatchLightContinuousSurface": true,
+      "scope": "Charcoal skin, embedded ledger, static fully-open actions only"
+    },
+    "visualReview": "report-redesign-contact.jpg and ui-polish-contact.jpg reviewed; headers and continuous rows fit; no black corner blocks in final static ledger frame",
+    "ledgerPreservation": "monthly 488.80 before/after; total expense list 160 rows; no imports, saves, refunds, copies, deletions or batch mutation invoked",
+    "harnessNotes": [
+      "currency text appears multiple times in chart; native drilldown arrow used to disambiguate",
+      "after wm/font changes and return chart showed category, while harness expected currency; returned-chart frame retained and remaining checks resumed from actual UI. Analytics screen/ViewModel and query owners unchanged; no state-preservation claim for this configuration boundary."
+    ],
+    "cleanup": {
+      "ownedEmulatorStopped": true,
+      "ownedSerial": "emulator-5594",
+      "noOtherEmulatorCommands": true,
+      "unrelated5592PresentBeforeAndAfter": true,
+      "ownFilesRemoved": [
+        "/sdcard/nanfengji-swipe-window.xml"
+      ],
+      "originalSkinRestored": "玄岩浮影",
+      "viewportRestored": {
+        "size": "Physical size: 1140x2616",
+        "density": "Physical density: 442",
+        "fontScale": "1.0"
+      },
+      "leftAtHome": true,
+      "noUninstallOrClear": true
+    },
+    "evidence": "verification/ui-polish-20261017-47ecf24a/ui"
+  },
+  "delivery": {
+    "mainDeviceInstalled": false,
+    "mainDeviceBillOperations": false,
+    "committed": false,
+    "pushed": false,
+    "published": false
+  },
+  "verificationGaps": [
+    "main-device UI and physical gestures NOT RUN",
+    "all-seven-skin matrix NOT RUN for this local presentation increment; Charcoal visible checks only, semantic colors unchanged",
+    "pressed/hover rendering and actual copy/refund/delete/batch-save NOT RUN",
+    "chart dimension reset observed after configuration boundary; cause not investigated in this presentation-only increment"
+  ],
+  "baselineAudit": {
+    "result": "18/19",
+    "unrelatedFailure": "skill audit still expects retired fixed home hero geometry (148dp/24dp/17dp); current homepage redesign baseline is unchanged by this increment"
+  },
+  "documentationGates": {
+    "registry": {
+      "registered_documents": 235,
+      "domains": 14,
+      "errors": []
+    },
+    "docs": {
+      "local_links_checked": 135,
+      "missing_links": [],
+      "business_inputs_checked": 737,
+      "business_inputs_changed": []
+    },
+    "gitDiffCheck": "PASS",
+    "newHeaderWhitespace": "PASS"
+  }
+}

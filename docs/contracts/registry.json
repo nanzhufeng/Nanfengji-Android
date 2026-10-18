@@ -68,8 +68,9 @@
     },
     {
       "path": "design-qa.md",
-      "role": "reference",
-      "authority": "docs/contracts/README.md"
+      "role": "history",
+      "authority": "docs/development-reference/02-ui-design-reference.md",
+      "superseded_by": "docs/development-reference/02-ui-design-reference.md"
     },
     {
       "path": "docs/CURRENT_HANDOFF.md",
@@ -93,8 +94,9 @@
     },
     {
       "path": "docs/app-development-experience-audit.md",
-      "role": "reference",
-      "authority": "docs/contracts/README.md"
+      "role": "history",
+      "authority": "docs/contracts/README.md",
+      "superseded_by": "docs/contracts/README.md"
     },
     {
       "path": "docs/architecture-governance-sop.md",
@@ -322,6 +324,72 @@
       "authority": "docs/contracts/README.md"
     },
     {
+      "path": "docs/archive/2026-10-17-before-contract-refresh-02-ui-design-reference.md",
+      "role": "history",
+      "authority": "docs/development-reference/02-ui-design-reference.md",
+      "superseded_by": "docs/development-reference/02-ui-design-reference.md"
+    },
+    {
+      "path": "docs/archive/2026-10-17-before-contract-refresh-CURRENT_HANDOFF.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md",
+      "superseded_by": "docs/CURRENT_HANDOFF.md"
+    },
+    {
+      "path": "docs/archive/2026-10-17-before-contract-refresh-PROJECT_STATUS.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md",
+      "superseded_by": "docs/PROJECT_STATUS.md"
+    },
+    {
+      "path": "docs/archive/2026-10-17-before-contract-refresh-architecture-governance.md",
+      "role": "history",
+      "authority": "docs/architecture-governance.md",
+      "superseded_by": "docs/architecture-governance.md"
+    },
+    {
+      "path": "docs/archive/2026-10-17-before-contract-refresh-batch-category-editing.md",
+      "role": "history",
+      "authority": "docs/batch-category-editing.md",
+      "superseded_by": "docs/batch-category-editing.md"
+    },
+    {
+      "path": "docs/archive/2026-10-17-before-contract-refresh-chatgpt-project-context.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md",
+      "superseded_by": "docs/chatgpt-project-context.md"
+    },
+    {
+      "path": "docs/archive/2026-10-17-before-contract-refresh-dark-skin.md",
+      "role": "history",
+      "authority": "docs/dark-skin.md",
+      "superseded_by": "docs/dark-skin.md"
+    },
+    {
+      "path": "docs/archive/2026-10-17-before-contract-refresh-dynamic-island-feedback.md",
+      "role": "history",
+      "authority": "docs/dynamic-island-feedback.md",
+      "superseded_by": "docs/dynamic-island-feedback.md"
+    },
+    {
+      "path": "docs/archive/2026-10-17-before-contract-refresh-one-shot-capture-implementation.md",
+      "role": "history",
+      "authority": "docs/one-shot-capture-implementation.md",
+      "superseded_by": "docs/one-shot-capture-implementation.md"
+    },
+    {
+      "path": "docs/archive/2026-10-17-before-contract-refresh-screenshot-model-recording-contract.md",
+      "role": "history",
+      "authority": "docs/screenshot-model-recording-contract.md",
+      "superseded_by": "docs/screenshot-model-recording-contract.md"
+    },
+    {
+      "path": "docs/archive/2026-10-17-before-project-retrospective-完整开发档案.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md",
+      "superseded_by": "docs/南枫记完整开发档案.md"
+    },
+    {
       "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
       "role": "history",
       "authority": "docs/contracts/README.md"
@@ -332,14 +400,20 @@
       "authority": "docs/batch-category-editing.md"
     },
     {
+      "path": "docs/brand-icon-sources.md",
+      "role": "reference",
+      "authority": "docs/development-reference/02-ui-design-reference.md"
+    },
+    {
       "path": "docs/capture-audit-2026-09-18.md",
       "role": "history",
       "authority": "docs/contracts/README.md"
     },
     {
       "path": "docs/capture-entry-architecture-audit.md",
-      "role": "reference",
-      "authority": "docs/contracts/README.md"
+      "role": "history",
+      "authority": "docs/one-shot-capture-implementation.md",
+      "superseded_by": "docs/one-shot-capture-implementation.md"
     },
     {
       "path": "docs/capture-entry-restoration-2026-10-10.md",
@@ -392,14 +466,29 @@
       "authority": "docs/contracts/README.md"
     },
     {
+      "path": "docs/contracts/audit-2026-10-17.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
       "path": "docs/contracts/build-and-delivery.md",
       "role": "contract",
       "authority": "docs/contracts/build-and-delivery.md"
     },
     {
+      "path": "docs/contracts/checkpoint-experience-audit-2026-10-17.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
       "path": "docs/contracts/data-transfer-and-backup.md",
       "role": "contract",
       "authority": "docs/contracts/data-transfer-and-backup.md"
+    },
+    {
+      "path": "docs/contracts/remark-category-learning.md",
+      "role": "contract",
+      "authority": "docs/contracts/remark-category-learning.md"
     },
     {
       "path": "docs/dark-skin.md",
@@ -408,8 +497,9 @@
     },
     {
       "path": "docs/decision-log.md",
-      "role": "reference",
-      "authority": "docs/contracts/README.md"
+      "role": "history",
+      "authority": "docs/contracts/README.md",
+      "superseded_by": "docs/contracts/README.md"
     },
     {
       "path": "docs/dev-handoff.md",
@@ -468,8 +558,9 @@
     },
     {
       "path": "docs/github-interaction-references.md",
-      "role": "reference",
-      "authority": "docs/contracts/README.md"
+      "role": "history",
+      "authority": "docs/dynamic-island-feedback.md",
+      "superseded_by": "docs/dynamic-island-feedback.md"
     },
     {
       "path": "docs/legacy-capture-retirement.md",
@@ -483,13 +574,15 @@
     },
     {
       "path": "docs/local-build-and-device-check.md",
-      "role": "reference",
-      "authority": "docs/contracts/README.md"
+      "role": "history",
+      "authority": "docs/contracts/build-and-delivery.md",
+      "superseded_by": "docs/contracts/build-and-delivery.md"
     },
     {
       "path": "docs/muted-functional-colors.md",
-      "role": "reference",
-      "authority": "docs/contracts/README.md"
+      "role": "history",
+      "authority": "docs/dark-skin.md",
+      "superseded_by": "docs/dark-skin.md"
     },
     {
       "path": "docs/next-codex-prompt.md",
@@ -528,8 +621,9 @@
     },
     {
       "path": "docs/physical-module-evaluation.md",
-      "role": "reference",
-      "authority": "docs/contracts/README.md"
+      "role": "history",
+      "authority": "docs/architecture-governance.md",
+      "superseded_by": "docs/architecture-governance.md"
     },
     {
       "path": "docs/product-brief.md",
@@ -578,6 +672,11 @@
     },
     {
       "path": "docs/releases/v1.0.16.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/releases/v1.0.17.md",
       "role": "history",
       "authority": "docs/contracts/README.md"
     },
@@ -1168,8 +1267,9 @@
     },
     {
       "path": "docs/validation-notification-samples.md",
-      "role": "reference",
-      "authority": "docs/contracts/README.md"
+      "role": "history",
+      "authority": "docs/architecture-governance.md",
+      "superseded_by": "docs/architecture-governance.md"
     },
     {
       "path": "docs/修正学习方案审阅与实施裁决.md",
@@ -1197,9 +1297,217 @@
       "authority": "docs/contracts/README.md"
     },
     {
+      "path": "docs/archive/2026-10-18-before-contract-refresh-PROJECT_STATUS.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md",
+      "superseded_by": "docs/PROJECT_STATUS.md"
+    },
+    {
+      "path": "docs/archive/2026-10-18-before-contract-refresh-CURRENT_HANDOFF.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md",
+      "superseded_by": "docs/CURRENT_HANDOFF.md"
+    },
+    {
+      "path": "docs/contracts/audit-2026-10-18.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/contracts/checkpoint-experience-audit-2026-10-18.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-18-before-project-retrospective-完整开发档案.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md",
+      "superseded_by": "docs/南枫记完整开发档案.md"
+    },
+    {
+      "path": "docs/screenshots/archive-2026-10-16.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md",
+      "superseded_by": "docs/screenshots/README.md"
+    }
+  ],
+  "source_bindings": {
+    "product": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/MainActivity.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/capture/OneShotCaptureProcessor.kt",
+      "app/src/main/AndroidManifest.xml"
+    ],
+    "architecture": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/db/AppDatabase.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/repository/RoomLedgerMutationService.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/repository/LedgerQueryRepository.kt"
+    ],
+    "capture": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/capture/ScreenCaptureAccessibilityService.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/capture/OneShotCaptureProcessor.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/capture/CaptureServiceDiagnostics.kt"
+    ],
+    "model-and-learning": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/domain/ai/ScreenshotAiProviderRouting.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/domain/ai/ScreenshotAiVisionModelPolicy.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/ai/ScreenshotAiEnrichmentCoordinator.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/ai/OpenAiCompatibleScreenshotAiProvider.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/domain/engine/ModelLedgerRemarkRules.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/screenshot/ScreenshotPipelineAuditProvider.kt"
+    ],
+    "category": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/domain/model/CategoryCatalog.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/repository/CategoryRepositoryImpl.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/domain/model/AutomaticCategoryDecisionCore.kt"
+    ],
+    "feedback": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/feedback/DynamicIslandWindow.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/feedback/IslandNotice.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/feedback/islet/IsletIsland.kt"
+    ],
+    "batch-category": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ReportDetailScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/repository/RoomLedgerMutationService.kt"
+    ],
+    "theme": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/theme/AppSkin.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/theme/Theme.kt"
+    ],
+    "shared-ui": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SecondaryPageHeader.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/MaterialPageHeader.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/FontSizePickerPopup.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengAiSettingsScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeChartLayout.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CapturePanelScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/FlatIcons.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/FontPopupShadow.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/AnalyticsScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarData.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppHapticFeedback.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SuishoujiStyle.kt"
+    ],
+    "files-and-backup": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/MainActivityDataTransfer.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/backup/FullBackupRepository.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/backup/FullBackupRestoreCoordinator.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/export/RememberedExportDirectory.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ExpenseCaptureApplication.kt"
+    ],
+    "accounts-and-sync": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/cloud/NanfengCloudSyncCoordinator.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/cloud/NanfengCloudSyncPolicy.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/cloud/NanfengCloudCrypto.kt"
+    ],
+    "remark-category-learning": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/repository/RemarkCategoryPreference.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/repository/CorrectionLearningWriter.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/domain/ledger/LedgerRemarkPolicy.kt"
+    ],
+    "build-and-delivery": [
+      "app/build.gradle.kts",
+      "scripts/prepare-github-draft-pr.sh",
+      "scripts/publish-github-release.sh",
+      "signing.properties.example"
+    ],
+    "workflow": [
+      "AGENTS.md"
+    ]
+  },
+  "latest_semantic_audit": "docs/contracts/audit-2026-10-18.md",
+  "live_text_guards": [
+    {
+      "path": "docs/product-brief.md",
+      "forbidden": [
+        "当前 P0 不取图、不入账"
+      ]
+    },
+    {
+      "path": "docs/context.md",
+      "forbidden": [
+        "→ 多区域、多来源 OCR 字段证据"
+      ]
+    },
+    {
+      "path": "docs/user-preference-rules.md",
+      "forbidden": [
+        "成功入账或确认重复的截图，在保留 OCR 原文、金额、商户和证据行后可自动删除"
+      ]
+    },
+    {
+      "path": "docs/architecture-governance.md",
+      "forbidden": [
+        "凭据来源迁移尚未实现",
+        "设置主页只展示千问",
+        "当前不取图、不识别、不入账",
+        "外屏保留上下排列及原趋势比例",
+        "| 一键采集（P0）"
+      ]
+    },
+    {
       "path": "docs/contracts/remark-category-learning.md",
-      "role": "contract",
-      "authority": "docs/contracts/remark-category-learning.md"
+      "forbidden": [
+        "保持schema32"
+      ]
+    },
+    {
+      "path": "docs/dynamic-island-feedback.md",
+      "forbidden": [
+        "服务仍不读取页面、截图或执行手势",
+        "新的双指一键采集仍处 P0"
+      ]
+    },
+    {
+      "path": "docs/chatgpt-project-context.md",
+      "forbidden": [
+        "设备当前为 `1.0.3`",
+        "系统截图事件\n→ 媒体发现"
+      ]
+    },
+    {
+      "path": "docs/development-reference/03-data-automation-reference.md",
+      "forbidden": [
+        "MediaStore/FileObserver 当下事件",
+        "金额、日期、来源和删除只用于识别质量诊断"
+      ]
+    },
+    {
+      "path": "docs/development-reference/02-ui-design-reference.md",
+      "forbidden": [
+        "原生自动镜像箭头",
+        "圆球表面 Alpha | `0.86`",
+        "日历六周容量／摘要稳定预留",
+        "人物星徽会员卡"
+      ]
+    },
+    {
+      "path": "docs/screenshot-model-recording-contract.md",
+      "forbidden": [
+        "版本 `screenshot-transaction-v13-final-ledger-remark`",
+        "Haiku标准输入/输出每百万token为USD0.10/0.50",
+        "按当前官方 cache-miss 单价计算"
+      ]
+    },
+    {
+      "path": "docs/dark-skin.md",
+      "forbidden": [
+        "流水返回／搜索圆底根据头图前景适配；其他材质页不自动加圆底。"
+      ]
+    },
+    {
+      "path": "docs/architecture-governance-sop.md",
+      "forbidden": [
+        "`git status --short`",
+        "只读 `AGENTS.md`、`docs/CURRENT_HANDOFF.md`、`docs/next-codex-prompt.md`"
+      ]
+    },
+    {
+      "path": "README.md",
+      "forbidden": [
+        "日期_南枫记-Android_v1.0.17_兼容更新版.apk"
+      ]
     }
   ]
 }

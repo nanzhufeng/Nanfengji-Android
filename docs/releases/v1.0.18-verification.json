@@ -1,0 +1,103 @@
+{
+  "date": "2026-10-18",
+  "versionName": "1.0.18",
+  "versionCode": 20,
+  "codeCheckpoint": "652926d301e5ff7b7229332c164f341d96bef9c8",
+  "sourceInputs": "v1.0.18-final-source-inputs.json",
+  "sourceCount": 776,
+  "frozenApk": {
+    "sha256": "56dd156518b3a222bd1c24d0258da86af0e6f5ae448eb219a773c043a1e78d9c",
+    "bytes": 120476179,
+    "packageName": "com.nanzhufeng.expensecapture",
+    "nonDebuggable": true,
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "signingBoundary": "Historical Android Debug compatibility certificate; non-debuggable Release, not independent production signing",
+    "reusedExactBytes": true,
+    "rebuiltOrResigned": false
+  },
+  "applicationGates": {
+    "mode": "REUSED 2026-10-18 exact-source evidence; no rebuild for publishing",
+    "tests": 1714,
+    "passed": 1713,
+    "skipped": 1,
+    "skipReason": "Existing private ZIP fixture unavailable",
+    "androidTestSourceCompile": "PASS; compile only; connected execution forbidden",
+    "lintRelease": {
+      "Error": 0,
+      "Warning": 100,
+      "Information": 5
+    },
+    "assembleRelease": "PASS",
+    "receipt": "../contracts/checkpoint-regression-2026-10-18.json"
+  },
+  "mainDeviceThisPublish": "NOT RUN; prior overlay evidence reused, no device changes",
+  "readmeScreenshots": {
+    "status": "PASS for these four emulator views only",
+    "candidateSha256": "56dd156518b3a222bd1c24d0258da86af0e6f5ae448eb219a773c043a1e78d9c",
+    "screenshots": {
+      "home": {
+        "path": "docs/screenshots/home.png",
+        "sha256": "cfe0c23e4d8f2f5ace4ff7fde56fee2f587cf1d029168b0891d3771a9299d63b",
+        "bytes": 988196,
+        "viewport": [
+          1140,
+          2616
+        ]
+      },
+      "ledger": {
+        "path": "docs/screenshots/ledger.png",
+        "sha256": "2686907940a687fa9dc2186a02031ac2ad8102876ab6ec89bbd3832c0fb8a5ca",
+        "bytes": 1065185,
+        "viewport": [
+          1140,
+          2616
+        ]
+      },
+      "reports": {
+        "path": "docs/screenshots/reports.png",
+        "sha256": "4dc9a2f05ed2736cf3673a98aba41ea53960e1e0daa8d7feebdc3cefea3364d6",
+        "bytes": 1076607,
+        "viewport": [
+          1140,
+          2616
+        ]
+      },
+      "settings": {
+        "path": "docs/screenshots/settings.png",
+        "sha256": "83f2f8eb01d9d26e05ade4fc0bdee456678136c7de0f43d0dfc92cb528e3d03a",
+        "bytes": 639232,
+        "viewport": [
+          1140,
+          2616
+        ]
+      }
+    },
+    "data": {
+      "source": "real CSV picker import of synthetic records",
+      "parsed": 3,
+      "imported": 3,
+      "rejected": 0,
+      "spendingCny": "46.80"
+    },
+    "emulator": {
+      "androidApi": 35,
+      "density": 442,
+      "fontScale": 1.0,
+      "skin": "玄岩浮影",
+      "installedApkShaMatches": true
+    },
+    "privacyReview": "No real accounts, receipts or personal ledger; only generated demo remarks and amounts",
+    "visualReview": "Contact sheet reviewed: four distinct complete app viewports, consistent totals and categories; no launcher, blank/transition capture or private content",
+    "mainDevice": "NOT RUN",
+    "physicalHaptic": "NOT RUN",
+    "fullSkinMatrix": "NOT RUN",
+    "additionalLocalFontPopupReview": "PASS on same isolated emulator: small/standard/large icons visible, broad shadow fades outward; not physical-device acceptance"
+  },
+  "realModelOrAccountCloudThisPublish": "NOT RUN",
+  "publication": "PREPARED; source PR, main and Release still pending",
+  "gaps": [
+    "Original intermittent accessibility switch disable root cause remains unknown",
+    "Physical gestures/fold/haptic, full skin-page-font matrix and long OEM acceptance incomplete",
+    "No current true model/cloud acceptance in this publishing round"
+  ]
+}

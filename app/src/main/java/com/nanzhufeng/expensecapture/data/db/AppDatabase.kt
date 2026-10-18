@@ -28,7 +28,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LearningJobEntity::class,
         ScreenshotPipelineStageEntity::class
     ],
-    version = 32,
+    version = 33,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -816,6 +816,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Lookup-only, non-unique: legacy duplicate identities and every ledger field remain intact. */
+        val MIGRATION_32_33 = object : Migration(32, 33) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_expenses_dedupGroupId` ON `expenses` (`dedupGroupId`)")
+            }
+        }
+
         val MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -847,7 +854,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_28_29,
             MIGRATION_29_30,
             MIGRATION_30_31,
-            MIGRATION_31_32
+            MIGRATION_31_32,
+            MIGRATION_32_33
         )
     }
 }

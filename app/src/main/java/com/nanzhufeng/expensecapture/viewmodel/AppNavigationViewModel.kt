@@ -38,6 +38,16 @@ class AppNavigationViewModel(
         }
     }
 
+    /** Swiping is a lateral visit: retain each tab's filters and never dismiss overlays. */
+    fun swipeRootPage(direction: Int) {
+        if (direction != -1 && direction != 1) return
+        updateState { current ->
+            val target = MainTab.entries.getOrNull(current.selectedTab.ordinal + direction)
+            if (current.overlays.isNotEmpty() || target == null) current
+            else current.copy(selectedTab = target)
+        }
+    }
+
     fun navigateToLedger(filter: LedgerDateFilter) {
         updateState {
             it.copy(
@@ -87,6 +97,8 @@ class AppNavigationViewModel(
     fun openSubscriptionManager() = pushSingletonOverlay(AppOverlay.SubscriptionManager)
 
     fun openBackupRestore() = pushSingletonOverlay(AppOverlay.BackupRestore)
+
+    fun openLedgerSearch() = pushSingletonOverlay(AppOverlay.LedgerSearch)
 
     fun openCaptureReviews() = pushSingletonOverlay(AppOverlay.CaptureReviews)
 

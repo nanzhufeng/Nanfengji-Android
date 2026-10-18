@@ -15,6 +15,25 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class SecureScreenshotAiSettingsTest {
+    @Test
+    fun cachedOpenRouterCatalogIsCuratedOnReloadWithoutChangingSavedConfiguration() {
+        val app = RuntimeEnvironment.getApplication()
+        app.getSharedPreferences("screenshot_ai_settings", Context.MODE_PRIVATE).edit().clear()
+            .putInt("model_catalog_version", 5)
+            .putString("open_router_model_catalog", listOf("unused/image-model", "anthropic/claude-sonnet-5.5",
+                "openai/gpt-6-luna", "anthropic/claude-haiku-5.5", "unused/text-model").joinToString("\u001F"))
+            .putString("open_router_model", "anthropic/claude-sonnet-5.5")
+            .putString("open_router_base", "https://openrouter.ai/api/v1")
+            .putBoolean("open_router_enabled", true).commit()
+        val settings = SecureScreenshotAiSettings(app)
+        assertEquals(listOf("openai/gpt-6-luna", "anthropic/claude-haiku-5.5", "anthropic/claude-sonnet-5.5"),
+            settings.modelCatalogs.value.getValue(ScreenshotAiProviderId.OPEN_ROUTER))
+        val saved = settings.config(ScreenshotAiProviderId.OPEN_ROUTER)
+        assertEquals("anthropic/claude-sonnet-5.5", saved.model)
+        assertEquals("https://openrouter.ai/api/v1", saved.baseUrl)
+        assertEquals(true, saved.enabled)
+    }
+
     @Test fun savedTerraUpgradesToLunaWithoutChangingEnabledStateOrEndpoint() {
         val app = RuntimeEnvironment.getApplication()
         app.getSharedPreferences("screenshot_ai_settings", Context.MODE_PRIVATE).edit().clear()

@@ -18,11 +18,8 @@ class SettingsRootInteractionContractTest {
             .substringBefore("private fun ImportReportCard(")
         val titles = listOf(
             "外观",
-            "南枫云",
-            "AI 服务",
-            "记录",
+            "记录与智能",
             "数据",
-            "高级",
             "关于"
         )
         val positions = titles.map { root.indexOf("title = \"$it\"") }
@@ -32,55 +29,55 @@ class SettingsRootInteractionContractTest {
             "onOpenSources",
             "onOpenSubscriptions",
             "onOpenCategories",
-            "onExportCsv",
-            "onExportXlsx",
-            "onExportImage",
+            "onOpenExport",
             "onOpenBackupRestore",
-            "onClearData"
+            "onOpenDataCleanup"
         ).forEach { assertTrue("根页面丢失动作 $it", root.contains(it)) }
         assertTrue(root.contains("SettingsRecordSection("))
         assertTrue(root.contains("SettingsDataSection("))
-        assertTrue(root.contains("SettingsAdvancedSection("))
-        assertTrue(root.contains("SettingsNanfengAccountSection("))
-        assertTrue(root.contains("SettingsAiServiceSection("))
         assertTrue(root.contains("SettingsAboutSection("))
         assertTrue(root.contains("onOpenAbout"))
         assertTrue(root.contains("nanfengjiAboutInfo(context).versionName"))
         assertTrue("顶部皮肤选择器必须保持原入口", root.contains("SkinPickerSettingRow("))
         assertTrue("外观页必须在左上角提供字体大小标题", root.contains("title = \"字体大小\""))
-        assertTrue("字体大小入口必须显示当前选择", root.contains("title = \"当前：\${selectedFontSize.displayName}\""))
+        assertTrue("字体大小入口必须显示当前选择", root.contains("valueText = selectedFontSize.displayName"))
         assertTrue("字体大小入口不得重复无价值说明", !root.contains("仅影响南枫记内文字"))
         assertTrue("字体大小弹层不得附带辅助小字", !source.contains("option.description"))
-        assertTrue(root.contains("FontSizePickerDialog("))
+        assertTrue(root.contains("FontSizePickerPopup("))
         assertTrue("设置根页不得继续使用统计宫格", !root.contains("GroupedActionCard("))
         assertTrue("设置根页不得继续展示独立大卡", !root.contains("SourceEntryCard("))
     }
 
     @Test
-    fun accountAndAiServiceAreTopLevelEntriesInsteadOfDataOrAdvancedItems() {
+    fun relatedTasksShareGroupsWithoutLosingTheirEntrypoints() {
         val data = source.substringAfter("private fun SettingsDataSection(")
             .substringBefore("private fun ExportActionsPanel(")
-        val advanced = source.substringAfter("private fun SettingsAdvancedSection(")
-            .substringBefore("private fun DataClearDialog(")
-
+        val record = source.substringAfter("private fun SettingsRecordSection(")
+            .substringBefore("internal fun recordMethodActionEnabled")
+        val root = source.substringAfter("private fun SettingsRootScreen(")
+            .substringBefore("private fun FontSizePickerPopup(")
+        assertTrue(data.contains("nanfeng-account"))
+        assertTrue(data.contains("data-cleanup"))
+        assertTrue(record.contains("nanfeng-ai"))
+        assertTrue(root.contains("private-ledger"))
         assertTrue(source.contains("title = \"Google 账号与同步\""))
         assertTrue(source.contains("title = \"AI 模型服务\""))
-        assertTrue(!data.contains("nanfeng-account"))
-        assertTrue(!advanced.contains("nanfeng-ai"))
     }
 
     @Test
     fun sourceEntryUsesTheUnifiedAuthorizationAndImportName() {
         assertTrue(source.contains("title = \"授权与导入\""))
-        assertTrue(sourceScreen.contains("text = \"‹ 授权与导入\""))
+        assertTrue(sourceScreen.contains("SecondaryPageHeader(title = \"授权与导入\""))
     }
 
     @Test
     fun dangerousAndDebugActionsKeepTheirGuards() {
         assertTrue(source.contains("if (BuildConfig.DEBUG)"))
-        assertTrue(source.contains("DataClearDialog("))
-        assertTrue(source.contains("clearDialogVisible = true"))
-        assertTrue(source.contains("onClearData(it)"))
+        assertTrue(source.contains("SettingsPage.DATA_CLEANUP -> DataCleanupSettingsScreen("))
+        val cleanup = File("src/main/java/com/nanzhufeng/expensecapture/ui/settings/DataCleanupSettingsScreen.kt").readText()
+        assertTrue(cleanup.contains("enabled = selection.hasSelection"))
+        assertTrue(cleanup.contains("if (confirmationVisible)"))
+        assertTrue(cleanup.contains("onClearData(selection)"))
     }
 
     @Test

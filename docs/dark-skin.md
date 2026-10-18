@@ -1,52 +1,22 @@
 <!-- nanfengji-contract-role: contract -->
-> 当前领域合同：适用范围以合同索引为准；[合同索引](contracts/README.md)。
+> 当前领域合同：只持有所属领域规则；[合同索引](contracts/README.md)。
 
-# 墨夜静谧暗色皮肤（2026-09-18）
+# 当前暗色主题合同
 
-## 使用方式
+## 身份与共享令牌
 
-设置 → 当前皮肤 → 墨夜静谧 → 完成。沿用原有皮肤预览、取消回退与本地保存流程；原六套浅色及默认值不变。本轮只增加手动暗色选项，不引入自动跟随系统或定时切换。
+六套浅色加墨夜静谧（midnight_slate）共七套皮肤。设置手动预览／取消／完成仍走既有保存流程；当前没有自动跟随系统或定时切换。准确色值只由AppSkinTokens持有，不在合同另列会漂移的十六进制表。
 
-## 实现
+暗色使用暗背景／卡片／抬升表面与可读浅字，强调色通过readableAccent解析。Material前景、表面及状态映射完整；系统栏黑白由当前窗口样式控制，不能把状态栏图标当应用分类图标染色。共享几何、安全区与暗色无关，见[UI合同](development-reference/02-ui-design-reference.md)。
 
-- 稳定 ID `midnight_slate`，独立暗色语义令牌；背景 `#171A1F`，卡片 `#23272E`，抬升/输入/弹窗 `#2D333C`，文字强调 `#A7BACB`；操作/导航选中底色 `#3C4C5B`，暖色仍用于独立业务语义。正文柔白、辅助文字灰蓝；成功、警告和错误分别使用低饱和浅蓝、暖沙、灰粉。
-- 主题基于 Material darkColorScheme，明暗主题都显式映射前景、表面、描边、状态与强调色上的文字。系统状态栏/手势栏随当前皮肤切换图标明暗，保持原几何与系统手势策略。
-- 复用正式玄岩材质头图，通过暗色配方保留材质轮廓；页面水印降低存在感，不另造业务页面。
-- `decorativeSurface` 代替分类选择、流水分组与编辑区的装饰白底；分类管理行、图表中心、AI 列表弹层及供应商行跟随暗色表面。
-- `onAccent` 区分深背景上的浅字与浅强调按钮上的深字。暗色分类标签通过 `readableAccent` 保留色相并提升对比；固定品牌/分类按钮独立计算其文字对比度。
-- 皮肤选择器“完成”和编辑保存按钮适配暗色；按用户要求移除设置里的“功能审阅”说明。没有新增底栏或常驻快捷按钮。
+## 控件与例外
 
-## 验证与边界
+- AppButton在最终actionSurface上选择可读前景；危险／警告保留语义，禁用使用既有灰阶，不加暗色凸起阴影。不能复制旧香槟色保存按钮或深底黑字。
+- 主导航与中央＋按当前MainBottomBar暗色配方保持克制；流水时间摘要／账单连续面按UI合同，不用旧渐变浮雕或逐笔卡片。
+- 分类／流水语义图标依据事件属性，真实品牌保留颜色，单色品牌使用合适亮暗变体；图标自身不另包灰托盘。
+- 普通表单、确认模态和字体Popup消费暗色表面。**三项OpenRouter模型选项是用户明确例外**：仍为浅绿／浅橙／浅紫底和黑字，并非“所有AI选项都必须暗底”；可读性来自最终选项底色。
+- 流水返回／搜索与图表返回共用按头图前景适配的圆底；具体入口、几何和例外统一见[UI合同](development-reference/02-ui-design-reference.md)，其他材质页仍不自动加圆底。背景减色同时覆盖定期扣款编辑，不允许Material背景落回浓主题色。
 
-命令（Android Studio JBR）：
+## 验证边界
 
-```sh
-./gradlew --max-workers=2 :app:testDebugUnitTest \
-  --tests 'com.nanzhufeng.expensecapture.ui.theme.*' \
-  --tests 'com.nanzhufeng.expensecapture.ui.settings.*Skin*' \
-  --tests 'com.nanzhufeng.expensecapture.ui.settings.NanfengAiSettingsPresentationContractTest' \
-  --tests 'com.nanzhufeng.expensecapture.ui.capture.ExpenseEditInteractionPolicyTest' \
-  --tests 'com.nanzhufeng.expensecapture.ui.capture.CategoryGridAdaptationTest' \
-  --tests 'com.nanzhufeng.expensecapture.ui.navigation.BottomNavigationGlassContractTest' \
-  :app:assembleDebug :app:compileReleaseKotlin :app:lintRelease
-```
-
-最终命令通过：85 项测试无失败，Debug 组装、Release 编译和 Lint 通过。新增暗色层级与对比度测试；所有暗色内容表面亮度 < 0.10，正文和辅助文字 >= 4.5:1，按钮及分类标签的文字对比度 >= 4.5:1。原六套浅色层级测试保留，皮肤保存测试覆盖七套稳定 ID 的写入与重新读取。既有 UI 基线审计 19/19。
-
-独立 emulator-5594（1140 × 2616 / 442dpi）复用正式组件，以虚构账号和内存 Room 262 条记录核对账号页、皮肤预览/取消、原生备注输入框、图表、明细和编辑页；没有保存演示编辑、调用真实云同步/模型或操作真实流水。测试入口只在 Debug manifest。
-
-本轮一度遇到此前已记录的模拟器冷启动无响应，选择等待后页面恢复；不将主题验证称为冷启动问题修复。真机显示、键盘厂商主题、所有页面/字体/折叠状态组合尚未逐一验证，未覆盖安装主设备。
-
-产物：`<local-path>`；最终构建日志 `/tmp/nanfengji-dark-final.log`；视觉流程 `/tmp/nanfengji-dark-qa.log`。所有此前的批量分类/一键采集/灵动岛修改保持。
-
-### 最终复核记录
-
-- 最后两处调整中，“完成”按钮深色文字已单独截图复核（06-picker-final.png）；当时保存按钮使用香槟色通过 85 项测试；已由下述后续深色按钮规则取代。
-- 本次最终重装后的演示明细夹具停在 0 条，没有继续保存按钮的视觉复核；先前 262 条流水与编辑页截图证明主要暗色表面，不能代表最终保存按钮颜色。保留 `/tmp/nanfengji-dark-editor-final-qa.log` 的失败事实，不将模拟器夹具/启动问题称为已修复。
-- 最终联系表 `dark-contact-final.jpg` 的编辑按钮截图为最后香槟色调整之前的状态；仅用于页面表面核对，不能作最终按钮配色示例。
-
-## 最新控件合同
-
-13 个界面、43 处实心按钮共用 `AppButton`：暗色使用低明度操作底色及可读浅字，禁用状态使用抬升面/弱化文字；危险/警告保留语义并压低填充强度，无暗色凸起阴影。底部主导航使用 94% 稳定暗层，光学高光降至 18%，选中态不加玻璃体积感。中央＋纯色；月份汇总采用轻底色/描边区分流水，去掉渐变浮雕。皮肤仍是六浅一暗；系统电池等系统图标不归应用配色。流水左侧图标根据事件属性取色，储蓄转移/还款为蓝色，金额颜色不随此次图标修改。
-
-暗色控件定向 208 项、平面化 55 项、图标 56 项阶段回归通过；最新真机全状态视觉待验证。阶段产物分别为 `~/.codex/artifacts/nanfengji-dark-controls-20260918`、`nanfengji-flat-surfaces-20260918`。最终统一回归见 [checkpoint](final-checkpoint-2026-09-18.md)。
+当前覆盖由[状态](PROJECT_STATUS.md)及准确包哈希的分阶段报告给出。本轮文档核对不重跑手机／模拟器，不把过去85项、208项或19/19静态扫描当当前全页面验收。原始实施、按钮配色演变和失败事实完整保存在[历史快照](archive/2026-10-17-before-contract-refresh-dark-skin.md)。

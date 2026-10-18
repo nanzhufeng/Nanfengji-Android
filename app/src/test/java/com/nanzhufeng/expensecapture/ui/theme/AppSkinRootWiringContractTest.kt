@@ -38,7 +38,7 @@ class AppSkinRootWiringContractTest {
     fun activityPreviewsInMemoryAndOnlyPersistsTheCommittedSkin() {
         assertEquals(1, activitySource.occurrencesOf("app.appSkinPreferenceStore.read()"))
         assertTrue(activitySource.contains("var selectedSkin by remember"))
-        assertTrue(activitySource.contains("ExpenseCaptureTheme(skin = selectedSkin, fontSize = selectedFontSize)"))
+        assertTrue(Regex("""ExpenseCaptureTheme\(\s*skin = selectedSkin,\s*fontSize = selectedFontSize,[\s\S]*?\) \{\s*AppSurfaceBackground""").containsMatchIn(activitySource))
         assertTrue(activitySource.contains("selectedSkin = selectedSkin"))
 
         val previewStart = activitySource.indexOf("onSkinPreview = { skin ->")

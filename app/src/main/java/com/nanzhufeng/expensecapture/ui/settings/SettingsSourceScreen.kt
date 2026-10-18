@@ -1,5 +1,8 @@
 package com.nanzhufeng.expensecapture.ui.settings
 
+import androidx.compose.foundation.layout.statusBarsPadding
+
+import com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,26 +60,19 @@ internal fun SourceSettingsScreen(
     val recordMethods = sourceStatuses.recordMethodStatuses()
     val isImporting = importProgressMessage != null
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().statusBarsPadding()) {
         val readingMaxWidth = readingMaxWidthFor(maxWidth)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 modifier = Modifier
                     .then(readingMaxWidth?.let { Modifier.widthIn(max = it) } ?: Modifier)
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 40.dp),
+                    .padding(horizontal = 16.dp),
                 contentPadding = PaddingValues(bottom = SettingsBottomContentInset),
                 verticalArrangement = Arrangement.spacedBy(2.5f.dp)
             ) {
                 item {
-                    Text(
-                        text = "‹ 授权与导入",
-                        modifier = Modifier.clickable(onClick = onBack),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.textPrimary
-                    )
+                    SecondaryPageHeader(title = "授权与导入", onBack = onBack)
                 }
 
                 if (importProgressMessage != null) {
@@ -99,7 +95,7 @@ internal fun SourceSettingsScreen(
                                     supportingText = "双指上划 · 上下音量键",
                                     valueText = captureConfigurationLabel(captureState, captureBindings),
                                     accent = SuishoujiColors.MossGreen,
-                                    icon = { FlatIcon(FlatIconKind.SHIELD, SuishoujiColors.MossGreen, Modifier.size(20.dp)) },
+                                    icon = { FlatIcon(FlatIconKind.SHIELD, SuishoujiColors.MossGreen, Modifier.size(30.dp)) },
                                     onClick = onOpenOneShotCapture
                                 )
                             )
@@ -126,7 +122,7 @@ internal fun SourceSettingsScreen(
                                     enabled = recordMethodActionEnabled(source, isImporting),
                                     accent = sourceAccent(source),
                                     icon = {
-                                        FlatIcon(iconKindForSource(source), sourceAccent(source), Modifier.size(20.dp))
+                                        FlatIcon(iconKindForSource(source), sourceAccent(source), Modifier.size(30.dp))
                                     },
                                     onClick = when (source) {
                                         SourceType.IMAGE -> onImportImage
@@ -159,7 +155,7 @@ internal fun SourceSettingsScreen(
                                             valueText = if (report.hasImageReviewWork) "待处理" else null,
                                             accent = SuishoujiColors.WarmOrange,
                                             icon = {
-                                                FlatIcon(FlatIconKind.TABLE_FILE, SuishoujiColors.WarmOrange, Modifier.size(20.dp))
+                                                FlatIcon(FlatIconKind.TABLE_FILE, SuishoujiColors.WarmOrange, Modifier.size(30.dp))
                                             },
                                             onClick = onOpenImportReport
                                         )
@@ -204,26 +200,19 @@ internal fun ImportReportScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppSkinTokens.current
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().statusBarsPadding()) {
         val readingMaxWidth = readingMaxWidthFor(maxWidth)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 modifier = Modifier
                     .then(readingMaxWidth?.let { Modifier.widthIn(max = it) } ?: Modifier)
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 40.dp),
+                    .padding(horizontal = 16.dp),
                 contentPadding = PaddingValues(bottom = SettingsBottomContentInset),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 item {
-                    Text(
-                        text = "‹ 最近导入报告",
-                        modifier = Modifier.clickable(onClick = onBack),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.textPrimary
-                    )
+                    SecondaryPageHeader(title = "最近导入报告", onBack = onBack)
                 }
                 item {
                     if (report == null) {

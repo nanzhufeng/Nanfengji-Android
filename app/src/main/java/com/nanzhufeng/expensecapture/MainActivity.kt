@@ -90,6 +90,7 @@ import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerRangePreset
 import com.nanzhufeng.expensecapture.domain.model.SourceType
 import com.nanzhufeng.expensecapture.ui.analytics.AnalyticsScreen
 import com.nanzhufeng.expensecapture.ui.analytics.ReportDetailScreen
+import com.nanzhufeng.expensecapture.ui.capture.LedgerSearchScreen
 import com.nanzhufeng.expensecapture.ui.capture.CapturePanelScreen
 import com.nanzhufeng.expensecapture.ui.capture.ExpenseEditScreen
 import com.nanzhufeng.expensecapture.ui.capture.createNewManualExpenseDraft
@@ -109,6 +110,7 @@ import com.nanzhufeng.expensecapture.ui.home.rememberSpendingCalendarUiState
 import com.nanzhufeng.expensecapture.ui.navigation.AppOverlay
 import com.nanzhufeng.expensecapture.ui.navigation.LedgerEntryMode
 import com.nanzhufeng.expensecapture.ui.navigation.MainBottomBar
+import com.nanzhufeng.expensecapture.ui.navigation.RootPageHost
 import com.nanzhufeng.expensecapture.ui.navigation.MainTab
 import com.nanzhufeng.expensecapture.ui.navigation.SystemGestureNavigationPolicy
 import com.nanzhufeng.expensecapture.ui.settings.CategoryManagerScreen
@@ -221,10 +223,17 @@ class MainActivity : ComponentActivity() {
             var privateLedgerAuthenticatorConfigured by remember { mutableStateOf(app.privateLedgerTotp.configured) }
             var selectedSkin by remember { mutableStateOf(app.appSkinPreferenceStore.read()) }
             var selectedFontSize by remember { mutableStateOf(app.appFontSizePreferenceStore.read()) }
-            ExpenseCaptureTheme(skin = selectedSkin, fontSize = selectedFontSize) {
+            val navigationViewModel: AppNavigationViewModel = viewModel()
+            val navigationState by navigationViewModel.state.collectAsState()
+            var settledRootTab by remember { mutableStateOf(navigationState.selectedTab) }
+            var settingsRootVisible by remember { mutableStateOf(true) }
+            ExpenseCaptureTheme(
+                skin = selectedSkin,
+                fontSize = selectedFontSize,
+                materialHeaderVisible = navigationState.topOverlay == null &&
+                    (navigationState.selectedTab != MainTab.SETTINGS || settledRootTab != navigationState.selectedTab)
+            ) {
                 AppSurfaceBackground {
-                    val navigationViewModel: AppNavigationViewModel = viewModel()
-                    val navigationState by navigationViewModel.state.collectAsState()
                     val navigationStateHolder = rememberSaveableStateHolder()
                     val reportSessions: com.nanzhufeng.expensecapture.viewmodel.ReportDetailSessions = viewModel {
                         com.nanzhufeng.expensecapture.viewmodel.ReportDetailSessions(app.ledgerQueries)
@@ -266,14 +275,19 @@ class MainActivity : ComponentActivity() {
                             if (expense != null && !expense.hiddenFromDefaultViews) navigationViewModel.openEditor(expense.toEditorDraft())
                         }
                     }
-                    val restoredImageReviewState = remember {
-                        app.imageImportReviewDraftStore.load()?.let(ImageImportReviewUiState::fromSession)
-                    }
-                    var latestImportReport by remember {
-                        mutableStateOf(restoredImageReviewState?.reviewResult?.report)
-                    }
-                    var pendingImageEvents by remember {
-                        mutableStateOf(restoredImageReviewState?.reviewResult?.report?.pendingImageEvents.orEmpty())
+                    var latestImportReport by remember { mutableStateOf<ImportReport?>(null) }
+                    var pendingImageEvents by remember { mutableStateOf(emptyList<ParsedExpenseEvent>()) }
+                    var importReportRevision by remember { mutableStateOf(0L) }
+                    LaunchedEffect(app.imageImportReviewDraftStore) {
+                        val expectedRevision = importReportRevision
+                        val session = app.imageImportReviewDraftStore.load()
+                        val report = withContext(Dispatchers.Default) {
+                            session?.let(ImageImportReviewUiState::fromSession)?.reviewResult?.report
+                        }
+                        if (expectedRevision == importReportRevision) {
+                            latestImportReport = report
+                            pendingImageEvents = report?.pendingImageEvents.orEmpty()
+                        }
                     }
                     var importProgressMessage by remember { mutableStateOf<String?>(null) }
                     var fileOperationState by remember { mutableStateOf<FileOperationUiState?>(null) }
@@ -349,6 +363,26 @@ class MainActivity : ComponentActivity() {
                     val pendingLedgerActions by viewModel.pendingActions.collectAsState()
                     val homeState by homeViewModel.uiState.collectAsState()
                     val ledgerState by ledgerViewModel.uiState.collectAsState()
+                    val searchPresent = AppOverlay.LedgerSearch in navigationState.overlays
+                    val searchReader = remember(searchPresent) {
+                        if (searchPresent) LedgerViewModel(app.ledgerQueries, initiallyActive = false).apply {
+                            val filter = ledgerViewModel.uiState.value.filters
+                            applyEntry(LedgerEntryFilters(filter.startInclusive, filter.endExclusive,
+                                filter.includedInSpending, LedgerGroupMode.MONTH,
+                                com.nanzhufeng.expensecapture.viewmodel.LedgerPresentationMode.GROUPED,
+                                filter.sources, filter.effectiveCategory))
+                        } else null
+                    }
+                    androidx.compose.runtime.DisposableEffect(searchReader, navigationState.topOverlay) {
+                        val binding = com.nanzhufeng.expensecapture.viewmodel.PageReadLifecycleBinding(lifecycle) { started ->
+                            searchReader?.setSummaryActive(started && navigationState.topOverlay == AppOverlay.LedgerSearch)
+                        }
+                        onDispose { binding.close() }
+                    }
+                    androidx.compose.runtime.DisposableEffect(searchReader) {
+                        onDispose { searchReader?.stopReads() }
+                    }
+
                     val analyticsState by analyticsViewModel.uiState.collectAsState()
                     val latestScreenshotEvidence by app.database.screenshotEvidenceDao().observeLatest().collectAsState(initial = null)
                     val categoryState by categoryViewModel.uiState.collectAsState()
@@ -415,8 +449,8 @@ class MainActivity : ComponentActivity() {
                     }
 
                     SideEffect {
-                        onImportReportUpdated = { latestImportReport = it }
-                        onPendingImageEventsUpdated = { pendingImageEvents = it }
+                        onImportReportUpdated = { importReportRevision++; latestImportReport = it }
+                        onPendingImageEventsUpdated = { importReportRevision++; pendingImageEvents = it }
                         onImportProgressUpdated = { importProgressMessage = it }
                         onFileOperationStateUpdated = { fileOperationState = it }
                         onNotificationPermissionUpdated = { notificationEnabled = it }
@@ -647,6 +681,25 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
+                        AppOverlay.LedgerSearch -> navigationStateHolder.SaveableStateProvider(topOverlay.saveableKey) {
+                            val reader = requireNotNull(searchReader)
+                            val searchState by reader.uiState.collectAsState()
+                            LedgerSearchScreen(
+                                state = searchState,
+                                onBack = backAction,
+                                onQueryChange = reader::updateSearchText,
+                                onLoadMore = reader::loadMore,
+                                onRetryPage = reader::retryPage,
+                                onRetryRead = reader::retryRead,
+                                onOpenEditor = { navigationViewModel.openEditor(it.toEditorDraft()) },
+                                onDuplicateExpense = { viewModel.duplicateExpense(it.id) },
+                                onRefundExpense = { viewModel.markRefund(it.id) },
+                                onDeleteExpense = { viewModel.deleteExpense(it.id) },
+                                pendingActionIds = pendingLedgerActions,
+                                modifier = modalContentModifier
+                            )
+                        }
+
                         is AppOverlay.ReportDetail -> navigationStateHolder.SaveableStateProvider(topOverlay.saveableKey) {
                             val reportDetailViewModel = reportSessions.get(topOverlay.instanceId, topOverlay.detail)
                             val reportDetailState by reportDetailViewModel.uiState.collectAsState()
@@ -669,18 +722,24 @@ class MainActivity : ComponentActivity() {
 
                         null -> run {
                             val bottomBarHazeState = remember { HazeState() }
+                            RootPageHost(
+                                selectedTab = navigationState.selectedTab,
+                                swipeEnabled = navigationState.selectedTab != MainTab.SETTINGS || settingsRootVisible,
+                                onSwipe = navigationViewModel::swipeRootPage,
+                                onSettled = { settledRootTab = it }
+                            ) { renderedTab ->
                             Box(modifier = Modifier.fillMaxSize()) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .haze(
+                                        .then(if (renderedTab == MainTab.HOME) Modifier.haze(
                                             state = bottomBarHazeState,
                                             style = HazeDefaults.style(backgroundColor = Color.Transparent)
-                                        )
+                                        ) else Modifier)
                                 ) {
                             val contentModifier = modalContentModifier
-                            navigationStateHolder.SaveableStateProvider(navigationState.selectedTab.saveableKey) {
-                            when (navigationState.selectedTab) {
+                            navigationStateHolder.SaveableStateProvider(renderedTab.saveableKey) {
+                            when (renderedTab) {
                                 MainTab.HOME -> HomeScreen(
                                     state = homeState,
                                     calendarState = calendarState,
@@ -707,6 +766,7 @@ class MainActivity : ComponentActivity() {
                                 )
 
                                 MainTab.LEDGER -> CapturePanelScreen(
+                                    onBack = backAction,
                                     state = ledgerState,
                                     interactionState = ledgerInteractionState,
                                     selectedDateFilter = navigationState.ledgerDateFilter,
@@ -714,7 +774,7 @@ class MainActivity : ComponentActivity() {
                                     onGroupModeChange = ledgerViewModel::updateGroupMode,
                                     onSourceFilterChange = ledgerViewModel::updateSources,
                                     onCategoryFilterChange = ledgerViewModel::updateEffectiveCategory,
-                                    onSearchQueryChange = ledgerViewModel::updateSearchText,
+                                    onSearch = navigationViewModel::openLedgerSearch,
                                     onExpandGroup = ledgerViewModel::expandGroup,
                                     onLoadMore = ledgerViewModel::loadMore,
                                     onRetryPage = ledgerViewModel::retryPage,
@@ -733,6 +793,7 @@ class MainActivity : ComponentActivity() {
                                 )
 
                                 MainTab.REPORTS -> AnalyticsScreen(
+                                    onBack = backAction,
                                     state = analyticsState,
                                     onRangeChange = analyticsViewModel::updateRange,
                                     onChartModeChange = analyticsViewModel::updateChartMode,
@@ -747,6 +808,7 @@ class MainActivity : ComponentActivity() {
                                 )
 
                                 MainTab.SETTINGS -> SettingsScreen(
+                                    onBack = backAction,
                                     selectedSkin = selectedSkin,
                                     onSkinPreview = { skin ->
                                         selectedSkin = skin
@@ -836,6 +898,7 @@ class MainActivity : ComponentActivity() {
                                         try {
                                             val preview = dataTransfer.reanalyzeStoredImageImport(sourceReport)
                                             pendingManualImageEvidence = preview.pendingImages
+                                            importReportRevision++
                                             latestImportReport = preview.report
                                             preview.report
                                         } finally {
@@ -869,9 +932,10 @@ class MainActivity : ComponentActivity() {
                                                     pending = reviewedPendingEvidence
                                                 )
                                                 pendingImageEvents = emptyList()
+                                                importReportRevision++
                                                 latestImportReport = report
                                                 if (report.hasImageReviewWork) {
-                                                    app.imageImportReviewDraftStore.save(ImageImportReviewUiState.from(report).toSession())
+                                                    app.imageImportReviewDraftStore.save(withContext(Dispatchers.Default) { ImageImportReviewUiState.from(report).toSession() })
                                                 } else {
                                                     app.imageImportReviewDraftStore.clear()
                                                 }
@@ -915,6 +979,7 @@ class MainActivity : ComponentActivity() {
                                         lifecycleScope.launch {
                                             app.clearSelectedData(selection)
                                             if (selection.importReport) {
+                                                importReportRevision++
                                                 latestImportReport = null
                                                 pendingImageEvents = emptyList()
                                                 app.imageImportReviewDraftStore.clear()
@@ -953,30 +1018,34 @@ class MainActivity : ComponentActivity() {
                                     nanfengGoogleSignInClient = app.nanfengGoogleSignInClient,
                                     readTemporaryStorage = app.temporaryFileStore::summary,
                                     clearTemporaryStorage = app.temporaryFileStore::cleanupIdleNow,
+                                    onRootPageChanged = { settingsRootVisible = it },
                                     modifier = contentModifier
                                 )
                             }
                             }
                                 }
-                                MainBottomBar(
-                                    selectedTab = navigationState.selectedTab,
-                                    onSelect = { tab ->
-                                        navigationStateHolder.removeState(tab.saveableKey)
-                                        when (tab) {
-                                            MainTab.HOME -> calendarState.resetToDefaults()
-                                            MainTab.LEDGER -> ledgerInteractionState.resetToDefaults()
-                                            MainTab.REPORTS, MainTab.SETTINGS -> Unit
-                                        }
-                                        navigationViewModel.selectBottomTab(tab)
-                                    },
-                                    onCreate = {
-                                        navigationViewModel.openEditor(
-                                            createNewManualExpenseDraft(categoryState.enabledGroups)
-                                        )
-                                    },
-                                    hazeState = bottomBarHazeState,
-                                    modifier = Modifier.align(Alignment.BottomCenter)
-                                )
+                                if (renderedTab == MainTab.HOME) {
+                                    MainBottomBar(
+                                        selectedTab = navigationState.selectedTab,
+                                        onSelect = { tab ->
+                                            navigationStateHolder.removeState(tab.saveableKey)
+                                            when (tab) {
+                                                MainTab.HOME -> calendarState.resetToDefaults()
+                                                MainTab.LEDGER -> ledgerInteractionState.resetToDefaults()
+                                                MainTab.REPORTS, MainTab.SETTINGS -> Unit
+                                            }
+                                            navigationViewModel.selectBottomTab(tab)
+                                        },
+                                        onCreate = {
+                                            navigationViewModel.openEditor(
+                                                createNewManualExpenseDraft(categoryState.enabledGroups)
+                                            )
+                                        },
+                                        hazeState = bottomBarHazeState,
+                                        modifier = Modifier.align(Alignment.BottomCenter)
+                                    )
+                                }
+                            }
                             }
                         }
                         }
@@ -1139,7 +1208,7 @@ class MainActivity : ComponentActivity() {
                     if (report.hasImageReviewWork) {
                         app.imageImportReviewDraftStore.save(
                             existingSession?.copy(sourceReport = report)
-                                ?: ImageImportReviewUiState.from(report).toSession()
+                                ?: withContext(Dispatchers.Default) { ImageImportReviewUiState.from(report).toSession() }
                         )
                     } else {
                         app.imageImportReviewDraftStore.clear()

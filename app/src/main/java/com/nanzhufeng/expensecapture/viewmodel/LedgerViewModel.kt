@@ -440,7 +440,7 @@ class LedgerViewModel(
 
     private fun usesUngroupedWindow(filter: LedgerFilterState = filters.value): Boolean =
         _uiState.value.presentationMode == LedgerPresentationMode.FLAT_DAILY_SPENDING ||
-            filter.searchText.isNotBlank()
+            filter.searchText.isNotBlank() || filter.groupMode == LedgerGroupMode.DAY
 
     private fun observeVisibleWindow(
         query: LedgerQuery,

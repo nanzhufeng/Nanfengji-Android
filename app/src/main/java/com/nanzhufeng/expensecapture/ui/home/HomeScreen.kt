@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,13 +33,26 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.nanzhufeng.expensecapture.viewmodel.HomeReadStatus
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -54,18 +68,18 @@ import androidx.compose.ui.unit.Dp
 import com.nanzhufeng.expensecapture.ui.capture.LedgerDateFilter
 import com.nanzhufeng.expensecapture.ui.capture.FlatIcon
 import com.nanzhufeng.expensecapture.ui.capture.FlatIconKind
-import com.nanzhufeng.expensecapture.ui.common.FluidSpring
-import com.nanzhufeng.expensecapture.ui.common.AppHapticEvent
-import com.nanzhufeng.expensecapture.ui.common.ExpandedReadingMaxWidth
 import com.nanzhufeng.expensecapture.ui.common.GroupedActionCard
 import com.nanzhufeng.expensecapture.ui.common.GroupedActionItem
 import com.nanzhufeng.expensecapture.ui.common.SuishoujiColors
+import com.nanzhufeng.expensecapture.ui.common.FluidSpring
+import com.nanzhufeng.expensecapture.ui.common.AppHapticEvent
 import com.nanzhufeng.expensecapture.ui.common.isExpandedScreenWidth
 import com.nanzhufeng.expensecapture.ui.common.rememberAppHapticFeedback
 import com.nanzhufeng.expensecapture.ui.common.whiteCardShadow
 import com.nanzhufeng.expensecapture.ui.navigation.MainBottomNavigationContentInset
 import com.nanzhufeng.expensecapture.ui.presentation.MoneyText
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
+import com.nanzhufeng.expensecapture.ui.theme.forHomeCardSurfaces
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinVisualRecipe
 import com.nanzhufeng.expensecapture.viewmodel.HomeUiState
 import java.time.LocalDate
@@ -73,27 +87,18 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-internal val HeroCardHeight = 148.dp
-internal const val HeroArtworkAspectRatio = 1983f / 793f
-internal val HeroExpandedMaxWidth = ExpandedReadingMaxWidth
 internal val HomeHorizontalMargin = 16.dp
-internal val HeroCardShape = RoundedCornerShape(24.dp)
-internal val HeroContentPadding = 17.dp
+internal val HomeExpandedMaxWidth = 1040.dp
+internal val HomeCardShape = RoundedCornerShape(18.dp)
 
 internal fun homeContentWidthFor(screenWidth: Dp): Dp {
     val availableWidth = maxOf(0.dp, screenWidth - HomeHorizontalMargin * 2)
     return if (isExpandedScreenWidth(screenWidth)) {
-        minOf(availableWidth, ExpandedReadingMaxWidth)
+        minOf(availableWidth, HomeExpandedMaxWidth)
     } else {
         availableWidth
     }
 }
-
-internal fun heroCardWidthFor(screenWidth: Dp, contentWidth: Dp): Dp =
-    if (isExpandedScreenWidth(screenWidth)) minOf(contentWidth, HeroExpandedMaxWidth) else contentWidth
-
-internal fun heroCardHeightFor(screenWidth: Dp, cardWidth: Dp): Dp =
-    if (isExpandedScreenWidth(screenWidth)) cardWidth / HeroArtworkAspectRatio * (2f / 3f) else HeroCardHeight
 
 @Composable
 fun HomeScreen(
@@ -106,132 +111,66 @@ fun HomeScreen(
     onOpenCaptureReviews: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val screenWidth = maxWidth
-        val contentWidth = homeContentWidthFor(screenWidth)
-        LazyColumn(
-            modifier = Modifier
-                .width(contentWidth)
-                .fillMaxHeight()
-                .align(Alignment.TopCenter)
-                .padding(top = 40.dp),
-            contentPadding = PaddingValues(bottom = MainBottomNavigationContentInset + 7.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            item { NanzhufengHero(screenWidth) }
-            item {
-                HomeSpendingOverview(
-                    state = state,
-                    onOpenLedger = onOpenLedger,
-                    onOpenHomeSpendingLedger = onOpenHomeSpendingLedger
-                )
-            }
-            if (state.pendingReviewCount > 0) {
-                item { PendingReviewEntry(state.pendingReviewCount, onOpenCaptureReviews) }
-            }
-            item {
-                SpendingCalendarCard(
-                    dailyAmounts = state.calendarDailyAmounts,
-                    state = calendarState,
-                    onCalendarRangeChange = onCalendarRangeChange,
-                    onOpenLedgerDetails = onOpenLedgerDetails
-                )
-            }
-            item {
-                MonthlyDailySpendCard(
-                    dailyAmounts = state.currentMonthDailyAmounts,
-                    currentDate = state.currentDate
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun NanzhufengHero(screenWidth: Dp) {
     val colors = LocalAppSkinTokens.current
     val recipe = LocalAppSkinVisualRecipe.current
-    BoxWithConstraints(
-        modifier = Modifier
-            .padding(vertical = 8.dp)
-            .fillMaxWidth(),
-        contentAlignment = Alignment.Center
-    ) {
-        val cardWidth = heroCardWidthFor(screenWidth, maxWidth)
-        val cardHeight = heroCardHeightFor(screenWidth, cardWidth)
-        Card(
-            modifier = Modifier
-                .width(cardWidth)
-                .height(cardHeight),
-            shape = HeroCardShape,
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-            border = BorderStroke(1.dp, recipe.headerChromeColor.copy(alpha = 0.26f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-            ) {
-                AppSkinHeaderArtwork(recipe, Modifier.fillMaxSize())
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    recipe.headerTextScrimColor.copy(alpha = recipe.headerTextScrimAlpha),
-                                    recipe.headerTextScrimColor.copy(alpha = recipe.headerTextScrimAlpha * 0.62f),
-                                    Color.Transparent
-                                )
-                            )
-                        )
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(HeroContentPadding)
+    val density = LocalDensity.current
+    var mastheadHeight by remember { mutableIntStateOf(0) }
+    var selectedTrendDay by rememberSaveable(state.currentDate) { mutableIntStateOf(state.currentDate.dayOfMonth) }
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val contentWidth = homeContentWidthFor(maxWidth)
+        val sideBySide = contentWidth >= 740.dp
+        val fadeTail = 112.dp
+        val artworkHeight = with(density) { mastheadHeight.toDp() } + fadeTail
+        Box(Modifier.fillMaxWidth().height(artworkHeight)
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val fadeStart = (mastheadHeight - 28.dp.toPx()).coerceAtLeast(0f)
+                // Fade the artwork itself to transparency so the existing page surface
+                // shows through. A solid target color creates a seam over its gradient.
+                val alphaStops = Array(17) { index ->
+                    val t = index / 16f
+                    t to Color.Black.copy(alpha = 1f - t * t * (3f - 2f * t))
+                }
+                drawRect(Brush.verticalGradient(colorStops = alphaStops,
+                    startY = fadeStart, endY = size.height.coerceAtLeast(fadeStart + 1f)),
+                    blendMode = BlendMode.DstIn)
+            }) {
+            AppSkinHeaderArtwork(recipe, Modifier.fillMaxSize(), trackHeaderContrast = true)
+
+        }
+        Column(Modifier.fillMaxSize()) {
+            HomeMasthead(state, Modifier.onSizeChanged { mastheadHeight = it.height })
+            CompositionLocalProvider(LocalAppSkinTokens provides remember(colors) { colors.forHomeCardSurfaces() }) {
+                LazyColumn(
+                    modifier = Modifier.width(contentWidth).weight(1f).align(Alignment.CenterHorizontally),
+                    contentPadding = PaddingValues(top = 12.dp, bottom = MainBottomNavigationContentInset + 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.align(Alignment.CenterStart),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        Text(
-                            text = "南枫记",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = recipe.headerContentColor,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "轻量记账 · 平台消费自动归集",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = recipe.headerContentColor.copy(alpha = 0.86f)
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            HeroPill("自动归集", colors.primaryAccent, recipe.headerContentColor, recipe.headerChromeColor)
-                            HeroPill("统一人民币", colors.secondaryAccent, recipe.headerContentColor, recipe.headerChromeColor)
-                        }
+                    item { HomeSpendingOverview(state, onOpenLedger, onOpenHomeSpendingLedger) }
+                    if (state.status == HomeReadStatus.ERROR) {
+                        item { Text(state.errorMessage ?: "暂时无法读取账本", color = colors.error, style = MaterialTheme.typography.bodySmall) }
                     }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        colors.textOnHeavy.copy(alpha = 0.34f),
-                                        colors.surface.copy(alpha = 0.12f)
-                                    )
-                                )
+                    if (state.pendingReviewCount > 0) {
+                        item { PendingReviewEntry(state.pendingReviewCount, onOpenCaptureReviews) }
+                    }
+                    if (sideBySide) {
+                        item {
+                            val calendarResult = SpendingCalendarAggregator.items(
+                                state.calendarDailyAmounts,
+                                calendarState.granularity,
+                                calendarState.anchorDate
                             )
-                            .border(1.dp, recipe.headerChromeColor.copy(alpha = 0.30f), RoundedCornerShape(22.dp))
-                            .padding(horizontal = 15.dp, vertical = 9.dp)
-                    ) {
-                        Text(
-                            "NZF",
-                            color = recipe.headerContentColor,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
+                            MatchedHomeCardRow(
+                                calendarRows = spendingCalendarRowCount(calendarResult.items, calendarState.granularity),
+                                calendarColumns = spendingCalendarColumnCount(calendarState.granularity),
+                                calendar = { SpendingCalendarCard(state.calendarDailyAmounts, calendarState, onCalendarRangeChange, onOpenLedgerDetails) },
+                                trend = { MonthlyDailySpendCard(state.currentMonthDailyAmounts, state.currentDate, selectedTrendDay, { selectedTrendDay = it }, stretchChart = true) }
+                            )
+                        }
+                    } else {
+                        item { SpendingCalendarCard(state.calendarDailyAmounts, calendarState, onCalendarRangeChange, onOpenLedgerDetails) }
+                        item { MonthlyDailySpendCard(state.currentMonthDailyAmounts, state.currentDate, selectedTrendDay, { selectedTrendDay = it }) }
                     }
                 }
             }
@@ -239,22 +178,54 @@ private fun NanzhufengHero(screenWidth: Dp) {
     }
 }
 
+/** Measure the calendar first, then give the trend its exact height in the same layout pass. */
 @Composable
-private fun HeroPill(text: String, accent: Color, contentColor: Color, chromeColor: Color) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(accent.copy(alpha = 0.24f))
-            .border(1.dp, chromeColor.copy(alpha = 0.22f), RoundedCornerShape(18.dp))
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text,
-            color = contentColor.copy(alpha = 0.92f),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold
-        )
+private fun MatchedHomeCardRow(
+    calendarRows: Int,
+    calendarColumns: Int,
+    calendar: @Composable () -> Unit,
+    trend: @Composable () -> Unit
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val chartLayout = homeChartLayout((maxWidth - 12.dp) / 2, calendarRows, calendarColumns)
+    CompositionLocalProvider(LocalHomeChartLayout provides chartLayout) {
+    Layout(content = { calendar(); trend() }, modifier = Modifier.fillMaxWidth()) { children, constraints ->
+        val gap = 12.dp.roundToPx()
+        val calendarWidth = (constraints.maxWidth - gap) / 2
+        val trendWidth = constraints.maxWidth - gap - calendarWidth
+        val calendarCard = children[0].measure(Constraints(
+            minWidth = calendarWidth, maxWidth = calendarWidth,
+            minHeight = 0, maxHeight = Constraints.Infinity
+        ))
+        val trendCard = children[1].measure(Constraints.fixed(trendWidth, calendarCard.height))
+        layout(constraints.maxWidth, calendarCard.height) {
+            calendarCard.placeRelative(0, 0)
+            trendCard.placeRelative(calendarWidth + gap, 0)
+        }
+    }
+    }
+    }
+}
+
+@Composable
+private fun HomeMasthead(state: HomeUiState, modifier: Modifier = Modifier) {
+    // The home masthead is a brand composition, not a centered navigation title.
+    Box(modifier.fillMaxWidth()) {
+        AdaptiveHeaderForeground { ink ->
+            Column(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp)
+                    .padding(top = 16.dp, bottom = 24.dp),
+                horizontalAlignment = Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("南枫记", color = ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    "${state.currentDate.year}年${state.currentDate.monthValue}月",
+                    color = ink.copy(alpha = 0.82f),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
     }
 }
 
@@ -281,13 +252,14 @@ private fun HomeSpendingOverview(
     onOpenHomeSpendingLedger: (LedgerDateFilter) -> Unit
 ) {
     val ranges = homeSpendingRangeLabels(state.currentDate)
+    fun amount(value: Double) = if (state.status == HomeReadStatus.LOADING) "—" else MoneyText.cny(value)
     val items = listOf(
         GroupedActionItem(
             key = "today",
             title = "今天消费",
             supportingText = ranges.today,
             compactSupportingText = ranges.compactToday,
-            valueText = MoneyText.cny(state.todayTotal),
+            valueText = amount(state.todayTotal),
             accent = SuishoujiColors.DustyRed,
             icon = {
                 FlatIcon(
@@ -303,7 +275,7 @@ private fun HomeSpendingOverview(
             title = "本周消费",
             supportingText = ranges.week,
             compactSupportingText = ranges.compactWeek,
-            valueText = MoneyText.cny(state.weekTotal),
+            valueText = amount(state.weekTotal),
             accent = SuishoujiColors.WarmOrange,
             icon = {
                 FlatIcon(
@@ -319,7 +291,7 @@ private fun HomeSpendingOverview(
             title = "本月消费",
             supportingText = ranges.month,
             compactSupportingText = ranges.compactMonth,
-            valueText = MoneyText.cny(state.monthTotal),
+            valueText = amount(state.monthTotal),
             accent = SuishoujiColors.MistBlue,
             icon = {
                 FlatIcon(
@@ -335,7 +307,7 @@ private fun HomeSpendingOverview(
             title = "本年消费",
             supportingText = ranges.year,
             compactSupportingText = ranges.compactYear,
-            valueText = MoneyText.cny(state.yearTotal),
+            valueText = amount(state.yearTotal),
             accent = SuishoujiColors.MossGreen,
             icon = {
                 FlatIcon(
@@ -391,15 +363,17 @@ private val CHINESE_DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern
 @Composable
 private fun MonthlyDailySpendCard(
     dailyAmounts: Map<LocalDate, Double>,
-    currentDate: LocalDate
+    currentDate: LocalDate,
+    selectedDay: Int,
+    onSelectDay: (Int) -> Unit,
+    stretchChart: Boolean = false
 ) {
     val colors = LocalAppSkinTokens.current
+    val chartLayout = LocalHomeChartLayout.current
     val haptics = rememberAppHapticFeedback()
+    val currentSelectedDay by rememberUpdatedState(selectedDay)
+    val currentOnSelectDay by rememberUpdatedState(onSelectDay)
     val dailyRows = buildMonthlyDailySpend(dailyAmounts, currentDate)
-    val total = dailyRows.sumOf { it.amount }
-    var selectedDay by remember(dailyRows.size, currentDate.dayOfMonth) {
-        mutableStateOf(currentDate.dayOfMonth.coerceIn(1, dailyRows.size.coerceAtLeast(1)))
-    }
     val selectedDaySafe = selectedDay.coerceIn(1, dailyRows.size.coerceAtLeast(1))
     val selectedAmount = dailyRows.getOrNull(selectedDaySafe - 1)?.amount ?: 0.0
     val selectedGlow by animateFloatAsState(
@@ -407,16 +381,16 @@ private fun MonthlyDailySpendCard(
         animationSpec = FluidSpring,
         label = "monthly-daily-selected-glow"
     )
-    val shape = RoundedCornerShape(24.dp)
+    val shape = HomeCardShape
     val density = LocalDensity.current
     fun selectDayFromX(x: Float, chartWidth: Int) {
-        val left = with(density) { 18.dp.toPx() }
-        val right = chartWidth.toFloat() - with(density) { 12.dp.toPx() }
+        val left = with(density) { (if (chartLayout != null) 42.dp else 18.dp).toPx() }
+        val right = chartWidth.toFloat() - with(density) { (if (chartLayout != null) 4.dp else 12.dp).toPx() }
         val usableWidth = (right - left).coerceAtLeast(1f)
         val fraction = ((x - left) / usableWidth).coerceIn(0f, 1f)
         val nextDay = (fraction * (dailyRows.size - 1).coerceAtLeast(1)).roundToInt() + 1
-        if (nextDay != selectedDay) {
-            selectedDay = nextDay
+        if (nextDay != currentSelectedDay) {
+            currentOnSelectDay(nextDay)
             haptics.perform(AppHapticEvent.SNAP)
         }
     }
@@ -424,70 +398,42 @@ private fun MonthlyDailySpendCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 5.dp)
             .whiteCardShadow(shape),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = colors.calendarSurface),
-        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.72f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(colors.calendarSurface, colors.calendarSurface)
-                    )
-                )
-                .padding(horizontal = 15.dp, vertical = 14.dp),
+                .then(if (stretchChart) Modifier.fillMaxHeight() else Modifier)
+                .background(colors.calendarSurface)
+                .padding(horizontal = if (chartLayout != null) 12.dp else 15.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("本月每日支出统计", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-                    Text("${currentDate.monthValue}月 · 总支出 ${MoneyText.cny(total)}", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+            Box(if (chartLayout != null) Modifier.height(chartLayout.headerHeight).fillMaxWidth() else Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("本月趋势", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                    Text("${currentDate.monthValue}月${selectedDaySafe}日", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                 }
-                Box(
-                    modifier = Modifier
-                        .width(104.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    colors.secondaryAccent.copy(alpha = 0.22f),
-                                    colors.error.copy(alpha = 0.12f)
-                                )
-                            )
-                        )
-                        .border(1.dp, colors.secondaryAccent.copy(alpha = 0.20f), RoundedCornerShape(18.dp))
-                        .padding(horizontal = 9.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(MoneyText.cny(selectedAmount), style = MaterialTheme.typography.bodySmall, color = colors.error, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                }
+                Text(MoneyText.cny(selectedAmount), style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
+            }
             }
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(1.85f)
+                    .height(chartLayout?.bodyHeight ?: 280.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                colors.primaryAccent.copy(alpha = 0.030f),
-                                colors.secondaryAccent.copy(alpha = 0.018f),
-                                colors.surface.copy(alpha = 0.98f)
-                            )
-                        )
-                    )
-                    .border(1.dp, colors.outline.copy(alpha = 0.58f), RoundedCornerShape(18.dp))
-                    .padding(10.dp)
+                    .background(colors.surface)
+                    .then(if (chartLayout == null) Modifier.padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 26.dp) else Modifier)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(dailyRows.size) {
+                        .pointerInput(dailyRows.size, currentDate) {
                             awaitEachGesture {
                                 val down = awaitFirstDown()
                                 selectDayFromX(down.position.x, size.width)
@@ -511,7 +457,7 @@ private fun MonthlyDailySpendCard(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f)
+                            .then(if (chartLayout != null) Modifier.height(chartLayout.plotHeight) else Modifier.weight(1f))
                     ) {
                         MonthlyLineChart(
                             rows = dailyRows,
@@ -542,10 +488,11 @@ private fun MonthlyLineChart(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppSkinTokens.current
+    val chartLayout = LocalHomeChartLayout.current
     val maxAmount = (rows.maxOfOrNull { it.amount } ?: 0.0).coerceAtLeast(1.0)
-    Canvas(modifier = modifier) {
-        val left = 18.dp.toPx()
-        val right = size.width - 12.dp.toPx()
+    Canvas(modifier = modifier.semantics { contentDescription = "本月消费趋势图" }) {
+        val left = (if (chartLayout != null) 42.dp else 18.dp).toPx()
+        val right = size.width - (if (chartLayout != null) 4.dp else 12.dp).toPx()
         val top = 26.dp.toPx()
         val bottom = size.height - 22.dp.toPx()
         val chartHeight = (bottom - top).coerceAtLeast(1f)
@@ -655,44 +602,17 @@ private fun MonthlyAxisLabels(
     selectedDay: Int,
     modifier: Modifier = Modifier
 ) {
-    val colors = LocalAppSkinTokens.current
-    val count = rows.size.coerceAtLeast(1)
-    val selectedFraction = (selectedDay - 1).toFloat() / (count - 1).coerceAtLeast(1).toFloat()
-    BoxWithConstraints(
-        modifier = modifier.height(25.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            rows.filter { row ->
-                row.day == 1 || row.day == rows.size || (row.day - 1) % 3 == 0
-            }.forEach { row ->
-                MonthAxisLabel("%02d".format(row.day))
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .offset(x = (maxWidth - 30.dp) * selectedFraction)
-                .width(30.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(colors.secondaryAccent.copy(alpha = 0.18f))
-                .border(1.dp, colors.secondaryAccent.copy(alpha = 0.22f), RoundedCornerShape(11.dp))
-                .padding(vertical = 3.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                "%02d".format(selectedDay),
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.secondaryAccent,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-        }
-    }
+    val wide = LocalHomeChartLayout.current != null
+    val denominator = (rows.size - 1).coerceAtLeast(1).toFloat()
+    HomeChartDateAxis(
+        labels = rows.filter { it.day == 1 || it.day == rows.size || (it.day - 1) % 3 == 0 }
+            .map { (it.day - 1) / denominator to "%02d".format(it.day) },
+        selectedFraction = (selectedDay - 1) / denominator,
+        selectedLabel = "%02d".format(selectedDay),
+        modifier = modifier,
+        plotLeft = if (wide) 42.dp else 18.dp,
+        plotRight = if (wide) 4.dp else 12.dp
+    )
 }
 
 @Composable

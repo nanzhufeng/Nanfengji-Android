@@ -25,10 +25,10 @@
 - 本任务独立 `NanfengjiRawInput20260918 / emulator-5596` 用无采集、无模型、无账本写入的既有 Debug 预览验证：2248×2480 / 442dpi 内屏居中、横向内屏居中、1140×2616 外屏回归，联系表在下述证据目录。没有重启独占输入或 Shizuku 实验。模拟器形态切换不代替 OPPO 物理折叠验收。
 - OPPO `3B157F009E800000` 已按 push + `pm install -r --user 0` 成功覆盖；同历史兼容证书 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`，Release / 非 debuggable，不称独立正式签名。现装包拉回与冻结 APK 字节一致，SHA-256 `ae9dcc0595276cc98012c7d4ac86fe2e0c764690ecca09d97de09c937559512c`。appId、首次安装时间、CE/DE inode 不变；仅更新安装时间。两种系统快捷绑定保留，touch exploration/multi-finger/motion events 仍关闭，Shizuku server 未运行，无线调试为 0。手机安装临时文件已清理，未自动启动 Activity。
 - 当前尚缺的真实验收：电脑端没有当前模型凭据，密钥仅存手机 Keystore，未导出或增加后门；已请用户在内屏通过两种现有快捷方式采集同一笔真实待录入账单，回报居中、备注、触发及去重结果。未收到回复前，不宣称真实模型准确率或 OPPO 完整采集已通过。
-- 冻结包、安装前旧包与回读证据：`<local-path>`；文件 `20260919_Nanfengji-Android_v1.0.15_RemarkRisk_CompatibilityUpdate.apk`。不再打包改写该冻结产物；无 GitHub 发布。
+- 冻结包、安装前旧包与回读证据：`/Users/nanzhufeng/.codex/artifacts/nanfengji-remark-risk-20260919/`；文件 `20260919_Nanfengji-Android_v1.0.15_RemarkRisk_CompatibilityUpdate.apk`。不再打包改写该冻结产物；无 GitHub 发布。
 
 - **当前最高决定（2026-09-19）：用户明确放弃 Shizuku 路线，暂用现有系统底部双指上划与上下音量键。** 停止宽范围/全局双指独占及 Shizuku 生产化工作，不再将其列为待完成或待授权任务；不以悬浮按钮替代。设置仍保留两卡片、两个设置入口及真实已设置状态。
-- 未交付 Shizuku 的 Debug 依赖、Provider 注册、授权预览 Activity、UserService 和调试调用入口已移除。移除的源文件与修改前入口均备份于 `<local-path>`。历史隔离实验仅留作资料，不继续部署；手机已安装的官方 Shizuku 未卸载、未启动，手机系统权限不变。
+- 未交付 Shizuku 的 Debug 依赖、Provider 注册、授权预览 Activity、UserService 和调试调用入口已移除。移除的源文件与修改前入口均备份于 `/Users/nanzhufeng/.codex/artifacts/nanfengji-shizuku-retired-20260919.ufMlOR/`。历史隔离实验仅留作资料，不继续部署；手机已安装的官方 Shizuku 未卸载、未启动，手机系统权限不变。
 - 内屏灵动岛居中和 12 例模型备注优化均保留，仍未覆盖手机。本轮只做路线收敛，不授权历史流水修改或手机安装。
 - 路线收敛验证：`CaptureAccessibilitySetupTest`、`ShortcutProbeManifestTest`、`ScreenCaptureAccessibilityServiceTest` 共 20 项通过、0 失败；`:app:assembleDebug` 成功，总计 49 秒。源码和构建声明回查无 Shizuku 引用。仅本地构建，未安装任何设备；日志 `/tmp/nanfengji-retire-shizuku.log`。
 
@@ -38,7 +38,7 @@
 - 备注验证：12 样本在真实 Provider 解析→裁决→写入口→统一展示的本地 HTTP 响应夹具中先红后绿；231 项定向回归通过。冻结代码后的 `:app:testDebugUnitTest :app:lintRelease` 49 秒成功（包含 Release 编译），255 suites / 1435 tests，1434 通过、1 既有历史回放样本缺失跳过、0 失败。最终日志 `/tmp/nanfengji-model-remark-final.log`，初始红灯 `/tmp/nanfengji-model-remark-red.log`。没有真实模型联网生成验证、手机安装、历史流水改写或数据库迁移；不将夹具预设的正确模型响应称为模型准确率验证。
 
 - 2026-09-19 最新插入需求：内屏灵动岛固定在整个屏幕顶部系统栏居中，不跟随右侧摄像头；外屏规则不变。已修改共享 CutoutGeometry，使用全显示器度量与展开大屏中心锚点，内屏取消摄像头图文空槽；20 项相关回归及 Release Kotlin 编译通过。未覆盖手机、未做真机视觉验收；详见 [位置合同与验证](../dynamic-island-feedback.md#最后增量)。
-- Shizuku 安装授权已执行：OPPO 经 ADB 5039 安装官方 13.6.0/code1086，pm install 成功，现装包 SHA-256 与官方来源下载文件一致、签名验证通过。未覆盖南枫记、未启动 Shizuku、无线调试仍为 0；暂存 APK 已精确清理。证据 `<local-path>`。此前仅查 5037 而判断手机断开不准确。
+- Shizuku 安装授权已执行：OPPO 经 ADB 5039 安装官方 13.6.0/code1086，pm install 成功，现装包 SHA-256 与官方来源下载文件一致、签名验证通过。未覆盖南枫记、未启动 Shizuku、无线调试仍为 0；暂存 APK 已精确清理。证据 `/Users/nanzhufeng/.codex/artifacts/nanfengji-shizuku-install-20260919.bNOVkg/verification.md`。此前仅查 5037 而判断手机断开不准确。
 - 手势适配已发现并修正原型写死模拟器 32767 坐标的问题：OPPO 内外屏真实轴参数 fixture 先出现 2 个行为失败，改为 native 私有管道传 GEOMETRY，21 项定向测试全绿；仅隔离 5596 更新后，真实模拟双指经 Shizuku 触发 capture accepted/captured 各 +1、原页面未移动。随后接收端回归会话被打断，结果未取得，不宣称该次通过；最新 5596 已不在 ADB 5039/5037 列表。生产接入、OPPO 独占能力与完整输入保真仍未通过。
 
 - 已撤销的历史目标：全部双指由南枫记独占，不同时滚动/缩放/误点原应用。普通单指、键盘和系统导航必须正常的安全要求仍保留。
@@ -55,7 +55,7 @@
 - 最新用户验收：在询问修订包安装后的“键盘打字、底部导航点击是否正常”后，用户明确回复“正常”。这两项输入安全回归已获 OPPO 实际使用确认，不再重复要求同一轮测试；不将此结论扩大为宽范围手势、采集入账或全部输入场景通过。
 
 - 最新结果：用户明确“允许”后，已用冻结 SettingsRevision 非 debuggable APK 经 push + pm install -r --user 0 成功覆盖 OPPO，安装时间 2026-09-18 21:34:13。手机现装 SHA-256 与 b4d8db9bff96ac05cbf01f5b3a75224be7619268c1dbf2c172555e9a0ca26d73 完全一致；同历史 Android Debug 兼容证书，不称生产签名。appId=10532、首次安装时间=2026-07-09 00:49:35、CE inode=1663076、DE inode=1153036 前后不变；不是账本逐行哈希。
-- 安装后服务由系统重新绑定，capabilities=129（原131），touch exploration / multi-finger / motion events 均 false；音量键和系统手势绑定保留。未自动启动 Activity、开启服务或写快捷设置；未部署触摸探针。手机暂存 APK 已清理。证据和现装旧包回退备份：`<local-path>`。输入安全修复本轮收口；下一候选为恢复隔离的免配套 App 宽手势验证，不能重新采用触摸接管/点击回放。
+- 安装后服务由系统重新绑定，capabilities=129（原131），touch exploration / multi-finger / motion events 均 false；音量键和系统手势绑定保留。未自动启动 Activity、开启服务或写快捷设置；未部署触摸探针。手机暂存 APK 已清理。证据和现装旧包回退备份：`/Users/nanzhufeng/.codex/artifacts/nanfengji-input-safety-install-20260918.0mtPY2/`。输入安全修复本轮收口；下一候选为恢复隔离的免配套 App 宽手势验证，不能重新采用触摸接管/点击回放。
 
 以下为本次覆盖前的诊断与实验记录，主设备安装状态以上述最新结果为准。
 
@@ -69,7 +69,7 @@
 - 当前最高优先级：用户明确要求重新检查代码、合同、架构，重点是宽范围双指上划，不是设置页或安装。第二轮审查完成，结论与具体重新设计见 [入口架构复核的第二轮审查](../capture-entry-architecture-audit.md#第二轮审查与重新设计)。核心仍未修复；不得将下述设置修订包作为宽手势修复交付，不继续催用户试装。
 - 本轮新确认：宽手势算法在生产服务中没有引用，7 个纯算法测试仍全绿；服务测试的 Application 没有采集 owner，startCapture 实际早退；稳定架构文档还停在 P0 无截图阶段（本轮已更正）。OPPO 只读现场仍开启 touch exploration，ColorOS 对应代码将原生快捷手指数切成 3。系统更多选项只改按钮/手势模式，未提供宽范围区域设置。
 - 公共 onMotionEvent 会消费订阅的触摸来源；可透传观察的 observed setter 是 hidden/TestApi，公开 Android 36 android.jar 无此接口。没有已验证普通权限后端。重新设计先证明输入观察/仲裁、原点击保真与目标页面稳定，再接采集；系统特权/Root/厂商集成是新的部署安全前提，未获授权不引入、不声称 Shizuku 已解决。
-- 本轮定向 JVM 14 项通过、0 失败（算法 7 / 服务 4 / Manifest 3），15 秒；它们不覆盖物理输入，不能当宽手势绿灯。本轮仅修改审查、架构文档和交接，未改功能代码、未构建/安装 APK、未变更系统授权、未运行 connected AndroidTest。文档修改前快照位于 `<local-path>`。
+- 本轮定向 JVM 14 项通过、0 失败（算法 7 / 服务 4 / Manifest 3），15 秒；它们不覆盖物理输入，不能当宽手势绿灯。本轮仅修改审查、架构文档和交接，未改功能代码、未构建/安装 APK、未变更系统授权、未运行 connected AndroidTest。文档修改前快照位于 `/Users/nanzhufeng/.codex/artifacts/nanfengji-input-architecture-audit-20260918/`。
 
 - 最新 UI 要求已实现：恰好两张卡片；上卡“一键采集”标题居中，仅服务设置/快捷方式设置两个按钮，小字、设置帮助、暂停、诊断均删除；下卡解释双指上划与上下音量键。外部入口读取真实绑定显示已设置/未设置。
 - 已移除服务中的 TouchInteractionController、触摸探索区域接管和合成点击，XML 明确禁止触摸探索与手势合成。不能把移除错误路径等同于用户物理触摸验收；下半屏宽范围双指上划仍未实现，不能以原生底部手势冒充。
@@ -77,7 +77,7 @@
 - 上一实现轮命令 `JAVA_HOME=Android Studio JBR ./gradlew --max-workers=2 -Pnanfengji.compatibilityUpdateCertificateSha256=<已核实证书> :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintRelease` 成功：250 suites、1399 tests，1398 通过、1 历史夹具跳过、0 失败/错误。新增节点导航、服务目的地停止、多显示器、重复标题和不代选开关测试；没有运行 connected AndroidTest。当前测试报告目录已被本轮 14 项定向结果替换，不按目录文件重算为全套结果。
 - 隔离模拟器 emulator-5594 / NanfengjiIsland20260918，1140×2616/442dpi：新 Debug 包已安装，实际导航到目标页并截图确认居中标题、两卡片和两按钮。外部未绑定状态正确显示未设置。证据 `/tmp/nanfengji-capture-two-cards-centered.png`。启动期间出现历史冷启动/字体加载 ANR，AOT 后本次启动成功，但不宣称性能根因已修复。临时 XML 已删除，adb root 已还原，自己的 scrcpy 已结束；未操作其他模拟器。
 - OPPO 仍是先前 19:26 回滚的 v2；本轮未覆盖、未改系统授权。最新只读现场手势/音量键目标仍为本服务，touch exploration=true。先前提出的设置包覆盖不是核心问题的下一步；没有新安装授权。未来安装必须另按门禁，且不能以 shell 直达或 UiAutomation 暂时压制服务的开关状态验收。
-- 冻结非 debuggable 兼容签名 APK：`<local-path>`，SHA-256 `b4d8db9bff96ac05cbf01f5b3a75224be7619268c1dbf2c172555e9a0ca26d73`，1.0.15/code17。证书 SHA-256 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`，历史 Android Debug 兼容证书，不能称生产签名。恢复 v2/拒收 v3 包仍在 `nanfengji-gesture-overlay-20260918` 目录，不能按版本号辨认。
+- 冻结非 debuggable 兼容签名 APK：`/Users/nanzhufeng/.codex/artifacts/nanfengji-capture-settings-20260918/20260918_Nanfengji-Android_v1.0.15_SettingsRevision.apk`，SHA-256 `b4d8db9bff96ac05cbf01f5b3a75224be7619268c1dbf2c172555e9a0ca26d73`，1.0.15/code17。证书 SHA-256 `0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3`，历史 Android Debug 兼容证书，不能称生产签名。恢复 v2/拒收 v3 包仍在 `nanfengji-gesture-overlay-20260918` 目录，不能按版本号辨认。
 - 全部历史缺陷、当前更正和边界见 [入口架构复核](../capture-entry-architecture-audit.md)；既有真实淘宝订单取图/模型/入账/去重证据保留于 [实施记录](../one-shot-capture-implementation.md)，不重复冒充本轮宽手势成功。
 - 上一 checkpoint 代码 a08fc9e / 文档57e7a1c；本轮没有提交/推送。所有无关 WIP（含“关于”页面）保留，没有 reset/restore/stash/clean。
 

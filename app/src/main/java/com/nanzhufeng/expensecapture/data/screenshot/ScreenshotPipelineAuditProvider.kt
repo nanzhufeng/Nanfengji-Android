@@ -39,6 +39,15 @@ class ScreenshotPipelineAuditProvider : ContentProvider() {
         CategoryRecoveryReadPolicy.requireAllowed(Binder.getCallingUid(), Process.myUid())
         val app = context?.applicationContext as? ExpenseCaptureApplication
             ?: error("ExpenseCaptureApplication unavailable")
+        if (URI_MATCHER.match(uri) == CAPTURE_SERVICE_DIAGNOSIS) {
+            require(projection == null && selection == null && selectionArgs == null && sortOrder == null)
+            return MatrixCursor(arrayOf("at", "uptime", "pid", "event", "authorized", "gesture", "volume", "connected", "enabled", "consent")).apply {
+                app.captureServiceDiagnostics.snapshots().forEach {
+                    addRow(arrayOf(it.atMillis, it.uptimeMillis, it.pid, it.event.name, it.authorized,
+                        it.gestureAssigned, it.volumeKeysAssigned, it.serviceConnected, it.userEnabled, it.consentAccepted))
+                }
+            }
+        }
         if (URI_MATCHER.match(uri) == MODEL_CONFIG_DIAGNOSIS) {
             require(projection == null && selection == null && selectionArgs == null && sortOrder == null)
             return MatrixCursor(arrayOf("provider", "enabled", "model", "keyPresent")).apply {
@@ -238,10 +247,12 @@ class ScreenshotPipelineAuditProvider : ContentProvider() {
     ): Int = throw UnsupportedOperationException("Screenshot pipeline audit is read-only")
 
     private companion object {
+        const val CAPTURE_SERVICE_DIAGNOSIS = 7
         const val MODEL_CONFIG_DIAGNOSIS = 6
         const val HTTP_DIAGNOSIS = 5
         const val STAGE = 1
         val URI_MATCHER = UriMatcher(UriMatcher.NO_MATCH).apply {
+            addURI("com.nanzhufeng.expensecapture.audit", "capture-service/recent", CAPTURE_SERVICE_DIAGNOSIS)
             addURI("com.nanzhufeng.expensecapture.audit", "stage", STAGE)
             addURI("com.nanzhufeng.expensecapture.audit", "http-diagnosis/recent", HTTP_DIAGNOSIS)
             addURI("com.nanzhufeng.expensecapture.audit", "model-config/current", MODEL_CONFIG_DIAGNOSIS)

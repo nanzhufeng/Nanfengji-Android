@@ -145,10 +145,7 @@ fun GroupedActionCell(
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(item.accent.copy(alpha = 0.095f))
-                    .padding(7.dp),
+                    .size(32.dp),
                 contentAlignment = Alignment.Center
             ) {
                 item.icon()

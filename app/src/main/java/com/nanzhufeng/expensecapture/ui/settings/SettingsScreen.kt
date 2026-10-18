@@ -3,6 +3,8 @@ package com.nanzhufeng.expensecapture.ui.settings
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -30,7 +33,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
+import com.nanzhufeng.expensecapture.ui.theme.AppIcon as Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.OutlinedButton
@@ -40,12 +43,15 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,7 +69,7 @@ import com.nanzhufeng.expensecapture.data.importexport.ImportReport
 import com.nanzhufeng.expensecapture.data.db.ScreenshotEvidenceEntity
 import com.nanzhufeng.expensecapture.data.importexport.ExportDateRange
 import com.nanzhufeng.expensecapture.data.importexport.ImageImportPreviewFormatter
-import com.nanzhufeng.expensecapture.data.importexport.ImageImportReviewDraftStore
+import com.nanzhufeng.expensecapture.data.importexport.AsyncImageImportReviewDraftStore
 import com.nanzhufeng.expensecapture.data.importexport.ImageImportReviewSourceFactory
 import com.nanzhufeng.expensecapture.data.importexport.UnmatchedRefundReportItem
 import com.nanzhufeng.expensecapture.data.notification.NotificationSourcePlatform
@@ -82,7 +88,7 @@ import com.nanzhufeng.expensecapture.ui.common.showAppDatePicker
 import com.nanzhufeng.expensecapture.ui.capture.FlatIcon
 import com.nanzhufeng.expensecapture.ui.capture.FlatIconKind
 import com.nanzhufeng.expensecapture.ui.presentation.MoneyText
-import com.nanzhufeng.expensecapture.ui.navigation.MainBottomNavigationContentInset
+import com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader
 import com.nanzhufeng.expensecapture.ui.theme.AppSkin
 import com.nanzhufeng.expensecapture.ui.theme.AppFontSize
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
@@ -91,6 +97,8 @@ import com.nanzhufeng.expensecapture.domain.model.SourceType
 import com.nanzhufeng.expensecapture.BuildConfig
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import com.nanzhufeng.expensecapture.data.maintenance.TemporaryCleanupResult
 import com.nanzhufeng.expensecapture.data.maintenance.TemporaryStorageSummary
@@ -104,10 +112,11 @@ import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerVisibility
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
 
-internal val SettingsBottomContentInset = MainBottomNavigationContentInset + 38.dp
+internal val SettingsBottomContentInset = 24.dp
 
 @Composable
 fun SettingsScreen(
+    onBack: () -> Unit,
     selectedSkin: AppSkin,
     onSkinPreview: (AppSkin) -> Unit,
     onSkinCommitted: (AppSkin) -> Unit,
@@ -136,7 +145,7 @@ fun SettingsScreen(
     onOpenScreenshotBackgroundSettings: () -> Unit,
     onReanalyzeImageReview: suspend (ImportReport) -> ImportReport,
     onApplyImageReview: (ImportReport) -> Unit,
-    imageImportReviewDraftStore: ImageImportReviewDraftStore,
+    imageImportReviewDraftStore: AsyncImageImportReviewDraftStore,
     onExportCsv: (ExportDateRange) -> Unit,
     onExportXlsx: (ExportDateRange) -> Unit,
     onExportImage: (ExportDateRange) -> Unit,
@@ -162,14 +171,17 @@ fun SettingsScreen(
     nanfengGoogleSignInClient: NanfengGoogleSignInClient,
     readTemporaryStorage: () -> TemporaryStorageSummary,
     clearTemporaryStorage: () -> TemporaryCleanupResult,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRootPageChanged: (Boolean) -> Unit = {}
 ) {
     val cloudSyncState by nanfengCloudSyncCoordinator.state.collectAsState()
     var page by rememberSaveable { mutableStateOf(SettingsPage.ROOT) }
+    val rootStateHolder = rememberSaveableStateHolder()
+    LaunchedEffect(page) { onRootPageChanged(page == SettingsPage.ROOT) }
     val scope = rememberCoroutineScope()
-    var imageImportReviewState by remember {
-        mutableStateOf(imageImportReviewDraftStore.load()?.let(ImageImportReviewUiState::fromSession))
-    }
+    var imageImportReviewState by remember { mutableStateOf<ImageImportReviewUiState?>(null) }
+    var requestedImageReviewReport by remember { mutableStateOf<ImportReport?>(null) }
+    val draftWriteFailure by imageImportReviewDraftStore.writeFailure.collectAsState()
     var imageImportReviewActionMessage by remember { mutableStateOf<String?>(null) }
     BackHandler(enabled = page != SettingsPage.ROOT) {
         page = when (page) {
@@ -181,43 +193,69 @@ fun SettingsScreen(
     }
 
     val openImageReview: (ImportReport) -> Unit = { report ->
-        imageImportReviewState = imageImportReviewDraftStore.load()
-            ?.let(ImageImportReviewUiState::fromSession)
-            ?: ImageImportReviewUiState.from(report)
-        imageImportReviewDraftStore.save(checkNotNull(imageImportReviewState).toSession())
+        requestedImageReviewReport = report
+        imageImportReviewState = null
+        imageImportReviewActionMessage = null
         page = SettingsPage.IMAGE_IMPORT_REVIEW
     }
+    LaunchedEffect(page, requestedImageReviewReport) {
+        if (page != SettingsPage.IMAGE_IMPORT_REVIEW) return@LaunchedEffect
+        try {
+            val session = imageImportReviewDraftStore.load()
+            imageImportReviewState = withContext(Dispatchers.Default) {
+                session?.let(ImageImportReviewUiState::fromSession)
+                    ?: (requestedImageReviewReport ?: latestImportReport)?.let(ImageImportReviewUiState::from)
+            }
+            imageImportReviewState?.let { imageImportReviewDraftStore.save(it.toSession()) }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
+        } catch (_: Exception) { imageImportReviewActionMessage = "无法读取复核草稿，请返回后重试" }
+    }
 
+    Box(modifier = modifier.fillMaxSize().navigationBarsPadding()) {
     when (page) {
-        SettingsPage.ROOT -> SettingsRootScreen(
-            selectedSkin = selectedSkin,
-            onSkinPreview = onSkinPreview,
-            onSkinCommitted = onSkinCommitted,
-            selectedFontSize = selectedFontSize,
-            onFontSizeCommitted = onFontSizeCommitted,
-            latestImportReport = latestImportReport,
-            operationProgressMessage = importProgressMessage,
-            onExportCsv = onExportCsv,
-            onExportXlsx = onExportXlsx,
-            onExportImage = onExportImage,
-            onOpenBackupRestore = onOpenBackupRestore,
-            exportDirectoryLabel = exportDirectoryLabel,
-            onChooseExportDirectory = onChooseExportDirectory,
-            cloudSyncState = cloudSyncState,
-            onOpenCloudSync = { page = SettingsPage.NANFENG_CLOUD },
-            onClearData = onClearData,
-            onOpenCategories = onOpenCategories,
-            subscriptionPlanCount = subscriptionPlanCount,
-            nearestSubscriptionDue = nearestSubscriptionDue,
-            onOpenSubscriptions = onOpenSubscriptions,
-            onOpenOcrDiagnostics = onOpenOcrDiagnostics,
-            onOpenPrivateLedger = { page = SettingsPage.PRIVATE_LEDGER },
-            onOpenAiSettings = { page = SettingsPage.NANFENG_AI },
-            onOpenAbout = { page = SettingsPage.ABOUT },
+        SettingsPage.ROOT -> rootStateHolder.SaveableStateProvider("settings-root") {
+            SettingsRootScreen(
+                onBack = onBack,
+                selectedSkin = selectedSkin,
+                onSkinPreview = onSkinPreview,
+                onSkinCommitted = onSkinCommitted,
+                selectedFontSize = selectedFontSize,
+                onFontSizeCommitted = onFontSizeCommitted,
+                latestImportReport = latestImportReport,
+                operationProgressMessage = importProgressMessage,
+                onOpenExport = { page = SettingsPage.EXPORT },
+                onOpenBackupRestore = onOpenBackupRestore,
+                exportDirectoryLabel = exportDirectoryLabel,
+                onChooseExportDirectory = onChooseExportDirectory,
+                cloudSyncState = cloudSyncState,
+                onOpenCloudSync = { page = SettingsPage.NANFENG_CLOUD },
+                onOpenDataCleanup = { page = SettingsPage.DATA_CLEANUP },
+                onOpenCategories = onOpenCategories,
+                subscriptionPlanCount = subscriptionPlanCount,
+                nearestSubscriptionDue = nearestSubscriptionDue,
+                onOpenSubscriptions = onOpenSubscriptions,
+                onOpenOcrDiagnostics = onOpenOcrDiagnostics,
+                onOpenPrivateLedger = { page = SettingsPage.PRIVATE_LEDGER },
+                onOpenAiSettings = { page = SettingsPage.NANFENG_AI },
+                onOpenAbout = { page = SettingsPage.ABOUT },
+                onOpenSources = { page = SettingsPage.SOURCES },
+                modifier = Modifier
+            )
+        }
+        SettingsPage.EXPORT -> rootStateHolder.SaveableStateProvider("settings-export") {
+            SettingsExportScreen(
+                onBack = { page = SettingsPage.ROOT },
+                onExportCsv = onExportCsv,
+                onExportXlsx = onExportXlsx,
+                onExportImage = onExportImage,
+                operationProgressMessage = importProgressMessage
+            )
+        }
+        SettingsPage.DATA_CLEANUP -> DataCleanupSettingsScreen(
             readTemporaryStorage = readTemporaryStorage,
             clearTemporaryStorage = clearTemporaryStorage,
-            onOpenSources = { page = SettingsPage.SOURCES },
-            modifier = modifier
+            onClearData = onClearData,
+            onBack = { page = SettingsPage.ROOT }
         )
         SettingsPage.SOURCES -> SourceSettingsScreen(
             sourceStatuses = sourceStatuses,
@@ -229,34 +267,39 @@ fun SettingsScreen(
             onOpenImportReport = { page = SettingsPage.IMPORT_REPORT },
             onOpenOneShotCapture = { page = SettingsPage.ONE_SHOT_CAPTURE },
             onBack = { page = SettingsPage.ROOT },
-            modifier = modifier
+            modifier = Modifier
         )
         SettingsPage.IMPORT_REPORT -> ImportReportScreen(
             report = latestImportReport,
             onOpenImageReview = openImageReview,
             onBack = { page = SettingsPage.SOURCES },
-            modifier = modifier
+            modifier = Modifier
         )
-        SettingsPage.IMAGE_IMPORT_REVIEW -> ImageImportReviewScreen(
+        SettingsPage.IMAGE_IMPORT_REVIEW -> if (imageImportReviewState == null) {
+            Column(Modifier.fillMaxSize()) {
+                SecondaryPageHeader(title = "图片复核", onBack = { page = SettingsPage.SOURCES })
+                Text(imageImportReviewActionMessage ?: "正在读取复核草稿…", Modifier.padding(20.dp))
+            }
+        } else ImageImportReviewScreen(
             state = checkNotNull(imageImportReviewState),
             onOpenImageEvidence = onOpenImageEvidence,
             onSelectDay = { day ->
                 imageImportReviewState = checkNotNull(imageImportReviewState).copy(selectedDay = day)
-                imageImportReviewDraftStore.save(checkNotNull(imageImportReviewState).toSession())
+                imageImportReviewDraftStore.enqueueSave(checkNotNull(imageImportReviewState).toSession())
             },
             onUpdateState = { updated ->
                 imageImportReviewState = updated
-                imageImportReviewDraftStore.save(updated.toSession())
+                imageImportReviewDraftStore.enqueueSave(updated.toSession())
             },
-            reanalyzeMessage = imageImportReviewActionMessage,
+            reanalyzeMessage = draftWriteFailure ?: imageImportReviewActionMessage,
             onReanalyze = {
                 scope.launch {
                     imageImportReviewActionMessage = "正在按最新规则分析全部原图..."
                     runCatching {
                         onReanalyzeImageReview(checkNotNull(imageImportReviewState).source.baseReport)
                     }.onSuccess { refreshed ->
-                        imageImportReviewState = ImageImportReviewUiState.from(refreshed)
-                        imageImportReviewDraftStore.save(checkNotNull(imageImportReviewState).toSession())
+                        imageImportReviewState = withContext(Dispatchers.Default) { ImageImportReviewUiState.from(refreshed) }
+                        imageImportReviewDraftStore.enqueueSave(checkNotNull(imageImportReviewState).toSession())
                         imageImportReviewActionMessage =
                             "重新分析完成：自动通过 ${refreshed.pendingImageEvents.size} 笔，待确认 ${refreshed.imageReviewCount} 笔。"
                     }.onFailure { error ->
@@ -270,13 +313,13 @@ fun SettingsScreen(
                 page = SettingsPage.SOURCES
             },
             onBack = { page = SettingsPage.SOURCES },
-            modifier = modifier
+            modifier = Modifier
         )
         SettingsPage.NANFENG_AI -> NanfengAiSettingsScreen(
             settings = screenshotAiSettings,
             usageController = screenshotAiUsageController,
             onBack = { page = SettingsPage.ROOT },
-            modifier = modifier
+            modifier = Modifier
         )
         SettingsPage.NANFENG_CLOUD -> NanfengCloudSettingsScreen(
             coordinator = nanfengCloudSyncCoordinator,
@@ -293,7 +336,7 @@ fun SettingsScreen(
                 )
             },
             onBack = { page = SettingsPage.ROOT },
-            modifier = modifier
+            modifier = Modifier
         )
         SettingsPage.PRIVATE_LEDGER -> PrivateLedgerSettingsScreen(
             visibility = privateLedgerVisibility,
@@ -306,21 +349,24 @@ fun SettingsScreen(
             onConfirmTotp = onConfirmPrivateLedgerTotp,
             onCancelTotpEnrollment = onCancelPrivateLedgerTotpEnrollment,
             onBack = { page = SettingsPage.ROOT },
-            modifier = modifier
+            modifier = Modifier
         )
         SettingsPage.ONE_SHOT_CAPTURE -> OneShotCaptureSettingsScreen(
             onBack = { page = SettingsPage.SOURCES },
-            modifier = modifier
+            modifier = Modifier
         )
         SettingsPage.ABOUT -> AboutScreen(
             onBack = { page = SettingsPage.ROOT },
-            modifier = modifier
+            modifier = Modifier
         )
+    }
     }
 }
 
 private enum class SettingsPage {
     ROOT,
+    EXPORT,
+    DATA_CLEANUP,
     SOURCES,
     IMPORT_REPORT,
     IMAGE_IMPORT_REVIEW,
@@ -357,6 +403,7 @@ internal fun recordSourceEntrySpec(): RecordSourceEntrySpec = RecordSourceEntryS
 
 @Composable
 private fun SettingsRootScreen(
+    onBack: () -> Unit,
     selectedSkin: AppSkin,
     onSkinPreview: (AppSkin) -> Unit,
     onSkinCommitted: (AppSkin) -> Unit,
@@ -364,15 +411,13 @@ private fun SettingsRootScreen(
     onFontSizeCommitted: (AppFontSize) -> Unit,
     latestImportReport: ImportReport?,
     operationProgressMessage: String?,
-    onExportCsv: (ExportDateRange) -> Unit,
-    onExportXlsx: (ExportDateRange) -> Unit,
-    onExportImage: (ExportDateRange) -> Unit,
+    onOpenExport: () -> Unit,
     onOpenBackupRestore: () -> Unit,
     exportDirectoryLabel: String,
     onChooseExportDirectory: () -> Unit,
     cloudSyncState: CloudSyncState,
     onOpenCloudSync: () -> Unit,
-    onClearData: (DataClearSelection) -> Unit,
+    onOpenDataCleanup: () -> Unit,
     onOpenCategories: () -> Unit,
     subscriptionPlanCount: Int,
     nearestSubscriptionDue: LocalDate?,
@@ -381,34 +426,26 @@ private fun SettingsRootScreen(
     onOpenPrivateLedger: () -> Unit,
     onOpenAiSettings: () -> Unit,
     onOpenAbout: () -> Unit,
-    readTemporaryStorage: () -> TemporaryStorageSummary,
-    clearTemporaryStorage: () -> TemporaryCleanupResult,
     onOpenSources: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppSkinTokens.current
     var showSkinPicker by rememberSaveable { mutableStateOf(false) }
     var showFontSizePicker by rememberSaveable { mutableStateOf(false) }
+    var fontSizeAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val readingMaxWidth = readingMaxWidthFor(maxWidth)
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            SecondaryPageHeader(title = "设置", onBack = onBack, modifier = Modifier.padding(horizontal = 16.dp))
             LazyColumn(
                 modifier = Modifier
                     .then(readingMaxWidth?.let { Modifier.widthIn(max = it) } ?: Modifier)
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 40.dp),
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
                 contentPadding = PaddingValues(bottom = SettingsBottomContentInset),
                 verticalArrangement = Arrangement.spacedBy(2.5f.dp)
             ) {
-                item {
-                    Text(
-                        "设置",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
                 if (operationProgressMessage != null) {
                     item {
                         OperationProgressRow(operationProgressMessage)
@@ -431,22 +468,19 @@ private fun SettingsRootScreen(
                     )
                 }
                 item {
-                    SectionHeader(
-                        title = "字体大小",
-                        modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)
-                    )
-                }
-                item {
                     SettingsActionGroup(
                         items = listOf(
                             SettingsActionItem(
-                                key = "font-size",
-                                title = "当前：${selectedFontSize.displayName}",
+                                key = "font-size", title = "字体大小", valueText = selectedFontSize.displayName,
                                 accent = colors.primaryAccent,
-                                icon = {
-                                    FlatIcon(FlatIconKind.TOOL, colors.primaryAccent, Modifier.size(20.dp))
-                                },
-                                onClick = { showFontSizePicker = true }
+                                icon = { FlatIcon(FlatIconKind.FONT, colors.primaryAccent, Modifier.size(30.dp)) },
+                                onClick = { showFontSizePicker = true },
+                                onBoundsChanged = { fontSizeAnchor = it }
+                            ),
+                            SettingsActionItem(
+                                key = "private-ledger", title = "显示偏好", accent = SuishoujiColors.MistBlue,
+                                icon = { FlatIcon(FlatIconKind.VISIBILITY, SuishoujiColors.MistBlue, Modifier.size(30.dp)) },
+                                onClick = onOpenPrivateLedger
                             )
                         )
                     )
@@ -454,30 +488,7 @@ private fun SettingsRootScreen(
 
                 item {
                     SectionHeader(
-                        title = "南枫云",
-                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
-                    )
-                }
-                item {
-                    SettingsNanfengAccountSection(
-                        cloudSyncState = cloudSyncState,
-                        onOpenCloudSync = onOpenCloudSync
-                    )
-                }
-
-                item {
-                    SectionHeader(
-                        title = "AI 服务",
-                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
-                    )
-                }
-                item {
-                    SettingsAiServiceSection(onOpenAiSettings = onOpenAiSettings)
-                }
-
-                item {
-                    SectionHeader(
-                        title = "记录",
+                        title = "记录与智能",
                         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
                     )
                 }
@@ -487,7 +498,8 @@ private fun SettingsRootScreen(
                         planCount = subscriptionPlanCount,
                         nearestDue = nearestSubscriptionDue,
                         onOpenSubscriptions = onOpenSubscriptions,
-                        onOpenCategories = onOpenCategories
+                        onOpenCategories = onOpenCategories,
+                        onOpenAiSettings = onOpenAiSettings
                     )
                 }
 
@@ -500,29 +512,13 @@ private fun SettingsRootScreen(
                 }
                 item {
                     SettingsDataSection(
-                        onExportCsv = onExportCsv,
-                        onExportXlsx = onExportXlsx,
-                        onExportImage = onExportImage,
-                        operationProgressMessage = operationProgressMessage,
+                        onOpenExport = onOpenExport,
                         onOpenBackupRestore = onOpenBackupRestore,
                         exportDirectoryLabel = exportDirectoryLabel,
                         onChooseExportDirectory = onChooseExportDirectory,
-                        readTemporaryStorage = readTemporaryStorage,
-                        clearTemporaryStorage = clearTemporaryStorage
-                    )
-                }
-
-                item {
-                    SectionHeader(
-                        title = "高级",
-                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
-                    )
-                }
-                item {
-                    SettingsAdvancedSection(
-                        onOpenOcrDiagnostics = onOpenOcrDiagnostics,
-                        onOpenPrivateLedger = onOpenPrivateLedger,
-                        onClearData = onClearData
+                        cloudSyncState = cloudSyncState,
+                        onOpenCloudSync = onOpenCloudSync,
+                        onOpenDataCleanup = onOpenDataCleanup
                     )
                 }
 
@@ -533,7 +529,7 @@ private fun SettingsRootScreen(
                     )
                 }
                 item {
-                    SettingsAboutSection(onOpenAbout = onOpenAbout)
+                    SettingsAboutSection(onOpenAbout = onOpenAbout, onOpenOcrDiagnostics = onOpenOcrDiagnostics)
                 }
             }
         }
@@ -546,54 +542,14 @@ private fun SettingsRootScreen(
             onDismissRequest = { showSkinPicker = false }
         )
     }
-    if (showFontSizePicker) {
-        FontSizePickerDialog(
+    if (showFontSizePicker && fontSizeAnchor != null) {
+        FontSizePickerPopup(
+            anchorBounds = requireNotNull(fontSizeAnchor),
             selectedFontSize = selectedFontSize,
             onFontSizeSelected = onFontSizeCommitted,
             onDismissRequest = { showFontSizePicker = false }
         )
     }
-}
-
-@Composable
-private fun FontSizePickerDialog(
-    selectedFontSize: AppFontSize,
-    onFontSizeSelected: (AppFontSize) -> Unit,
-    onDismissRequest: () -> Unit
-) {
-    val colors = LocalAppSkinTokens.current
-    AppAlertDialog(
-        onDismissRequest = onDismissRequest,
-        containerColor = colors.modalSurface,
-        title = { Text("字体大小") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                AppFontSize.entries.forEach { option ->
-                    val selected = option == selectedFontSize
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (selected) colors.primaryAccent.copy(alpha = 0.10f) else Color.Transparent)
-                            .clickable {
-                                onFontSizeSelected(option)
-                                onDismissRequest()
-                            }
-                            .padding(horizontal = 4.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = selected, onClick = null)
-                        Column(Modifier.padding(start = 6.dp)) {
-                            Text(option.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismissRequest) { Text("完成") }
-        }
-    )
 }
 
 @Composable
@@ -803,7 +759,8 @@ private fun SettingsRecordSection(
     nearestDue: LocalDate?,
     onOpenSources: () -> Unit,
     onOpenSubscriptions: () -> Unit,
-    onOpenCategories: () -> Unit
+    onOpenCategories: () -> Unit,
+    onOpenAiSettings: () -> Unit
 ) {
     val sourceEntry = recordSourceEntrySpec()
     val subscriptionSummary = if (planCount == 0) "未设置" else "$planCount 项"
@@ -819,9 +776,9 @@ private fun SettingsRecordSection(
                 accent = SuishoujiColors.MossGreen,
                 icon = {
                     FlatIcon(
-                        FlatIconKind.TABLE_FILE,
+                        FlatIconKind.IMAGE_IMPORT,
                         SuishoujiColors.MossGreen,
-                        Modifier.size(20.dp)
+                        Modifier.size(30.dp)
                     )
                 },
                 onClick = onOpenSources
@@ -836,7 +793,7 @@ private fun SettingsRecordSection(
                     FlatIcon(
                         FlatIconKind.CALENDAR,
                         SuishoujiColors.SoftPurple,
-                        Modifier.size(20.dp)
+                        Modifier.size(30.dp)
                     )
                 },
                 onClick = onOpenSubscriptions
@@ -847,12 +804,17 @@ private fun SettingsRecordSection(
                 accent = SuishoujiColors.MossGreen,
                 icon = {
                     FlatIcon(
-                        FlatIconKind.BOX,
+                        FlatIconKind.CATEGORIES,
                         SuishoujiColors.MossGreen,
-                        Modifier.size(20.dp)
+                        Modifier.size(30.dp)
                     )
                 },
                 onClick = onOpenCategories
+            ),
+            SettingsActionItem(
+                key = "nanfeng-ai", title = "AI 模型服务", accent = SuishoujiColors.WarmOrange,
+                icon = { FlatIcon(FlatIconKind.AI_KNOT, SuishoujiColors.WarmOrange, Modifier.size(30.dp)) },
+                onClick = onOpenAiSettings
             )
         )
     )
@@ -861,114 +823,59 @@ private fun SettingsRecordSection(
 internal fun recordMethodActionEnabled(source: SourceType, isImporting: Boolean): Boolean =
     !isImporting || source == SourceType.MANUAL
 
-/** 账户与模型服务紧随皮肤选择，独立于数据与高级工具。 */
 @Composable
-private fun SettingsNanfengAccountSection(
-    cloudSyncState: CloudSyncState,
-    onOpenCloudSync: () -> Unit
-) {
-    SettingsActionGroup(
-        items = listOf(
-            SettingsActionItem(
-                key = "nanfeng-account",
-                title = "Google 账号与同步",
-                supportingText = cloudSyncStateLabel(cloudSyncState),
-                accent = SuishoujiColors.MistBlue,
-                icon = {
-                    FlatIcon(
-                        FlatIconKind.SHIELD,
-                        SuishoujiColors.MistBlue,
-                        Modifier.size(20.dp)
-                    )
-                },
-                onClick = onOpenCloudSync
-            )
-        )
-    )
-}
-
-@Composable
-private fun SettingsAiServiceSection(onOpenAiSettings: () -> Unit) {
-    SettingsActionGroup(
-        items = listOf(
-            SettingsActionItem(
-                key = "nanfeng-ai",
-                title = "AI 模型服务",
-                supportingText = "模型设置与调用记录",
-                accent = SuishoujiColors.WarmOrange,
-                icon = {
-                    FlatIcon(
-                        FlatIconKind.AI_KNOT,
-                        SuishoujiColors.WarmOrange,
-                        Modifier.size(20.dp)
-                    )
-                },
-                onClick = onOpenAiSettings
-            )
-        )
-    )
-}
-
-@Composable
-private fun SettingsAboutSection(onOpenAbout: () -> Unit) {
+private fun SettingsAboutSection(onOpenAbout: () -> Unit, onOpenOcrDiagnostics: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val versionName = remember(context) { nanfengjiAboutInfo(context).versionName }
-    SettingsActionGroup(
-        items = listOf(
-            SettingsActionItem(
-                key = "about-nanfengji",
-                title = "南枫记",
-                valueText = "v$versionName",
-                accent = SuishoujiColors.MossGreen,
-                icon = {
-                    FlatIcon(
-                        FlatIconKind.BOX,
-                        SuishoujiColors.MossGreen,
-                        Modifier.size(20.dp)
-                    )
-                },
-                onClick = onOpenAbout
-            )
-        )
-    )
+    SettingsActionGroup(items = buildList {
+        add(SettingsActionItem(
+            key = "about-nanfengji", title = "南枫记", valueText = "v$versionName",
+            accent = SuishoujiColors.MossGreen,
+            icon = { FlatIcon(FlatIconKind.INFO, SuishoujiColors.MossGreen, Modifier.size(30.dp)) },
+            onClick = onOpenAbout
+        ))
+        if (BuildConfig.DEBUG) {
+            add(SettingsActionItem(
+                key = "ocr-diagnostics", title = "图片 OCR 诊断", supportingText = "不写入账本",
+                accent = SuishoujiColors.MistBlue,
+                icon = { FlatIcon(FlatIconKind.OCR, SuishoujiColors.MistBlue, Modifier.size(30.dp)) },
+                onClick = onOpenOcrDiagnostics
+            ))
+        }
+    })
 }
 
 @Composable
 private fun SettingsDataSection(
-    onExportCsv: (ExportDateRange) -> Unit,
-    onExportXlsx: (ExportDateRange) -> Unit,
-    onExportImage: (ExportDateRange) -> Unit,
-    operationProgressMessage: String?,
+    onOpenExport: () -> Unit,
     onOpenBackupRestore: () -> Unit,
     exportDirectoryLabel: String,
     onChooseExportDirectory: () -> Unit,
-    readTemporaryStorage: () -> TemporaryStorageSummary,
-    clearTemporaryStorage: () -> TemporaryCleanupResult
+    cloudSyncState: CloudSyncState,
+    onOpenCloudSync: () -> Unit,
+    onOpenDataCleanup: () -> Unit
 ) {
-    var exportPanelVisible by rememberSaveable { mutableStateOf(false) }
-    var temporaryDialogVisible by rememberSaveable { mutableStateOf(false) }
-    var temporarySummary by remember { mutableStateOf(readTemporaryStorage()) }
-    var temporaryMessage by remember { mutableStateOf<String?>(null) }
-    var temporaryBusy by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SettingsActionGroup(
             items = listOf(
                 SettingsActionItem(
+                    key = "nanfeng-account", title = "Google 账号与同步",
+                    supportingText = cloudSyncStateLabel(cloudSyncState), accent = SuishoujiColors.MistBlue,
+                    icon = { FlatIcon(FlatIconKind.ACCOUNT, SuishoujiColors.MistBlue, Modifier.size(30.dp)) },
+                    onClick = onOpenCloudSync
+                ),
+                SettingsActionItem(
                     key = "export",
                     title = "导出记录",
-                    valueText = if (exportPanelVisible) "收起" else null,
                     accent = SuishoujiColors.MossGreen,
                     icon = {
                         FlatIcon(
-                            FlatIconKind.TABLE_FILE,
+                            FlatIconKind.EXPORT,
                             SuishoujiColors.MossGreen,
-                            Modifier.size(20.dp)
+                            Modifier.size(30.dp)
                         )
                     },
-                    onClick = {
-                        exportPanelVisible = !exportPanelVisible
-                    }
+                    onClick = onOpenExport
                 ),
                 SettingsActionItem(
                     key = "backup",
@@ -976,9 +883,9 @@ private fun SettingsDataSection(
                     accent = SuishoujiColors.WarmOrange,
                     icon = {
                         FlatIcon(
-                            FlatIconKind.BOOK,
+                            FlatIconKind.BACKUP,
                             SuishoujiColors.WarmOrange,
-                            Modifier.size(20.dp)
+                            Modifier.size(30.dp)
                         )
                     },
                     onClick = onOpenBackupRestore
@@ -988,75 +895,41 @@ private fun SettingsDataSection(
                     title = "导出保存位置",
                     supportingText = exportDirectoryLabel,
                     accent = SuishoujiColors.MistBlue,
-                    icon = { FlatIcon(FlatIconKind.BOX, SuishoujiColors.MistBlue, Modifier.size(20.dp)) },
+                    icon = { FlatIcon(FlatIconKind.FOLDER, SuishoujiColors.MistBlue, Modifier.size(30.dp)) },
                     onClick = onChooseExportDirectory
                 ),
                 SettingsActionItem(
-                    key = "temporary-storage",
-                    title = "临时文件",
-                    valueText = temporaryStorageLabel(temporarySummary),
-                    accent = SuishoujiColors.MistBlue,
-                    icon = {
-                        FlatIcon(
-                            FlatIconKind.BOX,
-                            SuishoujiColors.MistBlue,
-                            Modifier.size(20.dp)
-                        )
-                    },
-                    onClick = {
-                        temporarySummary = readTemporaryStorage()
-                        temporaryMessage = null
-                        temporaryDialogVisible = true
-                    }
+                    key = "data-cleanup", title = "数据清理", accent = SuishoujiColors.MistBlue,
+                    icon = { FlatIcon(FlatIconKind.CLEANUP, SuishoujiColors.MistBlue, Modifier.size(30.dp)) },
+                    onClick = onOpenDataCleanup
                 )
             )
         )
-        if (exportPanelVisible) {
-            ExportActionsPanel(onExportCsv, onExportXlsx, onExportImage, operationProgressMessage)
-        }
     }
-    if (temporaryDialogVisible) {
-        AppAlertDialog(
-            onDismissRequest = { if (!temporaryBusy) temporaryDialogVisible = false },
-            containerColor = LocalAppSkinTokens.current.modalSurface,
-            title = { Text("临时文件") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        temporaryMessage ?: temporaryStorageLabel(temporarySummary),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Text(
-                        "仅清理导入与识别缓存，不影响账本。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        scope.launch {
-                            temporaryBusy = true
-                            val result = clearTemporaryStorage()
-                            temporarySummary = readTemporaryStorage()
-                            temporaryMessage = "已释放 ${temporaryBytes(result.releasedBytes)}" +
-                                if (result.failedItemCount > 0) " · ${result.failedItemCount} 项失败" else ""
-                            temporaryBusy = false
-                        }
-                    },
-                    enabled = !temporaryBusy && temporarySummary.itemCount > 0
-                ) {
-                    Text(if (temporaryBusy) "清理中…" else "清理")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { temporaryDialogVisible = false },
-                    enabled = !temporaryBusy
-                ) { Text("关闭") }
+}
+
+@Composable
+private fun SettingsExportScreen(
+    onBack: () -> Unit,
+    onExportCsv: (ExportDateRange) -> Unit,
+    onExportXlsx: (ExportDateRange) -> Unit,
+    onExportImage: (ExportDateRange) -> Unit,
+    operationProgressMessage: String?
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val readingMaxWidth = readingMaxWidthFor(maxWidth)
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            SecondaryPageHeader(title = "导出记录", onBack = onBack, modifier = Modifier.padding(horizontal = 16.dp))
+            Column(
+                modifier = Modifier
+                    .then(readingMaxWidth?.let { Modifier.widthIn(max = it) } ?: Modifier)
+                    .weight(1f).fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = SettingsBottomContentInset)
+            ) {
+                ExportActionsPanel(onExportCsv, onExportXlsx, onExportImage, operationProgressMessage)
             }
-        )
+        }
     }
 }
 
@@ -1076,7 +949,10 @@ private fun ExportActionsPanel(
     val datePickerState = rememberAppDatePickerState()
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
-    var selectedRange by remember { mutableStateOf(ExportDateRange.all()) }
+    var selectedRange by rememberSaveable(stateSaver = listSaver<ExportDateRange, String>(
+        save = { listOf(it.startInclusive?.toString().orEmpty(), it.endExclusive?.toString().orEmpty(), it.label) },
+        restore = { ExportDateRange(it[0].toLongOrNull(), it[1].toLongOrNull(), it[2]) }
+    )) { mutableStateOf(ExportDateRange.all()) }
     AppDatePickerHost(datePickerState, datePickerColors)
 
     fun chooseCustomRange() {
@@ -1188,24 +1064,10 @@ private fun PrivateLedgerSettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+            .padding(horizontal = 16.dp).padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "‹",
-                style = MaterialTheme.typography.headlineSmall,
-                color = colors.textPrimary,
-                modifier = Modifier.clickable(onClick = onBack)
-            )
-            Spacer(Modifier.width(10.dp))
-            Column {
-                Text("显示偏好", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
-            }
-        }
+        SecondaryPageHeader(title = "显示偏好", onBack = onBack)
         if (fullView) {
             Button(
                 onClick = onLock,
@@ -1230,7 +1092,7 @@ private fun PrivateLedgerSettingsScreen(
                             supportingText = null,
                             accent = SuishoujiColors.MistBlue,
                             icon = {
-                                FlatIcon(FlatIconKind.BOX, SuishoujiColors.MistBlue, Modifier.size(20.dp))
+                                FlatIcon(FlatIconKind.VISIBILITY, SuishoujiColors.MistBlue, Modifier.size(30.dp))
                             },
                             onClick = {
                                 if (authenticatorConfigured) {
@@ -1435,111 +1297,6 @@ private fun GoogleAuthenticatorDialog(
 }
 
 @Composable
-private fun SettingsAdvancedSection(
-    onOpenOcrDiagnostics: () -> Unit,
-    onOpenPrivateLedger: () -> Unit,
-    onClearData: (DataClearSelection) -> Unit
-) {
-    var clearDialogVisible by rememberSaveable { mutableStateOf(false) }
-    val items = buildList {
-        if (BuildConfig.DEBUG) {
-            add(
-                SettingsActionItem(
-                    key = "ocr-diagnostics",
-                    title = "图片 OCR 诊断",
-                    supportingText = "不写入账本",
-                    accent = SuishoujiColors.MistBlue,
-                    icon = {
-                        FlatIcon(
-                            FlatIconKind.TABLE_FILE,
-                            SuishoujiColors.MistBlue,
-                            Modifier.size(20.dp)
-                        )
-                    },
-                    onClick = onOpenOcrDiagnostics
-                )
-            )
-        }
-        add(
-            SettingsActionItem(
-                key = "private-ledger",
-                title = "显示偏好",
-                supportingText = null,
-                accent = SuishoujiColors.MistBlue,
-                icon = {
-                    FlatIcon(
-                        FlatIconKind.BOX,
-                        SuishoujiColors.MistBlue,
-                        Modifier.size(20.dp)
-                    )
-                },
-                onClick = onOpenPrivateLedger
-            )
-        )
-        add(
-            SettingsActionItem(
-                key = "clear-data",
-                title = "清除数据",
-                accent = SuishoujiColors.DustyRed,
-                icon = {
-                    FlatIcon(
-                        FlatIconKind.BOX,
-                        SuishoujiColors.DustyRed,
-                        Modifier.size(20.dp)
-                    )
-                },
-                onClick = { clearDialogVisible = true }
-            )
-        )
-    }
-    SettingsActionGroup(items = items)
-    if (clearDialogVisible) {
-        DataClearDialog(
-            onDismiss = { clearDialogVisible = false },
-            onConfirm = {
-                onClearData(it)
-                clearDialogVisible = false
-            }
-        )
-    }
-}
-
-@Composable
-private fun DataClearDialog(onDismiss: () -> Unit, onConfirm: (DataClearSelection) -> Unit) {
-    val colors = LocalAppSkinTokens.current
-    var selection by remember { mutableStateOf(DataClearSelection()) }
-    AppAlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.modalSurface,
-        title = { Text("清除本地数据") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("仅清除你勾选的内容；通知读取授权会保留。", style = MaterialTheme.typography.bodySmall)
-                ClearScopeRow("账本和退款关系", selection.ledger) { selection = selection.copy(ledger = it) }
-                ClearScopeRow("个人学习规则", selection.learning) { selection = selection.copy(learning = it) }
-                ClearScopeRow("自定义分类", selection.customCategories) { selection = selection.copy(customCategories = it) }
-                ClearScopeRow("本次导入报告", selection.importReport) { selection = selection.copy(importReport = it) }
-                ClearScopeRow("订阅计划和执行记录", selection.subscriptions) { selection = selection.copy(subscriptions = it) }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(selection) }, enabled = selection.hasSelection) {
-                Text("确认清除", color = SuishoujiColors.DustyRed)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
-    )
-}
-
-@Composable
-private fun ClearScopeRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { onCheckedChange(!checked) }) {
-        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-@Composable
 internal fun OperationProgressRow(message: String) {
     Row(
         modifier = Modifier
@@ -1585,7 +1342,7 @@ private fun SettingCard(
 internal fun temporaryStorageLabel(summary: TemporaryStorageSummary): String =
     if (summary.itemCount == 0) "0 B" else "${summary.itemCount} 项 · ${temporaryBytes(summary.totalBytes)}"
 
-private fun temporaryBytes(bytes: Long): String = when {
+internal fun temporaryBytes(bytes: Long): String = when {
     bytes < 1024L -> "$bytes B"
     bytes < 1024L * 1024L -> "%.1f KB".format(bytes / 1024.0)
     else -> "%.1f MB".format(bytes / (1024.0 * 1024.0))

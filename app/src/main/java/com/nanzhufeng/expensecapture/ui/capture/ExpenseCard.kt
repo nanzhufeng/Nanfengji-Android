@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,9 +61,15 @@ fun ExpenseCard(
     modifier: Modifier = Modifier,
     selected: Boolean? = null,
     onLongClick: (() -> Unit)? = null,
-    busy: Boolean = false
+    busy: Boolean = false,
+    embedded: Boolean = false,
+    sectionEnd: Boolean = false
 ) {
     val colors = LocalAppSkinTokens.current
+    val shape = if (embedded) RoundedCornerShape(
+        bottomStart = if (sectionEnd) 24.dp else 0.dp,
+        bottomEnd = if (sectionEnd) 24.dp else 0.dp
+    ) else RoundedCornerShape(16.dp)
     val density = LocalDensity.current
     var offsetX by remember(expense.id) { mutableFloatStateOf(0f) }
     val maxOffset = with(density) { 198.dp.toPx() }
@@ -75,23 +82,32 @@ fun ExpenseCard(
         colors.secondaryAccent
     }
 
-    Box(modifier = modifier.fillMaxWidth()) {
+    Box(modifier = modifier.fillMaxWidth().then(
+        if (embedded) Modifier.clip(shape).background(colors.surface) else Modifier
+    )) {
         if (offsetX < -1f) {
             Row(
                 modifier = Modifier.matchParentSize(),
                 horizontalArrangement = Arrangement.End
             ) {
-                SwipeAction("复制", colors.secondaryAccent) {
-                    offsetX = 0f
-                    onCopy()
-                }
-                SwipeAction("退款", colors.primaryAccent) {
-                    offsetX = 0f
-                    onRefund()
-                }
-                SwipeAction("删除", colors.error) {
-                    offsetX = 0f
-                    onDelete()
+                Row(
+                    modifier = Modifier
+                        .width(198.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(16.dp))
+                ) {
+                    SwipeAction("复制", colors.secondaryAccent) {
+                        offsetX = 0f
+                        onCopy()
+                    }
+                    SwipeAction("退款", colors.primaryAccent) {
+                        offsetX = 0f
+                        onRefund()
+                    }
+                    SwipeAction("删除", colors.error) {
+                        offsetX = 0f
+                        onDelete()
+                    }
                 }
             }
         }
@@ -99,8 +115,8 @@ fun ExpenseCard(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .whiteCardShadow(RoundedCornerShape(16.dp))
                 .offset { IntOffset(offsetX.roundToInt(), 0) }
+                .then(if (embedded) Modifier else Modifier.whiteCardShadow(shape))
                 .pointerInput(expense.id, selected != null, busy) {
                     if (selected == null && !busy) detectHorizontalDragGestures(
                         onHorizontalDrag = { _, dragAmount ->
@@ -111,35 +127,34 @@ fun ExpenseCard(
                         }
                     )
                 }
-                .clip(RoundedCornerShape(16.dp))
+                .clip(shape)
                 .combinedClickable(enabled = !busy, onClick = onClick, onLongClick = onLongClick),
-            shape = RoundedCornerShape(16.dp),
+            shape = shape,
             colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(if (selected == true) 2.dp else 1.dp, if (selected == true) colors.primaryAccent else colors.outline.copy(alpha = 0.72f)),
+            border = if (embedded && selected != true) null else BorderStroke(if (selected == true) 2.dp else 1.dp, if (selected == true) colors.primaryAccent else colors.outline.copy(alpha = 0.72f)),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = if (embedded) 16.dp else 9.dp, vertical = if (embedded) 12.dp else 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (selected != null) Checkbox(checked = selected, onCheckedChange = null, colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = colors.primaryAccent))
                 Box(
                     modifier = Modifier
-                        .background(iconAccent.copy(alpha = 0.085f), RoundedCornerShape(12.dp))
-                        .padding(6.dp)
+                        .size(32.dp)
                 ) {
                     FlatIcon(
                         kind = iconKindForCategorySummary(presentation.category.l1, presentation.category.l2),
                         color = iconAccent,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(28.dp),
                         useIntrinsicPalette = false
                     )
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = presentation.title,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = if (embedded) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.textPrimary,
                         maxLines = 1,
@@ -147,16 +162,16 @@ fun ExpenseCard(
                     )
                     Text(
                         text = if (busy) "正在处理…" else presentation.metaLine,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 13.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = if (embedded) 10.sp else 9.sp, lineHeight = if (embedded) 14.sp else 13.sp),
                         color = colors.textSecondary.copy(alpha = 0.78f),
-                        maxLines = 1,
+                        maxLines = if (embedded) 2 else 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = presentation.amountText,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = if (embedded) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Bold,
                         color = accent
                     )
@@ -170,6 +185,13 @@ fun ExpenseCard(
                         )
                     }
                 }
+            }
+            if (embedded && !sectionEnd) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 56.dp, end = 16.dp),
+                    color = colors.divider.copy(alpha = 0.55f),
+                    thickness = 0.5.dp
+                )
             }
         }
     }

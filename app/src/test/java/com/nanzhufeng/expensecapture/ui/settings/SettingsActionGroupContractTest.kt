@@ -13,7 +13,7 @@ class SettingsActionGroupContractTest {
     fun settingsOwnACompactSingleColumnActionFormat() {
         assertTrue(source.contains("data class SettingsActionItem("))
         assertTrue(source.contains("fun SettingsActionGroup("))
-        assertTrue(source.contains("heightIn(min = 62.dp)"))
+        assertTrue(source.contains("heightIn(min = 66.dp)"))
         assertTrue(source.contains("Role.Button"))
         assertTrue(source.contains("item.supportingText?.takeIf"))
         assertTrue(source.contains("item.valueText?.takeIf"))

@@ -1,5 +1,6 @@
 package com.nanzhufeng.expensecapture.ui.settings
 
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -168,38 +169,22 @@ fun AppSkinPickerDialog(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "选择视觉皮肤",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = currentColors.textPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            "上下滑动逐套预览，停稳后立即应用。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = currentColors.textSecondary
-                        )
+                com.nanzhufeng.expensecapture.ui.common.CenteredTitleBar(
+                    title = "选择视觉皮肤",
+                    titleColor = currentColors.textPrimary,
+                    trailingContent = {
+                        androidx.compose.material3.IconButton(
+                            onClick = dismissAndRestore,
+                            modifier = Modifier.size(48.dp).clip(CircleShape)
+                        ) {
+                            com.nanzhufeng.expensecapture.ui.theme.AppIcon(
+                                androidx.compose.material.icons.Icons.Rounded.Close,
+                                contentDescription = "关闭",
+                                tint = currentColors.textPrimary
+                            )
+                        }
                     }
-                    Text(
-                        "关闭",
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(onClick = dismissAndRestore)
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                        color = accessiblePreferredColor(
-                            preferred = currentColors.primaryAccent,
-                            fallback = currentColors.textPrimary,
-                            background = currentColors.modalSurface
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+                )
 
                 BoxWithConstraints(
                     modifier = Modifier

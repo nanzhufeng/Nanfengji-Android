@@ -18,7 +18,7 @@ class ScreenshotPipelineAuditAccessTest {
         ShadowBinder.setCallingUid(Process.myUid() + 1)
         try {
             for (path in listOf("stage", "category-diagnosis/latest", "usage-diagnosis/latest",
-                "http-diagnosis/recent", "model-config/current")) {
+                "http-diagnosis/recent", "model-config/current", "capture-service/recent")) {
                 assertThrows("External caller must be denied for $path", SecurityException::class.java) {
                     provider.query(Uri.parse("content://com.nanzhufeng.expensecapture.audit/$path"), null, null, null, null)
                 }

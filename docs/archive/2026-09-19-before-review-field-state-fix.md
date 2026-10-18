@@ -13,7 +13,7 @@
 ## GitHub 交付完成（2026-09-19）
 
 - 用户要求“打包上传 GitHub”，已按完整交付完成 [PR #21](https://github.com/nanzhufeng/Nanfengji-Android/pull/21) 合并，main 提交 `c3c125f1798f78cb6e71ffd3a2e5ae8bf439bf43`；发布快照从远端 main 独立准备，运行时 377 文件与构建工作区逐一相同，没有提交开发工作区中的原暂存区或其他项目历史。
-- [v1.0.15 Release](https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.15) 已发布（非草稿、非预发布，说明保留历史兼容签名与内外屏入口待验边界）。标签指向上述准确提交。附件为 `20260919_Nanfengji-Android_v1.0.15_CompatibilityUpdate.apk` 和同名 `.apk.sha256`；来源固定为 `<local-path>` 根目录核验文件。
+- [v1.0.15 Release](https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.15) 已发布（非草稿、非预发布，说明保留历史兼容签名与内外屏入口待验边界）。标签指向上述准确提交。附件为 `20260919_Nanfengji-Android_v1.0.15_CompatibilityUpdate.apk` 和同名 `.apk.sha256`；来源固定为 `/Users/nanzhufeng/GitHub/` 根目录核验文件。
 - 两附件从 GitHub 下载回读通过，APK 119,467,875 bytes、SHA-256 `ed524bd12ac99a083be1f8d7bc9c26918b33e1a7afb9a43d6daaefe4d44855fe`，与 OPPO 14:09:37 覆盖包字节相同；包名、1.0.15/code17、非 debuggable 与证书回读通过。签名仍为历史兼容证书，不称独立正式签名。
 - 发布全量 JVM/Robolectric：259 suites / 1454 tests，1453 通过、1 个既有缺失样本跳过、0 failures/errors。未重新生成或重签冻结 APK。README 首页/流水/图表/设置四页更新为同一 Release 包在独立 Android 15 模拟器的空账本预览，1140×2616 / 442dpi；未登录、不含真实数据。专用 NanfengjiRelease20260919 / emulator-5598 已结束，其他模拟器与 OPPO 未操作。
 - 上传首个 curl 连接吞吐异常，已终止并删除本次未完成附件；改用 Python HTTPS 直传成功。最终证据位于 `~/.codex/artifacts/nanfengji-settings-target-20260919/` 的 github-release-final.json、github-release-verification.json、github-readback/ 和 release-tests-summary.json。

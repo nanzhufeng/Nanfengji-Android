@@ -9,6 +9,19 @@ import org.junit.Test
 
 class AppSkinTest {
     @Test
+    fun materialPageBackgroundUsesTheSameMutedPaletteAsSharedPages() {
+        AppSkin.entries.forEach { skin ->
+            val scheme = appColorScheme(skin.tokens)
+            assertEquals("${skin.id} Material页面不能绕过共享背景减色", skin.tokens.forMutedPageBackground().background, scheme.background)
+            if (!skin.tokens.isDark) {
+                assertTrue("${skin.id} 页面底不能整页染色", scheme.background.channelSpan() <= 0.006f)
+            }
+            assertEquals(skin.tokens.primaryAccent, scheme.primary)
+            assertEquals(skin.tokens.secondaryAccent, scheme.secondary)
+        }
+    }
+
+    @Test
     fun functionalAccentsStayReadableOnLightSurfacesAndFilledActions() {
         AppSkin.entries.forEach { skin ->
             val tokens = skin.tokens

@@ -9,7 +9,7 @@
 - 仅配色调整，保留布局、材质、动画、既有灵动岛暖金和业务行为。没有新常驻功能入口。
 - 验证：58 项主题相关测试通过，六皮肤功能文字/主按钮对比度 >= 4.5:1；Debug 组装、Release Kotlin 编译与 Lint 通过；UI baseline 19/19；全局 main Kotlin/XML 明亮高饱和绿/青绿常量残留 0。
 - 独立 emulator-5594 使用 Debug 隔离虚构账号复用正式 ReadyCard，核对六套皮肤账号页、复选、单选、开关和成功文案。预览入口不进入 Release。没有进行真实账号操作、模型请求或主设备安装。
-- 详情：[功能配色收敛](../muted-functional-colors.md)。产物 `<local-path>`。当前修改未提交/发布；保留既有批量分类、灵动岛与一键采集修改。
+- 详情：[功能配色收敛](../muted-functional-colors.md)。产物 `/Users/nanzhufeng/.codex/artifacts/nanfengji-muted-colors-20260918`。当前修改未提交/发布；保留既有批量分类、灵动岛与一键采集修改。
 
 ## 持续边界
 

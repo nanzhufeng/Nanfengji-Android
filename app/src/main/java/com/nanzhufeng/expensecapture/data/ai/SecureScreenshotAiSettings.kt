@@ -215,6 +215,7 @@ class SecureScreenshotAiSettings(context: Context) : LedgerLearningSettings {
                 .map(String::trim)
                 .filter(String::isNotBlank)
                 .distinct()
+                .let { ScreenshotAiVisionModelPolicy.filter(providerId, it) }
         }
 
     /**

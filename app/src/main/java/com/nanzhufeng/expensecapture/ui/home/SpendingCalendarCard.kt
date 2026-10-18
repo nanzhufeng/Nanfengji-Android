@@ -1,7 +1,6 @@
 package com.nanzhufeng.expensecapture.ui.home
 
 import android.graphics.Paint
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -65,6 +65,11 @@ import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 import com.nanzhufeng.expensecapture.ui.presentation.MoneyText
 import com.nanzhufeng.expensecapture.ui.common.whiteCardShadow
 import com.nanzhufeng.expensecapture.ui.common.isCompactPhoneWidth
+import com.nanzhufeng.expensecapture.ui.common.AppBackIcon
+import com.nanzhufeng.expensecapture.ui.common.AppForwardIcon
+import com.nanzhufeng.expensecapture.ui.common.AppHapticEvent
+import com.nanzhufeng.expensecapture.ui.common.rememberAppHapticFeedback
+import com.nanzhufeng.expensecapture.ui.theme.AppIcon
 import java.time.LocalDate
 import java.time.Instant
 import java.time.ZoneOffset
@@ -72,6 +77,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 enum class SpendingVisual { CALENDAR, BAR_CHART }
+
+private val CalendarControlShape = RoundedCornerShape(percent = 50)
 
 internal const val CalendarTileOuterGapWeight = 1f
 internal const val CalendarTileMiddleGapWeight = 0.8f
@@ -204,6 +211,7 @@ fun SpendingCalendarCard(
     onOpenLedgerDetails: (SpendingPeriodItem) -> Unit
 ) {
     val colors = LocalAppSkinTokens.current
+    val chartLayout = LocalHomeChartLayout.current
     var visual by state::visual
     var granularity by state::granularity
     var displayMode by state::displayMode
@@ -217,23 +225,23 @@ fun SpendingCalendarCard(
         onCalendarRangeChange(SpendingCalendarCyclePolicy.visibleRange(granularity, anchorDate))
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth(), propagateMinConstraints = true) {
         val expandedLayout = maxWidth >= 440.dp
         val compactLayout = isCompactPhoneWidth(maxWidth)
-        val cardShape = RoundedCornerShape(10.dp)
+        val cardShape = RoundedCornerShape(18.dp)
         Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .whiteCardShadow(cardShape),
             shape = cardShape,
             colors = CardDefaults.cardColors(containerColor = colors.calendarSurface),
-            border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.42f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            Column(if (chartLayout != null) Modifier.fillMaxWidth().height(chartLayout.headerHeight) else Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Column {
                 Text("消费日历", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                 Text("$titleDate · 总支出 ${formatCalendarSummaryAmount(result.total)}", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
@@ -266,6 +274,8 @@ fun SpendingCalendarCard(
                 }
             )
 
+            }
+
             if (showDatePicker) {
                 val datePickerState = rememberDatePickerState(
                     initialSelectedDateMillis = anchorDate.toDatePickerUtcMillis()
@@ -296,6 +306,7 @@ fun SpendingCalendarCard(
                 }
             }
 
+            Box(if (chartLayout != null) Modifier.fillMaxWidth().height(chartLayout.bodyHeight) else Modifier.fillMaxWidth()) {
             if (visual == SpendingVisual.CALENDAR) {
                 SpendingCalendarGrid(
                     result = result,
@@ -310,7 +321,9 @@ fun SpendingCalendarCard(
             } else {
                 VerticalSpendingBarChart(result, granularity, selectedItem) { selectedItem = it }
             }
+            }
 
+            Box(if (chartLayout != null) Modifier.fillMaxWidth().height(chartLayout.summaryHeight) else Modifier.fillMaxWidth()) {
             selectedItem?.let { item ->
                 Text(
                     text = selectedSummary(item, displayMode),
@@ -318,8 +331,10 @@ fun SpendingCalendarCard(
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.primaryAccent,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2
                 )
+            }
             }
         }
     }
@@ -348,7 +363,7 @@ private fun DisplayModeGroup(displayMode: SpendingDisplayMode, onDisplayModeChan
 private fun GroupSurface(containerColor: Color, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(9.dp))
+            .clip(CalendarControlShape)
             .background(containerColor)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -361,10 +376,12 @@ private fun IconSegment(visual: SpendingVisual, selected: Boolean, accent: Color
     val colors = LocalAppSkinTokens.current
     Box(
         modifier = Modifier
-            .size(32.dp)
-            .clip(RoundedCornerShape(7.dp))
+            .width(36.dp)
+            .height(32.dp)
+            .clip(CalendarControlShape)
             .background(if (selected) accent else Color.Transparent)
-            .clickable(onClick = onClick),
+            .semantics { contentDescription = if (visual == SpendingVisual.CALENDAR) "日历视图" else "条形图视图" }
+            .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         val iconColor = if (selected) colors.textOnHeavy else accent
@@ -411,39 +428,56 @@ private fun GranularityGroup(
 @Composable
 private fun TextSegment(label: String, selected: Boolean, modifier: Modifier, accent: Color, onClick: () -> Unit) {
     val colors = LocalAppSkinTokens.current
-    Text(
-        text = label,
+    Box(
         modifier = modifier
-            .height(30.dp)
-            .clip(RoundedCornerShape(7.dp))
+            .height(32.dp)
+            .clip(CalendarControlShape)
             .background(if (selected) accent else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(top = 6.dp),
-        textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.labelMedium,
-        color = if (selected) colors.textOnHeavy else colors.textPrimary,
-        fontWeight = FontWeight.SemiBold
-    )
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) colors.textOnHeavy else colors.textPrimary,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
+    }
 }
 
 @Composable
 private fun PeriodNavigator(title: String, onTitleClick: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit) {
     val colors = LocalAppSkinTokens.current
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("‹", modifier = Modifier.width(32.dp).clickable(onClick = onPrevious), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium, color = colors.textSecondary)
-        Text(
-            title,
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.width(40.dp).height(32.dp).clip(CalendarControlShape)
+                .background(colors.surfaceRaised).clickable(role = Role.Button, onClick = onPrevious),
+            contentAlignment = Alignment.Center
+        ) {
+            AppIcon(AppBackIcon, contentDescription = "上一周期", tint = colors.textSecondary, modifier = Modifier.size(20.dp))
+        }
+        Box(
             modifier = Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(6.dp))
+                .height(32.dp)
+                .clip(CalendarControlShape)
+                .background(colors.surfaceRaised)
                 .semantics { contentDescription = "选择日期，当前为$title" }
                 .clickable(role = Role.Button, onClick = onTitleClick),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = colors.textPrimary
-        )
-        Text("›", modifier = Modifier.width(32.dp).clickable(onClick = onNext), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium, color = colors.textSecondary)
+            contentAlignment = Alignment.Center
+        ) {
+            Text(title, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold, color = colors.textPrimary, maxLines = 1)
+        }
+        Box(
+            Modifier.width(40.dp).height(32.dp).clip(CalendarControlShape)
+                .background(colors.surfaceRaised).clickable(role = Role.Button, onClick = onNext),
+            contentAlignment = Alignment.Center
+        ) {
+            AppIcon(AppForwardIcon, contentDescription = "下一周期", tint = colors.textSecondary, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
@@ -458,12 +492,7 @@ private fun SpendingCalendarGrid(
     onSelect: (SpendingPeriodItem) -> Unit,
     onOpenDetails: (SpendingPeriodItem) -> Unit
 ) {
-    val columnCount = if (granularity == SpendingCalendarGranularity.DAY) 7 else when (granularity) {
-        SpendingCalendarGranularity.WEEK -> 3
-        SpendingCalendarGranularity.MONTH -> 4
-        SpendingCalendarGranularity.YEAR -> 5
-        SpendingCalendarGranularity.DAY -> 7
-    }
+    val columnCount = spendingCalendarColumnCount(granularity)
     Column(verticalArrangement = Arrangement.spacedBy(if (compactLayout) 5.dp else 10.dp)) {
         if (granularity == SpendingCalendarGranularity.DAY) WeekdayHeader()
         val leadingBlankCount = if (granularity == SpendingCalendarGranularity.DAY) {
@@ -545,7 +574,7 @@ private fun SpendingTile(
             .clip(RoundedCornerShape(6.dp))
             .background(background)
             // 消费强度底色必须始终稳定；交互只叠加轮廓和文字高亮，不做缩放或替换底色。
-            .border(if (pressed || selected) 1.2.dp else 0.dp, if (selected) colors.primaryAccent else colors.outline, RoundedCornerShape(6.dp))
+            .border(if (pressed || selected) 1.2.dp else 0.dp, when { selected -> colors.primaryAccent; pressed -> colors.outline; else -> Color.Transparent }, RoundedCornerShape(6.dp))
             .pointerInput(item) {
                 detectTapGestures(
                     onPress = {
@@ -632,31 +661,58 @@ private fun VerticalSpendingBarChart(
     onSelect: (SpendingPeriodItem) -> Unit
 ) {
     val colors = LocalAppSkinTokens.current
+    val chartLayout = LocalHomeChartLayout.current
     val items = result.items
-    if (items.none { it.amount > 0.0 }) {
+    val haptics = rememberAppHapticFeedback()
+    val currentSelectedStart by rememberUpdatedState(selectedItem?.startDate)
+    val currentOnSelect by rememberUpdatedState(onSelect)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (items.isEmpty()) {
         Text("当前周期暂无支出", modifier = Modifier.fillMaxWidth().padding(vertical = 42.dp), textAlign = TextAlign.Center, color = colors.textSecondary)
         return
     }
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
-            .height(204.dp)
+            .height(chartLayout?.plotHeight ?: 204.dp)
+            .semantics { contentDescription = "消费柱状图" }
             .pointerInput(items) {
-                detectTapGestures { offset -> itemAtX(items, offset.x, size.width, 42.dp.toPx())?.let(onSelect) }
+                detectTapGestures { offset ->
+                    itemAtX(items, offset.x, size.width, 42.dp.toPx())?.let { item ->
+                        if (item.startDate != currentSelectedStart) {
+                            currentOnSelect(item)
+                            haptics.perform(AppHapticEvent.SNAP)
+                        }
+                    }
+                }
             }
             .pointerInput(items) {
+                // Track each crossed bar immediately, including moves before the next recomposition.
+                var lastSelectedStart: LocalDate? = null
+                fun selectAt(x: Float) {
+                    itemAtX(items, x, size.width, 42.dp.toPx())?.let { item ->
+                        if (item.startDate != lastSelectedStart) {
+                            lastSelectedStart = item.startDate
+                            currentOnSelect(item)
+                            haptics.perform(AppHapticEvent.SNAP)
+                        }
+                    }
+                }
                 detectDragGestures(
-                    onDragStart = { offset -> itemAtX(items, offset.x, size.width, 42.dp.toPx())?.let(onSelect) },
+                    onDragStart = { offset ->
+                        lastSelectedStart = currentSelectedStart
+                        selectAt(offset.x)
+                    },
                     onDrag = { change, _ ->
-                        itemAtX(items, change.position.x, size.width, 42.dp.toPx())?.let(onSelect)
+                        selectAt(change.position.x)
                         change.consume()
                     }
                 )
             }
     ) {
         val axisWidth = 42.dp.toPx()
-        val topPadding = 20.dp.toPx()
-        val bottomPadding = 27.dp.toPx()
+        val topPadding = 26.dp.toPx()
+        val bottomPadding = 22.dp.toPx()
         val plotLeft = axisWidth
         val plotRight = size.width - 4.dp.toPx()
         val baseline = size.height - bottomPadding
@@ -666,11 +722,6 @@ private fun VerticalSpendingBarChart(
         val axisPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = colors.textSecondary.toArgb()
             textSize = 9.sp.toPx()
-        }
-        val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = colors.textSecondary.toArgb()
-            textSize = 9.sp.toPx()
-            textAlign = Paint.Align.CENTER
         }
         val axisTicks = SpendingBarScale.axisTicks(axisMaximum)
         axisTicks.forEach { amount ->
@@ -705,15 +756,19 @@ private fun VerticalSpendingBarChart(
                     )
                 }
             }
-            val labelStride = when {
-                items.size > 24 -> 3
-                items.size > 12 -> 2
-                else -> 1
-            }
-            if (index % labelStride == 0 || index == items.lastIndex) {
-                drawContext.canvas.nativeCanvas.drawText(SpendingChartAxisLabel.forItem(item, granularity), centerX, baseline + 15.dp.toPx(), datePaint)
-            }
         }
+    }
+    val stride = when { items.size > 24 -> 3; items.size > 12 -> 2; else -> 1 }
+    val selectedIndex = items.indexOfFirst { it.startDate == selectedItem?.startDate }
+    HomeChartDateAxis(
+        labels = items.mapIndexedNotNull { index, item ->
+            if (index % stride == 0 || index == items.lastIndex) (index + .5f) / items.size.coerceAtLeast(1) to SpendingChartAxisLabel.forItem(item, granularity) else null
+        },
+        selectedFraction = selectedIndex.takeIf { it >= 0 }?.let { (it + .5f) / items.size.coerceAtLeast(1) },
+        selectedLabel = selectedItem?.let { SpendingChartAxisLabel.forItem(it, granularity) },
+        modifier = Modifier.fillMaxWidth()
+            .then(if (chartLayout == null) Modifier.padding(bottom = 26.dp) else Modifier)
+    )
     }
 }
 

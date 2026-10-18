@@ -454,6 +454,7 @@ class LedgerLearningCoordinatorTest {
             records += record
             return records.size.toLong()
         }
+        override fun observeCount(): Flow<Int> = flowOf(records.size)
         override fun observeAll(): Flow<List<AiUsageEntity>> = flowOf(records)
         override suspend fun listForCapture(captureKey: String) = records.filter { it.captureKey == captureKey }
         override suspend fun attemptCount(captureKey: String, analysisIdentity: String) = records.count {

@@ -9,7 +9,7 @@
 
 ## 0. 启动保护
 
-1. 只读 `AGENTS.md`、`docs/CURRENT_HANDOFF.md`、`docs/next-codex-prompt.md` 和 `git status --short`。
+1. 读取 `AGENTS.md`、`docs/PROJECT_STATUS.md`、`docs/CURRENT_HANDOFF.md` 与[合同索引](contracts/README.md)；Git先计数／统计，再限相关路径读取。`next-codex-prompt.md`为历史接续材料，不是每次必读或当前授权。
 2. 确认项目路径和 Git 根目录；全部未提交与未跟踪成果视为受保护。
 3. 禁止清理、回退、覆盖未知文件；设备操作仍遵守覆盖安装和真实账本保护规则。
 
@@ -19,7 +19,7 @@
 
 ## 2. 定位唯一所有者
 
-在 `docs/architecture-governance.md` 查找概念。若没有所有者，先补设计并由南烛枫确认；不得直接把规则写进当前页面或解析器。
+在 `docs/architecture-governance.md` 查找概念。若没有所有者，先记录最小所有权设计；在已授权且可回滚的范围内按项目规则推进，只有缺失信息会显著改变结果或需要扩张授权时才请求确认。不得直接把规则写进当前页面或解析器。
 
 ## 3. 枚举全部入口
 
@@ -73,7 +73,7 @@
 
 - 稳定所有者或入口变化：更新 `docs/architecture-governance.md`。
 - 产品取舍变化：追加 `docs/decision-log.md`。
-- 当前完成状态、验证等级和下一步：更新 `docs/CURRENT_HANDOFF.md`。
+- 当前能力／验证快照：更新 `docs/PROJECT_STATUS.md`；任务接续及下一条安全动作更新 `docs/CURRENT_HANDOFF.md`，不重复维护版本、设备和测试总账。
 - 物理模块可行性或跨层债务变化：更新 `docs/physical-module-evaluation.md`。
 - 不把长篇历史复制进 `AGENTS.md` 或启动提示词。
 

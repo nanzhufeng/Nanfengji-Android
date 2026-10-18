@@ -77,7 +77,6 @@ internal val CenterNotchCenterY =
     CenterOrbOffsetY + CenterOrbDiameter / 2f -
         (BottomBarContainerHeight - BottomBarVerticalPadding * 2f - BottomBarPillHeight)
 internal val MainBottomNavigationContentInset = BottomBarContainerHeight
-internal val MainBottomFilterBarBottomInset = MainBottomNavigationContentInset - 3.dp
 internal const val BottomBarEdgeShadeAlpha = 0.11f
 private val BottomBarInnerShade = Color.Black.copy(alpha = BottomBarEdgeShadeAlpha)
 

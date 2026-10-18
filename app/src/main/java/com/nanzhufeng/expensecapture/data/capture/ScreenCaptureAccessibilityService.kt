@@ -17,6 +17,11 @@ import androidx.annotation.RequiresApi
 /** System-bound active capture. Window access is restricted to an explicit shortcut session. */
 @RequiresApi(34)
 class ScreenCaptureAccessibilityService : AccessibilityService() {
+    private fun recordDiagnostic(event: CaptureServiceEvent) {
+        runCatching {
+            (application as? com.nanzhufeng.expensecapture.ExpenseCaptureApplication)?.captureServiceDiagnostics?.record(event)
+        }
+    }
     private val probe get() = (application as ShortcutProbeOwner).shortcutProbe
     private val handler = Handler(Looper.getMainLooper())
     private val callbacks = mutableMapOf<AccessibilityButtonController, AccessibilityButtonController.AccessibilityButtonCallback>()
@@ -123,6 +128,7 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
     public override fun onServiceConnected() {
         super.onServiceConnected()
         active = true
+        recordDiagnostic(CaptureServiceEvent.SERVICE_CONNECTED)
         android.util.Log.i("NanfengOneShot", "service-connected")
         ObservedCaptureConnection.connect(this, ObservedCaptureGate(
             now = android.os.SystemClock::uptimeMillis,
@@ -162,6 +168,7 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
 
     private fun triggerCapture(displayId: Int, origin: String, expectedTarget: WindowCaptureTarget? = null): Boolean {
         receivedShortcuts++
+        recordDiagnostic(CaptureServiceEvent.SHORTCUT_RECEIVED)
         lastShortcutAt = android.os.SystemClock.uptimeMillis()
         val token = connectionToken
         if (token == null || !active || !probe.onShortcut(token, displayId, System.currentTimeMillis())) {
@@ -205,12 +212,17 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
                 callbacks[controller] = callback
                 controller.registerAccessibilityButtonCallback(callback, handler)
             }
-            if (controllerFailureAt != null) android.util.Log.i("NanfengOneShot", "shortcut-controller-recovered retry=$recoveryAttempt")
+            if (controllerFailureAt != null && controllerFailure != null) {
+                recordDiagnostic(CaptureServiceEvent.CONTROLLER_RECOVERED)
+                android.util.Log.i("NanfengOneShot", "shortcut-controller-recovered retry=$recoveryAttempt")
+                controllerFailure = null
+            }
             cancelControllerRecovery()
             recoveryAttempt = 0
         } catch (error: RuntimeException) {
             controllerFailureAt = android.os.SystemClock.uptimeMillis()
             controllerFailure = error.javaClass.simpleName
+            recordDiagnostic(CaptureServiceEvent.CONTROLLER_FAILED)
             android.util.Log.w("NanfengOneShot", "shortcut-controller-unavailable kind=$controllerFailure retry=$recoveryAttempt")
             unregisterCallbacks()
             probe.disconnect(issue = true)
@@ -262,6 +274,7 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
+        recordDiagnostic(CaptureServiceEvent.FEEDBACK_INTERRUPTED)
         android.util.Log.i("NanfengOneShot", "service-interrupt")
         // This interrupts feedback, not the system binding. A new onServiceConnected
         // callback is not guaranteed; keep listening for the next explicit shortcut.
@@ -270,11 +283,13 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
+        recordDiagnostic(CaptureServiceEvent.SERVICE_UNBOUND)
         disconnect()
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
+        recordDiagnostic(CaptureServiceEvent.SERVICE_DESTROYED)
         disconnect()
         feedbackScope.cancel()
         super.onDestroy()

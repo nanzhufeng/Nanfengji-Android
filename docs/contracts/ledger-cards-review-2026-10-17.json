@@ -1,0 +1,238 @@
+{
+  "date": "2026-10-17T09:28+08:00",
+  "scope": "Ledger full-width material header and continuous rows; independent plain search page; WORKTREE local only",
+  "monorepoBase": "be25b10e839b61ced23c5c72a21a80a6ee60a35a",
+  "branch": "fix/screenshot-cold-start-audit",
+  "verificationScope": "WORKTREE",
+  "change": {
+    "title": "流水",
+    "header": "Current AppSkinHeaderArtwork, full width, spending/income/balance only",
+    "rows": "Full-width continuous white card; date separators embedded; month and above keep collapsible summaries; default ExpenseCard preserved elsewhere",
+    "dailyMode": "Existing ungrouped bounded pager, no per-day expansion",
+    "search": "AppOverlay.LedgerSearch; plain entry background, back and focused field, compact count, no material header/summary/footer",
+    "readOwner": "Independent LedgerViewModel session over existing repository; inherits entry filters; original ledger state preserved on return",
+    "statusIcons": "White on material ledger header; 0.64 black scrim across entire status row fading below it; ordinary search/editor use theme policy",
+    "ledgerWritesChanged": false
+  },
+  "compiledInputs": {
+    "count": 735,
+    "manifest": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/ledger-cards-20261017-0779dd80/source-inputs.json",
+    "snapshot": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/ledger-cards-20261017-0779dd80/source-inputs.tar.gz",
+    "snapshotSha256": "830359b42a6d14ac941066dee39be99582d85f7953ebee47a1c5116ecfa14fd9",
+    "changedSince391a6352": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/MainActivity.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CapturePanelScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseCard.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/LedgerHeroHeader.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/navigation/AppNavigationState.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/theme/Theme.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/viewmodel/AppNavigationViewModel.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/viewmodel/LedgerViewModel.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/capture/LedgerReadBoundaryContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/capture/LedgerSearchInteractionContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/navigation/BottomNavigationGlassContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/AppSkinCoverageContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/AppSkinRootWiringContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/AppSurfaceBackgroundContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/ui/theme/UiPolishSourceContractTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/viewmodel/AppNavigationViewModelTest.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/viewmodel/LedgerViewModelTest.kt"
+    ],
+    "unchangedAfterFreeze": true
+  },
+  "build": {
+    "tests": {
+      "tests": 1671,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "skipReason": "Existing private real-ZIP fixture absent",
+    "compileDebugAndroidTestKotlin": "PASS (compile only)",
+    "lintRelease": "PASS",
+    "assembleRelease": "PASS",
+    "log": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/ledger-cards-20261017-0779dd80/build.log",
+    "connectedAndroidTest": "PROHIBITED; NOT RUN"
+  },
+  "candidate": {
+    "path": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/ledger-cards-20261017-0779dd80/Nanfengji-ledger-cards-candidate.apk",
+    "sha256": "0779dd804b18ee9adb2ef4c486210c356e87203b97f0c6f982ac163300568e75",
+    "bytes": 119926859,
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "versionName": "1.0.17",
+    "versionCode": 19,
+    "debuggable": false,
+    "emulatorReadbackMatches": true
+  },
+  "qa": {
+    "environment": "Task-owned visible Android 15 AVD, emulator-5594; no main device access",
+    "phone": {
+      "pixels": "1140x2616",
+      "densityDpi": 442,
+      "fontScale": 1.0
+    },
+    "expandedPixels": "2248x2480",
+    "largeFontScale": 1.3,
+    "finalSearchCases": [
+      {
+        "case": "90-final-ledger",
+        "pass": true
+      },
+      {
+        "case": "91-source-september",
+        "pass": true
+      },
+      {
+        "case": "92-search-page-blank",
+        "pass": true
+      },
+      {
+        "case": "93-search-page-result",
+        "pass": true
+      },
+      {
+        "case": "94-search-editor",
+        "pass": true
+      },
+      {
+        "case": "95-search-editor-return",
+        "pass": true
+      },
+      {
+        "case": "96-search-cleared",
+        "pass": true
+      },
+      {
+        "case": "97-search-empty-result",
+        "pass": true
+      },
+      {
+        "case": "98-search-back-to-september",
+        "pass": true
+      },
+      {
+        "case": "99-search-new-session",
+        "pass": true
+      },
+      {
+        "case": "100-search-system-back",
+        "pass": true
+      },
+      {
+        "case": "101-final-home",
+        "pass": true
+      }
+    ],
+    "finalSkinCases": [
+      {
+        "case": "80-skin-0-expanded",
+        "pass": true
+      },
+      {
+        "case": "80-skin-1-expanded",
+        "pass": true
+      },
+      {
+        "case": "80-skin-2-expanded",
+        "pass": true
+      },
+      {
+        "case": "80-skin-3-expanded",
+        "pass": true
+      },
+      {
+        "case": "80-skin-4-expanded",
+        "pass": true
+      },
+      {
+        "case": "80-skin-5-expanded",
+        "pass": true
+      },
+      {
+        "case": "80-skin-6-expanded",
+        "pass": true
+      }
+    ],
+    "finalViewportCases": [
+      {
+        "case": "60-year-cards",
+        "pass": true
+      },
+      {
+        "case": "61-expanded-ledger",
+        "pass": true
+      },
+      {
+        "case": "62-expanded-search",
+        "pass": true
+      },
+      {
+        "case": "63-ledger-resize-phone",
+        "pass": true
+      },
+      {
+        "case": "64-large-font-ledger",
+        "pass": true
+      },
+      {
+        "case": "65-large-font-collapsed",
+        "pass": true
+      }
+    ],
+    "visualReview": "Contact sheets reviewed; seven material headers/status icons, year summaries, expanded screen, large font, plain independent search and compact count",
+    "syntheticLedger": {
+      "rows": 164,
+      "spendingCny": 1235150.54,
+      "incomeCny": 400,
+      "balanceCny": -1234750.54,
+      "syntheticAddedRows": 135
+    },
+    "intermediateLayoutAndPagingEvidence": {
+      "candidate": "fe700b83feeef49f00c2df3761df715fee7223afa8afa56ee7ab070c428f2818",
+      "path": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/ledger-cards-20261017-fe700b83",
+      "dayPaging": {
+        "swipes": 16,
+        "reachedPreviousYear": true,
+        "incomeVisible": true,
+        "expectedRows": 164
+      },
+      "ledgerViewModelUnchangedInFinal": true,
+      "sevenSkinsExpandedAndCollapsed": 14
+    },
+    "noEditorSavesOrActionWrites": true
+  },
+  "cleanup": {
+    "ownedEmulatorStopped": true,
+    "ownedSerial": "emulator-5594",
+    "noOtherEmulatorCommands": true,
+    "unrelated5592PresentBeforeAndAfter": true,
+    "ownFilesRemoved": [
+      "/sdcard/nanfengji-ledger-cards-window.xml",
+      "/sdcard/Download/ledger-cards-fixture.csv"
+    ],
+    "originalSkinRestored": "玄岩浮影",
+    "viewportRestored": {
+      "size": "Physical size: 1140x2616",
+      "density": "Physical density: 442",
+      "fontScale": "1.0"
+    },
+    "leftAtHome": true,
+    "noUninstallOrClear": true
+  },
+  "delivery": {
+    "mainDeviceInstall": "NOT RUN; no current authorization",
+    "userBills": "Untouched; all fixture imports were emulator-only synthetic rows",
+    "realModelOrCloud": "NOT RUN; outside UI scope",
+    "github": "NOT RUN; no commit/push/release attempt"
+  },
+  "documentationChecks": {
+    "registeredDocuments": 235,
+    "domains": 14,
+    "registryErrors": 0,
+    "localLinksChecked": 124,
+    "missingLinks": 0,
+    "sourceInputsRechecked": 735,
+    "changedInputs": 0,
+    "scopedDiffWhitespace": "PASS"
+  }
+}

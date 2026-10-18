@@ -48,6 +48,10 @@ sealed interface AppOverlay {
         override val saveableKey: String = "overlay:backup-restore"
     }
 
+    data object LedgerSearch : AppOverlay {
+        override val saveableKey: String = "overlay:ledger-search"
+    }
+
     data object CaptureReviews : AppOverlay {
         override val saveableKey: String = "overlay:capture-reviews"
     }
@@ -61,6 +65,9 @@ data class AppNavigationState(
 ) {
     val topOverlay: AppOverlay?
         get() = overlays.lastOrNull()
+
+    val showMainNavigation: Boolean
+        get() = selectedTab == MainTab.HOME && overlays.isEmpty()
 
     val canGoBack: Boolean
         get() = overlays.isNotEmpty() || selectedTab != MainTab.HOME

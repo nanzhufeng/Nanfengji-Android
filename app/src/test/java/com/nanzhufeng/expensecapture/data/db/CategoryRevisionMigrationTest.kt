@@ -44,7 +44,7 @@ class CategoryRevisionMigrationTest {
             db.close(); db = null
             context.openOrCreateDatabase(name, 0, null).use { it.version = 30 }
             db = Room.databaseBuilder(context, AppDatabase::class.java, name).allowMainThreadQueries()
-                .addMigrations(AppDatabase.MIGRATION_30_31, AppDatabase.MIGRATION_31_32).build()
+                .addMigrations(*AppDatabase.MIGRATIONS).build()
             assertEquals(before.getValue(customId), db.expenseDao().findById(customId))
             assertEquals(before.getValue(mealId).copy(l2Category = "早中晚餐"), db.expenseDao().findById(mealId))
             assertEquals(originals, db.correctionLearningDao().listAllEvents())
@@ -72,7 +72,7 @@ class CategoryRevisionMigrationTest {
             db.close(); db = null
             context.openOrCreateDatabase(name, 0, null).use { it.version = 30 }
             db = Room.databaseBuilder(context, AppDatabase::class.java, name).allowMainThreadQueries()
-                .addMigrations(AppDatabase.MIGRATION_30_31, AppDatabase.MIGRATION_31_32).build()
+                .addMigrations(*AppDatabase.MIGRATIONS).build()
             assertEquals(listOf("早中晚餐", "早中晚餐", "烟酒茶"), ids.map { db!!.expenseDao().findById(it)!!.l2Category })
             assertEquals(listOf(12.5, 13.5, 14.5), ids.map { db!!.expenseDao().findById(it)!!.amount })
             assertEquals(3, db.expenseDao().countAll())

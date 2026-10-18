@@ -1,5 +1,8 @@
 package com.nanzhufeng.expensecapture.ui.settings
 
+import androidx.compose.foundation.layout.statusBarsPadding
+
+import com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,20 +48,17 @@ internal fun OneShotCaptureSettingsScreen(onBack: () -> Unit, modifier: Modifier
         }
     }
 
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize().statusBarsPadding()) {
         val readingMaxWidth = readingMaxWidthFor(maxWidth)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 modifier = Modifier.then(readingMaxWidth?.let { Modifier.widthIn(max = it) } ?: Modifier)
                     .fillMaxSize().padding(horizontal = 16.dp),
-                contentPadding = PaddingValues(top = 40.dp, bottom = SettingsBottomContentInset),
+                contentPadding = PaddingValues(bottom = SettingsBottomContentInset),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item {
-                    TextButton(onClick = onBack) {
-                        Text("‹ 一键采集", style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold, color = colors.textPrimary)
-                    }
+                    SecondaryPageHeader(title = "一键采集", onBack = onBack)
                 }
                 item {
                     Card(modifier = Modifier.fillMaxWidth().whiteCardShadow(cardShape), shape = cardShape,

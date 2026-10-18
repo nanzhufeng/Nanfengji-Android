@@ -3,7 +3,7 @@
 
 # 南枫记-Android
 
-南枫记的 Android 独立源码仓库。支持手工记账、主动一键采集与模型识别、图片导入、流水搜索与统计、六套视觉皮肤、导出及完整备份。
+南枫记的 Android 独立源码仓库。支持手工记账、主动一键采集与模型识别、图片导入、流水搜索与统计、六套浅色与一套暗色皮肤、导出及完整备份。
 
 ## 参考南枫记开发文档
 
@@ -11,9 +11,9 @@
 
 参考时默认继承经过验证的产品原则、架构所有权、设计方法和验收标准；南枫记专属的信息架构、六皮肤名称、精确色值和业务规则只能作为样本，不能不加判断地复制到其他产品。
 
-## 当前界面
+## 界面预览（v1.0.18）
 
-以下截图来自 v1.0.17（versionCode 19）的实际 Release 安装包，使用独立 Android 15 模拟器，1140 × 2616 / 442dpi。四页使用同一份3条合成演示账本（总支出46.80元），未登录，不含真实消费记录或账号数据；模拟器预览不代表真机或物理手势验收。
+以下四页来自 v1.0.18/code20 的同一冻结 Release 兼容包，使用本次独立 Android 15 模拟器，1140 × 2616 / 442dpi、标准字体、玄岩浮影皮肤。通过实际表格导入入口导入同一份 3 条合成账本，总支出 46.80 元；未登录，不含真实消费或账号数据。截图只证明对应模拟器页面，不能代替物理手势、触觉、长期 OEM 或真实模型／云验收。[截图与候选说明](docs/screenshots/README.md)。
 
 | 首页 | 流水 |
 |---|---|
@@ -28,7 +28,7 @@
 - Kotlin、Jetpack Compose、Material 3
 - Room、WorkManager、Kotlin Coroutines
 - ML Kit 中文与拉丁文字识别
-- Android 10+（minSdk 29），targetSdk 35
+- Android 10+（minSdk 29），targetSdk 35；主动窗口采集另需 Android 14+（API 34）
 
 ## 本地构建
 
@@ -39,17 +39,20 @@
 3. 执行正式门禁：
 
 ```bash
-./gradlew :app:testDebugUnitTest \\
-  :app:compileDebugAndroidTestKotlin \\
-  :app:lintRelease \\
+./gradlew :app:testDebugUnitTest \
+  :app:compileDebugAndroidTestKotlin \
+  :app:lintRelease \
   :app:assembleRelease
 ```
 
 正式产物输出为：
 
 ```text
-app/build/outputs/apk/nanfeng/日期_南枫记-Android_v1.0.17_兼容更新版.apk
+app/build/outputs/apk/nanfeng/日期_南枫记-Android_v当前版本_正式版.apk
+# 显式核验现装兼容证书并传对应Gradle属性后，后缀为_兼容更新版.apk
 ```
+
+版本以App构建配置为准，实际已安装包只看[项目状态](docs/PROJECT_STATUS.md)。兼容更新必须先核验现装证书，再按[交付合同](docs/contracts/build-and-delivery.md)传`nanfengji.compatibilityUpdateCertificateSha256`；不能把通用正式构建示例当作兼容签名授权。
 
 ## GitHub 发布
 
@@ -75,12 +78,12 @@ app/build/outputs/apk/nanfeng/日期_南枫记-Android_v1.0.17_兼容更新版.a
 - [`docs/CURRENT_HANDOFF.md`](docs/CURRENT_HANDOFF.md)：当前实现、实际验证、风险与下一步。
 - [`docs/project-problem-retrospective/README.md`](docs/project-problem-retrospective/README.md)：项目问题复盘总览及五个专题。
 - [`docs/architecture-governance.md`](docs/architecture-governance.md)：业务概念、公开入口与架构所有权。
-- [`docs/decision-log.md`](docs/decision-log.md)：仍有长期影响的设计与工程决策。
+- [`docs/decision-log.md`](docs/decision-log.md)：按日期保留的历史决策；现行有效规则以合同索引为准。
 - [`docs/app-development-experience-audit.md`](docs/app-development-experience-audit.md)：可复用开发经验和证据边界。
-- [`design-qa.md`](design-qa.md)：当前视觉与交互验收记录。
+- [`design-qa.md`](design-qa.md)：按日期保留的历史视觉与交互验收记录。
 
 ## 隐私与验证资产
 
-真实账单图片、包含真实消费数据的设备截图、验收数据库、签名密钥、本机配置、构建缓存和 APK 均不会进入源码提交。README 仅保留当前代码的脱敏界面截图；正式 APK 通过 GitHub Release 单独发布。
+真实账单图片、包含真实消费数据的设备截图、验收数据库、签名密钥、本机配置、构建缓存和 APK 均不会进入源码提交。README 中的脱敏截图必须注明对应版本／候选；当前四图绑定本次冻结候选，历史截图说明保留在Git中，不能用同版本号推定其他候选等价。正式 APK 通过 GitHub Release 单独发布。
 
 `verification/` 与 `artifacts/` 只属于本机验收层，不进入 GitHub 源码快照；公开仓库中的回归依据以测试代码、脱敏夹具和项目文档为准。

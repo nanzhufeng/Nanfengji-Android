@@ -15,7 +15,7 @@
   "releaseBuild": "PASS",
   "androidTestSourceCompile": "PASS; no connected tests",
   "artifact": {
-    "path": "<local-path>",
+    "path": "/Users/nanzhufeng/GitHub/Nanfengji-Android/20261015_Nanfengji-Android_v1.0.16_CaptureFallbackBudget_CompatibilityUpdate_0a7107a9.apk",
     "sha256": "0a7107a93bfbdcad87e1ff3b02c816bc700630397869f9a1345f4e5a4f30cf4b",
     "bytes": 119812171,
     "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",

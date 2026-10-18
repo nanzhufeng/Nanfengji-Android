@@ -21,7 +21,7 @@
   },
   "confirmedDefect": "Display/controller snapshot or callback registration RuntimeException unregisters all shortcuts and marks connection issue without any retry. A transient failure then leaves capture unusable until a new external refresh/rebind. Empty valid display list was also incorrectly allowed as connected.",
   "red": {
-    "log": "<local-path>",
+    "log": "/Users/nanzhufeng/.codex/artifacts/nanfengji-shortcut-recovery-20261015/nanfengji-switch-recovery-red.log",
     "failedTest": "transient controller failure recovers shortcuts without toggling user choice",
     "failure": "shortcut listener must recover after the controller becomes available"
   },
@@ -56,7 +56,7 @@
     "sourceInputsUnchangedSinceBuildStart": "PASS; 723 files"
   },
   "candidate": {
-    "path": "<local-path>",
+    "path": "/Users/nanzhufeng/.codex/artifacts/nanfengji-shortcut-recovery-20261015/Nanfengji-v1.0.16-ShortcutRecovery-edb9383f.apk",
     "sha256": "edb9383f92849835bb6b17b85e39696f26a8f3426a0b75feaaa592560f781702",
     "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
     "versionName": "1.0.16",
@@ -64,7 +64,7 @@
     "debuggable": false,
     "signatureKind": "historical compatibility certificate; not separate production identity"
   },
-  "sourceInputs": "<local-path>",
+  "sourceInputs": "/Users/nanzhufeng/.codex/artifacts/nanfengji-shortcut-recovery-20261015/source-inputs.json",
   "sourceInputsSha256": "bc5ad2d5dd722c848053ce126c936ec83265993844696c4516f494af92698bc3",
   "installedThisTurn": true,
   "billsModifiedThisTurn": false,

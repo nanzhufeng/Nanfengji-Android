@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
+import com.nanzhufeng.expensecapture.ui.theme.forMutedPageBackground
 
 object AppSurfaceStyle {
     const val topSolidStop = 0.06f
@@ -35,7 +36,7 @@ fun AppSurfaceBackground(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val colors = LocalAppSkinTokens.current
+    val colors = LocalAppSkinTokens.current.forMutedPageBackground()
     val upperTransition = lerp(colors.backgroundTop, colors.background, 0.28f)
     val middleTransition = lerp(colors.backgroundTop, colors.background, 0.70f)
     val lowerTransition = lerp(colors.backgroundTop, colors.background, 0.94f)

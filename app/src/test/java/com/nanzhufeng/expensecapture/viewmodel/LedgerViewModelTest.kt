@@ -34,6 +34,24 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class LedgerViewModelTest {
     @Test
+    fun genericDayModeLoadsContinuousRowsWithoutRestrictingToSpendingOrOpeningADay() = runTest {
+        val repository = FakeLedgerRepository()
+        val viewModel = LedgerViewModel(repository, StandardTestDispatcher(testScheduler), ZoneId.of("UTC"))
+        viewModel.updateGroupMode(LedgerGroupMode.DAY)
+        runCurrent()
+
+        assertEquals(1, repository.pageQueries.size)
+        assertNull(repository.pageQueries.single().includedInSpending)
+        assertNull(viewModel.uiState.value.expandedGroupKey)
+        repository.pageFlows.single().emit(page(3 downTo 1, endReached = true))
+        runCurrent()
+        assertEquals(listOf(3L, 2L, 1L), viewModel.uiState.value.window.items.map(ExpenseEntity::id))
+        viewModel.updateGroupMode(LedgerGroupMode.MONTH)
+        runCurrent()
+        assertTrue(viewModel.uiState.value.window.items.isEmpty())
+    }
+
+    @Test
     fun retryRefreshRestoresLiveWindowAndKeepsCurrentRows() = runTest {
         val repository = FakeLedgerRepository().apply { failNextWindow = true }
         val viewModel = LedgerViewModel(repository, StandardTestDispatcher(testScheduler), ZoneId.of("UTC"))

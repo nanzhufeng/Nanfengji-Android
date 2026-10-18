@@ -1,5 +1,8 @@
 package com.nanzhufeng.expensecapture.ui.settings
 
+import androidx.compose.foundation.layout.statusBarsPadding
+
+import com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -34,15 +37,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nanzhufeng.expensecapture.BuildConfig
 import com.nanzhufeng.expensecapture.ui.common.SuishoujiColors
 import com.nanzhufeng.expensecapture.ui.common.readingMaxWidthFor
 import com.nanzhufeng.expensecapture.ui.common.whiteCardShadow
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
+
+internal const val AboutTypographyScale = 0.85f
 
 internal const val NanfengjiGitHubUrl = "https://github.com/nanzhufeng/Nanfengji-Android"
 
@@ -86,26 +93,22 @@ internal fun AboutScreen(
     val aboutInfo = remember(context) { nanfengjiAboutInfo(context) }
     val cardShape = RoundedCornerShape(22.dp)
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().statusBarsPadding()) {
         val readingMaxWidth = readingMaxWidthFor(maxWidth)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 modifier = Modifier
                     .then(readingMaxWidth?.let { Modifier.widthIn(max = it) } ?: Modifier)
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 40.dp),
+                    .padding(horizontal = 16.dp),
                 contentPadding = PaddingValues(bottom = SettingsBottomContentInset),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item {
-                    Text(
-                        text = "‹ 关于",
-                        modifier = Modifier.clickable(onClick = onBack),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.textPrimary
-                    )
+                    SecondaryPageHeader(title = "关于", onBack = onBack,
+                        titleStyle = MaterialTheme.typography.titleLarge.copy(
+                            fontSize = MaterialTheme.typography.titleLarge.fontSize * AboutTypographyScale,
+                            lineHeight = MaterialTheme.typography.titleLarge.lineHeight * AboutTypographyScale))
                 }
                 item {
                     Card(
@@ -155,6 +158,12 @@ private fun AboutSection(
 ) {
     val colors = LocalAppSkinTokens.current
     val uriHandler = LocalUriHandler.current
+    val bodyStyle = MaterialTheme.typography.bodyLarge.copy(
+        fontSize = MaterialTheme.typography.bodyLarge.fontSize * AboutTypographyScale,
+        lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * AboutTypographyScale,
+        color = colors.textPrimary
+    )
+    val textMeasurer = rememberTextMeasurer()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -163,14 +172,16 @@ private fun AboutSection(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontSize = MaterialTheme.typography.titleLarge.fontSize * AboutTypographyScale,
+                lineHeight = MaterialTheme.typography.titleLarge.lineHeight * AboutTypographyScale),
             fontWeight = FontWeight.Bold,
             color = colors.textPrimary
         )
         SelectionContainer {
             Text(
                 text = body,
-                style = MaterialTheme.typography.bodyLarge,
+                style = bodyStyle,
                 color = bodyColor ?: colors.textSecondary
             )
         }
@@ -189,6 +200,12 @@ private fun AboutSection(
                     end = linkText.length
                 )
             }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val measuredWidth = textMeasurer.measure(
+                    text = annotatedLink, style = bodyStyle, maxLines = 1, softWrap = false
+                ).size.width.coerceAtLeast(1)
+                val fit = minOf(1f, constraints.maxWidth.toFloat() / measuredWidth * 0.99f)
+                val fittedFontSize = (bodyStyle.fontSize.value * fit).sp
             Text(
                 text = annotatedLink,
                 modifier = Modifier
@@ -198,14 +215,17 @@ private fun AboutSection(
                         onClick = { uriHandler.openUri(NanfengjiGitHubUrl) },
                         onLongClick = { clipboard.setText(AnnotatedString(NanfengjiGitHubUrl)) }
                     ),
-                style = MaterialTheme.typography.bodyLarge.copy(color = colors.textPrimary)
+                style = bodyStyle.copy(fontSize = fittedFontSize),
+                maxLines = 1,
+                softWrap = false
             )
+            }
         }
         if (footerText != null) {
             SelectionContainer {
                 Text(
                     text = footerText,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = bodyStyle,
                     color = colors.textPrimary
                 )
             }

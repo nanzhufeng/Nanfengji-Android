@@ -18,6 +18,6 @@ class ExpenseEditRemoveFromListContractTest {
 
     @Test
     fun `restoring to list persists immediately`() {
-        assertTrue(source.contains("hiddenFromDefaultViews = false\n                                            if (!saveInProgress && canSave) saveCurrentDraft()"))
+        assertTrue(Regex("hiddenFromDefaultViews = false\\s+if \\(!saveInProgress && canSave\\) saveCurrentDraft\\(\\)").containsMatchIn(source))
     }
 }

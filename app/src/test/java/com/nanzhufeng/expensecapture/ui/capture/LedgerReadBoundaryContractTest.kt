@@ -17,7 +17,7 @@ class LedgerReadBoundaryContractTest {
     fun ledgerScreenConsumesStructuredBoundedState() {
         assertTrue(screenSource.contains("state: LedgerUiState"))
         assertTrue(screenSource.contains("state.window.items"))
-        assertTrue(screenSource.contains("visible = state.window.items.size"))
+        assertTrue(screenSource.contains("已加载 ${'$'}{state.window.items.size} 笔"))
         assertFalse(screenSource.contains("visible = state.groups.sumOf"))
         assertFalse(screenSource.contains("state.expenses"))
         assertFalse(screenSource.contains("state.nonExpenseEvents"))

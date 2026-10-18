@@ -1,5 +1,6 @@
-<!-- nanfengji-contract-role: reference -->
-> 领域参考：不覆盖当前领域合同；[合同索引](docs/contracts/README.md)。
+<!-- nanfengji-contract-role: history -->
+> 历史证据：全文中的“当前／最新”、版本、旧命令和能力描述只属于各自记录日期，不提供现行规则或操作授权；[合同索引](docs/contracts/README.md)。
+> 当前实现与维护请从[现行入口](docs/development-reference/02-ui-design-reference.md)和[项目状态](docs/PROJECT_STATUS.md)读取。原证据正文不改写。
 
 # 2026-07-23 消费日历周期与筛选边界根因修复 Design QA
 
@@ -297,7 +298,7 @@ final result: passed
 
 ## 比较目标
 
-- source screenshot: `<local-artifact>`
+- source screenshot: `/var/folders/bn/4pttdwp96xj5mv8rbhdlscn40000gn/T/codex-clipboard-db3d627d-1442-4358-a71f-42419c5f6028.jpg`
 - implementation screenshots:
   - Find N5 外屏模拟器日期卡：`/tmp/nzf-date-picker-final.png`
   - OPPO Find N5 日期卡：`/tmp/nzf-date-final-oppo.png`

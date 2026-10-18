@@ -12,16 +12,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.nanzhufeng.expensecapture.ui.theme.AppSkinTokens
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 
 /** All filled actions share the skin surface, including explicit semantic/category colours. */
 internal fun skinButtonColors(tokens: AppSkinTokens, requested: ButtonColors): ButtonColors {
-    if (!tokens.isDark) return requested
     val surface = tokens.actionSurface(requested.containerColor)
+    // Filled brand/category actions use light ink through the mid-tone range;
+    // pale surfaces keep readable dark ink. Resolve after the skin changes the fill.
+    val content = when {
+        surface.alpha < 0.5f -> requested.contentColor
+        surface.luminance() <= 0.45f -> Color.White
+        else -> accessiblePreferredColor(requested.contentColor, Color.Black, surface)
+    }
+    if (!tokens.isDark) {
+        if (content == requested.contentColor) return requested
+        return ButtonColors(surface, content, requested.disabledContainerColor, requested.disabledContentColor)
+    }
     return ButtonColors(
         containerColor = surface,
-        contentColor = accessibleContentColor(surface, tokens.textPrimary, tokens.onAccent),
+        contentColor = content,
         disabledContainerColor = tokens.surfaceRaised,
         disabledContentColor = tokens.textSecondary.copy(alpha = 0.60f)
     )

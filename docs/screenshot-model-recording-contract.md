@@ -3,7 +3,7 @@
 
 # 一键采集与图片模型录入规则合同
 
-> **唯一权威正文。** 本文定义南枫记一键采集与图片模型录入的产品规则、代码所有者和回归门槛。涉及截图来源、页面筛选、模型、分类学习、提示、费用或审计的改动，必须先读本文；其他文档只能链接到这里，不得复制或改写本合同。
+> **本领域唯一正文。** 本文拥有原图模型、候选路由、结构化字段／字段学习、最终裁决输入、费用及审计。系统窗口与授权由实施合同、备注分类记忆由学习合同、目录由分类合同、提示窗口由反馈合同各自持有；不得把本页“唯一”扩张为全领域权威，路由见[合同索引](contracts/README.md)。
 
 ## 1. 目标和终态
 
@@ -37,13 +37,7 @@
 
 ### 2.2 历史自动截图页面筛选（已退役）
 
-本节只记录已退役自动截图链路的历史页面筛选；不得套用到当前主动采集入口。
-
-- 首页、搜索、推荐、直播、聊天、广告、活动页和南枫记页面一律静默。
-- 这是提示资格筛选，不是交易字段抽取。筛选通过后立即挂“正在识别”，原图可读后才开始模型请求。
-- 不得用延迟、全天 UsageEvents 扫描或 OCR 预检拖慢提示。来源判断窗口只覆盖截图前后短时间。
-
-唯一所有者：`ScreenshotSourceAppAccess`、`ScreenshotPromptEvidencePolicy`、`ScreenshotAutoCaptureManager`。
+旧ScreenshotSourceAppAccess／ScreenshotPromptEvidencePolicy／ScreenshotAutoCaptureManager仅保留历史／兼容代码，页面白名单和“首提示挂载后再OCR”不适用于当前主动入口。原限制在[既有历史快照](archive/2026-10-17-before-contract-refresh-screenshot-model-recording-contract.md)留存，不能作为重新启用的合同。
 
 ## 3. 原图模型链路
 
@@ -75,9 +69,9 @@ DeepSeek当前保存的图片模型 → 智谱当前保存的图片模型 → GP
 - 超时和未取得可靠结果的调用异常记录UNKNOWN，未知token/费用保留空值；不记为零元，不把重试当成旧请求未计费的证明。实际发起的各模型分别记录型号、状态和费用；缓存、未配置和避让不伪造调用记录。
 - 任一候选的完整结果或学习补齐后的可裁决结果立即结束；后续较差结果不能覆盖较完整的整笔候选，禁止拼接不同模型交易字段。无完整结果仍保留原图待核对。
 - 分析缓存身份包含模型、配置、分类目录及学习上下文；缓存命中不再读图，同轮各模型共用一次原图编码。PNG原图使用image/png媒体类型。
-- Claude截图请求使用严格JSON Schema；不发送其不支持的temperature。Haiku关闭额外思考，Sonnet使用low effort而非不支持的none。模型设置合并官方目录与已核验的图片模型预设；不开放任意文本型号输入。
+- Claude截图请求使用严格JSON Schema；不发送其不支持的temperature。Haiku关闭额外思考，Sonnet使用low effort而非不支持的none。模型设置合并官方目录与已核验的图片模型预设；OpenRouter候选仅保留GPT-6 Luna、Claude Haiku 5.5、Claude Sonnet 5.5，按预设顺序去重，服务端新增型号及旧缓存均先经过同一过滤策略；不开放任意文本型号输入。
 - 请求成功但字段不足记INCOMPLETE，保留token/费用和回退原因；学习空规则是NO_APPLICABLE_RULE，不能显示为红色调用失败。旧调用与历史价格不改写。
-- 价格依据及能力元数据见[公开模型目录快照](contracts/five-model-catalog-2026-10-15.json)。Haiku标准输入/输出每百万token为USD0.10/0.50，长上下文按官方分档；Sonnet为USD2/10。直连DeepSeek/智谱不能套用OpenRouter转售价格。
+- 估算价目由ScreenshotAiCostEstimator和模型能力元数据持有；[2026-10-15目录快照](contracts/five-model-catalog-2026-10-15.json)是带日期的依据，不是实时官方报价。未重验不刷新价格／可用性日期；直连DeepSeek／智谱不能套用OpenRouter转售价格。
 
 唯一所有者：`SecureScreenshotAiSettings`、`ScreenshotAiVisionModelPolicy`、`ScreenshotAiProviderRouting`、`ScreenshotAiEnrichmentCoordinator`。
 
@@ -129,7 +123,7 @@ DeepSeek当前保存的图片模型 → 智谱当前保存的图片模型 → GP
 
 ### 4.3 最终备注与商品语义分离（2026-09-19）
 
-`productName` 保留模型识别到的商品/服务语义供分类学习；新增 `ledgerRemark` 是按用户确认规则生成的最终备注，二者不得互相覆盖。生成指令唯一所有者为 `ModelLedgerRemarkRules`，版本 `screenshot-transaction-v13-final-ledger-remark` 参与分析身份，防止旧提示缓存直接复用。
+`productName` 保留模型识别到的商品/服务语义供分类学习；新增 `ledgerRemark` 是按用户确认规则生成的最终备注，二者不得互相覆盖。生成指令唯一所有者为 `ModelLedgerRemarkRules`，提示版本由该所有者常量提供并参与分析身份，防止旧提示缓存直接复用。
 
 | 场景 | 最终备注 |
 | --- | --- |
@@ -163,12 +157,12 @@ DeepSeek当前保存的图片模型 → 智谱当前保存的图片模型 → GP
 - 服务商返回实际 `cost` 时，调用记录显示“实际金额”。
 - 未返回 `cost`，但返回输入和输出 token 且当前模型有已登记价目时，显示“金额估算”。
 - 缺 token 或未登记模型价格时，不得伪造金额；审计必须如实标为不可估算。
-- `deepseek-flash` 的估算按当前官方 cache-miss 单价计算，因为响应不提供缓存明细，不能假装使用 cache-hit 价格。
+- `deepseek-flash` 的估算采用源码已登记的 cache-miss 价目，因为响应不提供缓存明细，不能假装使用 cache-hit 价格。该本地价目及带日期目录快照不代表已重验实时官方价格。
 - 调用审计不保存 API Key、原图、订单正文、交易对象、商品、金额或模型原文。
 
 唯一所有者：`ScreenshotAiCostEstimator`、`AiUsageDao`、`NanfengAiSettingsScreen`。
 
-## 7. 仅 adb 的诊断出口
+## 7. 本应用／adb shell 的只读诊断出口
 
 `ScreenshotPipelineAuditProvider` 仅用于 Release 覆盖后的开发诊断，不在前端显示：
 
@@ -177,6 +171,10 @@ DeepSeek当前保存的图片模型 → 智谱当前保存的图片模型 → GP
 | `content://com.nanzhufeng.expensecapture.audit/stage` | 管线阶段、终态码、时间 | 截图、OCR、交易对象、订单、账号、密钥 |
 | `…/category-diagnosis/latest` | 学习是否命中、学习分类与保存分类是否一致 | 交易对象、商品、金额、原图 |
 | `…/usage-diagnosis/latest` | 服务商、模型、成功状态、金额来源是否为实际或估算 | token 数、金额数、请求和响应正文、密钥 |
+| `…/capture-service/recent` | 有界系统授权／绑定／服务生命周期元数据 | 页面正文、其他应用列表、账单、密钥 |
+| `…/http-diagnosis/recent` | 进程内请求阶段、耗时、字节及缓存／推理token统计 | 请求／响应正文、URL凭据、原图 |
+| `…/model-config/current` | 服务ID、启用状态、模型ID、keyPresent布尔值 | 密钥值、账号凭据 |
+| `…/category-recovery/evidence`（只读流） | 分类、稳定编号、时间与不可逆身份摘要 | 金额、交易对象、备注、原始业务正文、原图 |
 
 Provider 必须只读，不能成为修改真实账本的后门。所有查询路由和私有证据流仅允许本应用UID或ADB shell UID读取；查询必须在访问应用状态或数据库前统一校验调用者，普通第三方App不得读取阶段、分类、用量等诊断信息。
 
@@ -187,7 +185,7 @@ Provider 必须只读，不能成为修改真实账本的后门。所有查询�
 | 改动 | 最低回归 |
 |---|---|
 | 主动入口当前窗口与安全拒绝 | `WindowCaptureTargetTest` |
-| 交易页筛选、提示时机、冷态后台 | `ScreenshotBackgroundLifecycleContractTest`、`ScreenshotAutoCaptureManager` 相关测试 |
+| 旧自动发现兼容路径（仅改到该路径时回归，不代表主动入口门槛） | `ScreenshotBackgroundLifecycleContractTest`、`ScreenshotAutoCaptureManager` 相关测试 |
 | 系统快捷操作、窗口取图、会话与恢复 | `ScreenCaptureAccessibilityServiceTest`、`ShortcutProbeManifestTest`、`WindowCaptureTargetTest`、`OneShotCaptureProcessorTest` |
 | 原图模型、路由、模型目录 | `ScreenshotAiProviderRoutingContractTest`、`ScreenshotAiProviderRoutingTest`、`ScreenshotAiVisionModelPolicyTest` |
 | 字段解析、待核对终态 | `ScreenshotEvidenceCoordinatorTest`、`ScreenshotPrivateEvidenceFlowTest` |
@@ -195,7 +193,7 @@ Provider 必须只读，不能成为修改真实账本的后门。所有查询�
 | 交易对象组、别名、修正学习 | `CorrectionLearningWriterTest`、`RoomLedgerMutationServiceTest`、`ScreenshotEvidenceCoordinatorTest` |
 | 费用显示 | `ScreenshotAiCostEstimatorTest` |
 
-完整 JVM 回归与 Release 签名门禁：
+模型领域回归示例（不是完整交付门禁；完整项以[交付合同](contracts/build-and-delivery.md)为准）：
 
 ```bash
 JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' \
@@ -209,7 +207,7 @@ JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' \
 
 1. 不得为了单笔订单、单个交易对象、单个商品或某个截图写白名单、硬编码分类或时间规则。
 2. 不得恢复 OCR 自动入账、模型失败本地补写、模型分类压过修正学习，或手填固定模型名。
-3. 改动本合同定义的行为时，同一提交必须更新本合同、对应测试和 `CURRENT_HANDOFF.md` 的实机事实。
+3. 改动本合同定义的行为时，同步更新本合同、对应测试和 `CURRENT_HANDOFF.md` 中实际达到的验证层；未做真机不得补写实机事实，未提交不得伪称同一提交已交付。
 4. 需要回滚时优先回滚到最近通过本合同全部回归的 Git checkpoint；不得删除学习记录、真实流水或证据来“恢复正常”。
 
 - 模型目录与单笔识别采用不同响应上限：目录8MiB，单笔识别512KiB。HTTP诊断只输出固定错误类别，不保留上游错误正文；地区限制不能误报为密钥失效。临时逐模型对照调用入口验收后移除，正式App不提供该入口。

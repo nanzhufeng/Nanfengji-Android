@@ -292,7 +292,7 @@ fun categoryAccent(category: L1Category): Color = when (category) {
     L1Category.TRANSPORT -> Color(0xFF4D8EDA)
     L1Category.LIVING -> Color(0xFF6C8270)
     L1Category.SHOPPING -> Color(0xFFE15E78)
-    L1Category.MEMBERSHIP -> Color(0xFFB96ADC)
+    L1Category.MEMBERSHIP -> Color(0xFFE0A51B)
     L1Category.ENTERTAINMENT -> Color(0xFF7B6BE5)
     L1Category.LEARNING -> Color(0xFF5C92C2)
     L1Category.SOCIAL -> Color(0xFFE09A4E)

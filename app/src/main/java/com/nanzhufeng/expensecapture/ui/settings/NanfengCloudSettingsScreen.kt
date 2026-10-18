@@ -1,5 +1,9 @@
 package com.nanzhufeng.expensecapture.ui.settings
 
+import androidx.compose.foundation.layout.statusBarsPadding
+
+import com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader
+import com.nanzhufeng.expensecapture.ui.common.BackIconButton
 import android.graphics.BitmapFactory
 import android.util.Log
 import android.content.Context
@@ -170,21 +174,13 @@ internal fun NanfengCloudSettingsScreen(
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(top = 28.dp, bottom = SettingsBottomContentInset),
+        modifier = modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(bottom = SettingsBottomContentInset),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
-                Text("‹ 返回设置")
-            }
-            Text("南枫账号", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text(
-                "可使用 Google 或手机号登录；绑定后可任选方式。南枫云只同步端到端加密后的结构化账本。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp)
-            )
+            SecondaryPageHeader(title = "南枫账号", onBack = onBack)
+
         }
 
         when (val current = state) {
@@ -730,8 +726,10 @@ private fun SignInCard(
             enabled = email.isNotBlank() && password.length >= 10,
             modifier = Modifier.fillMaxWidth()
         ) { Text(if (registerMode) "注册并创建加密保险库" else "邮箱登录") }
-        TextButton(onClick = onToggleMode, modifier = Modifier.fillMaxWidth()) {
-            Text(if (registerMode) "已有邮箱账号，返回登录" else "没有邮箱账号，注册")
+        if (registerMode) {
+            BackIconButton(onClick = onToggleMode, contentDescription = "返回登录")
+        } else {
+            TextButton(onClick = onToggleMode, modifier = Modifier.fillMaxWidth()) { Text("没有邮箱账号，注册") }
         }
     }
 }
@@ -762,7 +760,7 @@ private fun GoogleSignInButton(
         Image(
             painter = painterResource(R.drawable.google_g_logo),
             contentDescription = null,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(30.dp)
         )
         Spacer(Modifier.width(10.dp))
         Text(text, style = MaterialTheme.typography.labelLarge)
@@ -1180,7 +1178,7 @@ internal fun ReadyCard(
                         supportingText = "从此设备上的账号中重新选择",
                         enabled = !googlePickerBusy,
                         accent = SuishoujiColors.MistBlue,
-                        icon = { AppIcon(Icons.Outlined.SwitchAccount, null, tint = SuishoujiColors.MistBlue, modifier = Modifier.size(20.dp)) },
+                        icon = { AppIcon(Icons.Outlined.SwitchAccount, null, tint = SuishoujiColors.MistBlue, modifier = Modifier.size(30.dp)) },
                         onClick = onSwitchGoogleAccount
                     )
                 ) else add(
@@ -1190,7 +1188,7 @@ internal fun ReadyCard(
                         supportingText = "绑定后可任选 Google 或当前方式登录",
                         enabled = !googlePickerBusy,
                         accent = SuishoujiColors.MistBlue,
-                        icon = { AppIcon(Icons.Outlined.SwitchAccount, null, tint = SuishoujiColors.MistBlue, modifier = Modifier.size(20.dp)) },
+                        icon = { AppIcon(Icons.Outlined.SwitchAccount, null, tint = SuishoujiColors.MistBlue, modifier = Modifier.size(30.dp)) },
                         onClick = onBindGoogle
                     )
                 )
@@ -1200,7 +1198,7 @@ internal fun ReadyCard(
                         title = "绑定手机号",
                         supportingText = "增加手机号密码和短信验证码登录",
                         accent = SuishoujiColors.MossGreen,
-                        icon = { AppIcon(Icons.Outlined.SwitchAccount, null, tint = SuishoujiColors.MossGreen, modifier = Modifier.size(20.dp)) },
+                        icon = { AppIcon(Icons.Outlined.SwitchAccount, null, tint = SuishoujiColors.MossGreen, modifier = Modifier.size(30.dp)) },
                         onClick = onBindPhone
                     )
                 )
@@ -1211,7 +1209,7 @@ internal fun ReadyCard(
                         supportingText = "保留本机账本并停止自动同步",
                         showsDisclosure = false,
                         accent = SuishoujiColors.DustyRed,
-                        icon = { AppIcon(Icons.AutoMirrored.Outlined.Logout, null, tint = SuishoujiColors.DustyRed, modifier = Modifier.size(20.dp)) },
+                        icon = { AppIcon(Icons.AutoMirrored.Outlined.Logout, null, tint = SuishoujiColors.DustyRed, modifier = Modifier.size(30.dp)) },
                         onClick = onSignOut
                     )
                 )
@@ -1298,8 +1296,10 @@ private fun FailureCard(state: CloudSyncState.Failure, onRetry: () -> Unit) = Cl
     Text("同步未完成", style = MaterialTheme.typography.titleMedium, color = SuishoujiColors.DustyRed)
     Text(state.message)
     Text("本地数据未被删除或覆盖。", style = MaterialTheme.typography.bodySmall)
-    Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
-        Text(if (state.signedInEmail != null) "重试同步" else "返回账号")
+    if (state.signedInEmail != null) {
+        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("重试同步") }
+    } else {
+        BackIconButton(onClick = onRetry, contentDescription = "返回账号")
     }
 }
 

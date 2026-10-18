@@ -18,7 +18,7 @@ class UiPolishSourceContractTest {
     @Test
     fun dateSheetWrapsItsContentInsteadOfFillingTheScreen() {
         val editor = source("src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseEditScreen.kt")
-        val dateSheet = editor.substringAfter("private fun DatePickerSheet(").substringBefore("enum class FlatIconKind")
+        val dateSheet = editor.substringAfter("private fun DatePickerSheet(").substringBefore("enum class SelectionIconKey")
         assertFalse(dateSheet.contains(".fillMaxHeight()"))
         assertTrue(editor.contains("if (sheet == EditSheet.DATE)"))
     }
@@ -26,7 +26,7 @@ class UiPolishSourceContractTest {
     @Test
     fun dateSheetUsesPrefilledHourMinuteSecondWheelsInsteadOfManualTyping() {
         val editor = source("src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseEditScreen.kt")
-        val dateSheet = editor.substringAfter("private fun DatePickerSheet(").substringBefore("enum class FlatIconKind")
+        val dateSheet = editor.substringAfter("private fun DatePickerSheet(").substringBefore("enum class SelectionIconKey")
 
         assertTrue(dateSheet.contains("TimeWheelPicker("))
         assertTrue(dateSheet.contains("LazyColumn("))
@@ -54,13 +54,13 @@ class UiPolishSourceContractTest {
     fun ledgerUsesSpendingAsThePrimaryMetricAndFlatThemedGroupCards() {
         val ledger = source("src/main/java/com/nanzhufeng/expensecapture/ui/capture/CapturePanelScreen.kt")
         val expenseCard = source("src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseCard.kt")
-        val summary = ledger.substringAfter("private fun LedgerSummaryHeader(").substringBefore("private fun LedgerGroupCard(")
+        val summary = source("src/main/java/com/nanzhufeng/expensecapture/ui/capture/LedgerHeroHeader.kt")
         val groupCard = ledger.substringAfter("private fun LedgerGroupCard(").substringBefore("private fun DaySectionHeader(")
 
-        assertTrue(summary.contains("折算支出"))
-        assertTrue(summary.contains("MoneyText.cny(expense)"))
+        assertTrue(summary.contains("Text(\"支出\""))
+        assertTrue(summary.contains("MoneyText.cny(summary.spendingCny)"))
         assertTrue(groupCard.contains("支出 ${'$'}{MoneyText.plain(group.expense)}"))
-        assertTrue(groupCard.contains("val timeAccent = colors.primaryAccent"))
+        assertTrue(groupCard.contains(".background(colors.surface)"))
         assertTrue(groupCard.contains("val expenseAccent = colors.secondaryAccent"))
         assertFalse(groupCard.contains("Brush.verticalGradient"))
         assertFalse(groupCard.contains("softLayerShadow"))
@@ -151,7 +151,7 @@ class UiPolishSourceContractTest {
         assertFalse(donut.contains("centerDiskBase = selectedColor"))
         assertTrue(donut.contains("innerRadius + 1.5.dp.toPx()"))
         assertFalse(donut.contains("sphereShadowCenter"))
-        assertTrue(donut.contains("rows = rows.take(9)"))
+        assertTrue(donut.contains("rows = rows.take(13)"))
         assertTrue(donut.contains("val selectionEmphasis"))
         assertTrue(donut.contains("targetValue = 0.32f"))
         assertTrue(donut.contains("outerRadius - 5.dp.toPx()"))

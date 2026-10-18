@@ -18,7 +18,8 @@ import java.time.ZoneId
         Index(value = ["source", "timestamp", "id"]),
         Index(value = ["l1Category", "timestamp", "id"]),
         Index(value = ["eventType", "includedInSpending", "timestamp", "id"]),
-        Index(value = ["hiddenFromDefaultViews", "timestamp", "id"])
+        Index(value = ["hiddenFromDefaultViews", "timestamp", "id"]),
+        Index(value = ["dedupGroupId"])
     ]
 )
 data class ExpenseEntity(

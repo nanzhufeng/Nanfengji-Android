@@ -1,7 +1,14 @@
 package com.nanzhufeng.expensecapture.ui.analytics
 
+import androidx.compose.foundation.layout.statusBarsPadding
+
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -11,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -19,6 +27,7 @@ import com.nanzhufeng.expensecapture.data.repository.ManagedCategoryGroup
 import com.nanzhufeng.expensecapture.domain.ledger.mutation.BatchCategoryResult
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerPageDirection
 import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
+import com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader
 import com.nanzhufeng.expensecapture.ui.capture.ExpenseCard
 import com.nanzhufeng.expensecapture.ui.capture.ExpenseCategoryPicker
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
@@ -58,33 +67,48 @@ fun ReportDetailScreen(
     fun toggle(id: Long) { selected = if (id in selected) selected - id else selected + id }
     BackHandler(selecting && !picking) { cancelSelection() }
 
-    Column(modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(colors = textButtonColors, onClick = { if (selecting) cancelSelection() else onBack() }, enabled = !saving) { Text(if (selecting) "取消" else "返回") }
-            Column(Modifier.weight(1f)) {
-                Text(state.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-                Text(if (selecting) "已选 ${selected.size} 条" else "${state.totalCount} 条流水", color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
+    Column(modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SecondaryPageHeader(
+            title = state.title.removeSuffix("明细").trimEnd(),
+            onBack = { if (selecting) cancelSelection() else onBack() },
+            backEnabled = !saving,
+            modifier = Modifier.padding(horizontal = 16.dp),
+            trailingContent = {
+                IconButton(
+                    onClick = { if (selecting) cancelSelection() else selecting = true },
+                    enabled = !saving && state.window.items.isNotEmpty(),
+                    modifier = Modifier.size(48.dp).clip(CircleShape)
+                ) {
+                    Icon(Icons.Outlined.Checklist, contentDescription = if (selecting) "退出多选" else "多选",
+                        tint = if (selecting) colors.primaryAccent else colors.textPrimary)
+                }
             }
-            if (!selecting) TextButton(colors = textButtonColors, onClick = { selecting = true }, enabled = state.window.items.isNotEmpty()) { Text("多选") }
-        }
+        )
         if (selecting) Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(colors = textButtonColors, onClick = { selected = (selected + state.window.items.map { it.id }).distinct() }, enabled = !saving) { Text("全选已加载") }
             TextButton(colors = textButtonColors, onClick = { selected = emptyList() }, enabled = selected.isNotEmpty() && !saving) { Text("清空选择") }
         }
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .background(colors.surface),
+            contentPadding = PaddingValues(bottom = 12.dp)
+        ) {
             state.errorMessage?.let { message -> item { Text(message, color = colors.error, modifier = Modifier.fillMaxWidth().clickable(onClick = onRetry).padding(10.dp)) } }
             itemsIndexed(state.window.items, key = { _, expense -> expense.id }) { index, expense ->
                 ReportDetailLoadTrigger(index, state.window.items.size, onLoadMore)
                 ExpenseCard(
                     expense, onClick = { if (selecting) toggle(expense.id) else onOpenEditor(expense) },
                     onCopy = { onDuplicateExpense(expense) }, onRefund = { onRefundExpense(expense) }, onDelete = { onDeleteExpense(expense) },
+                    embedded = true,
+                    sectionEnd = index == state.window.items.lastIndex,
                     selected = if (selecting) expense.id in selected else null,
                     busy = expense.id in pendingActionIds,
                     onLongClick = { selecting = true; if (expense.id !in selected) selected = selected + expense.id }
                 )
             }
         }
-        if (selecting) Button(colors = actionColors, onClick = { error = null; picking = true }, enabled = selected.isNotEmpty() && categoryGroups.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+        if (selecting) Button(colors = actionColors, onClick = { error = null; picking = true }, enabled = selected.isNotEmpty() && categoryGroups.isNotEmpty(), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
             Text("修改 ${selected.size} 条的分类")
         }
     }

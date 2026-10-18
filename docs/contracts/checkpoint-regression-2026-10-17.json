@@ -1,0 +1,179 @@
+{
+  "date": "2026-10-17",
+  "completed_at": "2026-10-17T21:51:42.607099+08:00",
+  "status": "LOCAL_CODE_CHECKPOINT_COMMITTED; FINAL_REGRESSION_PASSED",
+  "build_before_head": "be25b10e839b61ced23c5c72a21a80a6ee60a35a",
+  "source_inputs": "docs/contracts/checkpoint-source-inputs-2026-10-17.json",
+  "source_count": 774,
+  "delta_from_installed": {
+    "installed_baseline": "14e54888",
+    "paths": [
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/FlatIcons.kt",
+      "app/src/test/java/com/nanzhufeng/expensecapture/architecture/LedgerQueryBoundaryContractTest.kt"
+    ],
+    "production_changes": [
+      {
+        "path": "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/FlatIcons.kt",
+        "kind": "EOF newline normalization only",
+        "otherwise_byte_identical": true
+      }
+    ],
+    "production_behavior_changes": false
+  },
+  "initial_failure": {
+    "totals": {
+      "tests": 1711,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 1
+    },
+    "failures": [
+      {
+        "suite": "com.nanzhufeng.expensecapture.architecture.LedgerQueryBoundaryContractTest",
+        "test": "governanceRegistersTheReadOwnerAndMigrationState",
+        "type": "java.lang.AssertionError",
+        "message": "java.lang.AssertionError",
+        "trace": "java.lang.AssertionError\n\tat org.junit.Assert.fail(Assert.java:87)\n\tat org.junit.Assert.assertTrue(Assert.java:42)\n\tat org.junit.Assert.assertTrue(Assert.java:53)\n\tat com.nanzhufeng.expensecapture.architecture.LedgerQueryBoundaryContractTest.governanceRegistersTheReadOwnerAndMigrationState(LedgerQueryBoundaryContractTest.kt:58)\n\tat java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)\n\tat java.base/java.lang.reflect.Method.invoke(Unknown Source)\n\tat org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)\n\tat org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)\n\tat org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)\n\tat org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)\n\tat org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)\n\tat org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)"
+      }
+    ]
+  },
+  "root_cause": "Architecture documentation test required retired B4 progress labels and historical sentence literals after owner-map consolidation. Production ownership remained implemented. Test now checks unique public read owner/source path/bounded semantics; document explicitly routes window bound to the interface.",
+  "targeted_regression": {
+    "status": "PASS",
+    "test_class": "com.nanzhufeng.expensecapture.architecture.LedgerQueryBoundaryContractTest",
+    "tests": 4
+  },
+  "final_regression": {
+    "command_receipt": "verification/checkpoint-20261017-work/final-regression-2-command.json",
+    "tests": {
+      "tests": 1711,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "passed": 1710,
+    "suites": 294,
+    "skipped": [
+      {
+        "suite": "com.nanzhufeng.expensecapture.data.importexport.BillZipReviewReplayTest",
+        "test": "allRealCandidateGroupsKeepPrefilledFactsAndResolveIndependently"
+      }
+    ],
+    "android_test_sources": "COMPILED ONLY; no connected task",
+    "lint": "PASS",
+    "lint_issue_counts": {
+      "Warning": 100,
+      "Information": 5
+    },
+    "assemble_release": "PASS",
+    "exit": 0,
+    "reason_for_repeat": "EOF-only normalization after staged whitespace check; no business change."
+  },
+  "regression_apk": {
+    "path": "verification/checkpoint-20261017-work/Nanfengji-checkpoint-local-regression.apk",
+    "sha256": "ab0e5159a19b12a6f62949de22d5bc241238297ad049a6e1652e12b55d84536e",
+    "bytes": 120459795,
+    "certificate_sha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "package": "package: name='com.nanzhufeng.expensecapture' versionCode='19' versionName='1.0.17' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'",
+    "debuggable": false,
+    "purpose": "Local build verification only; NOT installed or published"
+  },
+  "original_installed_candidate": {
+    "sha256": "14e548880a49a0fe1c2b7c41c16b9d6e1477e1789da82f8a515576181b1b80d8",
+    "unchanged": true,
+    "device_rechecked_this_task": false
+  },
+  "devices": "NOT RUN",
+  "real_services": "NOT RUN",
+  "remote": "NOT QUERIED OR MODIFIED",
+  "source_production_behavior_changed_this_task": false,
+  "global_memory": "NOT MODIFIED",
+  "checkpoint": {
+    "code_commit": "a3d471092fbab0a2ccb1d3becce0b5223d58380d",
+    "branch": "fix/screenshot-cold-start-audit",
+    "project_files_committed": 349,
+    "newly_tracked_core_inputs": 60,
+    "committed_source_coverage": {
+      "commit": "a3d471092fbab0a2ccb1d3becce0b5223d58380d",
+      "checked_inputs": 774,
+      "missing_or_mismatched": []
+    },
+    "pushed": false,
+    "receipt_note": "Subsequent documentation receipt commit changes no application inputs."
+  },
+  "format_only_delta": {
+    "path": "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/FlatIcons.kt",
+    "before_sha256": "7ba834a97a6d698ce833f61c5cbadc8dfeab92a69c72bc8a76aea1f55f25f0dc",
+    "after_sha256": "5d132d4f7b9327742ed2815b42e4770d855e64c0737851150a3c5fa05d803a31",
+    "removed_trailing_newline_bytes": 1,
+    "otherwise_byte_identical": true
+  },
+  "documentation": {
+    "tool_tests": {
+      "passed": 14,
+      "failed": 0
+    },
+    "registry": {
+      "registered_documents": 249,
+      "domains": 14,
+      "source_bindings_checked": 46,
+      "latest_semantic_audit": "docs/contracts/audit-2026-10-17.md",
+      "errors": []
+    },
+    "links_and_inputs": {
+      "local_links_checked": 1244,
+      "missing_links": [],
+      "anchors_checked": 12,
+      "missing_anchors": [],
+      "business_inputs_checked": 774,
+      "business_inputs_changed": []
+    },
+    "experience_validator": {
+      "status": "PASS",
+      "local_links": 29
+    },
+    "skill_metadata": [
+      {
+        "skill": "debug-nanfengji",
+        "basic_metadata": "PASS",
+        "full_yaml": "NOT RUN; PyYAML unavailable"
+      },
+      {
+        "skill": "develop-nanfengji",
+        "basic_metadata": "PASS",
+        "full_yaml": "NOT RUN; PyYAML unavailable"
+      },
+      {
+        "skill": "review-nanfengji-code",
+        "basic_metadata": "PASS",
+        "full_yaml": "NOT RUN; PyYAML unavailable"
+      },
+      {
+        "skill": "sync-nanfengji-docs",
+        "basic_metadata": "PASS",
+        "full_yaml": "NOT RUN; PyYAML unavailable"
+      },
+      {
+        "skill": "test-nanfengji",
+        "basic_metadata": "PASS",
+        "full_yaml": "NOT RUN; PyYAML unavailable"
+      }
+    ],
+    "workflow_hard_errors": []
+  },
+  "shared_skill_update": {
+    "path": "/Users/nanzhufeng/.codex/skills/develop-apps-with-nanfeng-product-standards/references/app-experience-distillation-sop.md",
+    "sha256": "6e38c3cc852de57d36033fa933012b58c0d6073458ddcaa3f0c3ef6e51acb464",
+    "scope": "General incremental distillation and Git index coverage rules only; local external file, not in project Git history",
+    "before_snapshot": "verification/checkpoint-20261017-work/shared-distillation-sop-before.md"
+  },
+  "git_index_coverage": {
+    "checked_inputs": 774,
+    "index_missing": [],
+    "index_or_worktree_mismatch": [],
+    "initially_untracked_inputs_added": 60,
+    "staged_files": 349,
+    "outside_project_staged": [],
+    "git_diff_check_exit": 0
+  }
+}

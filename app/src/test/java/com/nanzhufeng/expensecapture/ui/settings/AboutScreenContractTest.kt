@@ -42,7 +42,7 @@ class AboutScreenContractTest {
         assertTrue(source.contains("val githubStart = linkText.indexOf(\"GitHub\")"))
         assertTrue(source.contains("textDecoration = TextDecoration.Underline"))
         assertTrue(source.contains("color = SuishoujiColors.NanfengAiActionOrange"))
-        assertTrue(source.contains("style = MaterialTheme.typography.bodyLarge.copy(color = colors.textPrimary)"))
+        assertTrue(source.contains("style = bodyStyle.copy(fontSize = fittedFontSize)"))
         assertTrue(source.contains("uriHandler.openUri(NanfengjiGitHubUrl)"))
 
         val developerPosition = source.indexOf("body = \"开发者：席瑞")

@@ -18,6 +18,23 @@ enum class HeaderMaterial {
     JADE_SATIN
 }
 
+/** Weaken only the shared backdrop tint; foreground actions and numbers use original tokens. */
+internal fun AppSkinTokens.forMutedPageBackground(): AppSkinTokens = copy(
+    background = lerp(if (isDark) Color(0xFF161616) else Color(0xFFF7F7F7), background, pageBackdropTintRetention),
+    backgroundTop = lerp(if (isDark) Color(0xFF1B1B1B) else Color(0xFFE5E5E5), backgroundTop, pageBackdropTintRetention),
+    backgroundWatermark = lerp(if (isDark) Color(0xFF3C3C3C) else Color.White, backgroundWatermark, pageBackdropTintRetention)
+)
+
+/** Neutral card carriers; preserve every action, text, number and semantic accent. */
+internal fun AppSkinTokens.forHomeCardSurfaces(): AppSkinTokens = copy(
+    surface = if (isDark) Color(0xFF252525) else Color.White,
+    surfaceRaised = if (isDark) Color(0xFF2C2C2C) else Color(0xFFFAFAFA),
+    calendarSurface = if (isDark) Color(0xFF252525) else Color.White,
+    calendarCell = if (isDark) Color(0xFF282828) else Color(0xFFFDFDFD),
+    outline = if (isDark) Color(0xFF414141) else Color(0xFFE8E8E8),
+    divider = if (isDark) Color(0xFF3D3D3D) else Color(0xFFEEEEEE)
+)
+
 @Immutable
 data class AppSkinTokens(
     val background: Color,
@@ -54,7 +71,8 @@ data class AppSkinTokens(
     val isDark: Boolean = false,
     val onAccent: Color = textOnHeavy,
     val decorativeSurface: Color = Color.White,
-    val actionContainer: Color = primaryAccent
+    val actionContainer: Color = primaryAccent,
+    val pageBackdropTintRetention: Float = 0.08f
 ) {
     /** Filled controls have their own dark surface; readable accents remain for small labels. */
     fun actionSurface(accent: Color): Color = when {
@@ -123,6 +141,7 @@ enum class AppSkin(
             textSecondary = Color(0xFF6F625B),
             calendarCell = Color(0xFFFAF7F3),
             headerMaterial = HeaderMaterial.CHARCOAL_RELIEF,
+            pageBackdropTintRetention = 0.08f,
             backgroundDecorationAlpha = 0.04f
         )
     ),
@@ -150,6 +169,7 @@ enum class AppSkin(
             textSecondary = Color(0xFF607068),
             calendarCell = Color(0xFFF2F8EF),
             headerMaterial = HeaderMaterial.WOOD_FELT_MAPLE,
+            pageBackdropTintRetention = 0.015f,
             backgroundDecorationAlpha = 0.035f
         )
     ),
@@ -177,6 +197,7 @@ enum class AppSkin(
             textSecondary = Color(0xFF755865),
             calendarCell = Color(0xFFFBF5F6),
             headerMaterial = HeaderMaterial.FROST_CURVE,
+            pageBackdropTintRetention = 0.045f,
             backgroundDecorationAlpha = 0.045f
         )
     ),
@@ -204,6 +225,7 @@ enum class AppSkin(
             textSecondary = Color(0xFF70525F),
             calendarCell = Color(0xFFFBF5F6),
             headerMaterial = HeaderMaterial.RIBBON_LEAF,
+            pageBackdropTintRetention = 0.035f,
             backgroundDecorationAlpha = 0.04f
         )
     ),
@@ -231,6 +253,7 @@ enum class AppSkin(
             textSecondary = Color(0xFF6D5A52),
             calendarCell = Color(0xFFFAF6F0),
             headerMaterial = HeaderMaterial.COPPER_CONTOUR,
+            pageBackdropTintRetention = 0.06f,
             backgroundDecorationAlpha = 0.05f
         )
     ),
@@ -264,6 +287,7 @@ enum class AppSkin(
             textSecondary = Color(0xFF5D6F6A),
             calendarCell = Color(0xFFF2FAF7),
             headerMaterial = HeaderMaterial.JADE_SATIN,
+            pageBackdropTintRetention = 0.025f,
             backgroundDecorationAlpha = 0.035f
         )
     ),
@@ -326,7 +350,8 @@ private fun darkSkinTokens() = AppSkinTokens(
     isDark = true,
     onAccent = Color(0xFF27221D),
     decorativeSurface = Color(0xFF343B45),
-    actionContainer = Color(0xFF3C4C5B)
+    actionContainer = Color(0xFF3C4C5B),
+    pageBackdropTintRetention = 0.06f
 )
 
 private fun skinTokens(
@@ -343,7 +368,8 @@ private fun skinTokens(
     textSecondary: Color,
     calendarCell: Color,
     headerMaterial: HeaderMaterial,
-    backgroundDecorationAlpha: Float
+    backgroundDecorationAlpha: Float,
+    pageBackdropTintRetention: Float
 ): AppSkinTokens = AppSkinTokens(
     background = background,
     backgroundTop = lerp(background, heavySurface, 0.24f),
@@ -385,5 +411,6 @@ private fun skinTokens(
         Color(0xFF6A9FC4)  // 雾霁蓝
     ),
     headerMaterial = headerMaterial,
-    backgroundDecorationAlpha = backgroundDecorationAlpha
+    backgroundDecorationAlpha = backgroundDecorationAlpha,
+    pageBackdropTintRetention = pageBackdropTintRetention
 )

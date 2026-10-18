@@ -3,11 +3,11 @@
 
 # 南枫记项目 Context
 
-## 身份与读取顺序
+## 项目身份与读取顺序
 
 工程ExpenseCaptureSystem，产品南枫记；App目录不是共享父Git根，独立GitHub仓库历史也不同。先读AGENTS、[状态](PROJECT_STATUS.md)、任务交接及[合同索引](contracts/README.md)。Context只做结构路由，不保存旧包、固定模拟器号或重复领域规则。
 
-## 技术与目录
+## 技术栈与目录结构
 
 实际技术版本以[根构建](../build.gradle.kts)、[App构建](../app/build.gradle.kts)、[settings](../settings.gradle.kts)、[Gradle wrapper](../gradle/wrapper/gradle-wrapper.properties)为准。Kotlin/Compose、Room、Coroutines/WorkManager、ML Kit、模型适配、文件协议和云账号均已有实现；依赖存在不代表当前真实服务可用。
 
@@ -17,6 +17,8 @@
 - docs保存当前合同、状态、历史与发布证据；.agents/skills保存重复流程；verification/artifacts为本地历史验收资产，发布显式排除。
 
 ## 当前数据流
+
+通知解析／证据代码仅保留兼容，Release manifest没有注册系统通知监听器；不把代码文件存在称为实时通知采集已启用。
 
 主动快捷操作→目标应用窗口→私有原图/pending身份→原图模型→证据协调/唯一订单裁决→账本写入或重复/非交易/完整复核。主动采集不使用相册发现、UsageEvents准入或本地OCR交易字段兜底。手动图片列表仍有独立OCR解析/逐条导入路径，两者不得混用准入门槛。
 
@@ -29,3 +31,7 @@
 开发、排错、测试、审查、同步分别从项目.agents/skills读取。日常仅跑相关行为回归，交付完整本地门禁；设备、服务和发布须按当前授权。构建/冻结/签名/快照/回读见[交付合同](contracts/build-and-delivery.md)。
 
 当前版本、代码输入、测试时间、设备/服务缺口及远端范围只读[PROJECT_STATUS](PROJECT_STATUS.md)。旧Context中的相册/OCR发现图及包哈希已归档为[历史原文](archive/2026-10-12-before-contract-unification-context.md)，不得作当前操作命令。
+
+## 数据安全与风险
+
+真实账本、原图、签名和账号配置不进入公开源码／通用经验；普通账本修改走已登记领域写入，恢复／事故修正需专属预览、身份及回滚边界。主设备和connected测试门禁遵守AGENTS，不从历史操作记录获得新授权。开关原根因、历史分类未知、岛外收回及真实服务缺口从状态页读取，不因文档／构建通过而消失。

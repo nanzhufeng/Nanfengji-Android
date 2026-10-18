@@ -13,18 +13,37 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import com.nanzhufeng.expensecapture.ui.home.AppSkinHeaderArtwork
+import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinVisualRecipe
+import com.nanzhufeng.expensecapture.ui.theme.forMutedPageBackground
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import com.nanzhufeng.expensecapture.ui.common.AppBackIcon
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardDoubleArrowDown
+import androidx.compose.material.icons.rounded.KeyboardDoubleArrowUp
+import com.nanzhufeng.expensecapture.ui.theme.AppIcon as Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -34,18 +53,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -72,15 +88,13 @@ import com.nanzhufeng.expensecapture.ui.common.rememberAppDatePickerState
 import com.nanzhufeng.expensecapture.ui.common.showAppDatePicker
 import com.nanzhufeng.expensecapture.ui.common.categoryAccent
 import com.nanzhufeng.expensecapture.ui.common.categoryMark
-import com.nanzhufeng.expensecapture.ui.common.softLayerShadow
 import com.nanzhufeng.expensecapture.ui.common.whiteCardShadow
+import com.nanzhufeng.expensecapture.ui.common.softLayerShadow
 import com.nanzhufeng.expensecapture.ui.common.sourceAccent
 import com.nanzhufeng.expensecapture.ui.common.sourceMark
 import com.nanzhufeng.expensecapture.ui.common.filterChipSurface
 import com.nanzhufeng.expensecapture.ui.common.tintedListBorder
 import com.nanzhufeng.expensecapture.ui.presentation.MoneyText
-import com.nanzhufeng.expensecapture.ui.navigation.MainBottomFilterBarBottomInset
-import com.nanzhufeng.expensecapture.ui.navigation.MainBottomNavigationContentInset
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerPageDirection
 import com.nanzhufeng.expensecapture.viewmodel.LedgerGroupMode
@@ -100,6 +114,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun CapturePanelScreen(
+    onBack: () -> Unit,
     state: LedgerUiState,
     interactionState: LedgerInteractionState,
     selectedDateFilter: LedgerDateFilter,
@@ -107,7 +122,7 @@ fun CapturePanelScreen(
     onGroupModeChange: (LedgerGroupMode) -> Unit,
     onSourceFilterChange: (Set<SourceType>) -> Unit,
     onCategoryFilterChange: (L1Category?) -> Unit,
-    onSearchQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
     onExpandGroup: (String) -> Unit,
     onLoadMore: (LedgerPageDirection) -> Unit,
     onRetryPage: () -> Unit,
@@ -129,7 +144,11 @@ fun CapturePanelScreen(
     val listState = interactionState.listState
     val scope = rememberCoroutineScope()
     val isFlatDailySpending = state.presentationMode == LedgerPresentationMode.FLAT_DAILY_SPENDING
-    val isSearchResults = !isFlatDailySpending && state.filters.searchText.isNotBlank()
+    val isDailyList = !isFlatDailySpending && groupMode == LedgerGroupMode.DAY
+    val isSearchResults = state.filters.searchText.isNotBlank()
+    var heroHeight by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val recipe = LocalAppSkinVisualRecipe.current
     val groups = remember(state.groups, state.expandedGroupKey, state.window.items, groupMode) {
         state.groups.map { summary ->
             summary.toLedgerGroup(
@@ -142,9 +161,9 @@ fun CapturePanelScreen(
         state.window.items.mapIndexed { index, expense -> expense.id to index }.toMap()
     }
 
-    LaunchedEffect(groups.firstOrNull()?.key, state.expandedGroupKey, isFlatDailySpending, isSearchResults) {
+    LaunchedEffect(groups.firstOrNull()?.key, state.expandedGroupKey, isFlatDailySpending, isDailyList, isSearchResults) {
         val firstKey = groups.firstOrNull()?.key
-        if (!isFlatDailySpending && !isSearchResults && !interactionState.hasInitializedExpansion && state.expandedGroupKey == null && firstKey != null) {
+        if (!isFlatDailySpending && !isDailyList && !isSearchResults && !interactionState.hasInitializedExpansion && state.expandedGroupKey == null && firstKey != null) {
             interactionState.expandedGroupKey = firstKey
             interactionState.hasInitializedExpansion = true
             onExpandGroup(firstKey)
@@ -158,44 +177,37 @@ fun CapturePanelScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .navigationBarsPadding()
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp)
-                .padding(top = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            LedgerHeader(
-                range = selectedDateFilter,
-                groupMode = if (isFlatDailySpending) LedgerGroupMode.DAY else groupMode,
-                total = state.summary.recordCount,
-                visible = state.window.items.size,
-                summary = state.summary,
-                summaryAvailable = state.status == LedgerReadStatus.READY || state.status == LedgerReadStatus.EMPTY,
-                summaryError = state.errorMessage
-            )
-
-            if (!isFlatDailySpending) {
-                LedgerSearchField(
-                    query = state.filters.searchText,
-                    onQueryChange = { query ->
-                        resetExpansion()
-                        scope.launch { listState.scrollToItem(0) }
-                        onSearchQueryChange(query)
-                    }
+        AppSkinHeaderArtwork(
+            recipe = recipe,
+            trackHeaderContrast = true,
+            modifier = Modifier.fillMaxWidth().height(with(density) { heroHeight.toDp() } + 24.dp)
+        )
+        Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.onSizeChanged { heroHeight = it.height }) {
+                LedgerHeader(
+                    onBack = onBack,
+                    onSearch = onSearch,
+                    summary = state.summary,
+                    summaryAvailable = state.status == LedgerReadStatus.READY || state.status == LedgerReadStatus.EMPTY
                 )
-            }
 
+
+            }
             LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(bottom = MainBottomNavigationContentInset + 58.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.weight(1f)
+                contentPadding = PaddingValues(bottom = if (isFlatDailySpending) 12.dp else 64.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+                // The viewport owns the continuous surface and outline, not recycled rows.
+                modifier = Modifier.weight(1f).fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .background(colors.surface)
             ) {
-                if (isSearchResults) {
+                if (isSearchResults || isDailyList) {
                     searchResultContent(
                         state = state,
+                        search = isSearchResults,
                         windowIndexById = windowIndexById,
                         onLoadMore = onLoadMore,
                         onRetryPage = onRetryPage,
@@ -245,10 +257,11 @@ fun CapturePanelScreen(
                     }
                 }
 
-                groups.forEach { group ->
+                groups.forEachIndexed { groupIndex, group ->
                     item(key = "group-${group.key}") {
                         LedgerGroupCard(
                             group = group,
+                            first = groupIndex == 0,
                             expanded = state.expandedGroupKey == group.key,
                             onClick = {
                                 val currentExpandedKey = state.expandedGroupKey
@@ -268,7 +281,7 @@ fun CapturePanelScreen(
                             item(key = "day-${group.key}-$day") {
                                 DaySectionHeader(dayRows.first().timestamp, dayRows)
                             }
-                            items(dayRows, key = { expenseStableKey(group.key, it) }) { expense ->
+                            itemsIndexed(dayRows, key = { _, expense -> expenseStableKey(group.key, expense) }) { _, expense ->
                                 LedgerWindowLoadTrigger(
                                     index = windowIndexById[expense.id] ?: 0,
                                     size = state.window.items.size,
@@ -281,7 +294,8 @@ fun CapturePanelScreen(
                                     onRefund = { onRefundExpense(expense) },
                                     onDelete = { onDeleteExpense(expense) },
                                     busy = expense.id in pendingActionIds,
-                                    modifier = Modifier.padding(vertical = 0.5.dp)
+                                    embedded = true,
+                                    sectionEnd = expense == group.rows.lastOrNull()
                                 )
                             }
                         }
@@ -312,7 +326,7 @@ fun CapturePanelScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(horizontal = 16.dp)
-                    .padding(bottom = MainBottomFilterBarBottomInset)
+                    .padding(bottom = 6.dp)
             )
         }
 
@@ -367,11 +381,15 @@ fun CapturePanelScreen(
 @Composable
 private fun LedgerSearchField(
     query: String,
-    onQueryChange: (String) -> Unit
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val colors = LocalAppSkinTokens.current
     val focusManager = LocalFocusManager.current
     val shape = RoundedCornerShape(16.dp)
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) { focusRequester.requestFocus(); keyboard?.show() }
     BasicTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -383,9 +401,11 @@ private fun LedgerSearchField(
         cursorBrush = SolidColor(colors.primaryAccent),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .padding(vertical = 8.dp)
             .height(44.dp)
+            .focusRequester(focusRequester)
             .whiteCardShadow(shape)
             .clip(shape)
             .background(colors.surface)
@@ -457,154 +477,107 @@ fun rememberLedgerInteractionState(): LedgerInteractionState {
 
 @Composable
 private fun LedgerHeader(
-    range: LedgerDateFilter,
-    groupMode: LedgerGroupMode,
-    total: Int,
-    visible: Int,
+    onBack: () -> Unit,
+    onSearch: () -> Unit,
     summary: LedgerSummary,
-    summaryAvailable: Boolean,
-    summaryError: String?
+    summaryAvailable: Boolean
 ) {
-    val colors = LocalAppSkinTokens.current
-    val income = summary.incomeCny
-    val expense = summary.spendingCny
-    val balance = summary.balanceCny
-    val statShadow = Shadow(
-        color = colors.heavySurface.copy(alpha = 0.20f),
-        offset = Offset(0f, 1.2f),
-        blurRadius = 3.5f
+    LedgerHeroHeader(
+        summary = summary,
+        summaryAvailable = summaryAvailable,
+        onBack = onBack,
+        onSearch = onSearch
     )
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = "${range.label}流水",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = colors.textPrimary
+}
+
+@Composable
+private fun LedgerGroupExpander(expanded: Boolean, label: String) {
+    val colors = LocalAppSkinTokens.current
+    val shape = RoundedCornerShape(8.dp)
+    val ink = colors.readableAccent(colors.secondaryAccent)
+    val fill = lerp(colors.surface, ink, if (expanded) 0.14f else 0.065f)
+    val outline = lerp(colors.outline, ink, if (expanded) 0.40f else 0.22f)
+    // The whole summary card owns the tap target and pressed indication.
+    Box(
+        modifier = Modifier
+            .size(25.6.dp)
+            .softLayerShadow(shape = shape, elevation = 1.6.dp, ambientAlpha = 0x06, spotAlpha = 0x0A)
+            .clip(shape)
+            .background(fill)
+            .border(0.8.dp, outline, shape),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            if (expanded) Icons.Rounded.KeyboardDoubleArrowUp else Icons.Rounded.KeyboardDoubleArrowDown,
+            contentDescription = label,
+            tint = ink,
+            modifier = Modifier.size(16.dp)
         )
-        Text(
-            text = if (summaryAvailable) "已显示 $visible 条 / 共 $total 条" else "已显示 $visible 条 · ${if (summaryError == null) "汇总读取中" else "汇总读取失败"}",
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.textSecondary
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .softLayerShadow(RoundedCornerShape(21.dp), elevation = 7.dp, ambientAlpha = 0x07, spotAlpha = 0x12)
-                .clip(RoundedCornerShape(21.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            colors.heavySurface,
-                            colors.navContainer
-                        )
-                    )
-                )
-                .padding(horizontal = 15.dp, vertical = 13.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("折算支出", color = colors.textOnHeavy.copy(alpha = 0.72f), style = MaterialTheme.typography.labelSmall)
-                Text(
-                    text = if (summaryAvailable) MoneyText.cny(expense) else "—",
-                    color = colors.textOnHeavy,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    Text(
-                        if (summaryAvailable) "收入 ${MoneyText.plain(income)}" else "收入 —",
-                        color = colors.textOnHeavy,
-                        style = MaterialTheme.typography.labelSmall.copy(shadow = statShadow),
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        if (summaryAvailable) "结余 ${MoneyText.plain(balance)}" else "结余 —",
-                        color = colors.textOnHeavy.copy(alpha = 0.90f),
-                        style = MaterialTheme.typography.labelSmall.copy(shadow = statShadow),
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                if (summary.pendingForeignRateCount > 0) {
-                    Text(
-                        "${summary.pendingForeignRateCount} 笔外币汇率同步中，暂未计入折算合计",
-                        color = colors.textOnHeavy.copy(alpha = 0.78f),
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
-            }
-        }
     }
 }
 
 @Composable
 private fun LedgerGroupCard(
     group: LedgerGroup,
+    first: Boolean,
     expanded: Boolean,
     onClick: () -> Unit
 ) {
     val colors = LocalAppSkinTokens.current
-    val shape = RoundedCornerShape(21.dp)
-    val timeAccent = colors.primaryAccent
+    val shape = RoundedCornerShape(
+        topStart = 24.dp, topEnd = 24.dp,
+        bottomStart = if (expanded) 0.dp else 24.dp,
+        bottomEnd = if (expanded) 0.dp else 24.dp
+    )
     val expenseAccent = colors.secondaryAccent
+    // Expanded summaries join the embedded bill surface; collapsed summaries remain cards.
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(lerp(colors.surface, timeAccent, if (expanded) 0.07f else 0.04f))
-            .border(1.dp, timeAccent.copy(alpha = if (expanded) 0.20f else 0.12f), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+        Modifier.fillMaxWidth()
+            .background(colors.forMutedPageBackground().background)
+            .padding(top = if (first) 0.dp else 4.dp, bottom = if (expanded) 0.dp else 4.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(timeAccent.copy(alpha = 0.09f)),
-                contentAlignment = Alignment.Center
-            ) {
-                FlatIcon(
-                    kind = FlatIconKind.CALENDAR,
-                    color = timeAccent,
-                    modifier = Modifier.size(24.dp),
-                    useIntrinsicPalette = false
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(colors.surface)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        group.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary
+                    )
+                    Text(group.subtitle, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary.copy(alpha = 0.78f))
+                }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "支出 ${MoneyText.plain(group.expense)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = expenseAccent
+                    )
+                    Text(
+                        "收入 ${MoneyText.plain(group.income)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary
+                    )
+                }
+                LedgerGroupExpander(
+                    expanded = expanded,
+                    label = if (expanded) "收起${group.title}" else "展开${group.title}"
                 )
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    group.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.textPrimary
-                )
-                Text(group.subtitle, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary.copy(alpha = 0.78f))
-            }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "支出 ${MoneyText.plain(group.expense)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = expenseAccent
-                )
-                Text(
-                    "收入 ${MoneyText.plain(group.income)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textSecondary
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(22.dp)
-                    .clip(CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(if (expanded) "⌃" else "⌄", color = if (expanded) timeAccent else colors.textSecondary, fontWeight = FontWeight.Bold)
             }
         }
     }
 }
 
 @Composable
-private fun DaySectionHeader(timestamp: Long, rows: List<ExpenseEntity>) {
+private fun DaySectionHeader(timestamp: Long, rows: List<ExpenseEntity>, startCard: Boolean = false) {
     val colors = LocalAppSkinTokens.current
     val date = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).toLocalDate()
     val spendingRows = rows.filter { it.eventType != EventType.INCOME && it.includedInSpending }
@@ -612,6 +585,7 @@ private fun DaySectionHeader(timestamp: Long, rows: List<ExpenseEntity>) {
     val hasPendingRate = spendingRows.any { it.currencyCode != "CNY" && it.rateStatus == RateStatus.PENDING }
     LedgerDateSeparator(
         date = date,
+        startCard = startCard,
         expenseLabel = if (hasPendingRate) {
             "支出 ${MoneyText.plain(expense)} · 汇率同步中"
         } else {
@@ -621,12 +595,13 @@ private fun DaySectionHeader(timestamp: Long, rows: List<ExpenseEntity>) {
 }
 
 @Composable
-private fun LedgerDateSeparator(date: LocalDate, expenseLabel: String) {
+private fun LedgerDateSeparator(date: LocalDate, expenseLabel: String, startCard: Boolean = false) {
     val colors = LocalAppSkinTokens.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .background(colors.surface)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -687,10 +662,10 @@ private fun LazyListScope.flatDailySpendingContent(
         item { EmptyLedgerHint(onCreateExpense) }
         return
     }
-    dates.forEach { date ->
+    dates.forEachIndexed { dateIndex, date ->
         val rows = rowsByDay[date.format(DateTimeFormatter.ISO_LOCAL_DATE)].orEmpty()
         item(key = "flat-day-$date") {
-            FlatDailySectionHeader(date, dailySpending[date])
+            FlatDailySectionHeader(date, dailySpending[date], startCard = dateIndex == 0)
         }
         items(rows, key = { expenseStableKey("flat-$date", it) }) { expense ->
             LedgerWindowLoadTrigger(
@@ -705,7 +680,8 @@ private fun LazyListScope.flatDailySpendingContent(
                 onRefund = { onRefundExpense(expense) },
                 onDelete = { onDeleteExpense(expense) },
                                     busy = expense.id in pendingActionIds,
-                modifier = Modifier.padding(vertical = 0.5.dp)
+                embedded = true,
+                sectionEnd = expense == state.window.items.lastOrNull()
             )
         }
     }
@@ -722,6 +698,7 @@ private fun LazyListScope.flatDailySpendingContent(
 
 private fun LazyListScope.searchResultContent(
     state: LedgerUiState,
+    search: Boolean,
     windowIndexById: Map<Long, Int>,
     onLoadMore: (LedgerPageDirection) -> Unit,
     onRetryPage: () -> Unit,
@@ -746,23 +723,26 @@ private fun LazyListScope.searchResultContent(
         }
     }
 
-    if (state.summary.recordCount > 0 && state.window.items.isNotEmpty()) {
+    if (search && state.summary.recordCount > 0 && state.window.items.isNotEmpty()) {
         item(key = "search-result-summary") {
-            LedgerReadStateHint(
+            Text(
                 if (state.window.items.size < state.summary.recordCount) {
                     "找到 ${state.summary.recordCount} 笔 · 已加载 ${state.window.items.size} 笔，继续下滑查看更多"
                 } else {
                     "找到 ${state.summary.recordCount} 笔"
-                }
+                },
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = LocalAppSkinTokens.current.textSecondary
             )
         }
     }
 
     state.window.items
         .groupBy { dayKey(it.timestamp) }
-        .forEach { (day, rows) ->
+        .entries.forEachIndexed { dayIndex, (day, rows) ->
             item(key = "search-day-$day") {
-                DaySectionHeader(rows.first().timestamp, rows)
+                DaySectionHeader(rows.first().timestamp, rows, startCard = dayIndex == 0)
             }
             items(rows, key = { expenseStableKey("search-$day", it) }) { expense ->
                 LedgerWindowLoadTrigger(
@@ -777,7 +757,8 @@ private fun LazyListScope.searchResultContent(
                     onRefund = { onRefundExpense(expense) },
                     onDelete = { onDeleteExpense(expense) },
                                     busy = expense.id in pendingActionIds,
-                    modifier = Modifier.padding(vertical = 0.5.dp)
+                    embedded = true,
+                    sectionEnd = expense == state.window.items.lastOrNull()
                 )
             }
         }
@@ -794,8 +775,8 @@ private fun LazyListScope.searchResultContent(
 }
 
 @Composable
-private fun FlatDailySectionHeader(date: LocalDate, expense: Double?) {
-    LedgerDateSeparator(date = date, expenseLabel = expense?.let { "支出 ${MoneyText.plain(it)}" } ?: "统计中")
+private fun FlatDailySectionHeader(date: LocalDate, expense: Double?, startCard: Boolean = false) {
+    LedgerDateSeparator(date = date, startCard = startCard, expenseLabel = expense?.let { "支出 ${MoneyText.plain(it)}" } ?: "统计中")
 }
 
 internal fun flatDailyDates(state: LedgerUiState): List<LocalDate> {
@@ -894,7 +875,7 @@ private fun LedgerFilterSheet(
                 LedgerSheet.CATEGORY -> {
                     LedgerSheetOption("全部分类", categoryFilter == null, SuishoujiColors.Sage, iconKindForSelection(SelectionIconKey.ALL)) { onCategory(null) }
                     CategoryCatalog.expenseL1Categories.forEach {
-                        LedgerSheetOption(it.label, it == categoryFilter, categoryAccent(it), iconKindForCategorySummary(it, CategoryCatalog.defaultL2(it))) { onCategory(it) }
+                        LedgerSheetOption(it.label, it == categoryFilter, categoryAccent(it), primaryCategoryIcon(it)) { onCategory(it) }
                     }
                 }
                 LedgerSheet.SOURCE -> {
@@ -1230,4 +1211,43 @@ private fun SourceType?.toLedgerSourceSet(): Set<SourceType> = when (this) {
     null -> emptySet()
     SourceType.CSV -> setOf(SourceType.CSV, SourceType.XLSX)
     else -> setOf(this)
+}
+
+
+@Composable
+fun LedgerSearchScreen(
+    state: LedgerUiState,
+    onBack: () -> Unit,
+    onQueryChange: (String) -> Unit,
+    onLoadMore: (LedgerPageDirection) -> Unit,
+    onRetryPage: () -> Unit,
+    onRetryRead: () -> Unit,
+    onOpenEditor: (ExpenseEntity) -> Unit,
+    onDuplicateExpense: (ExpenseEntity) -> Unit,
+    onRefundExpense: (ExpenseEntity) -> Unit,
+    onDeleteExpense: (ExpenseEntity) -> Unit,
+    pendingActionIds: Set<Long>,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalAppSkinTokens.current
+    val listState = rememberLazyListState()
+    LaunchedEffect(state.filters.searchText) { listState.scrollToItem(0) }
+    val indices = remember(state.window.items) { state.window.items.mapIndexed { index, row -> row.id to index }.toMap() }
+    Column(modifier.fillMaxSize().background(colors.entryBackground).statusBarsPadding().navigationBarsPadding().imePadding().padding(top = com.nanzhufeng.expensecapture.ui.common.AppPageHeaderTopPadding)) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp).clip(CircleShape)) {
+                Icon(AppBackIcon, "返回", tint = colors.textPrimary)
+            }
+            LedgerSearchField(state.filters.searchText, onQueryChange, Modifier.weight(1f))
+        }
+        if (state.filters.searchText.isBlank()) {
+            Text("搜索备注、分类或交易对象", Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+        } else {
+            LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 16.dp), modifier = Modifier.weight(1f)) {
+                searchResultContent(state, true, indices, onLoadMore, onRetryPage, onRetryRead,
+                    onOpenEditor, onDuplicateExpense, onRefundExpense, onDeleteExpense, pendingActionIds)
+            }
+        }
+    }
 }

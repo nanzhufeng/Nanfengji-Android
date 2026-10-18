@@ -22,12 +22,12 @@
 | 新 App、功能规划、架构治理 | [产品与架构参考](01-product-and-architecture-reference.md) | [产品简述](../product-brief.md)、[架构所有权](../architecture-governance.md) |
 | 页面设计、主题、玻璃、导航、折叠屏 | [UI 设计参考](02-ui-design-reference.md) | [Design QA](../../design-qa.md)、[六皮肤与 UI 问题复盘](../project-problem-retrospective/02-skins-and-ui-timeline.md) |
 | OCR、自动采集、导入、分类、备份 | [数据与自动化参考](03-data-automation-reference.md) | 自动截图模型录入必须另读[截图模型录入规则合同](../screenshot-model-recording-contract.md)；再读[截图录入问题复盘](../project-problem-retrospective/01-screenshot-capture-ocr-timeline.md)、[分类体系](../category-system.md) |
-| 测试、模拟器、真机、APK、GitHub | [质量与交付参考](04-quality-and-delivery-reference.md) | [本地构建与设备检查](../local-build-and-device-check.md)、[当前交接](../CURRENT_HANDOFF.md) |
+| 测试、模拟器、真机、APK、GitHub | [质量与交付参考](04-quality-and-delivery-reference.md) | [当前交付合同](../contracts/build-and-delivery.md)、[当前交接](../CURRENT_HANDOFF.md)；旧[设备方法库](../local-build-and-device-check.md)仅作历史 |
 | 反复出错、需要复盘根因 | [问题复盘总览](../project-problem-retrospective/README.md) | [开发经验正式审计](../app-development-experience-audit.md)、[决策日志](../decision-log.md) |
 
 ## 权威顺序
 
-同一事实冲突时按以下顺序判断：
+用户当前明确要求及安全门禁优先。以下是工程事实的证据优先级，不是用代码存在否定用户要求的许可：
 
 1. 当前可运行代码与最新真实设备/真实服务证据。
 2. [项目状态](../PROJECT_STATUS.md)、[当前交接](../CURRENT_HANDOFF.md) 与 [项目 Context](../context.md)；摘要必须匹配相应代码基线和验证范围。
@@ -55,7 +55,7 @@
 ### 只属于南枫记的项目事实
 
 - 首页、流水、中央记一笔、图表、设置的五区结构。
-- 六套皮肤名称、资产、精确颜色、具体 dp、消费分类和截图记账业务。
+- 六浅一暗的皮肤名称、资产、精确颜色、具体 dp、消费分类和截图记账业务。
 - Find N5 视口、OPPO 安装规则、当前 APK、测试数量和 GitHub Release。
 
 这些事实可以作为实现样本，不能在无关产品中自动复制。
@@ -77,4 +77,4 @@
 - 所有权变化更新 `architecture-governance.md`；长期选择更新 `decision-log.md`。
 - UI 项目基线变化更新 UI 专题与 Design QA；具体色值和几何仍以当前源码为准。
 - 同类问题再次发生时更新原专题，不新建日期相近的重复说明。
-- 有长期价值的更新同步到 Obsidian 原正式页；临时日志、真实截图、数据库和密钥不归档。
+- 本项目文档维护不自动扩张到Obsidian、用户级Skill或其他软件；有独立同步授权时才更新对应正式页。临时日志、真实截图、数据库和密钥不归档。

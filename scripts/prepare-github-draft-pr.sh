@@ -104,5 +104,5 @@ else
     --head "$branch" \
     --draft \
     --title "release: 南枫记 Android v${version_name}" \
-    --body "从 GitHub main 建立的干净发布快照。已排除本机构建、验收产物与敏感配置；合并 main 后必须重新构建、核验并创建新的正式 Release。"
+    --body "从 GitHub main 建立的发布源码候选。发布前须复核过滤范围、敏感配置及源码输入；与已冻结安装包逐项等价后交付原字节。若应用输入改变，重新完成构建、验证和冻结，再创建独立版本 Release。"
 fi

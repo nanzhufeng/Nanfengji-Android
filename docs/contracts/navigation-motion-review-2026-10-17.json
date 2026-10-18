@@ -1,0 +1,29 @@
+{
+  "date": "2026-10-17",
+  "scope": "root-navigation-only",
+  "candidateSha256": "2e2b65a1e1d2911692a7e718f48aa6ce7327aea265c3b737f35f61a174be5824",
+  "candidatePath": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/navigation-motion-20261017-2e2b65a1/Nanfengji-navigation-candidate.apk",
+  "sourceInputs": 738,
+  "tests": {
+    "tests": 1676,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "isolatedAvd": "emulator-5594",
+  "installedReadbackMatches": true,
+  "checks": [
+    "root click and back",
+    "left/right order and boundaries",
+    "ledger row and pie gesture priority",
+    "overlay and settings child guard",
+    "filter and settings scroll state",
+    "wide/narrow and 1.3 font",
+    "system animator scale zero",
+    "rapid interruption/back"
+  ],
+  "baseline": "47ecf24a",
+  "measurementLimit": "Visual sequence comparison only; uncontrolled coldness and CPU load prohibit timing/FPS improvement claims.",
+  "deviceBoundary": "Main phone not installed or tested; no existing bill mutated.",
+  "evidence": "/Users/nanzhufeng/CodexProjects/software-dev/ExpenseCaptureSystem/verification/navigation-motion-20261017-2e2b65a1/navigation-ui"
+}
