@@ -96,5 +96,11 @@
     "physicalHaptic": "NOT RUN",
     "fullSkinMatrix": "NOT RUN"
   },
-  "publication": "PENDING"
+  "publication": {
+    "status": "PASS",
+    "release": "https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.19",
+    "releaseCommit": "d3591b9db6dea9da8b2b0e35ade68c8363219d8a",
+    "receipt": "v1.0.19-publication.json",
+    "remoteDownloadMatchesFrozen": true
+  }
 }
