@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- A project invoice and incoming fee coin replace repair tools. -->
+    <path android:fillColor="#FF000000" android:fillType="evenOdd"
+        android:pathData="M4,2H9L13,6V20C13,21.1 12.1,22 11,22H4C2.9,22 2,21.1 2,20V4C2,2.9 2.9,2 4,2Z M9,3.5V6H11.5Z M4,9h6.5v1.7h-6.5ZM4,13h5v1.7h-5Z" />
+    <path android:fillColor="#FF000000"
+        android:pathData="M17.4,2H19.4V6.5H22L18.4,10.3L14.8,6.5H17.4Z" />
+    <path android:fillColor="#FF000000" android:fillType="evenOdd"
+        android:pathData="M22.799999999999997,17A4.6,4.6 0,1 0,13.6,17A4.6,4.6 0,1 0,22.799999999999997,17Z M15.1,13.4H16.5L18,15.3L19.5,13.4H20.9L19.2,15.7H20.7V16.8H18.7V17.5H20.7V18.6H18.7V19.5H17.3V18.6H15.3V17.5H17.3V16.8H15.3V15.7H16.8Z" />
+</vector>

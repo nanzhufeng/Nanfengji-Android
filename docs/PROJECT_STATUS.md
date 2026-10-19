@@ -1,59 +1,61 @@
 <!-- nanfengji-contract-role: state -->
-> 当前能力与验证快照；历史过程见[归档](archive/2026-10-18-before-contract-refresh-PROJECT_STATUS.md)，规则见[合同索引](contracts/README.md)。
+> 当前能力与验证快照；旧阶段原文见[归档](archive/2026-10-19-before-contract-refresh-PROJECT_STATUS.md)，规则见[合同索引](contracts/README.md)。
 
 # Project Status
 
-## 当前基线（2026-10-18，Asia/Shanghai）
+## Verified
 
-- 产品：南枫记Android，App目录ExpenseCaptureSystem；Git根为父目录software-dev，与独立GitHub仓库历史不同。
-- Code baseline：应用代码checkpoint `652926d301e5ff7b7229332c164f341d96bef9c8`，分支`fix/screenshot-cold-start-audit`；776项应用输入已与该COMMIT的Git索引逐项核验；后续文档回执提交不改应用输入。
-- 当前配置：1.0.18／code20，Room schema33；配置／迁移链由源码持有。[App构建](../app/build.gradle.kts)、[数据库](../app/src/main/java/com/nanzhufeng/expensecapture/data/db/AppDatabase.kt)。
-- 当前冻结输入：776项，[已纳入Git的逐文件清单](contracts/checkpoint-source-inputs-2026-10-18.json)。本轮合同／checkpoint前后逐项一致；旧774项清单只属于原候选。
-- 已安装候选：SHA-256 `56dd156518b3a222bd1c24d0258da86af0e6f5ae448eb219a773c043a1e78d9c`，非debuggable Release，沿用现装历史兼容证书；不能称为独立生产签名身份。[冻结元数据](../verification/shadow-sync-overlay-20261018-work/frozen-apk.json)。
-- 同步：独立GitHub源码PR #27已合入main，v1.0.18正式Release／latest及标签已核验；发布源码提交`7e5fa3b2f14858e40571ca46330ece7764ba21c5`。本地父仓库分支仍无upstream，不推送该历史；发布回执文档后续单独固化，不改变应用输入。
+- Last verified: 2026-10-19T19:56:07.762955+08:00；本轮仅完整复盘与文档维护复核；应用回归仍为2026-10-19 19:35 +08:00原回执，设备／服务仍引用原日期。
+- Branch: fix/screenshot-cold-start-audit；App目录ExpenseCaptureSystem，Git根为父目录software-dev。
+- Code baseline: `91f3ea37a98b47131e03736e256cbcfc0cb669b0`；Verification scope: COMMIT，792项应用输入逐项核对，见[发布输入](releases/v1.0.19-source-inputs.json)。后续文档提交不改此基线。
+- Status: Active；代码checkpoint纳入全部17个新增核心文件及旧OCR诊断页删除，GitHub独立历史不混推。
 
-## 本轮完整复盘与已完成checkpoint
+## Current
 
-代码13文件增量与最终回归已先后提交为`652926d`／`0489880`，新增阴影所有者及原生像素回归入库，776项索引字节与冻结清单一致。[增量正式审计](contracts/checkpoint-experience-audit-2026-10-18.md)已完成。
+本地优先账本、手工／主动窗口采集／图片与表格导入／人工复核、分类、统一查询图表、订阅、导出备份和可选账号云已有实现。通知仅保留解析兼容，Release不注册实时监听；退役相册自动采集、自动删图、自动备注整理、功能审阅和Shizuku实验保持退役。准确行为由[14领域合同](contracts/README.md)持有。
 
-本次随后完整复盘：盘点1,204个文件，扫描1,125个第一方文本，核对当前分支244条／全部本地可达引用245条项目提交范围；私密配置仅统计元数据。已更新[完整开发档案](南枫记完整开发档案.md)、长期AGENTS、五类项目Skill及[迁移经验](可迁移开发经验.md)，旧档案归档。范围／检查／未确认项见[机器汇总](../verification/project-retrospective-20261018-work/retrospective-summary.json)。复盘阶段的文档整理已完成，随后纳入本次发布候选；应用输入保持776项不变。复盘阶段没有新构建、设备或远端动作，后续发布按下面单独记录。
+本次固化此前已完成的设置重组与四项导入入口、导出先选后提交、明暗表面、指定图标和16色图表，以及分类编辑状态／稳定身份修复；不新增业务功能。规则、根因及增量证据见[checkpoint记录](contracts/checkpoint-experience-audit-2026-10-19.md)。
 
-## GitHub v1.0.18发布交付
-
-[源码PR #27](https://github.com/nanzhufeng/Nanfengji-Android/pull/27)已合并，[v1.0.18](https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.18)已正式发布并核验为latest。源码1200个文件、776项应用输入与4张README图逐项匹配；APK复用56dd1565原字节，下载大小／SHA／server digest一致，仅保留目标APK附件。30个临时传输块、helper分支及本次独立模拟器已清理。[发布回执](releases/v1.0.18-publication.json)、[验证边界](releases/v1.0.18-verification.json)。
-
-本次独立可见模拟器经真实CSV入口导入3条合成账本，四页总额46.80元一致，字体弹窗图示和渐隐阴影已可见核对。主设备、物理触觉、真实模型／账号云本轮NOT RUN；原自动门禁按日期／候选复用，没有重建或重签。兼容证书与独立生产签名继续分开披露。
-
-## 当前能力与唯一正文
-
-本地账本、手工／主动窗口采集／手动图片与表格／复核／分类／查询图表／订阅／导出备份及可选账号云已有实现；通知只保留兼容解析，Release未注册实时监听器。准确业务与代码所有者见[14领域合同](contracts/README.md)及[架构地图](architecture-governance.md)。
-
-最近已安装界面增量包括共享日历容量与固定曲线绘图区、会员金色／AI橙色／VIP徽标、方形品牌统一圆角、图表圆底返回、币种图标70%缩放、字体大小图示和扩大渐隐阴影、同步上下传输图标及日历柱图换柱触觉。规则由[UI合同](development-reference/02-ui-design-reference.md)持有；安装不代表这些状态均已实机验收。
-
-旧相册监听、原图自动清理、自动备注整理、功能审阅及Shizuku实验维持退役，不因旧文档或测试复活。
-
-## 验证分层
-
-| 层级 | 最近适用证据与限制 |
+| 产物身份 | 最近有效证据及边界 |
 | --- | --- |
-| 应用本地门禁（新执行，2026-10-18） | 1714项／1713通过／1既有私密ZIP夹具缺失跳过；Android测试源码仅编译、Release Lint为100 Warning／5 Information无Error、Release构建通过；[本轮最终回归](contracts/checkpoint-regression-2026-10-18.json)，新构建包未安装，原已装包保持 |
-| 手机覆盖（复用，2026-10-18） | 用户明确授权后Find N5同签名保数据覆盖；回读同SHA，14089条账单／业务摘要／5项无障碍设置／首装时间和CE／DE数据inode保持，临时APK清理；未自动启动UI。[安装回执](../verification/shadow-sync-overlay-20261018-work/overlay-receipt.json) |
-| 像素／模拟器／实机UI | 新阴影有原生Android图形像素回归；完整页面／实机阴影仍待用户确认。其他旧模拟器证据各自绑定原候选，不合并冒充最新全状态验收 |
-| 完整复盘（新执行） | 全量结构／历史范围与关键消费者复核、文档和Skill维护检查；应用门禁复用前述回执，未在复盘阶段重跑。完整范围与限制见机器汇总 |
-| 本轮合同审计 | 全量注册／结构、现行领域重点语义及源码消费者核对、工具／链接／锚点／保真验证；[最新审计](contracts/audit-2026-10-18.md)。没有应用构建、设备或外部服务动作 |
-| 真实模型／账号云／远端 | 本轮NOT RUN；历史价格、登录、模型可用性、同步或发布只对原日期／配置成立 |
+| 本轮发布候选，主设备未安装 | 1.0.19／code21，schema33；SHA-256 `4a58ee8f1b92d1c605c359605df657d2f086472dbba14237e20a0d7122cc1bf2`，非debuggable、沿用已核验历史兼容证书，非独立生产签名。[发布验证与冻结信息](releases/v1.0.19-verification.json) |
+| 最近实际安装，2026-10-19 | Find N5／PKH120回读6413b914…候选，与本轮源码输入相同但APK字节不同；14095条账单、74条分类及审计、旧修正／恢复记录、首装身份、CE／DE inode和5项无障碍设置保持。[安装回执](../verification/category-edit-overlay-20261019-work/overlay-receipt.json) |
+| 最近远端发布回执，2026-10-18 | v1.0.18公开包56dd1565…／776项旧输入；源码PR27已合并，文档PR28另行固化。本轮没有查询／更新远端，不能称新checkpoint已发布。[发布回执](releases/v1.0.18-publication.json) |
 
-## 已知缺口与债务
+## 当前发布增量
 
-1. 原开关随机关闭触发源UNKNOWN；有界诊断与回调恢复不等于根治。缺日志不能证明未撤权。
-2. 饮食新分类尚未命名／实现；69条缺原分类事实保持，不猜恢复。
-3. 灵动岛只支持岛面切换，岛外点击收回仍有标准与实现差距；不暗加触摸接管。
-4. 最新完整皮肤×页面×字体、物理手势／折叠、长期OEM及真实模型／账号云未全验收。
-5. Activity／解析器／裁决／编辑／设置等大文件、schema未导出、Manifest旧说明及发布过滤／强制清理风险仍在；仅在后续触及概念时独立处理。
-6. 旧全局UI启发式17/19反映旧HeroCard／painterResource假设；不为凑分回退当前实现，不替代可见状态验证。
+用户明确要求打包上传GitHub。版本1.0.19／code21，应用功能不变；最新完整回归／Release构建验签通过，独立模拟器实际导入3条合成记录并核对四页46.80元。源码候选待PR合并与Release上传回读；未将旧发布事实当本次完成证据。源目录与独立GitHub历史分开，原标签／附件不覆盖。
 
-## 下一步（需对应任务范围）
+## In Progress / Blocked
 
-- 等用户确认当前阴影／图标与马达体验，异常按准确候选复现。
-- 有新故障证据时沿唯一所有者排查，维持主设备隔离和数据门禁。
-- 本次发布已完成反向核验；后续仅按新任务范围操作，不自动安装手机或验证真实服务。
+代码固化、最终本地回归及合同整理已由前轮完成；本轮仅完整复盘、更新档案和五类Skill，检查范围见[复盘汇总](contracts/project-retrospective-2026-10-19.json)。没有继续实施新功能。学习原历史核验因上轮手机断开仍未完成，不在本轮重放设备动作。
+
+## Tests
+
+| 检查 | 结论与适用范围 |
+| --- | --- |
+| 本地全量单测（2026-10-19 19:35，本轮复用） | 296 suites／1726项：1725通过，0失败／错误，1项既有私密ZIP夹具缺失跳过；含14项真实Compose→提交→Room→重开回归 |
+| Android测试源码 | 编译PASS；未执行仪器／connected测试，永久禁用该类执行 |
+| Release Lint／构建／验签 | 2026-10-19 19:35原回执为99 Warning、5 Information、0 Error；Release构建及验签PASS，99个任务实际执行（本轮未重跑），见[回归回执](contracts/checkpoint-regression-2026-10-19.json) |
+| 本轮文档维护 | 完整盘点、结构／Git历史与关键路径复核、Skill元数据、全量注册／链接／锚点和输入保真；新执行范围见[复盘摘要](contracts/project-retrospective-2026-10-19.json)，前轮[语义审计](contracts/audit-2026-10-19.md)日期保留 |
+| 设备／模型／云／远端 | 本轮NOT RUN；旧安装／模拟器／真实服务结果不刷新日期，也不合并冒充新候选验收 |
+
+## Verification Gaps
+
+- 学习核对PARTIAL：上轮安装后事件452→453，453为HISTORICAL_BACKFILL；后续另见454／revision2／PERSONAL_HISTORY。严格门禁保留STOPPED；仅排除453仍含后来新增454，不能证明旧记录被改写。断连后未完成原学习组完整一致性核对，也不宣称该组不变。
+- 原启动ANR及采集开关随机关闭根因未闭环；诊断／恢复代码、安装成功和本地回归不代替原故障验收。
+- 饮食新分类尚未命名／实现；69条缺原分类不猜改。岛外点击收回未实现。
+- 完整皮肤×页面×字体、物理折叠／手势／触觉、长期OEM及真实模型／账号云未全验收。导出面板固定白底、选中文字按皮肤对比度解析，与全暗色／不要蓝色目标的全状态符合性仍欠验证。
+- 大文件、Room exportSchema=false、Manifest旧说明、旧UI启发式及发布过滤／强制清理风险保持登记，不借文档整理重构。
+
+## Sync & Safety
+
+- Code/docs: LOCAL ONLY；本轮仅建立本地代码和文档checkpoint，当前分支无upstream，未push／PR／发布。
+- Git working tree: 开始本轮时项目干净，HEAD为bf48388277afb92354d38d86cf37782fcb7cdb8d；当前仅本轮文档／Skill为未提交LOCAL ONLY。
+- Rollback point: 代码历史保留652926d旧checkpoint及本轮完整代码提交；不是设备回滚或历史数据恢复授权。
+- Secrets/config risk: 未读取私密配置值；公开提交排除verification、APK、账本与凭据。本轮检查限显式候选，未做整仓历史秘密审计。
+
+## Next
+
+1. 后续仅按用户新任务处理上述验证缺口；不自动安装、重试学习核对或调用真实服务。
+2. 如需发布，重新核对独立Git根／当前远端和候选，不覆盖已发布v1.0.18标签或资产。

@@ -13,6 +13,7 @@
 | 统一读取 | [LedgerQueryRepository](../app/src/main/java/com/nanzhufeng/expensecapture/data/repository/LedgerQueryRepository.kt) | 流水、搜索、图表、汇总分桶与导出；有界窗口由接口及其MAX_WINDOW_SIZE持有，格式化不重解释事实 |
 | 备注真值 | [LedgerRemarkPolicy](../app/src/main/java/com/nanzhufeng/expensecapture/domain/ledger/LedgerRemarkPolicy.kt) | 列表、编辑、文件与备份；null、显式空串、历史回退分开 |
 | 分类目录 | [CategoryRepositoryImpl](../app/src/main/java/com/nanzhufeng/expensecapture/data/repository/CategoryRepositoryImpl.kt) | 管理、选择器、学习及导入；[分类合同](category-system.md)拥有稳定键／退役名／当前目录 |
+| 编辑分类草稿 | [ExpenseEditScreen](../app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseEditScreen.kt) | 状态容器按草稿身份、收支选择分开；按最新目录验证稳定key，历史未变引用保留；[分类合同](category-system.md) |
 | 分类展示 | [CategoryPresentation](../app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CategoryPresentation.kt) | 各入口共用名称与图标；[UI合同](development-reference/02-ui-design-reference.md) |
 | 模型订单裁决 | [ScreenshotEvidenceCoordinator](../app/src/main/java/com/nanzhufeng/expensecapture/data/screenshot/ScreenshotEvidenceCoordinator.kt) | 主动采集、证据和复核，经唯一订单裁决后写账；[模型合同](screenshot-model-recording-contract.md) |
 | 窗口采集 | [ScreenCaptureAccessibilityService](../app/src/main/java/com/nanzhufeng/expensecapture/data/capture/ScreenCaptureAccessibilityService.kt) | 系统快捷回调→窗口原图→处理器；[实施合同](one-shot-capture-implementation.md) |
@@ -21,6 +22,7 @@
 | 模型服务 | [ScreenshotAiEnrichmentCoordinator](../app/src/main/java/com/nanzhufeng/expensecapture/data/ai/ScreenshotAiEnrichmentCoordinator.kt) | 候选串行、完整响应预算与缓存；服务目录和已存配置由SecureScreenshotAiSettings持有 |
 | 模型目录与顺序 | [ScreenshotAiProviderRouting](../app/src/main/java/com/nanzhufeng/expensecapture/domain/ai/ScreenshotAiProviderRouting.kt) | 路由不由设置菜单排列决定；ScreenshotAiVisionModelPolicy统一过滤网络目录与旧缓存 |
 | 修正学习 | [CorrectionLearningWriter](../app/src/main/java/com/nanzhufeng/expensecapture/data/repository/CorrectionLearningWriter.kt) | 真实编辑事实→后台可恢复学习；[备注学习](contracts/remark-category-learning.md)及模型字段学习各自限定范围 |
+| 学习恢复与历史登记 | [CorrectionLearningHistoricalBackfill](../app/src/main/java/com/nanzhufeng/expensecapture/data/repository/CorrectionLearningHistoricalBackfill.kt)／[Scheduler与Worker](../app/src/main/java/com/nanzhufeng/expensecapture/data/ai/LedgerLearningWorker.kt) | Application启动恢复门禁后调度；pending恢复与旧人工修正本地登记分开，不虚构原值，不自动外发历史样本；[学习合同](contracts/remark-category-learning.md) |
 | 学习归纳 | [LedgerLearningCoordinator](../app/src/main/java/com/nanzhufeng/expensecapture/data/ai/LedgerLearningCoordinator.kt) | 只有真实请求进入AiUsageDao；本地精确记忆不冒充模型归纳 |
 | 待核对 | [CaptureReviewCoordinator](../app/src/main/java/com/nanzhufeng/expensecapture/domain/capture/review/CaptureReviewCoordinator.kt) | 保存完整候选、原始证据与人工决定；读模型不能自动确认旧任务 |
 | 手动图片 | [ImageImportDecisionCore](../app/src/main/java/com/nanzhufeng/expensecapture/data/importexport/ImageImportDecisionCore.kt) | 原图／OCR／逐条裁决／复核；与主动原图模型入口分开，月汇总不能否决可信明细 |

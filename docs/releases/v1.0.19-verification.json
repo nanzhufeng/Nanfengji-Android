@@ -1,0 +1,100 @@
+{
+  "verifiedAt": "2026-10-19T20:08:14.056737+08:00",
+  "scope": "COMMIT",
+  "codeBaseline": "91f3ea37a98b47131e03736e256cbcfc0cb669b0",
+  "sourceCount": 792,
+  "tests": {
+    "tests": 1726,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "suites": 296,
+  "passed": 1725,
+  "skipped": [
+    "com.nanzhufeng.expensecapture.data.importexport.BillZipReviewReplayTest.allRealCandidateGroupsKeepPrefilledFactsAndResolveIndependently"
+  ],
+  "androidTestSourceCompilation": "PASS - no execution",
+  "lintRelease": {
+    "Warning": 99,
+    "Information": 5
+  },
+  "assembleRelease": "PASS",
+  "verifyReleaseSigningIdentity": "PASS",
+  "candidateSha256": "4a58ee8f1b92d1c605c359605df657d2f086472dbba14237e20a0d7122cc1bf2",
+  "candidateBytes": 120470123,
+  "package": "com.nanzhufeng.expensecapture",
+  "versionName": "1.0.19",
+  "versionCode": 21,
+  "debuggable": false,
+  "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+  "signingBoundary": "Historical compatibility certificate; not an independent production signing identity",
+  "mainDevice": "NOT RUN",
+  "realModelAndCloud": "NOT RUN",
+  "assetName": "20261019_Nanfengji-Android_v1.0.19_CompatibilityUpdate.apk",
+  "sourceInputManifest": "docs/releases/v1.0.19-source-inputs.json",
+  "uiEvidence": {
+    "status": "PASS for these four emulator views and import/export layout only",
+    "candidateSha256": "4a58ee8f1b92d1c605c359605df657d2f086472dbba14237e20a0d7122cc1bf2",
+    "screenshots": {
+      "home": {
+        "path": "docs/screenshots/home.png",
+        "sha256": "f982848622f41dc5594f65c8ebcbc535842f80831eb43814403791421f453e97",
+        "bytes": 1038674,
+        "viewport": [
+          1140,
+          2616
+        ]
+      },
+      "ledger": {
+        "path": "docs/screenshots/ledger.png",
+        "sha256": "e5ce9ca1cd6bd8c2f5dea4f7359875cb585b81982dbeb9303b94d5242a9d4212",
+        "bytes": 1112411,
+        "viewport": [
+          1140,
+          2616
+        ]
+      },
+      "reports": {
+        "path": "docs/screenshots/reports.png",
+        "sha256": "e764cf70e9604a3622e311e63850f6fef059d81352d025e12bcb8c8cd44e3059",
+        "bytes": 1129215,
+        "viewport": [
+          1140,
+          2616
+        ]
+      },
+      "settings": {
+        "path": "docs/screenshots/settings.png",
+        "sha256": "85f386afbc7ec181b37d7911be5b5e54ee89f88c6a0721bb6cacea812fc98983",
+        "bytes": 637795,
+        "viewport": [
+          1140,
+          2616
+        ]
+      }
+    },
+    "data": {
+      "source": "real CSV picker import of 3 synthetic rows",
+      "parsed": 3,
+      "imported": 3,
+      "rejected": 0,
+      "spendingCny": "46.80"
+    },
+    "emulator": {
+      "androidApi": 35,
+      "density": 442,
+      "fontScale": 1.0,
+      "skin": "玄岩浮影",
+      "timezone": "Asia/Shanghai",
+      "installedApkShaMatches": true
+    },
+    "privacyReview": "Synthetic records; no login, API keys, real bills or account data",
+    "visualReview": "Final contact sheet reviewed; stale initial settings frame excluded and recaptured after page settled",
+    "uiHeuristicAudit": "17/19 - legacy HeroCard/painterResource assumptions; not a product acceptance gate",
+    "mainDevice": "NOT RUN",
+    "physicalHaptic": "NOT RUN",
+    "fullSkinMatrix": "NOT RUN"
+  },
+  "publication": "PENDING"
+}

@@ -1,5 +1,7 @@
 package com.nanzhufeng.expensecapture.ui.settings
 
+import com.nanzhufeng.expensecapture.ui.common.appFormFieldColors
+
 import androidx.compose.foundation.layout.statusBarsPadding
 
 import com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader
@@ -14,7 +16,6 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
 import java.security.MessageDigest
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,7 +40,7 @@ import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.nanzhufeng.expensecapture.ui.common.AppSecondaryButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -424,6 +425,7 @@ internal fun NanfengCloudSettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("绑定后可使用手机号和密码，或短信验证码登录同一个南枫云账号。")
                     OutlinedTextField(
+                        colors = appFormFieldColors(),
                         value = phone,
                         onValueChange = { phone = it },
                         label = { Text("手机号（中国大陆）") },
@@ -433,6 +435,7 @@ internal fun NanfengCloudSettingsScreen(
                     )
                     if (requiresNewPassword) {
                         OutlinedTextField(
+                            colors = appFormFieldColors(),
                             value = bindPhonePassword,
                             onValueChange = { bindPhonePassword = it },
                             label = { Text("设置手机号登录密码（至少 10 个字符）") },
@@ -654,6 +657,7 @@ private fun SignInCard(
             style = MaterialTheme.typography.titleSmall
         )
         OutlinedTextField(
+            colors = appFormFieldColors(),
             value = phone,
             onValueChange = onPhoneChange,
             label = { Text("手机号（中国大陆）") },
@@ -663,6 +667,7 @@ private fun SignInCard(
         )
         if (!phoneOtpMode) {
             OutlinedTextField(
+                colors = appFormFieldColors(),
                 value = phonePassword,
                 onValueChange = onPhonePasswordChange,
                 label = { Text("密码（至少 10 个字符）") },
@@ -672,7 +677,7 @@ private fun SignInCard(
                 modifier = Modifier.fillMaxWidth()
             )
         }
-        OutlinedButton(
+        AppSecondaryButton(
             onClick = onPhoneSubmit,
             enabled = phone.isNotBlank() && (phoneOtpMode || phonePassword.length >= 10),
             modifier = Modifier.fillMaxWidth()
@@ -705,6 +710,7 @@ private fun SignInCard(
     if (emailFallbackVisible) {
         Text(if (registerMode) "注册邮箱账号" else "邮箱账号登录", style = MaterialTheme.typography.titleSmall)
         OutlinedTextField(
+            colors = appFormFieldColors(),
             value = email,
             onValueChange = onEmailChange,
             label = { Text("邮箱") },
@@ -713,6 +719,7 @@ private fun SignInCard(
             modifier = Modifier.fillMaxWidth()
         )
         OutlinedTextField(
+            colors = appFormFieldColors(),
             value = password,
             onValueChange = onPasswordChange,
             label = { Text("密码（至少 10 个字符）") },
@@ -721,7 +728,7 @@ private fun SignInCard(
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedButton(
+        AppSecondaryButton(
             onClick = onSubmit,
             enabled = email.isNotBlank() && password.length >= 10,
             modifier = Modifier.fillMaxWidth()
@@ -741,16 +748,16 @@ private fun GoogleSignInButton(
     onClick: () -> Unit
 ) {
     val skin = LocalAppSkinTokens.current
-    OutlinedButton(
+    AppSecondaryButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp),
         shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, if (skin.isDark) skin.outline else SuishoujiColors.GoogleButtonBorder),
+
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = if (skin.isDark) skin.surface else androidx.compose.ui.graphics.Color.White,
+            containerColor = skin.controlSurface,
             contentColor = if (skin.isDark) skin.textPrimary else SuishoujiColors.GoogleButtonText,
             disabledContainerColor = if (skin.isDark) skin.surfaceRaised else SuishoujiColors.GoogleButtonDisabledSurface,
             disabledContentColor = if (skin.isDark) skin.textSecondary.copy(alpha = 0.60f) else SuishoujiColors.GoogleButtonDisabledText
@@ -798,7 +805,7 @@ private fun GoogleAccountHero(
                 fontWeight = FontWeight.SemiBold
             )
             if (isGoogleAccount) {
-                OutlinedButton(
+                AppSecondaryButton(
                     onClick = onManageGoogleAccount,
                     shape = RoundedCornerShape(24.dp)
                 ) { Text("管理您的 Google 账号") }
@@ -843,8 +850,7 @@ private fun GoogleAccountAvatar(
         modifier = Modifier.size(82.dp),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
+        ) {
         if (avatar != null) {
             Image(
                 bitmap = checkNotNull(avatar),
@@ -985,6 +991,7 @@ private fun PhoneVerificationCard(
     Text("验证码已发送至 $phone。请在有效期内输入；本机账本不会因此被上传或覆盖。")
     errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     OutlinedTextField(
+        colors = appFormFieldColors(),
         value = code,
         onValueChange = onCodeChange,
         label = { Text("短信验证码") },
@@ -1032,7 +1039,7 @@ private fun RecoveryCodeCard(recoveryCode: String, onSaved: () -> Unit) {
                 color = SuishoujiColors.MossGreen
             )
         }
-        OutlinedButton(onClick = onSaved, modifier = Modifier.fillMaxWidth()) { Text("我已保存") }
+        AppSecondaryButton(onClick = onSaved, modifier = Modifier.fillMaxWidth()) { Text("我已保存") }
     }
 }
 
@@ -1056,6 +1063,7 @@ private fun RecoveryRequiredCard(
         }
     )
     OutlinedTextField(
+        colors = appFormFieldColors(),
         value = recoveryCode,
         onValueChange = onRecoveryCodeChange,
         label = { Text("恢复码") },
@@ -1066,6 +1074,7 @@ private fun RecoveryRequiredCard(
         authMethod == CloudAuthMethod.PHONE_PASSWORD
     if (needsCurrentPassword) {
         OutlinedTextField(
+            colors = appFormFieldColors(),
             value = currentPassword,
             onValueChange = onPasswordChange,
             label = { Text("当前账号密码") },
@@ -1127,7 +1136,7 @@ private fun AccountEntryChoiceCard(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
-    OutlinedButton(
+    AppSecondaryButton(
         onClick = onReplaceLocal,
         enabled = state.remoteRevision != null,
         modifier = Modifier.fillMaxWidth()
@@ -1271,7 +1280,7 @@ private fun RemoteUpdateCard(
     if (state.preview.canMerge) {
         Button(onClick = onMerge, modifier = Modifier.fillMaxWidth()) { Text("安全合并到本机") }
     }
-    OutlinedButton(onClick = onReplace, modifier = Modifier.fillMaxWidth()) {
+    AppSecondaryButton(onClick = onReplace, modifier = Modifier.fillMaxWidth()) {
         Text(if (state.preview.targetIsEmpty) "恢复到本机" else "用云端替换本机")
     }
     TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("暂不处理") }
@@ -1287,7 +1296,7 @@ private fun ConflictCard(
     Text("检测到双端变化", style = MaterialTheme.typography.titleMedium, color = SuishoujiColors.WarmOrange)
     Text("本机基线版本 ${state.localRevision}，云端当前版本 ${state.remoteRevision}。系统已停止自动覆盖。")
     Button(onClick = onReviewRemote, modifier = Modifier.fillMaxWidth()) { Text("查看云端并安全合并") }
-    OutlinedButton(onClick = onKeepLocal, modifier = Modifier.fillMaxWidth()) { Text("以本机数据覆盖云端") }
+    AppSecondaryButton(onClick = onKeepLocal, modifier = Modifier.fillMaxWidth()) { Text("以本机数据覆盖云端") }
     TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("暂不处理") }
 }
 

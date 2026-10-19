@@ -1,5 +1,7 @@
 package com.nanzhufeng.expensecapture.ui.capture
 
+import com.nanzhufeng.expensecapture.ui.common.appChoiceChipColors
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -91,6 +93,8 @@ fun ExpenseEditBottomSheet(
             ) {
                 L1Category.entries.forEach { category ->
                     FilterChip(
+                        border = null,
+                        colors = appChoiceChipColors(),
                         selected = category == selectedCategory,
                         onClick = { selectedCategory = category },
                         label = { Text(category.label) }

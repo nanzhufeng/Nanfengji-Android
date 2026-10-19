@@ -1,9 +1,10 @@
 package com.nanzhufeng.expensecapture.ui.settings
 
+import com.nanzhufeng.expensecapture.ui.common.appFormFieldColors
+
 import androidx.compose.foundation.layout.statusBarsPadding
 
 import com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -336,6 +337,7 @@ private fun AiModelSettingsPage(
             Column(modifier = Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("API Key", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
                 OutlinedTextField(
+                    colors = appFormFieldColors(),
                     value = apiKey,
                     onValueChange = { apiKey = it },
                     modifier = Modifier.fillMaxWidth(),
@@ -394,8 +396,7 @@ private fun AiProviderSegmentedControl(
         modifier = Modifier.fillMaxWidth().height(42.dp),
         shape = RoundedCornerShape(50.dp),
         color = colors.calendarSurface,
-        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.50f))
-    ) {
+        ) {
         // 显式收紧高度：内层 40dp，白色外框只在上下各留 1dp。
         Row(modifier = Modifier.fillMaxSize().padding(1.dp)) {
             providers.forEach { provider ->
@@ -528,8 +529,7 @@ private fun NanfengWhiteSelectionPopup(
                 shape = RoundedCornerShape(20.dp),
                 color = LocalAppSkinTokens.current.modalSurface,
                 shadowElevation = 18.dp,
-                border = BorderStroke(1.dp, LocalAppSkinTokens.current.outline)
-            ) {
+                ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -675,8 +675,7 @@ private fun AiRecordSegmentedControl(
         modifier = Modifier.fillMaxWidth().height(42.dp),
         shape = RoundedCornerShape(50.dp),
         color = colors.calendarSurface,
-        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.50f))
-    ) {
+        ) {
         // 显式收紧高度：内层 40dp，白色外框只在上下各留 1dp。
         Row(modifier = Modifier.fillMaxSize().padding(1.dp)) {
             AiRecordSegment(

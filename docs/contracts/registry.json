@@ -390,6 +390,48 @@
       "superseded_by": "docs/南枫记完整开发档案.md"
     },
     {
+      "path": "docs/archive/2026-10-18-before-contract-refresh-CURRENT_HANDOFF.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md",
+      "superseded_by": "docs/CURRENT_HANDOFF.md"
+    },
+    {
+      "path": "docs/archive/2026-10-18-before-contract-refresh-PROJECT_STATUS.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md",
+      "superseded_by": "docs/PROJECT_STATUS.md"
+    },
+    {
+      "path": "docs/archive/2026-10-18-before-project-retrospective-完整开发档案.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md",
+      "superseded_by": "docs/南枫记完整开发档案.md"
+    },
+    {
+      "path": "docs/archive/2026-10-19-before-contract-refresh-CURRENT_HANDOFF.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md",
+      "superseded_by": "docs/CURRENT_HANDOFF.md"
+    },
+    {
+      "path": "docs/archive/2026-10-19-before-contract-refresh-PROJECT_STATUS.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md",
+      "superseded_by": "docs/PROJECT_STATUS.md"
+    },
+    {
+      "path": "docs/archive/2026-10-19-before-contract-refresh-category-system.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md",
+      "superseded_by": "docs/category-system.md"
+    },
+    {
+      "path": "docs/archive/2026-10-19-before-project-retrospective-完整开发档案.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md",
+      "superseded_by": "docs/南枫记完整开发档案.md"
+    },
+    {
       "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
       "role": "history",
       "authority": "docs/contracts/README.md"
@@ -471,12 +513,32 @@
       "authority": "docs/contracts/README.md"
     },
     {
+      "path": "docs/contracts/audit-2026-10-18.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/contracts/audit-2026-10-19.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
       "path": "docs/contracts/build-and-delivery.md",
       "role": "contract",
       "authority": "docs/contracts/build-and-delivery.md"
     },
     {
       "path": "docs/contracts/checkpoint-experience-audit-2026-10-17.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/contracts/checkpoint-experience-audit-2026-10-18.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/contracts/checkpoint-experience-audit-2026-10-19.md",
       "role": "history",
       "authority": "docs/contracts/README.md"
     },
@@ -689,6 +751,18 @@
       "path": "docs/screenshots/README.md",
       "role": "reference",
       "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/screenshots/archive-2026-10-16.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md",
+      "superseded_by": "docs/screenshots/README.md"
+    },
+    {
+      "path": "docs/screenshots/archive-2026-10-18.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md",
+      "superseded_by": "docs/screenshots/README.md"
     },
     {
       "path": "docs/skill-draft.md",
@@ -1295,40 +1369,6 @@
       "path": "docs/复盘证据/2026-10-11/README.md",
       "role": "history",
       "authority": "docs/contracts/README.md"
-    },
-    {
-      "path": "docs/archive/2026-10-18-before-contract-refresh-PROJECT_STATUS.md",
-      "role": "history",
-      "authority": "docs/contracts/README.md",
-      "superseded_by": "docs/PROJECT_STATUS.md"
-    },
-    {
-      "path": "docs/archive/2026-10-18-before-contract-refresh-CURRENT_HANDOFF.md",
-      "role": "history",
-      "authority": "docs/contracts/README.md",
-      "superseded_by": "docs/CURRENT_HANDOFF.md"
-    },
-    {
-      "path": "docs/contracts/audit-2026-10-18.md",
-      "role": "history",
-      "authority": "docs/contracts/README.md"
-    },
-    {
-      "path": "docs/contracts/checkpoint-experience-audit-2026-10-18.md",
-      "role": "history",
-      "authority": "docs/contracts/README.md"
-    },
-    {
-      "path": "docs/archive/2026-10-18-before-project-retrospective-完整开发档案.md",
-      "role": "history",
-      "authority": "docs/contracts/README.md",
-      "superseded_by": "docs/南枫记完整开发档案.md"
-    },
-    {
-      "path": "docs/screenshots/archive-2026-10-16.md",
-      "role": "history",
-      "authority": "docs/contracts/README.md",
-      "superseded_by": "docs/screenshots/README.md"
     }
   ],
   "source_bindings": {
@@ -1358,7 +1398,9 @@
     "category": [
       "app/src/main/java/com/nanzhufeng/expensecapture/domain/model/CategoryCatalog.kt",
       "app/src/main/java/com/nanzhufeng/expensecapture/data/repository/CategoryRepositoryImpl.kt",
-      "app/src/main/java/com/nanzhufeng/expensecapture/domain/model/AutomaticCategoryDecisionCore.kt"
+      "app/src/main/java/com/nanzhufeng/expensecapture/domain/model/AutomaticCategoryDecisionCore.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseEditScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CategoryIconCatalog.kt"
     ],
     "feedback": [
       "app/src/main/java/com/nanzhufeng/expensecapture/feedback/DynamicIslandWindow.kt",
@@ -1387,14 +1429,17 @@
       "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt",
       "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarData.kt",
       "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppHapticFeedback.kt",
-      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SuishoujiStyle.kt"
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SuishoujiStyle.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppSurfaceControls.kt"
     ],
     "files-and-backup": [
       "app/src/main/java/com/nanzhufeng/expensecapture/MainActivityDataTransfer.kt",
       "app/src/main/java/com/nanzhufeng/expensecapture/data/backup/FullBackupRepository.kt",
       "app/src/main/java/com/nanzhufeng/expensecapture/data/backup/FullBackupRestoreCoordinator.kt",
       "app/src/main/java/com/nanzhufeng/expensecapture/data/export/RememberedExportDirectory.kt",
-      "app/src/main/java/com/nanzhufeng/expensecapture/ExpenseCaptureApplication.kt"
+      "app/src/main/java/com/nanzhufeng/expensecapture/ExpenseCaptureApplication.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/EvidenceStorageManagementCard.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/DataCleanupSettingsScreen.kt"
     ],
     "accounts-and-sync": [
       "app/src/main/java/com/nanzhufeng/expensecapture/data/cloud/NanfengCloudSyncCoordinator.kt",
@@ -1404,7 +1449,9 @@
     "remark-category-learning": [
       "app/src/main/java/com/nanzhufeng/expensecapture/data/repository/RemarkCategoryPreference.kt",
       "app/src/main/java/com/nanzhufeng/expensecapture/data/repository/CorrectionLearningWriter.kt",
-      "app/src/main/java/com/nanzhufeng/expensecapture/domain/ledger/LedgerRemarkPolicy.kt"
+      "app/src/main/java/com/nanzhufeng/expensecapture/domain/ledger/LedgerRemarkPolicy.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/repository/CorrectionLearningHistoricalBackfill.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/ai/LedgerLearningWorker.kt"
     ],
     "build-and-delivery": [
       "app/build.gradle.kts",
@@ -1416,7 +1463,7 @@
       "AGENTS.md"
     ]
   },
-  "latest_semantic_audit": "docs/contracts/audit-2026-10-18.md",
+  "latest_semantic_audit": "docs/contracts/audit-2026-10-19.md",
   "live_text_guards": [
     {
       "path": "docs/product-brief.md",
@@ -1470,7 +1517,8 @@
       "path": "docs/development-reference/03-data-automation-reference.md",
       "forbidden": [
         "MediaStore/FileObserver 当下事件",
-        "金额、日期、来源和删除只用于识别质量诊断"
+        "金额、日期、来源和删除只用于识别质量诊断",
+        "只在用户保存对自动录入流水的修改时产生学习事件"
       ]
     },
     {
@@ -1507,6 +1555,19 @@
       "path": "README.md",
       "forbidden": [
         "日期_南枫记-Android_v1.0.17_兼容更新版.apk"
+      ]
+    },
+    {
+      "path": "docs/one-shot-capture-implementation.md",
+      "forbidden": [
+        "设置入口为“记录与智能 → 授权与导入 → 一键采集”"
+      ]
+    },
+    {
+      "path": "docs/category-system.md",
+      "forbidden": [
+        "| FOOD | 外卖 | TakeoutDining |",
+        "| FOOD | 零食水果 | Tabler filled cherry, MIT; category_snack_fruit vector |"
       ]
     }
   ]

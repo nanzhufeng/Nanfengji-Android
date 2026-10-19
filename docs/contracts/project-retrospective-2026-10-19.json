@@ -1,0 +1,377 @@
+{
+  "reviewedAt": "2026-10-19T19:56:07.762955+08:00",
+  "status": "PASS_WITH_VERIFICATION_LIMITS",
+  "baseHead": "bf48388277afb92354d38d86cf37782fcb7cdb8d",
+  "codeBaseline": "dcc9827c55d711a1f9af49068b3d61179f219b5b",
+  "scope": "Documentation and project Skills only; no application/test/config changes",
+  "inventory": {
+    "files": 1227,
+    "firstPartyTextScanned": 1170,
+    "sourceFileCounts": {
+      "androidTest": 25,
+      "debug": 15,
+      "main": 364,
+      "test": 297,
+      "testDebug": 3
+    },
+    "staticTestAnnotations": 1859,
+    "annotationCountsBySourceSet": {
+      "androidTest": 136,
+      "test": 1707,
+      "testDebug": 16
+    },
+    "syntaxFindings": [],
+    "privateConfigMetadataOnly": [
+      {
+        "path": "local.properties",
+        "bytes": 289,
+        "extension": ".properties",
+        "inspection": "metadata-only-private"
+      },
+      {
+        "path": "signing.properties",
+        "bytes": 123,
+        "extension": ".properties",
+        "inspection": "metadata-only-private"
+      }
+    ],
+    "excludedDirectories": [
+      ".git",
+      ".gradle",
+      ".kotlin",
+      ".venv",
+      "__pycache__",
+      "artifacts",
+      "build",
+      "node_modules",
+      "verification"
+    ],
+    "largeTextFiles": [
+      {
+        "path": "app/src/androidTest/java/com/nanzhufeng/expensecapture/data/importexport/ImageImportInstrumentedTest.kt",
+        "bytes": 91033,
+        "lines": 2229
+      },
+      {
+        "path": "app/src/main/java/com/nanzhufeng/expensecapture/MainActivity.kt",
+        "bytes": 108510,
+        "lines": 1856
+      },
+      {
+        "path": "app/src/main/java/com/nanzhufeng/expensecapture/data/backup/FullBackupArchive.kt",
+        "bytes": 50192,
+        "lines": 806
+      },
+      {
+        "path": "app/src/main/java/com/nanzhufeng/expensecapture/data/backup/RoomFullBackupRestoreStore.kt",
+        "bytes": 58772,
+        "lines": 897
+      },
+      {
+        "path": "app/src/main/java/com/nanzhufeng/expensecapture/data/parser/ImageTextExpenseParsingEngine.kt",
+        "bytes": 97682,
+        "lines": 2168
+      },
+      {
+        "path": "app/src/main/java/com/nanzhufeng/expensecapture/data/repository/RoomLedgerMutationService.kt",
+        "bytes": 53596,
+        "lines": 1032
+      },
+      {
+        "path": "app/src/main/java/com/nanzhufeng/expensecapture/data/screenshot/ScreenshotAutoCaptureManager.kt",
+        "bytes": 54676,
+        "lines": 1151
+      },
+      {
+        "path": "app/src/main/java/com/nanzhufeng/expensecapture/data/screenshot/ScreenshotOrderDecision.kt",
+        "bytes": 81384,
+        "lines": 1528
+      },
+      {
+        "path": "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CapturePanelScreen.kt",
+        "bytes": 51754,
+        "lines": 1248
+      },
+      {
+        "path": "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseEditScreen.kt",
+        "bytes": 81476,
+        "lines": 2033
+      },
+      {
+        "path": "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengCloudSettingsScreen.kt",
+        "bytes": 60027,
+        "lines": 1350
+      },
+      {
+        "path": "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsScreen.kt",
+        "bytes": 64736,
+        "lines": 1403
+      },
+      {
+        "path": "app/src/test/java/com/nanzhufeng/expensecapture/data/repository/RoomLedgerMutationServiceTest.kt",
+        "bytes": 55340,
+        "lines": 1170
+      },
+      {
+        "path": "app/src/test/java/com/nanzhufeng/expensecapture/data/screenshot/ScreenshotEvidenceCoordinatorTest.kt",
+        "bytes": 112512,
+        "lines": 2516
+      },
+      {
+        "path": "app/src/test/java/com/nanzhufeng/expensecapture/data/screenshot/ScreenshotOrderDecisionTest.kt",
+        "bytes": 54060,
+        "lines": 1294
+      },
+      {
+        "path": "docs/app-development-experience-audit.md",
+        "bytes": 58021,
+        "lines": 286
+      },
+      {
+        "path": "docs/archive/2026-10-17-before-contract-refresh-CURRENT_HANDOFF.md",
+        "bytes": 62630,
+        "lines": 264
+      },
+      {
+        "path": "docs/archive/2026-10-17-before-contract-refresh-PROJECT_STATUS.md",
+        "bytes": 61718,
+        "lines": 298
+      },
+      {
+        "path": "docs/archive/CURRENT_HANDOFF_HISTORY_THROUGH_20260901.md",
+        "bytes": 291710,
+        "lines": 1324
+      },
+      {
+        "path": "docs/checkpoints/2026-10-11/source-inputs.json",
+        "bytes": 114865,
+        "lines": 718
+      },
+      {
+        "path": "docs/contracts/capture-fallback-budget-source-inputs-2026-10-15.json",
+        "bytes": 115505,
+        "lines": 722
+      },
+      {
+        "path": "docs/contracts/capture-latency-source-inputs-2026-10-15.json",
+        "bytes": 115505,
+        "lines": 722
+      },
+      {
+        "path": "docs/contracts/capture-network-source-inputs-2026-10-15.json",
+        "bytes": 115505,
+        "lines": 722
+      },
+      {
+        "path": "docs/contracts/checkpoint-source-inputs-2026-10-17.json",
+        "bytes": 123541,
+        "lines": 776
+      },
+      {
+        "path": "docs/contracts/checkpoint-source-inputs-2026-10-18.json",
+        "bytes": 123849,
+        "lines": 778
+      },
+      {
+        "path": "docs/contracts/checkpoint-source-inputs-2026-10-19.json",
+        "bytes": 125954,
+        "lines": 794
+      },
+      {
+        "path": "docs/contracts/five-model-source-inputs-2026-10-15.json",
+        "bytes": 115825,
+        "lines": 724
+      },
+      {
+        "path": "docs/contracts/registry.json",
+        "bytes": 53480,
+        "lines": 1562
+      },
+      {
+        "path": "docs/contracts/remark-category-source-inputs-2026-10-12.json",
+        "bytes": 115030,
+        "lines": 719
+      },
+      {
+        "path": "docs/contracts/ui-unification-review-2026-10-17.json",
+        "bytes": 77706,
+        "lines": 2485
+      },
+      {
+        "path": "docs/decision-log.md",
+        "bytes": 124319,
+        "lines": 870
+      },
+      {
+        "path": "docs/releases/v1.0.16-source-inputs.json",
+        "bytes": 114864,
+        "lines": 718
+      },
+      {
+        "path": "docs/releases/v1.0.17-source-inputs.json",
+        "bytes": 117701,
+        "lines": 735
+      },
+      {
+        "path": "docs/releases/v1.0.18-final-source-inputs.json",
+        "bytes": 123849,
+        "lines": 778
+      },
+      {
+        "path": "docs/releases/v1.0.18-source-inputs.json",
+        "bytes": 123541,
+        "lines": 776
+      },
+      {
+        "path": "docs/superpowers/plans/2026-07-15-nanfengji-composite-evidence-and-review.md",
+        "bytes": 56285,
+        "lines": 1180
+      },
+      {
+        "path": "docs/复盘证据/2026-10-11/代码结构索引.tsv",
+        "bytes": 206961,
+        "lines": 704
+      },
+      {
+        "path": "docs/复盘证据/2026-10-11/文件索引.tsv",
+        "bytes": 155119,
+        "lines": 980
+      },
+      {
+        "path": "docs/复盘证据/2026-10-11/文档章节索引.json",
+        "bytes": 134067,
+        "lines": 3473
+      }
+    ],
+    "python": "3.14.6",
+    "currentCommitCount": 248,
+    "allRefsCommitCount": 249
+  },
+  "git": {
+    "currentBranchProjectCommits": 248,
+    "allLocalRefsProjectCommits": 249,
+    "localRefs": 41,
+    "remoteQueried": false,
+    "unreachableObjectsOrReflogReviewed": false
+  },
+  "sourceInputsChecked": 792,
+  "applicationRegressionReusedFrom": "docs/contracts/checkpoint-regression-2026-10-19.json",
+  "applicationTestsBuildDevicesModelsCloudPublicationNewExecution": false,
+  "semanticReview": "Composition root, Manifest, ownership and key entry/transaction/read/lifecycle paths; full structural scan is not line-by-line semantic or security proof",
+  "evidenceDirectory": "verification/project-retrospective-20261019-work",
+  "unknowns": [
+    "Learning history PARTIAL",
+    "Original startup ANR and random capture disable root causes",
+    "69 historical category original values",
+    "New food category name/boundary",
+    "Outside-island collapse",
+    "Full skin/font/device/OEM/haptic/model/account/cloud acceptance",
+    "Server deployment and security acceptance",
+    "Release filtering and other preserved architecture debt"
+  ],
+  "completedAt": "2026-10-19T19:59:11.222479+08:00",
+  "checks": {
+    "maintenanceTests": 14,
+    "registry": {
+      "registered_documents": 261,
+      "domains": 14,
+      "source_bindings_checked": 62,
+      "latest_semantic_audit": "docs/contracts/audit-2026-10-19.md",
+      "errors": []
+    },
+    "linksAndInputs": {
+      "local_links_checked": 1598,
+      "missing_links": [],
+      "anchors_checked": 13,
+      "missing_anchors": [],
+      "business_inputs_checked": 792,
+      "business_inputs_changed": []
+    },
+    "skills": {
+      "limitedStdlibValidation": "PASS",
+      "scope": "Only actual flat name/description and quoted scalar interface subset; not a general YAML parser or official validator",
+      "skills": [
+        {
+          "name": "debug-nanfengji",
+          "restrictedFrontmatterAndUiSchema": "PASS",
+          "uiMetadataUnchanged": true,
+          "lines": 31
+        },
+        {
+          "name": "develop-nanfengji",
+          "restrictedFrontmatterAndUiSchema": "PASS",
+          "uiMetadataUnchanged": true,
+          "lines": 31
+        },
+        {
+          "name": "review-nanfengji-code",
+          "restrictedFrontmatterAndUiSchema": "PASS",
+          "uiMetadataUnchanged": true,
+          "lines": 34
+        },
+        {
+          "name": "sync-nanfengji-docs",
+          "restrictedFrontmatterAndUiSchema": "PASS",
+          "uiMetadataUnchanged": true,
+          "lines": 53
+        },
+        {
+          "name": "test-nanfengji",
+          "restrictedFrontmatterAndUiSchema": "PASS",
+          "uiMetadataUnchanged": true,
+          "lines": 33
+        }
+      ],
+      "officialValidator": {
+        "status": "NOT RUN",
+        "reason": "PyYAML unavailable in checked local runtimes; original dependency failure retained in skill-validation.json"
+      },
+      "globalEnvironmentChanged": false
+    },
+    "scriptSyntax": {
+      "pythonAstParsed": [
+        ".agents/skills/sync-nanfengji-docs/scripts/check_contract_registry.py",
+        ".agents/skills/sync-nanfengji-docs/scripts/tests/test_contract_registry.py",
+        ".agents/skills/sync-nanfengji-docs/scripts/tests/test_document_links.py",
+        ".agents/skills/sync-nanfengji-docs/scripts/validate_docs.py",
+        "scripts/apply-category-migration-recovery.py",
+        "scripts/generate-github-demo-ledger.py",
+        "scripts/prepare-category-migration-recovery.py",
+        "scripts/test_category_migration_recovery.py"
+      ],
+      "shellSyntaxChecked": [
+        "scripts/publish-github-release.sh",
+        "scripts/prepare-github-draft-pr.sh"
+      ],
+      "serverSqlExecution": "NOT RUN",
+      "edgeFunctionTypeCheckOrDeployment": "NOT RUN"
+    },
+    "originalHistoryFilesUnchanged": 225,
+    "nonDocumentFilesUnchanged": 818
+  },
+  "modifiedFiles": [
+    ".agents/skills/debug-nanfengji/SKILL.md",
+    ".agents/skills/develop-nanfengji/SKILL.md",
+    ".agents/skills/review-nanfengji-code/SKILL.md",
+    ".agents/skills/sync-nanfengji-docs/SKILL.md",
+    ".agents/skills/test-nanfengji/SKILL.md",
+    "AGENTS.md",
+    "docs/CURRENT_HANDOFF.md",
+    "docs/PROJECT_STATUS.md",
+    "docs/contracts/registry.json",
+    "docs/南枫记完整开发档案.md",
+    "docs/可迁移开发经验.md"
+  ],
+  "newFiles": [
+    "docs/archive/2026-10-19-before-project-retrospective-完整开发档案.md",
+    "docs/contracts/project-retrospective-2026-10-19.json"
+  ],
+  "gitWorkingTree": "Documentation/Skill changes only; LOCAL ONLY; not committed",
+  "limitations": [
+    "Full inventory and structural scan plus key-path semantic review, not line-by-line security or all-history patch audit",
+    "Private configuration metadata only; values not read",
+    "Application regression reused from identical committed inputs; not re-executed in this documentation task",
+    "Official Skill validator unavailable due to PyYAML; restricted actual-schema check passed",
+    "No remote query, deployment, device, model, cloud or external acceptance performed"
+  ]
+}

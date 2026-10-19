@@ -1,7 +1,6 @@
 package com.nanzhufeng.expensecapture.ui.capture
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -93,7 +92,6 @@ import com.nanzhufeng.expensecapture.ui.common.softLayerShadow
 import com.nanzhufeng.expensecapture.ui.common.sourceAccent
 import com.nanzhufeng.expensecapture.ui.common.sourceMark
 import com.nanzhufeng.expensecapture.ui.common.filterChipSurface
-import com.nanzhufeng.expensecapture.ui.common.tintedListBorder
 import com.nanzhufeng.expensecapture.ui.presentation.MoneyText
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerPageDirection
@@ -409,7 +407,6 @@ private fun LedgerSearchField(
             .whiteCardShadow(shape)
             .clip(shape)
             .background(colors.surface)
-            .border(1.dp, colors.outline.copy(alpha = 0.62f), shape)
             .padding(horizontal = 14.dp),
         decorationBox = { innerTextField ->
             Row(
@@ -496,7 +493,6 @@ private fun LedgerGroupExpander(expanded: Boolean, label: String) {
     val shape = RoundedCornerShape(8.dp)
     val ink = colors.readableAccent(colors.secondaryAccent)
     val fill = lerp(colors.surface, ink, if (expanded) 0.14f else 0.065f)
-    val outline = lerp(colors.outline, ink, if (expanded) 0.40f else 0.22f)
     // The whole summary card owns the tap target and pressed indication.
     Box(
         modifier = Modifier
@@ -504,7 +500,7 @@ private fun LedgerGroupExpander(expanded: Boolean, label: String) {
             .softLayerShadow(shape = shape, elevation = 1.6.dp, ambientAlpha = 0x06, spotAlpha = 0x0A)
             .clip(shape)
             .background(fill)
-            .border(0.8.dp, outline, shape),
+            ,
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -949,7 +945,6 @@ private fun LedgerDateButton(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
             .background(filterChipSurface(accent, true, colors.surface))
-            .border(1.dp, tintedListBorder(accent, true, colors.outline), RoundedCornerShape(18.dp))
             .clickable {
                 datePickerState.showAppDatePicker(date) { year, month, dayOfMonth ->
                     onValueChange(LocalDate.of(year, month + 1, dayOfMonth).format(formatter))

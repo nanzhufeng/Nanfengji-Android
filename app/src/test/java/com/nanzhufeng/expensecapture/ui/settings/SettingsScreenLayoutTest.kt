@@ -22,8 +22,8 @@ class SettingsScreenLayoutTest {
     fun recordSourceEntryPlacesScreenshotAsThePrimaryPath() {
         val entry = recordSourceEntrySpec()
 
-        assertEquals("授权与导入", entry.title)
-        assertEquals("一键采集、图片与表格", entry.supportingText)
+        assertEquals("一键采集", entry.title)
+        assertEquals("双指上划 · 上下音量键", entry.supportingText)
     }
 
     @Test
@@ -39,34 +39,17 @@ class SettingsScreenLayoutTest {
     }
 
     @Test
-    fun recordSourceContainsScreenshotImageImportAndRecentReportButNotNotificationAssistance() {
-        val sections = recordSourceSections(
-            latestImportReport = ImportReport(changedCount = 0, parsedCount = 1)
-        )
-
-        assertEquals(
-            listOf(
-                RecordSourceSection.SCREENSHOT_CAPTURE,
-                RecordSourceSection.IMAGE_IMPORT,
-                RecordSourceSection.RECENT_IMPORT_REPORT
-            ),
-            sections
-        )
-        assertFalse(RecordSourceSection.NOTIFICATION_ASSISTANCE in sections)
-    }
-
-    @Test
-    fun authorizationAndImportUsesCompactGroupsAndSharedBottomSafety() {
-        val sourceScreen = sourceSettingsSource
-
-        assertTrue(sourceScreen.contains("LazyColumn("))
-        assertTrue(sourceScreen.contains("SettingsActionGroup("))
-        assertTrue(sourceScreen.contains("SettingsBottomContentInset"))
-        assertTrue(sourceScreen.contains("title = \"一键采集\""))
-        assertTrue(sourceScreen.contains("title = \"导入方式\""))
-        assertTrue(sourceScreen.contains("title = \"最近结果\""))
-        assertFalse("授权与导入不应继续使用旧卡片网格", sourceScreen.contains("LazyVerticalGrid("))
-        assertFalse("子页不能只留 7dp 后让主导航遮挡内容", sourceScreen.contains("bottom = 7.dp"))
+    fun transferPageKeepsEveryImportActionAndSharedBottomSafety() {
+        val page = settingsSource.substringAfter("private fun SettingsExportScreen(")
+            .substringBefore("private enum class ExportFormat")
+        listOf("从图片导入", "从表格导入", "手动记一笔", "最近导入报告").forEach {
+            assertTrue("导入模块遗漏 $it", page.contains(it))
+        }
+        assertTrue(page.contains("SettingsActionGroup("))
+        assertTrue(page.contains("SettingsBottomContentInset"))
+        assertTrue(page.contains(".verticalScroll(rememberScrollState())"))
+        assertFalse(page.contains("LazyVerticalGrid("))
+        assertFalse(sourceSettingsSource.contains("internal fun SourceSettingsScreen("))
     }
 
     @Test

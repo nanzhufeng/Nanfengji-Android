@@ -1,0 +1,59 @@
+{
+  "verifiedAt": "2026-10-19T19:35:53.651226+08:00",
+  "codeBaseline": "dcc9827c55d711a1f9af49068b3d61179f219b5b",
+  "verificationScope": "COMMIT",
+  "sourceCount": 792,
+  "sourceManifest": "docs/contracts/checkpoint-source-inputs-2026-10-19.json",
+  "sourceDrift": [],
+  "status": "PASS_WITH_EXISTING_SKIP",
+  "tasks": [
+    ":app:testDebugUnitTest",
+    ":app:compileDebugAndroidTestKotlin",
+    ":app:lintRelease",
+    ":app:verifyReleaseSigningIdentity",
+    ":app:assembleRelease"
+  ],
+  "taskExecution": "--rerun-tasks; 99 tasks executed",
+  "tests": {
+    "tests": 1726,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "suites": 296,
+  "passed": 1725,
+  "skippedCases": [
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.BillZipReviewReplayTest",
+      "test": "allRealCandidateGroupsKeepPrefilledFactsAndResolveIndependently"
+    }
+  ],
+  "categoryUiRoomTests": 14,
+  "androidTestSourceCompilation": "PASS; execution NOT RUN; connected tests prohibited",
+  "lintRelease": {
+    "Warning": 99,
+    "Information": 5
+  },
+  "releaseBuild": "PASS",
+  "apk": {
+    "packageName": "com.nanzhufeng.expensecapture",
+    "versionName": "1.0.18",
+    "versionCode": 20,
+    "sha256": "902b2d3411113adf741c179fb8eb36dd427c5be21a15128489d8e73ff913c332",
+    "bytes": 120470123,
+    "debuggable": false,
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "signingBoundary": "Existing compatibility certificate; not an independent production signing identity",
+    "path": "verification/checkpoint-final-20261019-work/20261019_南枫记-Android_v1.0.18_checkpoint_兼容更新版.apk"
+  },
+  "deviceOperations": false,
+  "realModelCalls": false,
+  "cloudOperations": false,
+  "remotePublication": false,
+  "log": "verification/checkpoint-final-20261019-work/final-regression.log",
+  "limits": [
+    "Main-device UI, OEM, haptic and real services NOT RUN",
+    "Previously installed candidate and public release are distinct frozen APKs",
+    "Learning history audit PARTIAL; prior startup ANR not closed"
+  ]
+}

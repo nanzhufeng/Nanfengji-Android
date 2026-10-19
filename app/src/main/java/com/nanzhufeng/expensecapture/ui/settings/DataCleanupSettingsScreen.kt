@@ -62,7 +62,12 @@ internal fun DataCleanupSettingsScreen(
     readTemporaryStorage: () -> TemporaryStorageSummary,
     clearTemporaryStorage: () -> TemporaryCleanupResult,
     onClearData: (DataClearSelection) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    evidenceStorageState: EvidenceStorageManagementUiState,
+    onRefreshEvidenceStorage: () -> Unit,
+    onShowEvidenceClearConfirmation: () -> Unit,
+    onDismissEvidenceClearConfirmation: () -> Unit,
+    onClearConfirmedEvidence: () -> Unit
 ) {
     val colors = LocalAppSkinTokens.current
     var summary by remember { mutableStateOf<TemporaryStorageSummary?>(null) }
@@ -85,6 +90,8 @@ internal fun DataCleanupSettingsScreen(
     val selectedChoices = choices.filter { it.checked }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
+        onDismissEvidenceClearConfirmation()
+        onRefreshEvidenceStorage()
         try {
             summary = withContext(Dispatchers.IO) { readTemporaryStorage() }
         } catch (cancelled: CancellationException) {
@@ -147,6 +154,15 @@ internal fun DataCleanupSettingsScreen(
                             Text(status, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         }
                     }
+                }
+                item {
+                    EvidenceStorageManagementCard(
+                        evidenceStorageState = evidenceStorageState,
+                        onRefreshEvidenceStorage = onRefreshEvidenceStorage,
+                        onShowEvidenceClearConfirmation = onShowEvidenceClearConfirmation,
+                        onDismissEvidenceClearConfirmation = onDismissEvidenceClearConfirmation,
+                        onClearConfirmedEvidence = onClearConfirmedEvidence
+                    )
                 }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {

@@ -74,6 +74,13 @@ data class AppSkinTokens(
     val actionContainer: Color = primaryAccent,
     val pageBackdropTintRetention: Float = 0.08f
 ) {
+    /** Controls separate from white cards through luminance, without perimeter strokes. */
+    val controlSurface: Color
+        get() = if (isDark) surfaceRaised else Color(0xFFF1F1F0)
+
+    fun selectionSurface(accent: Color): Color =
+        lerp(controlSurface, accent, if (isDark) 0.24f else 0.16f)
+
     /** Filled controls have their own dark surface; readable accents remain for small labels. */
     fun actionSurface(accent: Color): Color = when {
         !isDark -> accent
@@ -342,8 +349,10 @@ private fun darkSkinTokens() = AppSkinTokens(
     warning = Color(0xFFD6B684),
     error = Color(0xFFE6A09D),
     chartPalette = listOf(
-        Color(0xFFD99D90), Color(0xFFD5B080), Color(0xFF9DB3A7), Color(0xFF8EB5BE),
-        Color(0xFF96AFD3), Color(0xFFB3A3D2), Color(0xFFD1A1B7), Color(0xFF91B1C7)
+        Color(0xFFD99D90), Color(0xFFD5B080), Color(0xFF9DB3A7), Color(0xFFC3A0CD),
+        Color(0xFF96AFD3), Color(0xFFB3A3D2), Color(0xFFD1A1B7), Color(0xFF91B1C7),
+        Color(0xFFD0A482), Color(0xFFB4C17F), Color(0xFF82C0BA), Color(0xFFB2AABA),
+        Color(0xFFD2A1AF), Color(0xFF9DC28D), Color(0xFFD8C08A), Color(0xFFA3ADD2)
     ),
     headerMaterial = HeaderMaterial.CHARCOAL_RELIEF,
     backgroundDecorationAlpha = 0.025f,
@@ -401,14 +410,10 @@ private fun skinTokens(
     warning = Color(0xFFA85B00),
     error = Color(0xFFB3261E),
     chartPalette = listOf(
-        Color(0xFFEF6B5B), // 珊瑚红
-        Color(0xFFF2A23A), // 琥珀橙
-        Color(0xFF758D87), // 灰鼠尾草
-        Color(0xFF698E96), // 雾青蓝
-        Color(0xFF4B8FE5), // 天青蓝
-        Color(0xFF8A6ED5), // 鸢尾紫
-        Color(0xFFD86D9D), // 山茶粉
-        Color(0xFF6A9FC4)  // 雾霁蓝
+        Color(0xFFEF6B5B), Color(0xFFF2A23A), Color(0xFF758D87), Color(0xFFB57BC2),
+        Color(0xFF4B8FE5), Color(0xFF8A6ED5), Color(0xFFD86D9D), Color(0xFF6A9FC4),
+        Color(0xFFAC7B52), Color(0xFF91A346), Color(0xFF3D9090), Color(0xFF8C8495),
+        Color(0xFFBB778B), Color(0xFF68A35D), Color(0xFFB59643), Color(0xFF5A6EA3)
     ),
     headerMaterial = headerMaterial,
     backgroundDecorationAlpha = backgroundDecorationAlpha,

@@ -3,7 +3,6 @@ package com.nanzhufeng.expensecapture.ui.home
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -562,7 +561,11 @@ private fun SpendingTile(
             else -> 13
         }
     }
-    val background = if (selected) colors.calendarSelected else colors.calendarCell
+    val background = when {
+        selected -> colors.calendarSelected
+        pressed -> androidx.compose.ui.graphics.lerp(colors.calendarCell, colors.textPrimary, 0.04f)
+        else -> colors.calendarCell
+    }
     val dateColor = if (selected) colors.primaryAccent else colors.textPrimary
     val amountColor = when {
         item.amount <= 0.0 -> colors.textSecondary
@@ -573,8 +576,7 @@ private fun SpendingTile(
             .aspectRatio(CalendarTileAspectRatio)
             .clip(RoundedCornerShape(6.dp))
             .background(background)
-            // 消费强度底色必须始终稳定；交互只叠加轮廓和文字高亮，不做缩放或替换底色。
-            .border(if (pressed || selected) 1.2.dp else 0.dp, when { selected -> colors.primaryAccent; pressed -> colors.outline; else -> Color.Transparent }, RoundedCornerShape(6.dp))
+            // 消费强度底色保持稳定；选中使用已有色底和文字高亮，不叠加线框。
             .pointerInput(item) {
                 detectTapGestures(
                     onPress = {

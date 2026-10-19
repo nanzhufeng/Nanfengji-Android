@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- A broad controller silhouette and play mark represent games and casual media. -->
+    <path android:fillColor="#FF000000" android:fillType="evenOdd"
+        android:pathData="M7.3,5.5H16.7C19.2,5.5 20.9,7.3 21.6,9.8L23,16.9C23.6,19.8 21.5,21 19.7,19.6L16.5,17H7.5L4.3,19.6C2.5,21 0.4,19.8 1,16.9L2.4,9.8C3.1,7.3 4.8,5.5 7.3,5.5Z
+        M5.4,9H7.4V11H9.4V13H7.4V15H5.4V13H3.4V11H5.4Z
+        M20.3,12.2C20.3,14.2 18.7,15.8 16.7,15.8C14.7,15.8 13.1,14.2 13.1,12.2C13.1,10.2 14.7,8.6 16.7,8.6C18.7,8.6 20.3,10.2 20.3,12.2Z" />
+    <path android:fillColor="#FF000000"
+        android:pathData="M15.7,10.3L18.8,12.2L15.7,14.1Z" />
+</vector>

@@ -1,7 +1,10 @@
 package com.nanzhufeng.expensecapture.ui.capture.review
 
+import com.nanzhufeng.expensecapture.ui.common.appChoiceChipColors
+
+import com.nanzhufeng.expensecapture.ui.common.appFormFieldColors
+
 import androidx.compose.foundation.background
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +24,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.nanzhufeng.expensecapture.ui.common.AppSecondaryButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -115,7 +118,7 @@ fun CaptureReviewScreen(
                     .whiteCardShadow(cardShape),
                 shape = cardShape,
                 colors = CardDefaults.cardColors(containerColor = colors.calendarSurface),
-                border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.72f)),
+
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -141,8 +144,9 @@ fun CaptureReviewScreen(
                             onSelect = { amount = it }
                         )
                         OutlinedTextField(
-                            amount,
-                            { amount = it },
+                            colors = appFormFieldColors(),
+                            value = amount,
+                            onValueChange = { amount = it },
                             label = { Text("金额") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.fillMaxWidth()
@@ -180,6 +184,8 @@ fun CaptureReviewScreen(
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             categoryCatalog.enabledL1Categories().forEach { category ->
                                 FilterChip(
+                        border = null,
+                        colors = appChoiceChipColors(),
                                     selected = l1 == category,
                                     onClick = {
                                         l1 = category
@@ -205,6 +211,7 @@ fun CaptureReviewScreen(
                             onSelect = { l2 = it }
                         )
                         OutlinedTextField(
+                            colors = appFormFieldColors(),
                             value = ledgerNote,
                             onValueChange = { ledgerNote = it },
                             label = { Text("备注") },
@@ -220,7 +227,7 @@ fun CaptureReviewScreen(
                         seed.draft.displayRemark.takeIf(String::isNotBlank)?.let { note ->
                             Text("备注：$note", style = MaterialTheme.typography.bodySmall)
                         }
-                        OutlinedButton(
+                        AppSecondaryButton(
                             onClick = { editing = true },
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -325,6 +332,8 @@ private fun CandidateChoiceRow(
     ) {
         values.forEachIndexed { index, value ->
             FilterChip(
+                        border = null,
+                        colors = appChoiceChipColors(),
                 selected = selected == value,
                 onClick = { onSelect(value) },
                 label = { Text(labels.getOrElse(index) { value }) }

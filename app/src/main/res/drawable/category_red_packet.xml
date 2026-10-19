@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- A vertical red packet and gold currency seal replace a mail envelope. -->
+    <path android:fillColor="#FFD9564A"
+        android:pathData="M6,2H18C19.1,2 20,2.9 20,4V20C20,21.1 19.1,22 18,22H6C4.9,22 4,21.1 4,20V4C4,2.9 4.9,2 6,2Z" />
+    <path android:fillColor="#FFF7D078"
+        android:pathData="M6,5.2L12,8.6L18,5.2V7L12,10.4L6,7Z M16.4,15.6A4.4,4.4 0,1 0,7.6,15.6A4.4,4.4 0,1 0,16.4,15.6Z" />
+    <path android:fillColor="#FFD9564A"
+        android:pathData="M9,12.8H10.6L12,14.8L13.4,12.8H15L13.2,15.4H14.8V16.6H12.7V17.3H14.8V18.5H12.7V19.4H11.3V18.5H9.2V17.3H11.3V16.6H9.2V15.4H10.8Z" />
+</vector>

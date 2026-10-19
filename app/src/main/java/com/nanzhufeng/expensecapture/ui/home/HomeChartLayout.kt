@@ -1,7 +1,6 @@
 package com.nanzhufeng.expensecapture.ui.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -74,7 +73,6 @@ internal fun HomeChartDateAxis(
                 val x = (plotLeft + (maxWidth - plotLeft - plotRight) * selectedFraction - width / 2).coerceIn(0.dp, maxOf(0.dp, maxWidth - width))
                 Box(Modifier.offset(x = x).width(width).clip(RoundedCornerShape(11.dp))
                     .background(colors.secondaryAccent.copy(alpha = .18f))
-                    .border(1.dp, colors.secondaryAccent.copy(alpha = .22f), RoundedCornerShape(11.dp))
                     .padding(vertical = 3.dp), contentAlignment = Alignment.Center) {
                     Text(selectedLabel, style = MaterialTheme.typography.labelSmall, color = colors.secondaryAccent,
                         fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1)

@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- A certificate sheet and approval seal make the exam result explicit. -->
+    <path android:fillColor="#FF000000" android:fillType="evenOdd"
+        android:pathData="M4,2H20C21.1,2 22,2.9 22,4V20C22,21.1 21.1,22 20,22H4C2.9,22 2,21.1 2,20V4C2,2.9 2.9,2 4,2Z M5,5h14v2h-14ZM5,9h9v2h-9ZM5,13h5v2h-5ZM20.5,16.2A4.2,4.2 0,1 0,12.100000000000001,16.2A4.2,4.2 0,1 0,20.5,16.2Z" />
+    <path android:fillColor="#FF000000"
+        android:pathData="M13.8,15.8L15.6,17.5L18.8,13.9L20,15.1L15.7,19.6L12.6,17Z" />
+</vector>

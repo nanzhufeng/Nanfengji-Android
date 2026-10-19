@@ -589,45 +589,6 @@ class MainActivity : ComponentActivity() {
                                 backupPasswordProtectionEnabled = false
                                 backupRestoreState = BackupRestoreUiState()
                             },
-                            evidenceStorageState = evidenceStorageState,
-                            onRefreshEvidenceStorage = refreshEvidenceStorage,
-                            onShowEvidenceClearConfirmation = {
-                                evidenceStorageState = evidenceStorageState.copy(showConfirmation = true, resultMessage = "")
-                            },
-                            onDismissEvidenceClearConfirmation = {
-                                evidenceStorageState = evidenceStorageState.copy(showConfirmation = false)
-                            },
-                            onClearConfirmedEvidence = {
-                                lifecycleScope.launch {
-                                    evidenceStorageState = evidenceStorageState.copy(isClearing = true)
-                                    try {
-                                        val result = withContext(Dispatchers.IO) {
-                                            app.evidenceStorageRepository.clearConfirmedAssets(evidenceStorageState.clearableAssetIds)
-                                        }
-                                        val remaining = withContext(Dispatchers.IO) {
-                                            val assets = app.evidenceStorageRepository.listClearableAssets()
-                                            assets to app.evidenceStorageRepository.activeBytesFor(assets)
-                                        }
-                                        val failed = result.items.count { it.outcome.name == "FAILED" }
-                                        val skipped = result.items.count { it.outcome.name == "SKIPPED_NOT_ELIGIBLE" }
-                                        val cleanupWarnings = result.items.mapNotNull { it.cleanupWarning.takeIf(String::isNotBlank) }.distinct()
-                                        evidenceStorageState = EvidenceStorageManagementUiState(
-                                            summary = result.summary,
-                                            clearableAssetIds = remaining.first.map { it.assetId },
-                                            clearableCount = remaining.first.size,
-                                            clearableBytes = remaining.second,
-                                            resultMessage = "已清理 ${result.items.count { it.outcome.name == "CLEARED" }} 张；失败 $failed 张，已保留；条件变化跳过 $skipped 张。" +
-                                                cleanupWarnings.takeIf { it.isNotEmpty() }?.joinToString(prefix = " ")
-                                        )
-                                    } catch (_: Exception) {
-                                        evidenceStorageState = evidenceStorageState.copy(
-                                            isClearing = false,
-                                            showConfirmation = false,
-                                            resultMessage = "清理未完成，请稍后重试。"
-                                        )
-                                    }
-                                }
-                            },
                                 modifier = modalContentModifier
                             )
                         }
@@ -971,9 +932,7 @@ class MainActivity : ComponentActivity() {
                                         backupPassword = ""
                                         backupPasswordProtectionEnabled = false
                                         backupRestoreState = BackupRestoreUiState()
-                                        evidenceStorageState = EvidenceStorageManagementUiState(isLoading = true)
                                         navigationViewModel.openBackupRestore()
-                                        refreshEvidenceStorage()
                                     },
                                     onClearData = { selection ->
                                         lifecycleScope.launch {
@@ -989,12 +948,6 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onOpenCategories = navigationViewModel::openCategoryManager,
                                     onOpenSubscriptions = navigationViewModel::openSubscriptionManager,
-                                    onOpenOcrDiagnostics = {
-                                        Intent().setClassName(
-                                            packageName,
-                                            "$packageName.debug.OcrDiagnosticActivity"
-                                        ).also(::startActivity)
-                                    },
                                     privateLedgerVisibility = privateLedgerVisibility,
                                     onRequestPrivateLedgerAccess = {
                                         authenticatePrivateLedger {
@@ -1018,6 +971,45 @@ class MainActivity : ComponentActivity() {
                                     nanfengGoogleSignInClient = app.nanfengGoogleSignInClient,
                                     readTemporaryStorage = app.temporaryFileStore::summary,
                                     clearTemporaryStorage = app.temporaryFileStore::cleanupIdleNow,
+                                    evidenceStorageState = evidenceStorageState,
+                                    onRefreshEvidenceStorage = refreshEvidenceStorage,
+                                    onShowEvidenceClearConfirmation = {
+                                        evidenceStorageState = evidenceStorageState.copy(showConfirmation = true, resultMessage = "")
+                                    },
+                                    onDismissEvidenceClearConfirmation = {
+                                        evidenceStorageState = evidenceStorageState.copy(showConfirmation = false)
+                                    },
+                                    onClearConfirmedEvidence = {
+                                        lifecycleScope.launch {
+                                            evidenceStorageState = evidenceStorageState.copy(isClearing = true)
+                                            try {
+                                                val result = withContext(Dispatchers.IO) {
+                                                    app.evidenceStorageRepository.clearConfirmedAssets(evidenceStorageState.clearableAssetIds)
+                                                }
+                                                val remaining = withContext(Dispatchers.IO) {
+                                                    val assets = app.evidenceStorageRepository.listClearableAssets()
+                                                    assets to app.evidenceStorageRepository.activeBytesFor(assets)
+                                                }
+                                                val failed = result.items.count { it.outcome.name == "FAILED" }
+                                                val skipped = result.items.count { it.outcome.name == "SKIPPED_NOT_ELIGIBLE" }
+                                                val cleanupWarnings = result.items.mapNotNull { it.cleanupWarning.takeIf(String::isNotBlank) }.distinct()
+                                                evidenceStorageState = EvidenceStorageManagementUiState(
+                                                    summary = result.summary,
+                                                    clearableAssetIds = remaining.first.map { it.assetId },
+                                                    clearableCount = remaining.first.size,
+                                                    clearableBytes = remaining.second,
+                                                    resultMessage = "已清理 ${result.items.count { it.outcome.name == "CLEARED" }} 张；失败 $failed 张，已保留；条件变化跳过 $skipped 张。" +
+                                                        cleanupWarnings.takeIf { it.isNotEmpty() }?.joinToString(prefix = " ")
+                                                )
+                                            } catch (_: Exception) {
+                                                evidenceStorageState = evidenceStorageState.copy(
+                                                    isClearing = false,
+                                                    showConfirmation = false,
+                                                    resultMessage = "清理未完成，请稍后重试。"
+                                                )
+                                            }
+                                        }
+                                    },
                                     onRootPageChanged = { settingsRootVisible = it },
                                     modifier = contentModifier
                                 )

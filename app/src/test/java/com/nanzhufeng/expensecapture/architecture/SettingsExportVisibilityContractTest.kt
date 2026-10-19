@@ -17,7 +17,7 @@ class SettingsExportVisibilityContractTest {
         assertTrue(source.contains("page = SettingsPage.EXPORT"))
         assertTrue(source.contains("SettingsPage.EXPORT ->"))
         val page = source.substringAfter("private fun SettingsExportScreen(").substringBefore("private fun ExportActionsPanel(")
-        assertTrue(page.contains("SecondaryPageHeader(title = \"导出记录\""))
+        assertTrue(page.contains("SecondaryPageHeader(title = \"导入与导出\""))
         assertTrue(page.contains(".verticalScroll(rememberScrollState())"))
         assertTrue(page.contains("bottom = SettingsBottomContentInset"))
         assertTrue(page.contains("ExportActionsPanel(onExportCsv, onExportXlsx, onExportImage, operationProgressMessage)"))

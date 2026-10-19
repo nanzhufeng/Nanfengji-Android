@@ -78,8 +78,8 @@ android {
         applicationId = "com.nanzhufeng.expensecapture"
         minSdk = 29
         targetSdk = 35
-        versionCode = 20
-        versionName = "1.0.18"
+        versionCode = 21
+        versionName = "1.0.19"
 
         buildConfigField(
             "String",
@@ -213,6 +213,7 @@ dependencies {
     testImplementation("androidx.work:work-testing:$workVersion")
     // 用真实 Room/SQLite 验证“账单先保存、学习后补偿”的事务边界，不能只靠 Fake DAO。
     testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
 
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.06.00"))
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

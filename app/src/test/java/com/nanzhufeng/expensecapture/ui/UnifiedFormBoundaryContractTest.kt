@@ -42,20 +42,7 @@ class UnifiedFormBoundaryContractTest {
         assertFalse(review.contains("placeholder = \"识别到的商户或商品\""))
     }
 
-    @Test
-    fun primaryCategorySelectionKeepsTheFullscreenPickerOpenUntilL2IsChosen() {
-        val primaryCategoryCallback = editor.substringAfter("onCategory = {")
-            .substringBefore("onL2 = {")
-        assertFalse(primaryCategoryCallback.contains("closeSheet()"))
-        assertTrue(editor.contains("onL2 = {\n                            haptics.perform(AppHapticEvent.CONFIRM)"))
-        assertTrue(editor.contains("l2Category = it\n                            closeSheet()"))
-    }
-
-    @Test
-    fun editorSaveReadsCurrentCategoryStateInsteadOfDisplaySnapshot() {
-        assertTrue(editor.contains("val saveCategory = if (saveEntryType == EditEntryType.INCOME) L1Category.INCOME else category"))
-        assertTrue(editor.contains("val saveL2Category = currentL2For(saveCategory, l2Category).ifBlank"))
-        assertTrue(editor.contains("l1Category = saveCategory"))
-        assertTrue(editor.contains("l2Category = saveL2Category"))
-    }
+    // Picker lifetime and saving the current selection are exercised through the
+    // real Compose editor + Room in ExpenseEditCategoryInteractionTest. Source-text
+    // checks previously passed even when a stale key silently undid the selection.
 }

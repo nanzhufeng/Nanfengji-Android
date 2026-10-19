@@ -6,9 +6,7 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BusinessCenter
 import androidx.compose.material.icons.rounded.Payments
-import androidx.compose.material.icons.rounded.DevicesOther
 import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.Attractions
 import androidx.compose.material.icons.rounded.Paid
 import androidx.compose.material.icons.rounded.MarkEmailRead
 import androidx.compose.material.icons.rounded.Percent
@@ -27,20 +25,14 @@ import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.LocalHospital
-import androidx.compose.material.icons.rounded.Handshake
-import androidx.compose.material.icons.rounded.AccountTree
-import androidx.compose.material.icons.rounded.Liquor
-import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.Checkroom
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Handyman
 import androidx.compose.material.icons.rounded.RealEstateAgent
 import androidx.compose.material.icons.rounded.EvStation
-import androidx.compose.material.icons.rounded.SetMeal
 import androidx.compose.material.icons.rounded.WineBar
 import androidx.compose.material.icons.rounded.AccountBalance
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.AttachMoney
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -49,7 +41,6 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Category
-import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.RestorePage
 import androidx.compose.material.icons.rounded.Construction
@@ -72,7 +63,6 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.IosShare
-import androidx.compose.material.icons.automirrored.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Medication
@@ -90,7 +80,6 @@ import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.TableChart
-import androidx.compose.material.icons.rounded.TakeoutDining
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Theaters
 import androidx.compose.material.icons.rounded.Train
@@ -103,7 +92,6 @@ import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.Weekend
 import androidx.compose.material.icons.rounded.Work
-import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
@@ -159,6 +147,7 @@ enum class FlatIconKind {
     REFERENCE,
     STUDY_TOOL,
     TOOL,
+    FREELANCE_INCOME,
     SOCIAL,
     GIFT,
     HEALTH,
@@ -195,14 +184,14 @@ internal fun flatIconImage(kind: FlatIconKind): ImageVector? = when (kind) {
     FlatIconKind.INCOME_EMPLOYMENT -> Icons.Rounded.BusinessCenter
     FlatIconKind.INCOME_OTHER -> Icons.Rounded.AccountBalance
     FlatIconKind.INCOME -> Icons.Rounded.Payments
-    FlatIconKind.FINANCE -> Icons.Rounded.AccountBalanceWallet
-    FlatIconKind.NETWORK -> Icons.Rounded.DevicesOther
+    FlatIconKind.FINANCE -> null
+    FlatIconKind.NETWORK -> null
     FlatIconKind.LEARNING -> Icons.Rounded.AutoStories
     FlatIconKind.WINDFALL -> Icons.Rounded.Paid
     FlatIconKind.GIFT_INCOME -> Icons.Rounded.MarkEmailRead
     FlatIconKind.BONUS -> Icons.Rounded.EmojiEvents
     FlatIconKind.LOSS -> Icons.Rounded.ReportProblem
-    FlatIconKind.OTHER_EXPENSE -> Icons.Rounded.Receipt
+    FlatIconKind.OTHER_EXPENSE -> null
     FlatIconKind.LOAN -> Icons.Rounded.CreditScore
     FlatIconKind.TAX -> Icons.Rounded.RequestQuote
     FlatIconKind.FINE -> Icons.Rounded.Gavel
@@ -216,12 +205,12 @@ internal fun flatIconImage(kind: FlatIconKind): ImageVector? = when (kind) {
     FlatIconKind.HEALTH_SUPPLIES -> Icons.Rounded.MedicalServices
     FlatIconKind.CHECKUP -> Icons.Rounded.MonitorHeart
     FlatIconKind.HOSPITAL -> Icons.Rounded.LocalHospital
-    FlatIconKind.SOCIAL_EXCHANGE -> Icons.Rounded.Handshake
-    FlatIconKind.ORGANIZATION -> Icons.Rounded.AccountTree
-    FlatIconKind.PARTY -> Icons.Rounded.Liquor
-    FlatIconKind.RED_ENVELOPE -> Icons.Rounded.Mail
+    FlatIconKind.SOCIAL_EXCHANGE -> null
+    FlatIconKind.ORGANIZATION -> null
+    FlatIconKind.PARTY -> null
+    FlatIconKind.RED_ENVELOPE -> null
     FlatIconKind.DIGITAL_CONTENT -> Icons.Rounded.VideoLibrary
-    FlatIconKind.LEISURE -> Icons.Rounded.Celebration
+    FlatIconKind.LEISURE -> null
     FlatIconKind.MEMBER_CARD -> MemberVipIcon
     FlatIconKind.SHOPPING_CART -> Icons.Rounded.ShoppingCart
     FlatIconKind.CLOTHING -> Icons.Rounded.Checkroom
@@ -230,10 +219,10 @@ internal fun flatIconImage(kind: FlatIconKind): ImageVector? = when (kind) {
     FlatIconKind.OPENROUTER, FlatIconKind.KUGOU, FlatIconKind.KNOWLEDGE_PLANET -> null
     FlatIconKind.FOOD -> Icons.Rounded.Restaurant
     FlatIconKind.BREAKFAST -> Icons.Rounded.BakeryDining
-    FlatIconKind.MEAL -> Icons.Rounded.SetMeal
+    FlatIconKind.MEAL -> null
     FlatIconKind.DRINK -> Icons.Rounded.WineBar
     FlatIconKind.FRUIT -> null
-    FlatIconKind.GROUP_MEAL -> Icons.Rounded.TakeoutDining
+    FlatIconKind.GROUP_MEAL -> null
     FlatIconKind.TRANSPORT -> Icons.Rounded.DirectionsBus
     FlatIconKind.CAR -> Icons.Rounded.DirectionsCar
     FlatIconKind.TRAIN -> Icons.Rounded.Train
@@ -256,16 +245,17 @@ internal fun flatIconImage(kind: FlatIconKind): ImageVector? = when (kind) {
     FlatIconKind.MUSIC -> Icons.Rounded.MusicNote
     FlatIconKind.PLANET -> Icons.Rounded.Public
     FlatIconKind.JD_BAG -> null
-    FlatIconKind.ENTERTAINMENT -> Icons.Rounded.Attractions
+    FlatIconKind.ENTERTAINMENT -> null
     FlatIconKind.GAME -> Icons.Rounded.SportsEsports
     FlatIconKind.MOVIE -> Icons.Rounded.Theaters
     FlatIconKind.TRAVEL -> Icons.Rounded.Luggage
     FlatIconKind.BOOK -> Icons.AutoMirrored.Rounded.MenuBook
     FlatIconKind.COURSE -> Icons.Rounded.School
-    FlatIconKind.CERTIFICATE -> Icons.Rounded.WorkspacePremium
-    FlatIconKind.REFERENCE -> Icons.AutoMirrored.Rounded.LibraryBooks
+    FlatIconKind.CERTIFICATE -> null
+    FlatIconKind.REFERENCE -> null
     FlatIconKind.STUDY_TOOL -> Icons.Rounded.DesignServices
     FlatIconKind.TOOL -> Icons.Rounded.Construction
+    FlatIconKind.FREELANCE_INCOME -> null
     FlatIconKind.SOCIAL -> Icons.Rounded.Groups
     FlatIconKind.GIFT -> Icons.Rounded.Redeem
     FlatIconKind.HEALTH -> Icons.Rounded.HealthAndSafety
@@ -370,6 +360,26 @@ internal fun brandIconResource(kind: FlatIconKind, dark: Boolean = false): Int? 
     else -> null
 }
 
+/** Shared category artwork for grids, editors, ledger rows and summaries. */
+internal fun categoryIconResource(kind: FlatIconKind): Int? = when (kind) {
+    FlatIconKind.GROUP_MEAL -> com.nanzhufeng.expensecapture.R.drawable.category_takeaway_bag
+    FlatIconKind.FRUIT -> com.nanzhufeng.expensecapture.R.drawable.category_snack_fruit
+    FlatIconKind.MEAL -> com.nanzhufeng.expensecapture.R.drawable.category_daily_meal
+    FlatIconKind.ENTERTAINMENT -> com.nanzhufeng.expensecapture.R.drawable.category_entertainment
+    FlatIconKind.NETWORK -> com.nanzhufeng.expensecapture.R.drawable.category_communication
+    FlatIconKind.FINANCE -> com.nanzhufeng.expensecapture.R.drawable.category_finance_insurance
+    FlatIconKind.LEISURE -> com.nanzhufeng.expensecapture.R.drawable.category_leisure
+    FlatIconKind.CERTIFICATE -> com.nanzhufeng.expensecapture.R.drawable.category_exam_certificate
+    FlatIconKind.REFERENCE -> com.nanzhufeng.expensecapture.R.drawable.category_professional_reference
+    FlatIconKind.RED_ENVELOPE -> com.nanzhufeng.expensecapture.R.drawable.category_red_packet
+    FlatIconKind.PARTY -> com.nanzhufeng.expensecapture.R.drawable.category_gathering
+    FlatIconKind.ORGANIZATION -> com.nanzhufeng.expensecapture.R.drawable.category_membership_dues
+    FlatIconKind.SOCIAL_EXCHANGE -> com.nanzhufeng.expensecapture.R.drawable.category_social_exchange
+    FlatIconKind.OTHER_EXPENSE -> com.nanzhufeng.expensecapture.R.drawable.category_misc_expense
+    FlatIconKind.FREELANCE_INCOME -> com.nanzhufeng.expensecapture.R.drawable.category_freelance_income
+    else -> null
+}
+
 // Solid square brand tiles share one corner recipe across every FlatIcon consumer.
 private val brandTileShape = RoundedCornerShape(percent = 20)
 private fun FlatIconKind.hasSquareBrandTile(): Boolean = when (this) {
@@ -405,11 +415,16 @@ fun FlatIcon(
         )
         return
     }
-    if (kind == FlatIconKind.FRUIT) {
+    val categoryArtwork = categoryIconResource(kind)
+    if (categoryArtwork != null) {
         Icon(
-            painter = androidx.compose.ui.res.painterResource(com.nanzhufeng.expensecapture.R.drawable.category_snack_fruit),
+            painter = androidx.compose.ui.res.painterResource(categoryArtwork),
             contentDescription = null,
-            tint = if (useIntrinsicPalette) iconPrimaryColor(kind, color) else color,
+            tint = when {
+                !useIntrinsicPalette -> color
+                kind == FlatIconKind.FRUIT || kind == FlatIconKind.RED_ENVELOPE -> Color.Unspecified // Preserve semantic two-tone artwork.
+                else -> iconPrimaryColor(kind, color)
+            },
             modifier = modifier.graphicsLayer { scaleX = iconScale; scaleY = iconScale }
         )
         return
@@ -492,7 +507,7 @@ internal fun iconPrimaryColor(kind: FlatIconKind, fallback: Color): Color = when
     FlatIconKind.COURSE -> Color(0xFF428FC8)
     FlatIconKind.CERTIFICATE -> Color(0xFFB06AC9)
     FlatIconKind.REFERENCE -> Color(0xFF587B79)
-    FlatIconKind.STUDY_TOOL, FlatIconKind.TOOL -> Color(0xFFE18B45)
+    FlatIconKind.STUDY_TOOL, FlatIconKind.TOOL, FlatIconKind.FREELANCE_INCOME -> Color(0xFFE18B45)
     FlatIconKind.SOCIAL, FlatIconKind.GIFT -> Color(0xFFE39745)
     FlatIconKind.HEALTH, FlatIconKind.MEDICINE, FlatIconKind.SHIELD -> Color(0xFF587B79)
     FlatIconKind.DONATION -> Color(0xFFC47D4C)

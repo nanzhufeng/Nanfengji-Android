@@ -9,6 +9,20 @@ import org.junit.Test
 
 class AppSkinTest {
     @Test
+    fun borderlessControlsKeepDistinctSurfacesAndReadableTextAcrossSkins() {
+        AppSkin.entries.forEach { skin ->
+            val tokens = skin.tokens
+            val selected = tokens.selectionSurface(com.nanzhufeng.expensecapture.ui.common.SuishoujiColors.WarmOrange)
+            assertNotEquals("${skin.id} 控件应通过底色区别于卡片", tokens.surface, tokens.controlSurface)
+            assertNotEquals("${skin.id} 选中底应区别于未选中", tokens.controlSurface, selected)
+            listOf(tokens.controlSurface, selected).forEach { surface ->
+                assertTrue("${skin.id} 控件文字须清晰可读", ratio(tokens.textPrimary, surface) >= 4.5f)
+                if (tokens.isDark) assertTrue("暗色控件不可变成浅灰白块", surface.luminance() < 0.2f)
+            }
+        }
+    }
+
+    @Test
     fun materialPageBackgroundUsesTheSameMutedPaletteAsSharedPages() {
         AppSkin.entries.forEach { skin ->
             val scheme = appColorScheme(skin.tokens)
@@ -84,7 +98,7 @@ class AppSkinTest {
             assertNotEquals(tokens.surface, tokens.heavySurface)
             assertNotEquals(tokens.primaryAccent, tokens.secondaryAccent)
             assertNotEquals(tokens.textPrimary, tokens.background)
-            assertTrue("${skin.id} 图表至少需要六个稳定系列色", tokens.chartPalette.size >= 6)
+            assertTrue("${skin.id} 每个内置消费分类必须有独立系列色，不能八色循环", tokens.chartPalette.size >= com.nanzhufeng.expensecapture.domain.model.CategoryCatalog.expenseL1Categories.size)
             assertEquals(
                 "${skin.id} 图表系列色不得重复",
                 tokens.chartPalette.size,

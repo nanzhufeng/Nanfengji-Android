@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader
 import com.nanzhufeng.expensecapture.ui.common.BackIconButton
 import android.text.InputType
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +20,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import com.nanzhufeng.expensecapture.ui.common.AppButton as Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.nanzhufeng.expensecapture.ui.common.AppSecondaryButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.remember
@@ -134,13 +133,10 @@ internal fun ImageImportReviewScreen(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     items(days, key = LocalDate::toString) { day ->
                         val selected = day == selectedDay
-                        OutlinedButton(
+                        AppSecondaryButton(
                             onClick = { onSelectDay(day) },
                             modifier = Modifier.widthIn(min = 88.dp),
-                            border = BorderStroke(
-                                1.dp,
-                                if (selected) colors.primaryAccent else colors.outline
-                            )
+                            selected = selected
                         ) { Text(day.toString().takeLast(5)) }
                     }
                 }
@@ -345,9 +341,9 @@ private fun ReviewOrderCard(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     items(card.group.candidates, key = { it.id }) { candidate ->
                         val selected = candidate.id == selectedCandidateId
-                        OutlinedButton(
+                        AppSecondaryButton(
                             onClick = { applyCandidate(candidate) },
-                            border = BorderStroke(1.dp, if (selected) colors.primaryAccent else colors.outline)
+                            selected = selected
                         ) {
                             Text("${candidate.event.normalizedMerchant.ifBlank { candidate.event.merchant }} · ${MoneyText.cny(candidate.event.amount)}")
                         }
@@ -362,7 +358,7 @@ private fun ReviewOrderCard(
                     inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL,
                     isError = amountText.isNotBlank() && amount == null
                 )
-                OutlinedButton(
+                AppSecondaryButton(
                     onClick = {
                         datePickerState.showAppDatePicker(selectedDate) { year, month, day ->
                             selectedDateEpochDay = LocalDate.of(year, month + 1, day).toEpochDay()
@@ -383,12 +379,12 @@ private fun ReviewOrderCard(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     items(CategoryCatalog.expenseL1Categories, key = { it.name }) { category ->
                         val selected = category == selectedL1
-                        OutlinedButton(
+                        AppSecondaryButton(
                             onClick = {
                                 selectedL1Name = category.name
                                 selectedL2 = CategoryCatalog.defaultL2(category)
                             },
-                            border = BorderStroke(1.dp, if (selected) colors.primaryAccent else colors.outline)
+                            selected = selected
                         ) { Text(category.label) }
                     }
                 }
@@ -398,9 +394,9 @@ private fun ReviewOrderCard(
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         items(l2Options, key = { it }) { option ->
                             val selected = option == selectedL2
-                            OutlinedButton(
+                            AppSecondaryButton(
                                 onClick = { selectedL2 = option },
-                                border = BorderStroke(1.dp, if (selected) colors.primaryAccent else colors.outline)
+                                selected = selected
                             ) { Text(option) }
                         }
                     }
@@ -408,12 +404,12 @@ private fun ReviewOrderCard(
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (evidenceId != null) {
-                    OutlinedButton(
+                    AppSecondaryButton(
                         onClick = { onOpenImageEvidence(evidenceId) },
                         modifier = Modifier.weight(1f)
                     ) { Text("打开对应原图") }
                 }
-                OutlinedButton(
+                AppSecondaryButton(
                     onClick = { editing = !editing },
                     modifier = Modifier.weight(1f)
                 ) { Text(if (editing) "收起修改" else "修改信息") }
@@ -490,7 +486,7 @@ private fun ReviewNoticeCard(
                 Text("已处理", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = colors.primaryAccent)
             }
             if (evidenceId != null) {
-                OutlinedButton(
+                AppSecondaryButton(
                     onClick = { onOpenImageEvidence(evidenceId) },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("打开对应原图") }
@@ -525,7 +521,7 @@ private fun StagedManualAdditionsCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textPrimary
                 )
-                OutlinedButton(onClick = { onRemove(addition.id) }, modifier = Modifier.fillMaxWidth()) {
+                AppSecondaryButton(onClick = { onRemove(addition.id) }, modifier = Modifier.fillMaxWidth()) {
                     Text("移除这条暂存记录")
                 }
             }

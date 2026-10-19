@@ -6,7 +6,6 @@ import com.nanzhufeng.expensecapture.ui.theme.forHomeCardSurfaces
 import com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.foundation.shape.CircleShape
 import com.nanzhufeng.expensecapture.ui.theme.AppIcon
-import androidx.compose.material3.OutlinedButton
+import com.nanzhufeng.expensecapture.ui.common.AppSecondaryButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -117,10 +116,10 @@ fun CategoryManagerScreen(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { editRequest = CategoryEditRequest("新增一级分类", "", onAddL1) }) {
+            AppSecondaryButton(onClick = { editRequest = CategoryEditRequest("新增一级分类", "", onAddL1) }) {
                 Text("新增一级")
             }
-            OutlinedButton(enabled = selectedGroup != null, onClick = {
+            AppSecondaryButton(enabled = selectedGroup != null, onClick = {
                 editRequest = CategoryEditRequest("修改一级分类", selectedGroup?.label.orEmpty()) { onRenameL1(selectedL1, it) }
             }) { Text("修改一级") }
         }
@@ -233,7 +232,6 @@ private fun L2CategoryRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(surfaces.surface.copy(alpha = if (item.enabled) 1f else 0.45f))
-            .border(1.dp, surfaces.divider.copy(alpha = 0.62f), RoundedCornerShape(16.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
