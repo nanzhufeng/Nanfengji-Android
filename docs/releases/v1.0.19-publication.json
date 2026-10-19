@@ -1,0 +1,94 @@
+{
+  "date": "2026-10-19",
+  "checkedAt": "2026-10-19T22:38:40.686371+08:00",
+  "repository": "nanzhufeng/Nanfengji-Android",
+  "release": "https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.19",
+  "releaseId": 417287299,
+  "tag": "v1.0.19",
+  "versionName": "1.0.19",
+  "versionCode": 21,
+  "releaseCommit": "d3591b9db6dea9da8b2b0e35ade68c8363219d8a",
+  "localCodeBaseline": "91f3ea37a98b47131e03736e256cbcfc0cb669b0",
+  "sourcePr": "https://github.com/nanzhufeng/Nanfengji-Android/pull/29",
+  "publishedAt": "2026-10-19T14:29:09Z",
+  "draft": false,
+  "prerelease": false,
+  "asset": {
+    "id": 656414466,
+    "name": "20261019_Nanfengji-Android_v1.0.19_CompatibilityUpdate.apk",
+    "bytes": 120470123,
+    "sha256": "4a58ee8f1b92d1c605c359605df657d2f086472dbba14237e20a0d7122cc1bf2",
+    "serverDigest": "sha256:4a58ee8f1b92d1c605c359605df657d2f086472dbba14237e20a0d7122cc1bf2",
+    "downloadUrl": "https://github.com/nanzhufeng/Nanfengji-Android/releases/download/v1.0.19/20261019_Nanfengji-Android_v1.0.19_CompatibilityUpdate.apk",
+    "downloadMatchesFrozen": true,
+    "downloadSignatureMatches": true,
+    "readbackMethod": "Actual CDN HTTP206 ranges, each range byte count/hash checked; original interrupted prefix reused",
+    "reusedPrefixBytes": 3952640,
+    "downloadRanges": 112
+  },
+  "sourceSnapshotFilesMatched": 1230,
+  "sourceInputsMatch": 792,
+  "sourceInputs": "v1.0.19-source-inputs.json",
+  "readmeScreenshotsMatch": 4,
+  "tests": {
+    "executedAt": "2026-10-19T20:07:18+08:00",
+    "tests": 1726,
+    "passed": 1725,
+    "skipped": 1,
+    "skipReason": "Existing private ZIP fixture absent",
+    "androidTest": "Source compilation only; no execution",
+    "releaseLint": {
+      "Error": 0,
+      "Warning": 99,
+      "Information": 5
+    },
+    "gradleTasks": {
+      "total": 99,
+      "executed": 45,
+      "upToDate": 54
+    }
+  },
+  "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+  "signatureIdentity": "Historical Android Debug compatibility certificate; not independent production signing",
+  "debuggable": false,
+  "transport": {
+    "directFullUpload": "150-second timeout; failed attempts retained locally",
+    "encoding": "24 original large envelopes plus 49 smaller base64 envelopes and 11 base64-zlib envelopes; exact decoded order and each/full SHA checked",
+    "pieces": 84,
+    "assemblyRun": "https://github.com/nanzhufeng/Nanfengji-Android/actions/runs/39263584124",
+    "conclusion": "success",
+    "temporaryPiecesRemoved": 84,
+    "helperBranchRemoved": true,
+    "finalAssetCount": 1,
+    "exactFrozenBytesReassembled": true,
+    "rebuiltOrResigned": false,
+    "networkBoundary": "Intermittent TCP connection timeouts and server upload body inactivity observed; original network cause unconfirmed"
+  },
+  "emulator": "Exact frozen APK; real CSV picker imported 3/3 synthetic rows, CNY46.80; four current views verified; task-owned AVD removed",
+  "mainDeviceInstallationThisPhase": "NOT RUN",
+  "realModelCloudThisPhase": "NOT RUN",
+  "userLedgerChangedThisPhase": false,
+  "verificationGaps": [
+    "Original learning audit PARTIAL; historical category originals missing for 69 rows",
+    "Original startup ANR and intermittent accessibility switch cause UNKNOWN",
+    "New food category and outside-island collapse not implemented",
+    "Full skin/page/font, physical gesture/fold/haptic, long OEM and true model/cloud acceptance incomplete",
+    "One pre-existing private ZIP fixture skipped"
+  ],
+  "documentationConflictsResolved": [
+    "Candidate status described no remote query/source merge; replace with actual PR29 and formal release evidence",
+    "Status table still reused 19:35 checkpoint results although version 1.0.19 gate ran again at 20:07; preserve old checkpoint date and report new gate separately",
+    "Status incorrectly said all 99 Gradle tasks executed; actual new build log says 45 executed and 54 up-to-date"
+  ],
+  "documentationBoundary": "This receipt and state updates follow source release commit; no retag, rebuild, re-sign or app input changes",
+  "newChecks": {
+    "contractDocumentsRegistered": 262,
+    "domains": 14,
+    "sourceBindingsChecked": 62,
+    "localLinksChecked": 1604,
+    "anchorsChecked": 13,
+    "businessInputsUnchanged": 792,
+    "applicationTestsRepeatedForDocumentation": false
+  },
+  "latestVerified": true
+}
