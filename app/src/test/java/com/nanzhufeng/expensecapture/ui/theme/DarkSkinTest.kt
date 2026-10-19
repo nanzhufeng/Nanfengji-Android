@@ -15,6 +15,9 @@ class DarkSkinTest {
     @Test
     fun darkSurfacesRemainDarkAndTextIsReadableAcrossEveryLayer() {
         assertTrue(tokens.isDark)
+        val categoryCount = com.nanzhufeng.expensecapture.domain.model.CategoryCatalog.expenseL1Categories.size
+        assertTrue("暗色图表也必须覆盖全部内置分类而不复用颜色", tokens.chartPalette.size >= categoryCount)
+        assertEquals(tokens.chartPalette.size, tokens.chartPalette.toSet().size)
         val surfaces = listOf(tokens.background, tokens.backgroundTop, tokens.surface,
             tokens.surfaceRaised, tokens.entrySurface, tokens.inputSurface, tokens.modalSurface,
             tokens.calendarSurface, tokens.calendarCell, tokens.calendarSelected, tokens.navContainer)

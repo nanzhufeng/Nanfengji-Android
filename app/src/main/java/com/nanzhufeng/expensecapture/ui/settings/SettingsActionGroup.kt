@@ -1,6 +1,5 @@
 package com.nanzhufeng.expensecapture.ui.settings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -68,7 +67,7 @@ internal fun SettingsActionGroup(
             .whiteCardShadow(shape),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = colors.calendarSurface),
-        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.72f)),
+
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column {

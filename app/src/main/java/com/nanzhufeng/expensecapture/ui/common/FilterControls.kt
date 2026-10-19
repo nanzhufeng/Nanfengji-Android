@@ -1,7 +1,6 @@
 package com.nanzhufeng.expensecapture.ui.common
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -99,12 +98,7 @@ fun FilterBarItem(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(filterChipSurface(item.accent, item.active, colors.surface))
-            .border(
-                width = 1.dp,
-                color = tintedListBorder(item.accent, item.active, colors.outline),
-                shape = RoundedCornerShape(14.dp)
-            )
+            .background(filterChipSurface(item.accent, item.active, colors.controlSurface))
             .clickable(role = Role.Button, onClick = item.onClick)
             .padding(horizontal = 6.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
@@ -134,12 +128,7 @@ fun SelectionSheetOption(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(if (selected) tintedListSurface(accent, true, colors.surface) else colors.surface)
-            .border(
-                width = 1.dp,
-                color = tintedListBorder(accent, selected, colors.outline),
-                shape = RoundedCornerShape(18.dp)
-            )
+            .background(if (selected) colors.selectionSurface(accent) else colors.controlSurface)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -169,22 +158,12 @@ fun SelectionSheetOption(
     }
 }
 
-private fun tintedListSurface(accent: Color, active: Boolean, surface: Color): Color {
-    val strength = if (active) 0.055f else 0f
-    return Color(
-        red = surface.red + (accent.red - surface.red) * strength,
-        green = surface.green + (accent.green - surface.green) * strength,
-        blue = surface.blue + (accent.blue - surface.blue) * strength,
-        alpha = surface.alpha
-    )
-}
-
 internal fun filterChipSurface(
     accent: Color,
     active: Boolean,
     surface: Color
 ): Color {
-    val strength = if (active) 0.06f else 0.026f
+    val strength = if (active) 0.12f else 0f
     return Color(
         red = surface.red + (accent.red - surface.red) * strength,
         green = surface.green + (accent.green - surface.green) * strength,
@@ -192,9 +171,3 @@ internal fun filterChipSurface(
         alpha = surface.alpha
     )
 }
-
-internal fun tintedListBorder(
-    accent: Color,
-    active: Boolean,
-    outline: Color
-): Color = if (active) accent.copy(alpha = 0.13f) else outline.copy(alpha = 0.78f)

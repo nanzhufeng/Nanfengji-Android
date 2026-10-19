@@ -2,9 +2,7 @@ package com.nanzhufeng.expensecapture.ui.common
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -187,7 +185,7 @@ fun GlassCard(
             .fillMaxWidth(),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.84f)),
+
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Box(
@@ -220,7 +218,7 @@ fun WarmChip(
 ) {
     val colors = LocalAppSkinTokens.current
     val shape = RoundedCornerShape(18.dp)
-    val chipSurface = if (selected) colors.actionSurface(accent) else colors.surface
+    val chipSurface = if (selected) colors.actionSurface(accent) else colors.controlSurface
     val readableAccent = colors.readableAccent(accent, chipSurface)
     Box(
         modifier = modifier
@@ -243,12 +241,11 @@ fun WarmChip(
                     )
                 } else {
                     Brush.verticalGradient(
-                        listOf(colors.surface, colors.surfaceRaised)
+                        listOf(colors.controlSurface, colors.controlSurface)
                     )
                 },
                 shape = shape
             )
-            .border(1.2.dp, if (selected) accent.copy(alpha = 0.34f) else colors.outline.copy(alpha = 0.72f), shape)
             .clip(shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 9.dp, vertical = 5.dp),

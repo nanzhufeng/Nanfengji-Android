@@ -1,7 +1,6 @@
 package com.nanzhufeng.expensecapture.ui.common
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,4 +74,4 @@ internal fun Modifier.materialHeaderActionCircle(ink: Color): Modifier =
     background(
         if (ink.luminance() > 0.5f) Color.Black.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.60f),
         CircleShape
-    ).border(1.dp, ink.copy(alpha = 0.10f), CircleShape)
+    )

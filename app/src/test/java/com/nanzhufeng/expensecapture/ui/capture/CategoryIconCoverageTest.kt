@@ -31,7 +31,34 @@ class CategoryIconCoverageTest {
         val fingerprints = all.map { kind ->
             when {
                 brandIconResource(kind) != null -> "brand:${brandIconResource(kind)}"
-                kind == FlatIconKind.FRUIT -> "vector:category_snack_fruit"
+                categoryIconResource(kind) != null -> {
+                    val name = when (requireNotNull(categoryIconResource(kind))) {
+                        com.nanzhufeng.expensecapture.R.drawable.category_takeaway_bag -> "category_takeaway_bag"
+                        com.nanzhufeng.expensecapture.R.drawable.category_snack_fruit -> "category_snack_fruit"
+                        com.nanzhufeng.expensecapture.R.drawable.category_daily_meal -> "category_daily_meal"
+                        com.nanzhufeng.expensecapture.R.drawable.category_entertainment -> "category_entertainment"
+                        com.nanzhufeng.expensecapture.R.drawable.category_communication -> "category_communication"
+                        com.nanzhufeng.expensecapture.R.drawable.category_finance_insurance -> "category_finance_insurance"
+                        com.nanzhufeng.expensecapture.R.drawable.category_leisure -> "category_leisure"
+                        com.nanzhufeng.expensecapture.R.drawable.category_exam_certificate -> "category_exam_certificate"
+                        com.nanzhufeng.expensecapture.R.drawable.category_professional_reference -> "category_professional_reference"
+                        com.nanzhufeng.expensecapture.R.drawable.category_red_packet -> "category_red_packet"
+                        com.nanzhufeng.expensecapture.R.drawable.category_gathering -> "category_gathering"
+                        com.nanzhufeng.expensecapture.R.drawable.category_membership_dues -> "category_membership_dues"
+                        com.nanzhufeng.expensecapture.R.drawable.category_social_exchange -> "category_social_exchange"
+                        com.nanzhufeng.expensecapture.R.drawable.category_misc_expense -> "category_misc_expense"
+                        com.nanzhufeng.expensecapture.R.drawable.category_freelance_income -> "category_freelance_income"
+                        else -> error("Unregistered category vector")
+                    }
+                    val document = javax.xml.parsers.DocumentBuilderFactory.newInstance()
+                        .newDocumentBuilder().parse(java.io.File("src/main/res/drawable/$name.xml"))
+                    val paths = document.getElementsByTagName("path")
+                    (0 until paths.length).joinToString("|") { index ->
+                        val path = paths.item(index) as org.w3c.dom.Element
+                        path.getAttribute("pathData").ifEmpty { path.getAttribute("android:pathData") }
+                            .replace(Regex("\\s+"), "")
+                    }
+                }
                 else -> {
                     val vector = requireNotNull(flatIconImage(kind))
                     fun paths(group: androidx.compose.ui.graphics.vector.VectorGroup): String =
@@ -52,6 +79,8 @@ class CategoryIconCoverageTest {
 
     @Test fun exactCategoryIdentityWinsOverBroadWordsAndLegacyNamesStayConsistent() {
         assertEquals(FlatIconKind.GROUP_MEAL, iconKindForCategorySummary(L1Category.FOOD, "外卖聚餐"))
+        assertEquals(FlatIconKind.TOOL, iconKindForOption("通用工具"))
+        assertNotEquals(FlatIconKind.TOOL, iconKindForIncome("外包收入"))
         assertEquals(FlatIconKind.MEDICINE, iconKindForCategorySummary(L1Category.HEALTH, "药品"))
         assertEquals(FlatIconKind.ORGANIZATION, iconKindForCategorySummary(L1Category.SOCIAL, "组织会费"))
         assertEquals(FlatIconKind.NETWORK_SERVICE, iconKindForCategorySummary(L1Category.DIGITAL_SERVICE, "网络服务"))

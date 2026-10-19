@@ -24,6 +24,10 @@ description: "在南枫记验证分类迁移、账本、采集、导入、模型
 8. 缺真实夹具记SKIPPED并说明；真实模型/账号/云同步需当前授权，没运行写NOT RUN。中文路径和ASCII镜像结果分开，镜像需逐文件输入等价。
 9. 产物冻结后核验包名、版本、非debuggable、证书、SHA及构建输入；设备安装按AGENTS授权，远端交付按[交付母版](../../../docs/development-reference/04-quality-and-delivery-reference.md)。
 
+## 针对反复问题的检查
+
+对编辑／选择回归，静态赋值或源码字符串检查不能替代真实组件→提交→持久化→重开。参考[编辑交互回归](../../../app/src/test/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseEditCategoryInteractionTest.kt)，覆盖同名复用、停用身份、目录加载、类型切换与恢复；图形运行模式和夹具须绑定实际环境，不把本地Compose执行当设备验收。
+
 ## 输出
 
 逐层列PASS/FAIL/PARTIAL/NOT RUN，命令、版本、时间、证据与跳过项。Fake、真实Room、测试源码编译、Release、模拟器、设备安装、设备业务和真实服务分别列；多候选复用须给逐文件等价范围。只有新修改、失败或未解决问题才扩大/重复测试。

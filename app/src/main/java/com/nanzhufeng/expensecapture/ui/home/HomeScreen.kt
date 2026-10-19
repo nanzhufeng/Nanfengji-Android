@@ -1,10 +1,8 @@
 package com.nanzhufeng.expensecapture.ui.home
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -236,8 +234,7 @@ private fun PendingReviewEntry(count: Int, onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = colors.warning.copy(alpha = 0.12f)),
-        border = BorderStroke(1.dp, colors.warning.copy(alpha = 0.32f))
-    ) {
+        ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("待核对 $count 笔", fontWeight = FontWeight.Bold, color = colors.warning)
             Text("查看识别问题，并决定是否录入", style = MaterialTheme.typography.bodySmall)

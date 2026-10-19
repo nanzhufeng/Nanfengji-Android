@@ -7,9 +7,6 @@
         <activity android:name=".debug.SkinColorPreviewActivity" android:exported="true" />
         <activity android:name=".debug.ReportBatchPreviewActivity" android:exported="true" />
         <activity android:name=".debug.IslandPreviewActivity" android:exported="true" />
-        <activity
-            android:name=".debug.OcrDiagnosticActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
+
     </application>
 </manifest>

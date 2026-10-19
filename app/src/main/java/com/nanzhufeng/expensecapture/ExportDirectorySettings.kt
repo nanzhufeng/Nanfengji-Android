@@ -31,7 +31,7 @@ internal class ExportDirectorySettings(
             try {
                 withContext(ioDispatcher) { directory.remember(uri.toString()) }
                 refresh()
-                onMessage("已更新导出保存位置")
+                onMessage("已更新导出路径")
             } catch (cancelled: CancellationException) { throw cancelled
             } catch (_: Exception) {
                 onMessage("无法保存目录授权，请重新选择可写入的目录")

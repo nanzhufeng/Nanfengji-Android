@@ -1,6 +1,5 @@
 package com.nanzhufeng.expensecapture.ui.capture
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -130,8 +129,8 @@ fun ExpenseCard(
                 .clip(shape)
                 .combinedClickable(enabled = !busy, onClick = onClick, onLongClick = onLongClick),
             shape = shape,
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = if (embedded && selected != true) null else BorderStroke(if (selected == true) 2.dp else 1.dp, if (selected == true) colors.primaryAccent else colors.outline.copy(alpha = 0.72f)),
+            colors = CardDefaults.cardColors(containerColor = if (selected == true) colors.selectionSurface(colors.primaryAccent) else colors.surface),
+
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Row(

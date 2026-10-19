@@ -36,6 +36,14 @@
 
 分类精确记忆不自行锁定数据库版本；当前schema与迁移链由AppDatabase唯一持有，32→33非唯一去重索引属于后续独立迁移。该学习能力不额外添加字段、不改变文件/备份协议，也不重分类历史流水。当前精确记忆仍是分类选择的输入，最终入账走原裁决和LedgerMutationService；人工确认不被学习反向覆盖。
 
+## 启动恢复与历史登记边界
+
+[Application](../../app/src/main/java/com/nanzhufeng/expensecapture/ExpenseCaptureApplication.kt)在恢复门禁完成后会调度[CorrectionLearningBackfillScheduler](../../app/src/main/java/com/nanzhufeng/expensecapture/data/ai/LedgerLearningWorker.kt)，并重新检查已有待归纳任务；学习记录不只在本次编辑时变化。实际候选由[ExpenseDao](../../app/src/main/java/com/nanzhufeng/expensecapture/data/db/ExpenseDao.kt)筛选：待学习恢复快照，或已由用户修正、非手工／CSV／XLSX／订阅／未知来源且尚无学习事件的流水。
+
+[HistoricalBackfill](../../app/src/main/java/com/nanzhufeng/expensecapture/data/repository/CorrectionLearningHistoricalBackfill.kt)在事务内复查当前记录：有pending快照使用SAVE_RECOVERY恢复，纯历史使用HISTORICAL_BACKFILL登记本地关系；缺少旧原值不虚构修改前分类或备注。历史登记consentAtCreation=false，不自动把这些历史记录外发模型，不批量重分类账本；有效快照恢复可清理本条pending元数据。它可能新增事件／记忆，恢复时还会将旧待消费事件标为被新版本取代，不能把“保留原审计事实”误解为所有状态字段永不变化。
+
+覆盖安装的数据核对须区分账本事实、目录／修复审计和可恢复学习；记录变化应核对来源、revision和时序。只有安装前聚合摘要时，排除新增项也不能凭空重建旧行基线。不能静默忽略学习差异，也不能据一次聚合变化断言损坏；未知项单列，不把安装成功升级为全组保真通过。动态证据只留在[状态](../PROJECT_STATUS.md)。
+
 ## 4. 验证与边界
 
 回归覆盖：仅分类修改保留null备注存储、非空备注优先于原始隐私证据、兼容回填不创建虚假学习、真实备注修改/二次修正、交易对象缺失仍使用同备注分类、冲突不按多数票、不同备注不按交易对象强套、删除来源独立、停用/自建保护、旧空语义只读兼容与展示不虚构动作。

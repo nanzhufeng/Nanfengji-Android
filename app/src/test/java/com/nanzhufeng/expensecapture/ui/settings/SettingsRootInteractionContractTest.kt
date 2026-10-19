@@ -18,7 +18,7 @@ class SettingsRootInteractionContractTest {
             .substringBefore("private fun ImportReportCard(")
         val titles = listOf(
             "外观",
-            "记录与智能",
+            "基础功能",
             "数据",
             "关于"
         )
@@ -26,7 +26,7 @@ class SettingsRootInteractionContractTest {
         assertTrue("设置分组必须全部存在", positions.all { it >= 0 })
         assertTrue("设置分组顺序错误", positions.zipWithNext().all { (a, b) -> a < b })
         listOf(
-            "onOpenSources",
+            "onOpenCaptureSettings",
             "onOpenSubscriptions",
             "onOpenCategories",
             "onOpenExport",
@@ -65,14 +65,14 @@ class SettingsRootInteractionContractTest {
     }
 
     @Test
-    fun sourceEntryUsesTheUnifiedAuthorizationAndImportName() {
-        assertTrue(source.contains("title = \"授权与导入\""))
-        assertTrue(sourceScreen.contains("SecondaryPageHeader(title = \"授权与导入\""))
+    fun captureEntryOpensConfigurationWithoutAnIntermediatePage() {
+        assertTrue(source.contains("title = \"一键采集\""))
+        assertTrue(source.contains("onOpenCaptureSettings = { page = SettingsPage.ONE_SHOT_CAPTURE }"))
     }
 
     @Test
     fun dangerousAndDebugActionsKeepTheirGuards() {
-        assertTrue(source.contains("if (BuildConfig.DEBUG)"))
+        assertTrue(!source.contains("ocr-diagnostics"))
         assertTrue(source.contains("SettingsPage.DATA_CLEANUP -> DataCleanupSettingsScreen("))
         val cleanup = File("src/main/java/com/nanzhufeng/expensecapture/ui/settings/DataCleanupSettingsScreen.kt").readText()
         assertTrue(cleanup.contains("enabled = selection.hasSelection"))

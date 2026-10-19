@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- A member card and fee coin replace an organisation chart. -->
+    <path android:fillColor="#FF000000" android:fillType="evenOdd"
+        android:pathData="M4,2H10C11.1,2 12,2.9 12,4V20C12,21.1 11.1,22 10,22H4C2.9,22 2,21.1 2,20V4C2,2.9 2.9,2 4,2Z M9.1,7.2A2.1,2.1 0,1 0,4.9,7.2A2.1,2.1 0,1 0,9.1,7.2Z M3.8,14.5V13.4C3.8,11.9 5.2,10.8 7,10.8C8.8,10.8 10.2,11.9 10.2,13.4V14.5Z M4.5,18h5v1.5h-5Z" />
+    <path android:fillColor="#FF000000" android:fillType="evenOdd"
+        android:pathData="M22.8,16.5A4.8,4.8 0,1 0,13.2,16.5A4.8,4.8 0,1 0,22.8,16.5Z M15.1,13.4H16.5L18,15.3L19.5,13.4H20.9L19.2,15.7H20.7V16.8H18.7V17.5H20.7V18.6H18.7V19.5H17.3V18.6H15.3V17.5H17.3V16.8H15.3V15.7H16.8Z" />
+</vector>

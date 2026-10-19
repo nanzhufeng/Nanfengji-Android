@@ -52,7 +52,7 @@ internal class RememberedExportFilePicker(
                         prepared.set(null) // Existing export operation now owns the new document.
                     }
                     is ExportDestination.ChooseDirectory -> fail(request,
-                        "请先在设置的“导出保存位置”中设置或重新授权保存目录")
+                        "请先在设置的“导出路径”中设置或重新授权保存目录")
                 }
             } catch (cancelled: CancellationException) { throw cancelled
             } catch (_: Exception) { fail(request, "无法打开保存目录，请检查目录是否可用后重试")

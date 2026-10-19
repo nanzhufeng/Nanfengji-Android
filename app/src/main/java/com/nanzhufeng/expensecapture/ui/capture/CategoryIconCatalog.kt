@@ -95,7 +95,7 @@ internal object CategoryIconCatalog {
         L1Category.INCOME to mapOf(
             "工资收入" to FlatIconKind.INCOME_WORK,
             "奖金收入" to FlatIconKind.BONUS,
-            "外包收入" to FlatIconKind.TOOL,
+            "外包收入" to FlatIconKind.FREELANCE_INCOME,
             "投资收入" to FlatIconKind.INCOME_INVEST,
             "利息收入" to FlatIconKind.INCOME_INTEREST,
             "礼金收入" to FlatIconKind.GIFT_INCOME,

@@ -1,8 +1,9 @@
 package com.nanzhufeng.expensecapture.ui.settings
 
+import com.nanzhufeng.expensecapture.ui.common.appFormFieldColors
+
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
@@ -37,7 +38,6 @@ import com.nanzhufeng.expensecapture.ui.theme.AppIcon as Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -80,13 +80,16 @@ import com.nanzhufeng.expensecapture.ui.common.AppAlertDialog
 import com.nanzhufeng.expensecapture.ui.common.SectionHeader
 import com.nanzhufeng.expensecapture.ui.common.readingMaxWidthFor
 import com.nanzhufeng.expensecapture.ui.common.SuishoujiColors
+import com.nanzhufeng.expensecapture.ui.common.sourceAccent
 import com.nanzhufeng.expensecapture.ui.common.accessibleContentColor
+import com.nanzhufeng.expensecapture.ui.common.accessiblePreferredColor
 import com.nanzhufeng.expensecapture.ui.common.AppDatePickerHost
 import com.nanzhufeng.expensecapture.ui.common.appDatePickerColors
 import com.nanzhufeng.expensecapture.ui.common.rememberAppDatePickerState
 import com.nanzhufeng.expensecapture.ui.common.showAppDatePicker
 import com.nanzhufeng.expensecapture.ui.capture.FlatIcon
 import com.nanzhufeng.expensecapture.ui.capture.FlatIconKind
+import com.nanzhufeng.expensecapture.ui.capture.iconKindForSource
 import com.nanzhufeng.expensecapture.ui.presentation.MoneyText
 import com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader
 import com.nanzhufeng.expensecapture.ui.theme.AppSkin
@@ -94,7 +97,6 @@ import com.nanzhufeng.expensecapture.ui.theme.AppFontSize
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 import com.nanzhufeng.expensecapture.viewmodel.SourceStatus
 import com.nanzhufeng.expensecapture.domain.model.SourceType
-import com.nanzhufeng.expensecapture.BuildConfig
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
@@ -155,7 +157,6 @@ fun SettingsScreen(
     onClearData: (DataClearSelection) -> Unit,
     onOpenCategories: () -> Unit,
     onOpenSubscriptions: () -> Unit,
-    onOpenOcrDiagnostics: () -> Unit,
     privateLedgerVisibility: LedgerVisibility,
     onRequestPrivateLedgerAccess: () -> Unit,
     onLockPrivateLedger: () -> Unit,
@@ -171,6 +172,11 @@ fun SettingsScreen(
     nanfengGoogleSignInClient: NanfengGoogleSignInClient,
     readTemporaryStorage: () -> TemporaryStorageSummary,
     clearTemporaryStorage: () -> TemporaryCleanupResult,
+    evidenceStorageState: EvidenceStorageManagementUiState,
+    onRefreshEvidenceStorage: () -> Unit,
+    onShowEvidenceClearConfirmation: () -> Unit,
+    onDismissEvidenceClearConfirmation: () -> Unit,
+    onClearConfirmedEvidence: () -> Unit,
     modifier: Modifier = Modifier,
     onRootPageChanged: (Boolean) -> Unit = {}
 ) {
@@ -186,8 +192,7 @@ fun SettingsScreen(
     BackHandler(enabled = page != SettingsPage.ROOT) {
         page = when (page) {
             SettingsPage.IMAGE_IMPORT_REVIEW,
-            SettingsPage.ONE_SHOT_CAPTURE,
-            SettingsPage.IMPORT_REPORT -> SettingsPage.SOURCES
+            SettingsPage.IMPORT_REPORT -> SettingsPage.EXPORT
             else -> SettingsPage.ROOT
         }
     }
@@ -234,17 +239,21 @@ fun SettingsScreen(
                 subscriptionPlanCount = subscriptionPlanCount,
                 nearestSubscriptionDue = nearestSubscriptionDue,
                 onOpenSubscriptions = onOpenSubscriptions,
-                onOpenOcrDiagnostics = onOpenOcrDiagnostics,
                 onOpenPrivateLedger = { page = SettingsPage.PRIVATE_LEDGER },
                 onOpenAiSettings = { page = SettingsPage.NANFENG_AI },
                 onOpenAbout = { page = SettingsPage.ABOUT },
-                onOpenSources = { page = SettingsPage.SOURCES },
+                onOpenCaptureSettings = { page = SettingsPage.ONE_SHOT_CAPTURE },
                 modifier = Modifier
             )
         }
         SettingsPage.EXPORT -> rootStateHolder.SaveableStateProvider("settings-export") {
             SettingsExportScreen(
                 onBack = { page = SettingsPage.ROOT },
+                onImportImage = onImportImage,
+                onImportData = onImportData,
+                onOpenManualEntry = onOpenManualEntry,
+                latestImportReport = latestImportReport,
+                onOpenImportReport = { page = SettingsPage.IMPORT_REPORT },
                 onExportCsv = onExportCsv,
                 onExportXlsx = onExportXlsx,
                 onExportImage = onExportImage,
@@ -255,29 +264,24 @@ fun SettingsScreen(
             readTemporaryStorage = readTemporaryStorage,
             clearTemporaryStorage = clearTemporaryStorage,
             onClearData = onClearData,
-            onBack = { page = SettingsPage.ROOT }
-        )
-        SettingsPage.SOURCES -> SourceSettingsScreen(
-            sourceStatuses = sourceStatuses,
-            importProgressMessage = importProgressMessage,
-            latestImportReport = latestImportReport,
-            onImportData = onImportData,
-            onImportImage = onImportImage,
-            onOpenManualEntry = onOpenManualEntry,
-            onOpenImportReport = { page = SettingsPage.IMPORT_REPORT },
-            onOpenOneShotCapture = { page = SettingsPage.ONE_SHOT_CAPTURE },
             onBack = { page = SettingsPage.ROOT },
-            modifier = Modifier
+            evidenceStorageState = evidenceStorageState,
+            onRefreshEvidenceStorage = onRefreshEvidenceStorage,
+            onShowEvidenceClearConfirmation = onShowEvidenceClearConfirmation,
+            onDismissEvidenceClearConfirmation = onDismissEvidenceClearConfirmation,
+            onClearConfirmedEvidence = onClearConfirmedEvidence
         )
+        // Restore old saved navigation without retaining the removed intermediate page.
+        SettingsPage.SOURCES -> LaunchedEffect(Unit) { page = SettingsPage.ONE_SHOT_CAPTURE }
         SettingsPage.IMPORT_REPORT -> ImportReportScreen(
             report = latestImportReport,
             onOpenImageReview = openImageReview,
-            onBack = { page = SettingsPage.SOURCES },
+            onBack = { page = SettingsPage.EXPORT },
             modifier = Modifier
         )
         SettingsPage.IMAGE_IMPORT_REVIEW -> if (imageImportReviewState == null) {
             Column(Modifier.fillMaxSize()) {
-                SecondaryPageHeader(title = "图片复核", onBack = { page = SettingsPage.SOURCES })
+                SecondaryPageHeader(title = "图片复核", onBack = { page = SettingsPage.EXPORT })
                 Text(imageImportReviewActionMessage ?: "正在读取复核草稿…", Modifier.padding(20.dp))
             }
         } else ImageImportReviewScreen(
@@ -310,9 +314,9 @@ fun SettingsScreen(
             },
             onReviewReady = { reviewedReport ->
                 onApplyImageReview(reviewedReport)
-                page = SettingsPage.SOURCES
+                page = SettingsPage.EXPORT
             },
-            onBack = { page = SettingsPage.SOURCES },
+            onBack = { page = SettingsPage.EXPORT },
             modifier = Modifier
         )
         SettingsPage.NANFENG_AI -> NanfengAiSettingsScreen(
@@ -352,7 +356,7 @@ fun SettingsScreen(
             modifier = Modifier
         )
         SettingsPage.ONE_SHOT_CAPTURE -> OneShotCaptureSettingsScreen(
-            onBack = { page = SettingsPage.SOURCES },
+            onBack = { page = SettingsPage.ROOT },
             modifier = Modifier
         )
         SettingsPage.ABOUT -> AboutScreen(
@@ -377,28 +381,15 @@ private enum class SettingsPage {
     ONE_SHOT_CAPTURE
 }
 
-internal enum class RecordSourceSection {
-    SCREENSHOT_CAPTURE,
-    IMAGE_IMPORT,
-    RECENT_IMPORT_REPORT,
-    NOTIFICATION_ASSISTANCE
-}
-
-internal fun recordSourceSections(latestImportReport: ImportReport?): List<RecordSourceSection> = buildList {
-    add(RecordSourceSection.SCREENSHOT_CAPTURE)
-    add(RecordSourceSection.IMAGE_IMPORT)
-    if (latestImportReport != null) add(RecordSourceSection.RECENT_IMPORT_REPORT)
-}
-
-/** 设置首页只保留记录来源入口，一键采集入口与既有录入方式分开配置。 */
+/** 设置首页直接进入一键采集；导入与导出使用独立入口。 */
 internal data class RecordSourceEntrySpec(
     val title: String,
     val supportingText: String
 )
 
 internal fun recordSourceEntrySpec(): RecordSourceEntrySpec = RecordSourceEntrySpec(
-    title = "授权与导入",
-    supportingText = "一键采集、图片与表格"
+    title = "一键采集",
+    supportingText = "双指上划 · 上下音量键"
 )
 
 @Composable
@@ -422,11 +413,10 @@ private fun SettingsRootScreen(
     subscriptionPlanCount: Int,
     nearestSubscriptionDue: LocalDate?,
     onOpenSubscriptions: () -> Unit,
-    onOpenOcrDiagnostics: () -> Unit,
     onOpenPrivateLedger: () -> Unit,
     onOpenAiSettings: () -> Unit,
     onOpenAbout: () -> Unit,
-    onOpenSources: () -> Unit,
+    onOpenCaptureSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppSkinTokens.current
@@ -488,13 +478,13 @@ private fun SettingsRootScreen(
 
                 item {
                     SectionHeader(
-                        title = "记录与智能",
+                        title = "基础功能",
                         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
                     )
                 }
                 item {
                     SettingsRecordSection(
-                        onOpenSources = onOpenSources,
+                        onOpenCaptureSettings = onOpenCaptureSettings,
                         planCount = subscriptionPlanCount,
                         nearestDue = nearestSubscriptionDue,
                         onOpenSubscriptions = onOpenSubscriptions,
@@ -529,7 +519,7 @@ private fun SettingsRootScreen(
                     )
                 }
                 item {
-                    SettingsAboutSection(onOpenAbout = onOpenAbout, onOpenOcrDiagnostics = onOpenOcrDiagnostics)
+                    SettingsAboutSection(onOpenAbout = onOpenAbout)
                 }
             }
         }
@@ -757,12 +747,16 @@ private fun UnmatchedRefundRow(item: UnmatchedRefundReportItem) {
 private fun SettingsRecordSection(
     planCount: Int,
     nearestDue: LocalDate?,
-    onOpenSources: () -> Unit,
+    onOpenCaptureSettings: () -> Unit,
     onOpenSubscriptions: () -> Unit,
     onOpenCategories: () -> Unit,
     onOpenAiSettings: () -> Unit
 ) {
     val sourceEntry = recordSourceEntrySpec()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val probe = remember(context) { (context.applicationContext as com.nanzhufeng.expensecapture.ExpenseCaptureApplication).shortcutProbe }
+    val captureState by probe.state.collectAsState()
+    val captureBindings by rememberCaptureShortcutBindings()
     val subscriptionSummary = if (planCount == 0) "未设置" else "$planCount 项"
     val subscriptionDescription = nearestDue
         ?.takeIf { planCount > 0 }
@@ -773,30 +767,21 @@ private fun SettingsRecordSection(
                 key = "sources",
                 title = sourceEntry.title,
                 supportingText = sourceEntry.supportingText,
+                valueText = captureConfigurationLabel(captureState, captureBindings),
                 accent = SuishoujiColors.MossGreen,
                 icon = {
                     FlatIcon(
-                        FlatIconKind.IMAGE_IMPORT,
+                        FlatIconKind.SHIELD,
                         SuishoujiColors.MossGreen,
                         Modifier.size(30.dp)
                     )
                 },
-                onClick = onOpenSources
+                onClick = onOpenCaptureSettings
             ),
             SettingsActionItem(
-                key = "subscriptions",
-                title = "定期扣款",
-                supportingText = subscriptionDescription,
-                valueText = subscriptionSummary,
-                accent = SuishoujiColors.SoftPurple,
-                icon = {
-                    FlatIcon(
-                        FlatIconKind.CALENDAR,
-                        SuishoujiColors.SoftPurple,
-                        Modifier.size(30.dp)
-                    )
-                },
-                onClick = onOpenSubscriptions
+                key = "nanfeng-ai", title = "AI 模型服务", accent = SuishoujiColors.WarmOrange,
+                icon = { FlatIcon(FlatIconKind.AI_KNOT, SuishoujiColors.WarmOrange, Modifier.size(30.dp)) },
+                onClick = onOpenAiSettings
             ),
             SettingsActionItem(
                 key = "categories",
@@ -812,9 +797,19 @@ private fun SettingsRecordSection(
                 onClick = onOpenCategories
             ),
             SettingsActionItem(
-                key = "nanfeng-ai", title = "AI 模型服务", accent = SuishoujiColors.WarmOrange,
-                icon = { FlatIcon(FlatIconKind.AI_KNOT, SuishoujiColors.WarmOrange, Modifier.size(30.dp)) },
-                onClick = onOpenAiSettings
+                key = "subscriptions",
+                title = "定期扣款",
+                supportingText = subscriptionDescription,
+                valueText = subscriptionSummary,
+                accent = SuishoujiColors.SoftPurple,
+                icon = {
+                    FlatIcon(
+                        FlatIconKind.CALENDAR,
+                        SuishoujiColors.SoftPurple,
+                        Modifier.size(30.dp)
+                    )
+                },
+                onClick = onOpenSubscriptions
             )
         )
     )
@@ -824,7 +819,7 @@ internal fun recordMethodActionEnabled(source: SourceType, isImporting: Boolean)
     !isImporting || source == SourceType.MANUAL
 
 @Composable
-private fun SettingsAboutSection(onOpenAbout: () -> Unit, onOpenOcrDiagnostics: () -> Unit) {
+private fun SettingsAboutSection(onOpenAbout: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val versionName = remember(context) { nanfengjiAboutInfo(context).versionName }
     SettingsActionGroup(items = buildList {
@@ -834,14 +829,7 @@ private fun SettingsAboutSection(onOpenAbout: () -> Unit, onOpenOcrDiagnostics: 
             icon = { FlatIcon(FlatIconKind.INFO, SuishoujiColors.MossGreen, Modifier.size(30.dp)) },
             onClick = onOpenAbout
         ))
-        if (BuildConfig.DEBUG) {
-            add(SettingsActionItem(
-                key = "ocr-diagnostics", title = "图片 OCR 诊断", supportingText = "不写入账本",
-                accent = SuishoujiColors.MistBlue,
-                icon = { FlatIcon(FlatIconKind.OCR, SuishoujiColors.MistBlue, Modifier.size(30.dp)) },
-                onClick = onOpenOcrDiagnostics
-            ))
-        }
+
     })
 }
 
@@ -866,7 +854,7 @@ private fun SettingsDataSection(
                 ),
                 SettingsActionItem(
                     key = "export",
-                    title = "导出记录",
+                    title = "导入与导出",
                     accent = SuishoujiColors.MossGreen,
                     icon = {
                         FlatIcon(
@@ -892,7 +880,7 @@ private fun SettingsDataSection(
                 ),
                 SettingsActionItem(
                     key = "export-directory",
-                    title = "导出保存位置",
+                    title = "导出路径",
                     supportingText = exportDirectoryLabel,
                     accent = SuishoujiColors.MistBlue,
                     icon = { FlatIcon(FlatIconKind.FOLDER, SuishoujiColors.MistBlue, Modifier.size(30.dp)) },
@@ -911,6 +899,11 @@ private fun SettingsDataSection(
 @Composable
 private fun SettingsExportScreen(
     onBack: () -> Unit,
+    onImportImage: () -> Unit,
+    onImportData: () -> Unit,
+    onOpenManualEntry: () -> Unit,
+    latestImportReport: ImportReport?,
+    onOpenImportReport: () -> Unit,
     onExportCsv: (ExportDateRange) -> Unit,
     onExportXlsx: (ExportDateRange) -> Unit,
     onExportImage: (ExportDateRange) -> Unit,
@@ -919,7 +912,7 @@ private fun SettingsExportScreen(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val readingMaxWidth = readingMaxWidthFor(maxWidth)
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            SecondaryPageHeader(title = "导出记录", onBack = onBack, modifier = Modifier.padding(horizontal = 16.dp))
+            SecondaryPageHeader(title = "导入与导出", onBack = onBack, modifier = Modifier.padding(horizontal = 16.dp))
             Column(
                 modifier = Modifier
                     .then(readingMaxWidth?.let { Modifier.widthIn(max = it) } ?: Modifier)
@@ -927,11 +920,53 @@ private fun SettingsExportScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = SettingsBottomContentInset)
             ) {
+                SectionHeader(title = "导入方式", modifier = Modifier.padding(bottom = 6.dp))
+                SettingsActionGroup(
+                    items = listOf(
+                        Triple(SourceType.IMAGE, "从图片导入", "识别订单与账单截图"),
+                        Triple(SourceType.CSV, "从表格导入", "支持 CSV 与 XLSX"),
+                        Triple(SourceType.MANUAL, "手动记一笔", null)
+                    ).map { (source, title, detail) ->
+                        SettingsActionItem(
+                            key = "import-${source.name}",
+                            title = title,
+                            supportingText = detail,
+                            valueText = if (operationProgressMessage != null && source != SourceType.MANUAL) "处理中" else null,
+                            enabled = recordMethodActionEnabled(source, operationProgressMessage != null),
+                            accent = sourceAccent(source),
+                            icon = { FlatIcon(iconKindForSource(source), sourceAccent(source), Modifier.size(30.dp)) },
+                            onClick = when (source) {
+                                SourceType.IMAGE -> onImportImage
+                                SourceType.CSV -> onImportData
+                                SourceType.MANUAL -> onOpenManualEntry
+                                else -> error("Unsupported import method: $source")
+                            }
+                        )
+                    }
+                )
+                SectionHeader(title = "最近结果", modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
+                SettingsActionGroup(
+                    items = listOf(
+                        SettingsActionItem(
+                            key = "latest-import-report",
+                            title = "最近导入报告",
+                            supportingText = latestImportReport?.let(::compactImportReportSummary) ?: "暂无导入记录",
+                            valueText = if (latestImportReport?.hasImageReviewWork == true) "待处理" else null,
+                            enabled = latestImportReport != null,
+                            accent = SuishoujiColors.WarmOrange,
+                            icon = { FlatIcon(FlatIconKind.TABLE_FILE, SuishoujiColors.WarmOrange, Modifier.size(30.dp)) },
+                            onClick = onOpenImportReport
+                        )
+                    )
+                )
+                SectionHeader(title = "导出设置", modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
                 ExportActionsPanel(onExportCsv, onExportXlsx, onExportImage, operationProgressMessage)
             }
         }
     }
 }
+
+private enum class ExportFormat(val label: String) { CSV("CSV"), XLSX("XLSX"), IMAGE("图片") }
 
 @Composable
 private fun ExportActionsPanel(
@@ -943,8 +978,11 @@ private fun ExportActionsPanel(
     val skin = LocalAppSkinTokens.current
     val panelColor = Color.White
     val panelContent = accessibleContentColor(panelColor, skin.textPrimary, Color.Black)
-    val selectedColor = skin.actionContainer
-    val selectedContent = accessibleContentColor(selectedColor, Color.White, Color.Black)
+    val choiceColor = skin.controlSurface
+    val selectedColor = skin.selectionSurface(SuishoujiColors.WarmOrange)
+    val selectedContent = accessiblePreferredColor(skin.primaryAccent, skin.textPrimary, selectedColor)
+    val actionColor = skin.actionContainer
+    val actionContent = accessibleContentColor(actionColor, Color.White, Color.Black)
     val datePickerColors = appDatePickerColors()
     val datePickerState = rememberAppDatePickerState()
     val zone = ZoneId.systemDefault()
@@ -953,6 +991,8 @@ private fun ExportActionsPanel(
         save = { listOf(it.startInclusive?.toString().orEmpty(), it.endExclusive?.toString().orEmpty(), it.label) },
         restore = { ExportDateRange(it[0].toLongOrNull(), it[1].toLongOrNull(), it[2]) }
     )) { mutableStateOf(ExportDateRange.all()) }
+    var selectedFormat by rememberSaveable { mutableStateOf(ExportFormat.CSV) }
+    val busy = operationProgressMessage != null
     AppDatePickerHost(datePickerState, datePickerColors)
 
     fun chooseCustomRange() {
@@ -970,10 +1010,10 @@ private fun ExportActionsPanel(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(panelColor)
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("导出范围：${selectedRange.label}", style = MaterialTheme.typography.bodySmall, color = panelContent)
+        Text("时间范围：${selectedRange.label}", style = MaterialTheme.typography.bodySmall, color = panelContent)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val ranges = listOf(
                 "全部" to ExportDateRange.all(),
@@ -987,12 +1027,12 @@ private fun ExportActionsPanel(
                 FilterChip(
                     selected = selected,
                     onClick = { if (range == null) chooseCustomRange() else selectedRange = range },
+                    enabled = !busy,
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(if (selected) 1.5.dp else 1.dp,
-                        if (selected) selectedColor else skin.outline),
+                    border = null,
                     colors = FilterChipDefaults.filterChipColors(
-                        containerColor = panelColor,
+                        containerColor = choiceColor,
                         labelColor = panelContent,
                         selectedContainerColor = selectedColor,
                         selectedLabelColor = selectedContent
@@ -1010,35 +1050,46 @@ private fun ExportActionsPanel(
                 )
             }
         }
+        Text("文件格式", style = MaterialTheme.typography.bodySmall, color = panelContent)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(
-                onClick = { onExportCsv(selectedRange) },
-                enabled = operationProgressMessage == null,
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = SuishoujiColors.MossGreen.copy(alpha = 0.10f),
-                    contentColor = LocalAppSkinTokens.current.readableAccent(SuishoujiColors.MossGreen)
+            ExportFormat.entries.forEach { format ->
+                val selected = selectedFormat == format
+                FilterChip(
+                    selected = selected,
+                    onClick = { selectedFormat = format },
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = choiceColor, labelColor = panelContent,
+                        selectedContainerColor = selectedColor, selectedLabelColor = selectedContent
+                    ),
+                    label = {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            if (selected) {
+                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(2.dp))
+                            }
+                            Text(format.label, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+                        }
+                    }
                 )
-            ) { Text("CSV") }
-            OutlinedButton(
-                onClick = { onExportXlsx(selectedRange) },
-                enabled = operationProgressMessage == null,
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = SuishoujiColors.MistBlue.copy(alpha = 0.12f),
-                    contentColor = LocalAppSkinTokens.current.readableAccent(SuishoujiColors.MistBlue)
-                )
-            ) { Text("XLSX") }
-            OutlinedButton(
-                onClick = { onExportImage(selectedRange) },
-                enabled = operationProgressMessage == null,
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = SuishoujiColors.WarmOrange.copy(alpha = 0.10f),
-                    contentColor = LocalAppSkinTokens.current.readableAccent(SuishoujiColors.WarmOrange)
-                )
-            ) { Text("图片") }
+            }
         }
+        Button(
+            onClick = {
+                when (selectedFormat) {
+                    ExportFormat.CSV -> onExportCsv(selectedRange)
+                    ExportFormat.XLSX -> onExportXlsx(selectedRange)
+                    ExportFormat.IMAGE -> onExportImage(selectedRange)
+                }
+            },
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = actionColor, contentColor = actionContent)
+        ) { Text(if (busy) "正在处理…" else "导出", fontWeight = FontWeight.SemiBold) }
         operationProgressMessage?.let { OperationProgressRow(it) }
     }
 }
@@ -1154,6 +1205,7 @@ private fun GoogleAuthenticatorDialog(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     OutlinedTextField(
+                        colors = appFormFieldColors(),
                         value = totpCode,
                         onValueChange = { value ->
                             totpCode = value.filter(Char::isDigit).take(6)
@@ -1242,6 +1294,7 @@ private fun GoogleAuthenticatorDialog(
                         modifier = Modifier.align(Alignment.Start)
                     )
                     OutlinedTextField(
+                        colors = appFormFieldColors(),
                         value = enrollment.secret,
                         onValueChange = {},
                         readOnly = true,
@@ -1255,6 +1308,7 @@ private fun GoogleAuthenticatorDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
+                        colors = appFormFieldColors(),
                         value = totpCode,
                         onValueChange = { value ->
                             totpCode = value.filter(Char::isDigit).take(6)

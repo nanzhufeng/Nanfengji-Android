@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import com.nanzhufeng.expensecapture.ui.common.AppButton as Button
-import androidx.compose.material3.OutlinedButton
+import com.nanzhufeng.expensecapture.ui.common.AppSecondaryButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -33,7 +33,7 @@ fun ImportExportScreen(
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("导入 / 导出", modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = onBack) {
+            AppSecondaryButton(onClick = onBack) {
                 Text("返回")
             }
         }
@@ -41,7 +41,7 @@ fun ImportExportScreen(
         Button(onClick = onImportCsv, modifier = Modifier.fillMaxWidth()) {
             Text("选择表格文件导入")
         }
-        OutlinedButton(onClick = onExportCsv, modifier = Modifier.fillMaxWidth()) {
+        AppSecondaryButton(onClick = onExportCsv, modifier = Modifier.fillMaxWidth()) {
             Text("导出标准 CSV 文件")
         }
     }

@@ -8,7 +8,6 @@ import android.view.Gravity
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,10 +48,10 @@ fun NativeFormTextField(
     val colors = LocalAppSkinTokens.current
     val currentOnValueChange = rememberUpdatedState(onValueChange)
     var focused by remember { mutableStateOf(false) }
-    val borderColor = when {
-        isError -> colors.error.copy(alpha = 0.78f)
-        focused -> accent.copy(alpha = 0.78f)
-        else -> colors.outline.copy(alpha = 0.82f)
+    val fieldSurface = when {
+        isError -> colors.selectionSurface(colors.error)
+        focused -> colors.selectionSurface(accent)
+        else -> colors.controlSurface
     }
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -72,8 +71,7 @@ fun NativeFormTextField(
                 .height(48.dp)
                 .softLayerShadow(RoundedCornerShape(14.dp), elevation = if (focused) 6.dp else 3.dp, ambientAlpha = 0x06, spotAlpha = 0x10)
                 .clip(RoundedCornerShape(14.dp))
-                .background(colors.inputSurface)
-                .border(1.dp, borderColor, RoundedCornerShape(14.dp)),
+                .background(fieldSurface),
             factory = { context ->
                 EditText(context).apply {
                     background = null

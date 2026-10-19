@@ -22,7 +22,7 @@ import com.nanzhufeng.expensecapture.ui.common.AppButton as Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.nanzhufeng.expensecapture.ui.common.AppSecondaryButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,11 +56,6 @@ fun BackupRestoreScreen(
     onRestore: (RestoreMode) -> Unit,
     onRestoreLegacy: () -> Unit,
     onDismissResult: () -> Unit,
-    evidenceStorageState: EvidenceStorageManagementUiState,
-    onRefreshEvidenceStorage: () -> Unit,
-    onShowEvidenceClearConfirmation: () -> Unit,
-    onDismissEvidenceClearConfirmation: () -> Unit,
-    onClearConfirmedEvidence: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppSkinTokens.current
@@ -84,12 +79,7 @@ fun BackupRestoreScreen(
                     when (state.step) {
                         BackupRestoreStep.HOME -> BackupHomeCard(
                             onRequestExportPreview,
-                            onPickBackupToRestore,
-                            evidenceStorageState,
-                            onRefreshEvidenceStorage,
-                            onShowEvidenceClearConfirmation,
-                            onDismissEvidenceClearConfirmation,
-                            onClearConfirmedEvidence
+                            onPickBackupToRestore
                         )
                         BackupRestoreStep.EXPORT_PREVIEW -> ExportPreviewCard(state, password, passwordProtectionEnabled, onPasswordChange, onPasswordProtectionChange, onCreateBackup)
                         BackupRestoreStep.PASSWORD -> PasswordCard(state, password, onPasswordChange, onVerifyPassword)
@@ -107,12 +97,7 @@ fun BackupRestoreScreen(
 @Composable
 private fun BackupHomeCard(
     onRequestExportPreview: () -> Unit,
-    onPickBackupToRestore: () -> Unit,
-    evidenceStorageState: EvidenceStorageManagementUiState,
-    onRefreshEvidenceStorage: () -> Unit,
-    onShowEvidenceClearConfirmation: () -> Unit,
-    onDismissEvidenceClearConfirmation: () -> Unit,
-    onClearConfirmedEvidence: () -> Unit
+    onPickBackupToRestore: () -> Unit
 ) {
     SettingSurface("创建完整备份", "导出流水、分类、定期扣款、证据记录和学习数据，不含截图原图。") {
         Button(onClick = onRequestExportPreview, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = SuishoujiColors.MossGreen, contentColor = com.nanzhufeng.expensecapture.ui.common.accessibleContentColor(SuishoujiColors.MossGreen, androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black))) {
@@ -120,58 +105,9 @@ private fun BackupHomeCard(
         }
     }
     SettingSurface("从完整备份恢复", "选择 ZIP 后先校验格式、密码、完整性和可用空间，再显示预览。") {
-        OutlinedButton(onClick = onPickBackupToRestore, modifier = Modifier.fillMaxWidth()) { Text("从完整备份恢复") }
+        AppSecondaryButton(onClick = onPickBackupToRestore, modifier = Modifier.fillMaxWidth()) { Text("从完整备份恢复") }
     }
-    SettingSurface("证据图片存储管理", "只清理已确认入账或确认重复的私有原图；不会自动清理待核对或拒绝证据。") {
-        val summary = evidenceStorageState.summary
-        Text(
-            "可用 ${summary.availableCount} · 原图缺失 ${summary.originalMissingCount} · 已清理 ${summary.userClearedCount} · 写入失败 ${summary.writeFailedCount}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            "当前原图占用 ${formatBytes(summary.bytesOnDisk)} · 可释放 ${formatBytes(evidenceStorageState.clearableBytes)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        if (summary.residualCleanupPendingCount > 0L) {
-            Text(
-                "已清理原图，残留清理待重试：${summary.residualCleanupPendingCount} 个 · ${formatBytes(summary.residualCleanupPendingBytes)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = SuishoujiColors.DustyRed
-            )
-        }
-        OutlinedButton(
-            onClick = onRefreshEvidenceStorage,
-            enabled = !evidenceStorageState.busy,
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(if (evidenceStorageState.isLoading) "正在刷新…" else "刷新存储统计") }
-        if (evidenceStorageState.showConfirmation) {
-            Text(evidenceStorageClearConfirmationText, style = MaterialTheme.typography.bodySmall, color = SuishoujiColors.DustyRed)
-            Text("将清理 ${evidenceStorageState.clearableCount} 张原图，操作不可恢复。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(
-                onClick = onClearConfirmedEvidence,
-                enabled = !evidenceStorageState.busy,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = SuishoujiColors.DustyRed, contentColor = com.nanzhufeng.expensecapture.ui.common.accessibleContentColor(SuishoujiColors.DustyRed, androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black))
-            ) { Text(if (evidenceStorageState.isClearing) "正在清理…" else "确认清理原图") }
-            OutlinedButton(
-                onClick = onDismissEvidenceClearConfirmation,
-                enabled = !evidenceStorageState.busy,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("取消") }
-        } else {
-            Button(
-                onClick = onShowEvidenceClearConfirmation,
-                enabled = evidenceStorageState.canRequestClear,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = SuishoujiColors.DustyRed, contentColor = com.nanzhufeng.expensecapture.ui.common.accessibleContentColor(SuishoujiColors.DustyRed, androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black))
-            ) { Text("清理已确认原图（${evidenceStorageState.clearableCount} 张）") }
-        }
-        if (evidenceStorageState.resultMessage.isNotBlank()) {
-            Text(evidenceStorageState.resultMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
+
 }
 
 @Composable
@@ -244,7 +180,7 @@ private fun RestorePreviewCard(state: BackupRestoreUiState, onRestore: (RestoreM
         } else {
             Text("完整替换会先创建可回滚快照；合并导入不会静默覆盖冲突。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(onClick = { onRestore(RestoreMode.REPLACE) }, enabled = state.restoreRequestEnabled, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = SuishoujiColors.MossGreen, contentColor = com.nanzhufeng.expensecapture.ui.common.accessibleContentColor(SuishoujiColors.MossGreen, androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black))) { Text("创建回滚快照并完整替换（推荐）") }
-            OutlinedButton(onClick = { onRestore(RestoreMode.MERGE) }, enabled = state.restoreRequestEnabled, modifier = Modifier.fillMaxWidth()) { Text("创建回滚快照并${state.mergeLabel}") }
+            AppSecondaryButton(onClick = { onRestore(RestoreMode.MERGE) }, enabled = state.restoreRequestEnabled, modifier = Modifier.fillMaxWidth()) { Text("创建回滚快照并${state.mergeLabel}") }
         }
     }
 }
@@ -253,7 +189,7 @@ private fun RestorePreviewCard(state: BackupRestoreUiState, onRestore: (RestoreM
 private fun LegacyPortableCard(state: BackupRestoreUiState, onRestoreLegacy: () -> Unit) {
     SettingSurface("旧版便携账本", state.primaryMessage) {
         Text("它不会进入完整恢复流程，也不包含完整分类、修正学习、完整配置和原始截图。", style = MaterialTheme.typography.bodySmall, color = SuishoujiColors.DustyRed)
-        OutlinedButton(onClick = onRestoreLegacy, modifier = Modifier.fillMaxWidth()) { Text("按旧版兼容方式导入") }
+        AppSecondaryButton(onClick = onRestoreLegacy, modifier = Modifier.fillMaxWidth()) { Text("按旧版兼容方式导入") }
     }
 }
 

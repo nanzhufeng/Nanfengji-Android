@@ -40,7 +40,7 @@ class NanfengAiSettingsPresentationContractTest {
         assertTrue(actionGroupSource.contains("val shape = RoundedCornerShape(22.dp)"))
         assertTrue(actionGroupSource.contains(".whiteCardShadow(shape)"))
         assertTrue(actionGroupSource.contains("CardDefaults.cardColors(containerColor = colors.calendarSurface)"))
-        assertTrue(actionGroupSource.contains("colors.outline.copy(alpha = 0.72f)"))
+        assertFalse("模块以白卡和背景明暗分层，不恢复围边", actionGroupSource.contains("BorderStroke("))
         assertTrue(actionGroupSource.contains("colors.divider.copy(alpha = 0.72f)"))
         assertTrue(actionGroupSource.contains("CardDefaults.cardElevation(defaultElevation = 0.dp)"))
         assertFalse(actionGroupSource.contains("shadowElevation = 5.dp"))

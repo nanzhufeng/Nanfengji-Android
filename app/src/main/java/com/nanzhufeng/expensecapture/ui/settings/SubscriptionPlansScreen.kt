@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +28,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.nanzhufeng.expensecapture.ui.common.AppSecondaryButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -173,7 +172,7 @@ private fun SectionHeading(text: String) = Text(text, fontWeight = FontWeight.Bo
 @Composable
 private fun EmptyPlanHint() {
     Column(
-        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)).padding(14.dp)
+        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).padding(14.dp)
     ) { Text("还没有定期扣款计划。", color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
@@ -188,7 +187,7 @@ private fun SubscriptionPlanCard(
     val nextDate = SubscriptionSchedule.nextDueDate(plan.cadence, plan.billingMonth, plan.billingDay, LocalDate.ofEpochDay(plan.effectiveStartEpochDay), LocalDate.now())
     val accent = SuishoujiColors.SoftPurple
     Column(
-        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp)).clickable(onClick = onEdit).padding(14.dp),
+        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp)).clickable(onClick = onEdit).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -203,11 +202,11 @@ private fun SubscriptionPlanCard(
         }
         Text("${cadenceLabel(plan)} · 下次 ${nextDate.monthValue}月${nextDate.dayOfMonth}日${if (paused) " · 已暂停" else ""}", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onPauseOrResume, modifier = Modifier.weight(1f)) { Text(if (paused) "恢复" else "暂停") }
-            OutlinedButton(
+            AppSecondaryButton(onClick = onPauseOrResume, modifier = Modifier.weight(1f)) { Text(if (paused) "恢复" else "暂停") }
+            AppSecondaryButton(
                 onClick = onArchive,
                 modifier = Modifier.weight(1f),
-                border = BorderStroke(1.dp, SuishoujiColors.DustyRed.copy(alpha = 0.55f))
+                colors = ButtonDefaults.buttonColors(containerColor = LocalAppSkinTokens.current.selectionSurface(SuishoujiColors.DustyRed), contentColor = SuishoujiColors.DustyRed)
             ) { Text("归档", color = SuishoujiColors.DustyRed) }
         }
     }
@@ -256,7 +255,6 @@ private fun SubscriptionPlanEditorPage(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(22.dp))
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(22.dp))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -307,7 +305,7 @@ private fun SubscriptionCategoryDropdown(
         Text("分类", modifier = Modifier.padding(start = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
         Box(modifier = Modifier.weight(1f)) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(48.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)).clickable { expanded = true }.padding(horizontal = 14.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(LocalAppSkinTokens.current.controlSurface).clickable { expanded = true }.padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(value, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -326,7 +324,7 @@ private fun SubscriptionCategoryDropdown(
 private fun CurrencySelector(currency: String, onSelect: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("CNY", "HKD", "USD").forEach { code ->
-            OutlinedButton(onClick = { onSelect(code) }, modifier = Modifier.weight(1f)) { Text(if (currency == code) "✓ $code" else code) }
+            AppSecondaryButton(onClick = { onSelect(code) }, selected = currency == code, modifier = Modifier.weight(1f)) { Text(if (currency == code) "✓ $code" else code) }
         }
     }
 }
@@ -336,8 +334,8 @@ private fun SubscriptionCadenceSelector(cadence: SubscriptionCadence, onSelect: 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("扣款周期", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { onSelect(SubscriptionCadence.MONTHLY) }, modifier = Modifier.weight(1f)) { Text(if (cadence == SubscriptionCadence.MONTHLY) "✓ 每月" else "每月") }
-            OutlinedButton(onClick = { onSelect(SubscriptionCadence.YEARLY) }, modifier = Modifier.weight(1f)) { Text(if (cadence == SubscriptionCadence.YEARLY) "✓ 每年" else "每年") }
+            AppSecondaryButton(onClick = { onSelect(SubscriptionCadence.MONTHLY) }, selected = cadence == SubscriptionCadence.MONTHLY, modifier = Modifier.weight(1f)) { Text(if (cadence == SubscriptionCadence.MONTHLY) "✓ 每月" else "每月") }
+            AppSecondaryButton(onClick = { onSelect(SubscriptionCadence.YEARLY) }, selected = cadence == SubscriptionCadence.YEARLY, modifier = Modifier.weight(1f)) { Text(if (cadence == SubscriptionCadence.YEARLY) "✓ 每年" else "每年") }
         }
     }
 }
@@ -348,7 +346,7 @@ private fun SubscriptionDayDropdown(day: Int, onSelect: (Int) -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("每月扣款日", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
         Box(modifier = Modifier.weight(1f)) {
-            Row(modifier = Modifier.fillMaxWidth().height(48.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)).clickable { expanded = true }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(LocalAppSkinTokens.current.controlSurface).clickable { expanded = true }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("每月 $day 日", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                 Text("⌄", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -363,7 +361,7 @@ private fun SubscriptionDayDropdown(day: Int, onSelect: (Int) -> Unit) {
 private fun FormPickerRow(label: String, value: String, onClick: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(label, modifier = Modifier.padding(start = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
-        Row(modifier = Modifier.weight(1f).height(48.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp)).background(LocalAppSkinTokens.current.controlSurface).clickable(onClick = onClick).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(value, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
             Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

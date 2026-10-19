@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- Protection shield with a large currency coin combines finance and insurance. -->
+    <path android:fillColor="#FF000000" android:fillType="evenOdd"
+        android:pathData="M11.5,1.6L21,5V10.3C21,16.3 17,20.4 11.5,22.5C6,20.4 2,16.3 2,10.3V5Z
+        M17.1,10.5C17.1,7.4 14.6,4.9 11.5,4.9C8.4,4.9 5.9,7.4 5.9,10.5C5.9,13.6 8.4,16.1 11.5,16.1C14.6,16.1 17.1,13.6 17.1,10.5Z" />
+    <path android:fillColor="#FF000000"
+        android:pathData="M8,7.3H9.8L11.5,9.8L13.2,7.3H15L12.8,10.6H14.5V12H12.3V13H14.5V14.3H12.3V15.2H10.7V14.3H8.5V13H10.7V12H8.5V10.6H10.2Z" />
+</vector>

@@ -1,0 +1,47 @@
+{
+  "verifiedAt": "2026-10-19T19:40:50.786228+08:00",
+  "status": "PASS",
+  "codeBaseline": "dcc9827c55d711a1f9af49068b3d61179f219b5b",
+  "verificationScope": "COMMIT plus local documentation checkpoint",
+  "startingDocuments": 255,
+  "registeredDocuments": 260,
+  "domains": 14,
+  "sourceBindings": 62,
+  "sourceBindingsUnchangedSincePriorCheckpoint": 40,
+  "startingHistory": 220,
+  "originalHistoryUnchanged": true,
+  "allJsonParsed": 117,
+  "maintenanceTests": 14,
+  "registry": {
+    "registered_documents": 260,
+    "domains": 14,
+    "source_bindings_checked": 62,
+    "latest_semantic_audit": "docs/contracts/audit-2026-10-19.md",
+    "errors": []
+  },
+  "documentationChecks": {
+    "local_links_checked": 1502,
+    "missing_links": [],
+    "anchors_checked": 13,
+    "missing_anchors": [],
+    "business_inputs_checked": 792,
+    "business_inputs_changed": []
+  },
+  "sourceCount": 792,
+  "allAppSrcFilesUnchangedDuringDocumentation": 789,
+  "semanticScope": "14 live domain authorities and active references/processes; ownership and changed entry points reviewed, unchanged bound sources compared with prior frozen inputs; not a line-by-line code or all-history prose semantic audit",
+  "sourceSnapshot": "docs/contracts/checkpoint-source-inputs-2026-10-19.json",
+  "regression": "docs/contracts/checkpoint-regression-2026-10-19.json",
+  "newBusinessChangesDuringCheckpointTask": false,
+  "deviceOperations": false,
+  "modelCloudOrRemoteOperations": false,
+  "preservedGaps": [
+    "Learning history PARTIAL",
+    "Prior startup ANR and random capture switch root cause unresolved",
+    "New food category and missing historical category evidence",
+    "Outside-island collapse, full skin/device/service acceptance",
+    "Export panel full-theme compliance and existing architecture/release-script debt"
+  ],
+  "rollbackEvidence": "verification/contracts-audit-20261019-work/documentation-before.json",
+  "rawHistoryAndFailedInstallJournalPreserved": true
+}

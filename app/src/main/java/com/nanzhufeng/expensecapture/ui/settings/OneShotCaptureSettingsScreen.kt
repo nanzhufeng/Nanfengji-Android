@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import com.nanzhufeng.expensecapture.ui.common.AppSecondaryButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -71,7 +72,7 @@ internal fun OneShotCaptureSettingsScreen(onBack: () -> Unit, modifier: Modifier
                                 enabled = state.supported && navigation != CaptureSettingsNavigation.Result.OPENING) {
                                 Text(captureServiceButtonLabel(state, bindings))
                             }
-                            OutlinedButton(onClick = { requestSettings(true) }, modifier = Modifier.fillMaxWidth(),
+                            AppSecondaryButton(onClick = { requestSettings(true) }, modifier = Modifier.fillMaxWidth(),
                                 enabled = state.supported && navigation != CaptureSettingsNavigation.Result.OPENING) {
                                 Text("手势与按键")
                             }

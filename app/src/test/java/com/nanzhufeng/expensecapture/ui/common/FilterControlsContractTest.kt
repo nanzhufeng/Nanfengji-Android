@@ -36,7 +36,7 @@ class FilterControlsContractTest {
         assertTrue(source.contains("Role.Button"))
         assertTrue(source.contains("TextOverflow.Ellipsis"))
         assertTrue(source.contains("LocalAppSkinTokens.current"))
-        assertTrue(source.contains("colors.surface"))
+        assertTrue(source.contains("colors.controlSurface"))
         val bar = source.substringAfter("fun FilterBar(").substringBefore("@Composable\nfun FilterBarItem(")
         assertTrue("流水与图表应共享紧凑灰色筛选承托板", bar.contains("filterBarPlate(colors.background, colors.textPrimary)"))
         assertFalse("承托板不得用实线边界撞向中央圆球", bar.contains(".border("))

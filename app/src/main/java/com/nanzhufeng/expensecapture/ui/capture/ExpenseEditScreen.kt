@@ -10,7 +10,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -65,6 +64,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -155,6 +155,11 @@ fun ExpenseEditScreen(
     var incomeGroup by rememberSaveable(draftKey) {
         mutableStateOf(CategoryCatalog.incomeGroupFor(draft.l2Category))
     }
+    // Income has its own choice; changing entry type must not replace the expense draft.
+    var incomeL2Category by rememberSaveable(draftKey) {
+        mutableStateOf(draft.l2Category.takeIf { draft.eventType == EventType.INCOME }
+            ?: CategoryCatalog.incomeGroups[incomeGroup]?.firstOrNull().orEmpty())
+    }
     var region by rememberSaveable(draftKey) { mutableStateOf(draft.region) }
     var source by rememberSaveable(draftKey) { mutableStateOf(draft.source) }
     var selectedDate by rememberSaveable(draftKey) {
@@ -188,10 +193,15 @@ fun ExpenseEditScreen(
     val currentCategories = remember(managedGroups) {
         managedGroups.toRuntimeCategoryCatalog()
     }
+    val liveManagedGroups by rememberUpdatedState(managedGroups)
+    val liveCategories by rememberUpdatedState(currentCategories)
+    val liveCatalogAvailable by rememberUpdatedState(categoryGroups.isNotEmpty())
     val canonicalSelectedName = currentCategories.canonicalChoice(
         com.nanzhufeng.expensecapture.domain.model.CategoryChoice(category, l2Category)
     )?.l2 ?: l2Category
-    var selectedL2Key by rememberSaveable(draftKey, category, l2Category) {
+    // Submit callbacks can outlive a recomposition: keep the key's state holder
+    // stable for the draft and update its value together with each explicit choice.
+    var selectedL2Key by rememberSaveable(draftKey) {
         mutableStateOf(managedGroups.firstOrNull { it.l1 == category }?.l2Options
             ?.firstOrNull { it.name == canonicalSelectedName }?.key)
     }
@@ -201,19 +211,27 @@ fun ExpenseEditScreen(
                 ?.firstOrNull { it.name == canonicalSelectedName }?.key
         }
     }
+    fun selectCategory(l1: L1Category, name: String) {
+        selectedL2Key = liveManagedGroups.firstOrNull { it.l1 == l1 }?.l2Options
+            ?.firstOrNull { it.enabled && it.name == name }?.key
+        category = l1
+        l2Category = name
+        saveError = null
+    }
     fun currentL2For(l1: L1Category, value: String): String {
-        val canonicalName = if (categoryGroups.isEmpty()) value else currentCategories.canonicalChoice(
+        val canonicalName = if (!liveCatalogAvailable) value else liveCategories.canonicalChoice(
             com.nanzhufeng.expensecapture.domain.model.CategoryChoice(l1, value)
         )?.l2 ?: value
-        return currentCategoryName(managedGroups, l1,
+        return currentCategoryName(liveManagedGroups, l1,
             selectedL2Key.takeIf { l1 == category && value == l2Category }, canonicalName)
     }
     fun defaultL2For(l1: L1Category): String =
-        managedGroups.firstOrNull { it.l1 == l1 }?.defaultL2Name()
+        liveManagedGroups.firstOrNull { it.l1 == l1 }?.defaultL2Name()
             .takeUnless { it.isNullOrBlank() }
             ?: CategoryCatalog.defaultL2(l1)
     val effectiveCategory = if (entryType == EditEntryType.INCOME) L1Category.INCOME else category
-    val effectiveL2 = currentL2For(effectiveCategory, l2Category).ifBlank {
+    val effectiveL2 = (if (entryType == EditEntryType.INCOME) incomeL2Category
+        else currentL2For(effectiveCategory, l2Category)).ifBlank {
         if (entryType == EditEntryType.INCOME) {
             CategoryCatalog.incomeGroups[incomeGroup]?.firstOrNull().orEmpty()
         } else {
@@ -237,11 +255,27 @@ fun ExpenseEditScreen(
         // 不能复用上方仅供展示的 effectiveCategory / effectiveL2 快照。
         val saveEntryType = entryType
         val saveCategory = if (saveEntryType == EditEntryType.INCOME) L1Category.INCOME else category
-        val saveL2Category = currentL2For(saveCategory, l2Category).ifBlank {
+        val saveCategoryKey = selectedL2Key
+        val saveL2Category = (if (saveEntryType == EditEntryType.INCOME) incomeL2Category
+            else currentL2For(saveCategory, l2Category)).ifBlank {
             if (saveEntryType == EditEntryType.INCOME) {
                 CategoryCatalog.incomeGroups[incomeGroup]?.firstOrNull().orEmpty()
             } else {
                 defaultL2For(saveCategory)
+            }
+        }
+        if (saveEntryType != EditEntryType.INCOME && liveCatalogAvailable) {
+            val available = liveManagedGroups.firstOrNull { it.l1 == saveCategory }?.l2Options
+                ?.any { option -> option.enabled && if (saveCategoryKey != null) {
+                    option.key == saveCategoryKey
+                } else option.name == saveL2Category } == true
+            // Keep an unchanged legacy reference; never assign a new/unavailable
+            // choice or replace a known identity with another same-named category.
+            val unchangedLegacy = draft.expenseId != null && saveCategoryKey == null &&
+                saveCategory == draft.l1Category && l2Category == draft.l2Category
+            if (!available && !unchangedLegacy) {
+                saveError = "所选分类已停用或不存在，请重新选择分类"
+                return
             }
         }
         val amount = ExpenseAmountInputPolicy.evaluate(amountText)
@@ -351,12 +385,8 @@ fun ExpenseEditScreen(
                 onSelect = {
                     if (entryType != it) haptics.perform(AppHapticEvent.SELECTION)
                     entryType = it
-                    if (it == EditEntryType.INCOME) {
-                        category = L1Category.FOOD
-                        l2Category = CategoryCatalog.incomeGroups[incomeGroup]?.firstOrNull().orEmpty()
-                    } else if (category == L1Category.INCOME) {
-                        category = L1Category.FOOD
-                        l2Category = defaultL2For(L1Category.FOOD)
+                    if (it != EditEntryType.INCOME && category == L1Category.INCOME) {
+                        selectCategory(L1Category.FOOD, defaultL2For(L1Category.FOOD))
                     }
                 }
                     )
@@ -523,11 +553,11 @@ fun ExpenseEditScreen(
                         onGroup = {
                             if (incomeGroup != it) haptics.perform(AppHapticEvent.SELECTION)
                             incomeGroup = it
-                            l2Category = CategoryCatalog.incomeGroups[it]?.firstOrNull().orEmpty()
+                            incomeL2Category = CategoryCatalog.incomeGroups[it]?.firstOrNull().orEmpty()
                         },
                         onL2 = {
                             haptics.perform(AppHapticEvent.CONFIRM)
-                            l2Category = it
+                            incomeL2Category = it
                             closeSheet()
                         }
                     )
@@ -538,25 +568,24 @@ fun ExpenseEditScreen(
                         categoryGroups = managedGroups,
                         onCategory = {
                             if (category != it) haptics.perform(AppHapticEvent.SELECTION)
-                            category = it
-                            val availableOptions = managedGroups
+                            val availableOptions = liveManagedGroups
                                 .firstOrNull { group -> group.l1 == it }
                                 ?.l2Options
                                 .orEmpty()
                                 .filter { option -> option.enabled }
                                 .map { option -> option.name }
-                            l2Category = ExpenseEditInteractionPolicy.recommendedL2(
+                            selectCategory(it, ExpenseEditInteractionPolicy.recommendedL2(
                                 l1 = it,
                                 availableOptions = availableOptions,
                                 merchant = draft.merchant,
                                 note = note,
-                                currentCatalog = currentCategories
-                            )
+                                currentCatalog = liveCategories
+                            ))
                             // 切换一级分类后保留当前弹层，让用户直接选择对应的二级分类。
                         },
                         onL2 = {
                             haptics.perform(AppHapticEvent.CONFIRM)
-                            l2Category = it
+                            selectCategory(category, it)
                             closeSheet()
                         },
                         onManageCategories = onManageCategories
@@ -672,7 +701,6 @@ private fun AmountNumberPad(
         modifier = modifier
             .clip(RoundedCornerShape(22.dp))
             .background(colors.entryBackground)
-            .border(1.dp, colors.outline.copy(alpha = 0.42f), RoundedCornerShape(22.dp))
             .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -774,8 +802,7 @@ private fun KeyboardEditText(
                 .height(if (minLines > 1) 108.dp else 54.dp)
                 .softLayerShadow(RoundedCornerShape(14.dp), elevation = if (focused) 6.dp else 4.dp, ambientAlpha = 0x08, spotAlpha = 0x12)
                 .clip(RoundedCornerShape(14.dp))
-                .background(colors.entrySurface)
-                .border(1.dp, if (focused) accent else colors.outline, RoundedCornerShape(14.dp)),
+                .background(if (focused) colors.selectionSurface(accent) else colors.controlSurface),
             factory = { context ->
                 EditText(context).apply {
                     background = null
@@ -865,7 +892,9 @@ private fun fallbackManagedCategoryGroups(): List<ManagedCategoryGroup> =
             label = l1.label,
             l2Options = CategoryCatalog.l2OptionsFor(l1).mapIndexed { index, name ->
                 com.nanzhufeng.expensecapture.data.repository.ManagedL2Category(
-                    key = "${l1.name}:$index",
+                    key = com.nanzhufeng.expensecapture.data.db.ManagedCategoryEntity.defaultL2Key(
+                        l1, CategoryCatalog.builtInStorageIndex(l1, name, index)
+                    ),
                     name = name,
                     builtIn = true,
                     enabled = true
@@ -892,7 +921,6 @@ internal fun EntryTypeTabs(
                 .fillMaxWidth(EntryTypeTabsWidthFraction)
                 .clip(RoundedCornerShape(15.dp))
                 .background(colors.entrySurface)
-                .border(1.dp, colors.outline.copy(alpha = 0.70f), RoundedCornerShape(15.dp))
                 .padding(2.dp)
         ) {
             EditEntryType.entries.forEach { type ->
@@ -904,7 +932,6 @@ internal fun EntryTypeTabs(
                     .height(29.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (active) accent.copy(alpha = 0.15f) else Color.Transparent)
-                    .border(1.dp, if (active) accent.copy(alpha = 0.28f) else Color.Transparent, RoundedCornerShape(14.dp))
                     .clickable { onSelect(type) },
                 contentAlignment = Alignment.Center
             ) {
@@ -1056,8 +1083,7 @@ private fun EditFieldRow(
                 .height(48.dp)
                 .softLayerShadow(RoundedCornerShape(14.dp), elevation = 3.dp, ambientAlpha = 0x05, spotAlpha = 0x0F)
                 .clip(RoundedCornerShape(14.dp))
-                .background(colors.entrySurface)
-                .border(1.dp, colors.outline.copy(alpha = 0.82f), RoundedCornerShape(14.dp))
+                .background(colors.controlSurface)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(9.dp)
@@ -1174,7 +1200,6 @@ private fun CategorySelectionHeader(category: L1Category, selectedL2: String, la
                 ),
                 shape = shape
             )
-            .border(1.dp, colors.decorativeSurface.copy(alpha = 0.72f), shape)
             .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1285,16 +1310,11 @@ private fun CategoryOptionTile(item: IconTileSpec, modifier: Modifier = Modifier
             .background(
                 Brush.verticalGradient(
                     colorStops = arrayOf(
-                        0.00f to colors.decorativeSurface.copy(alpha = 0.99f),
-                        0.54f to colors.entrySurface,
-                        1.00f to if (item.selected) accent.copy(alpha = 0.105f) else colors.entrySurface
+                        0.00f to if (item.selected) colors.selectionSurface(accent) else colors.controlSurface,
+                        0.54f to if (item.selected) colors.selectionSurface(accent) else colors.controlSurface,
+                        1.00f to if (item.selected) colors.selectionSurface(accent) else colors.controlSurface
                     )
                 )
-            )
-            .border(
-                1.dp,
-                if (item.selected) accent.copy(alpha = 0.34f) else colors.outline.copy(alpha = 0.22f),
-                shape
             )
             .clickable(onClick = item.onClick)
             .padding(horizontal = 4.dp, vertical = 5.dp),
@@ -1459,7 +1479,6 @@ private fun DatePickerSheet(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
                 .background(accent.copy(alpha = 0.10f))
-                .border(1.dp, accent.copy(alpha = 0.22f), RoundedCornerShape(18.dp))
                 .padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1531,7 +1550,7 @@ internal fun TimeWheelPicker(
                 .height(TimeWheelViewportHeight)
                 .clip(wheelShape)
                 .background(colors.entrySurface)
-                .border(1.dp, colors.textPrimary.copy(alpha = 0.08f), wheelShape)
+
         ) {
             TimeWheelSelectionBand(
                 accent = accent,
@@ -1601,7 +1620,7 @@ private fun TimeWheelSelectionBand(
             .height(TimeWheelItemHeight)
             .clip(RoundedCornerShape(13.dp))
             .background(accent.copy(alpha = 0.075f))
-            .border(1.dp, accent.copy(alpha = 0.14f), RoundedCornerShape(13.dp))
+
     )
 }
 
@@ -1794,7 +1813,6 @@ private fun <T> CategoryRail(
                     listOf(colors.background, colors.entryBackground)
                 )
             )
-            .border(1.dp, colors.outline.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
             .verticalScroll(rememberScrollState())
             .padding(start = 4.dp, top = 4.dp, end = 4.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -1823,11 +1841,6 @@ private fun <T> CategoryRail(
                         } else {
                             Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
                         },
-                        shape = RoundedCornerShape(14.dp)
-                    )
-                    .border(
-                        width = 1.dp,
-                        color = if (active) colors.decorativeSurface.copy(alpha = 0.78f) else Color.Transparent,
                         shape = RoundedCornerShape(14.dp)
                     )
                     .clickable { onSelect(item) }
@@ -1932,21 +1945,16 @@ private fun IconOptionTile(
                 brush = if (selected) {
                     Brush.verticalGradient(
                         colors = listOf(
-                            colors.decorativeSurface.copy(alpha = 0.98f),
-                            resolvedAccent.copy(alpha = 0.12f)
+                            colors.selectionSurface(resolvedAccent),
+                            colors.selectionSurface(resolvedAccent)
                         )
                     )
                 } else {
                     Brush.verticalGradient(
-                        colors = listOf(colors.entrySurface, colors.entrySurface)
+                        colors = listOf(colors.controlSurface, colors.controlSurface)
                     )
                 },
                 shape = shape
-            )
-            .border(
-                1.dp,
-                if (selected) resolvedAccent.copy(alpha = 0.30f) else colors.outline.copy(alpha = 0.28f),
-                shape
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 7.dp, vertical = 10.dp),

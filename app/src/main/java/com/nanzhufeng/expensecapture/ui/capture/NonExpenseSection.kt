@@ -1,6 +1,5 @@
 package com.nanzhufeng.expensecapture.ui.capture
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,7 +36,7 @@ fun NonExpenseSection(
             .clickable(onClick = onToggle),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(1.dp, colors.outline),
+
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(

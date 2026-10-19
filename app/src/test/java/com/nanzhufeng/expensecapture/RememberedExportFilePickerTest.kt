@@ -78,7 +78,7 @@ class RememberedExportFilePickerTest {
             assertEquals(listOf<Uri?>(null), results)
             assertNull(preferences.getString("tree_uri", null))
             assertNull(shadowOf(activity).nextStartedActivityForResult)
-            assertTrue(failures.single().contains("设置的“导出保存位置”"))
+            assertTrue(failures.single().contains("设置的“导出路径”"))
             directory.remember("content://files/tree/preferred")
             access.grants.clear()
             export.launch("账本.csv")

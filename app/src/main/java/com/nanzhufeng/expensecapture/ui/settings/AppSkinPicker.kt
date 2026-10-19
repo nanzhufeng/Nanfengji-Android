@@ -3,7 +3,6 @@ package com.nanzhufeng.expensecapture.ui.settings
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
@@ -271,12 +270,6 @@ private fun SkinPreviewCard(
         fallback = preview.textPrimary,
         background = preview.surface
     )
-    val selectedBorderColor = accessiblePreferredColor(
-        preferred = selectionColor,
-        fallback = preview.textPrimary,
-        background = preview.surface,
-        minimumContrast = 3f
-    )
     Box(
         modifier = modifier
             .graphicsLayer {
@@ -292,11 +285,6 @@ private fun SkinPreviewCard(
             }
             .clip(RoundedCornerShape(18.dp))
             .background(preview.surface)
-            .border(
-                width = if (selected) 3.dp else 1.dp,
-                color = if (selected) selectedBorderColor else preview.outline,
-                shape = RoundedCornerShape(18.dp)
-            )
             .clickable(onClick = onClick)
     ) {
         AppSkinHeaderArtwork(

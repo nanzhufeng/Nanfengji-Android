@@ -3,7 +3,7 @@
 
 # 消费分类体系
 
-更新时间：2026-10-18（合同复核，未改分类或账本）
+更新时间：2026-10-19（编辑选择与保存一致性修复，不迁移既有账本）
 
 > ## 当前代码与已确认需求的冲突（优先）
 >
@@ -14,6 +14,10 @@
 分类不是草图，已经落地到代码和数据库。
 
 分类仓库的共享展示投影将“其他”固定放在一级分类列表最后，其余项保留持久排序；管理分类、记一笔及图表批量分类共用此顺序，不各自重排，不改数据库排序或已有流水分类。选择器内容底部保留 36dp 留白，并沿用宿主导航栏安全区。一级名称直接使用当前目录的完整名称，取消入口私有缩写；一级图标按稳定分类身份、二级图标按一级身份与完整二级名称经 CategoryIconCatalog 精确映射，再由 CategoryPresentation 统一投影，管理与选择使用同一映射。打开的记账草稿保存所选二级稳定 key，目录改名后按 key 更新显示与保存名称；缺失或停用身份不猜选同名项。历史引用的持久改名继续由分类仓库负责。
+
+编辑页的分类名称与稳定key由同一次显式选择同步更新；key的状态容器按草稿身份保存，不以当前分类名称或一级分类重建，避免保存回调继续读取旧容器。保存与展示按最新目录解析所选身份，目录改名和旧名称被另一分类复用时仍跟随原key；目录未加载时维持原有名称回退。验收须覆盖真实选择器点击→保存提交→Room回读→重新打开，而不是仅验证分类名称辅助函数或数据库写入服务。回归由[编辑分类交互测试](../app/src/test/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseEditCategoryInteractionTest.kt)持有，运行于本地Robolectric／Compose，不使用设备仪器测试。
+
+收入二级分类与支出分类草稿分别保存，切换收支类型及恢复页面时保留各自选择，不能把收入名称写成支出二级分类。目录未加载时的内置选项使用ManagedCategoryEntity.defaultL2Key与CategoryCatalog.builtInStorageIndex生成正式身份，不用展示序号造临时key；目录加载后仍按同一身份跟随改名。提交前检查已知key是否仍启用，失效时留在草稿并要求明确重选，不按同名新项替代；新建时不可用的初始分类也不能写入。历史原分类的保留边界见下方维护原则。
 
 关键文件：
 
@@ -103,7 +107,7 @@
 
 - 删除/禁用分类不应直接改写历史流水。
 - 停用分类保留历史引用；分类改名及已知旧名称升级同步当前流水、订阅与学习结果，原始修正审计仍保留当时名称。
-- 新建和编辑时使用当前启用分类。
+- 新建或主动改变分类时使用当前启用分类；原记录的停用／缺失分类，在未取得启用key且L1／L2保持原值时，允许原样保存，不强制重分类。已打开草稿中已知key后来失效，则必须明确重选，不能自动套用同名项。
 
 ## 6. 交易对象层级
 
@@ -205,78 +209,10 @@
 - `基金定投扣款`：TRANSFER，不计入支出。
 - `港卡还款`、`美元信用卡还款`：默认非消费，避免重复统计。
 
-## 二级分类图标完整清单（2026-10-17）
+## 图标身份与共享呈现
 
-60项内置支出及7项收入各自明确分配图形，不依赖关键词先后顺序。14项一级图标、67项二级图标及2项收入组导航不复用图形；本轮对主设备有效60项支出目录只读核对，无自建项目。此规则约束当前内置目录，未知自建名称仍按现有语义/父类回退，不承诺任意未来自建名称可自动产生唯一图标。旧名称仅沿现有明确别名兼容，不改分类身份、顺序或账本。新增内置项必须补清单并通过完整覆盖及实际绘制路径去重回归。
+分类图标映射由[CategoryIconCatalog](../app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CategoryIconCatalog.kt)按一级身份／完整二级名称解析，[CategoryPresentation](../app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CategoryPresentation.kt)供各消费者使用；最终品牌、应用内矢量及Material回退由[FlatIcons](../app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/FlatIcons.kt)分发。枚举名称不等于最终绘制图形，不能只查看flatIconImage的Material分支判断当前图案。
 
-| 一级身份 | 二级分类 | 图形 |
-| --- | --- | --- |
-| FOOD | 外卖 | TakeoutDining |
-| FOOD | 烟酒茶 | WineBar |
-| FOOD | 零食水果 | Tabler filled cherry, MIT; category_snack_fruit vector |
-| FOOD | 早中晚餐 | SetMeal |
-| TRANSPORT | 打车公交 | DirectionsCar |
-| TRANSPORT | 地铁高铁 | Train |
-| TRANSPORT | 飞机出行 | Flight |
-| TRANSPORT | 充电加油停车 | EvStation |
-| TRANSPORT | 共享出行 | PedalBike |
-| LIVING | 房租房贷 | RealEstateAgent |
-| LIVING | 水电燃气 | WaterDrop |
-| LIVING | 物业维修 | Handyman |
-| LIVING | 家居家电 | Weekend |
-| LIVING | 生活杂费 | ReceiptLong |
-| SHOPPING | 衣物鞋包 | Checkroom |
-| SHOPPING | 数码硬件 | Devices |
-| SHOPPING | 个护清洁 | Sanitizer |
-| SHOPPING | 日用百货 | Inventory2 |
-| SHOPPING | 电商购物 | ShoppingCart |
-| MEMBERSHIP | AI | AutoAwesome |
-| MEMBERSHIP | OpenRouter | official brand asset |
-| MEMBERSHIP | ChatGPT | official brand asset |
-| MEMBERSHIP | Claude | official brand asset |
-| MEMBERSHIP | Apple | official brand asset |
-| MEMBERSHIP | 酷狗 | official brand asset |
-| MEMBERSHIP | 知识星球 | official brand asset |
-| MEMBERSHIP | 京东 | official brand asset |
-| MEMBERSHIP | 其他会员 | MemberGoldVip（共享FlatIcons；样式见UI合同） |
-| ENTERTAINMENT | 休闲玩乐 | Celebration |
-| ENTERTAINMENT | 游戏充值 | SportsEsports |
-| ENTERTAINMENT | 电影演出 | Theaters |
-| ENTERTAINMENT | 旅游度假 | Luggage |
-| ENTERTAINMENT | 数字内容 | VideoLibrary |
-| LEARNING | 课程培训 | School |
-| LEARNING | 书籍资料 | MenuBook |
-| LEARNING | 考试证书 | WorkspacePremium |
-| LEARNING | 专业资料 | LibraryBooks |
-| LEARNING | 学习工具 | DesignServices |
-| SOCIAL | 红包礼金 | Mail |
-| SOCIAL | 礼物 | Redeem |
-| SOCIAL | 聚会 | Liquor |
-| SOCIAL | 组织会费 | AccountTree |
-| SOCIAL | 社交往来 | Handshake |
-| HEALTH | 药品 | Medication |
-| HEALTH | 门诊医院 | LocalHospital |
-| HEALTH | 体检 | MonitorHeart |
-| HEALTH | 保险 | VerifiedUser |
-| HEALTH | 健康用品 | MedicalServices |
-| DIGITAL_SERVICE | 手机话费 | PhoneIphone |
-| DIGITAL_SERVICE | 宽带网络 | Router |
-| DIGITAL_SERVICE | 网络服务 | CloudQueue |
-| DONATION | 公益捐赠 | Favorite |
-| DONATION | 寺庙香火 | TempleBuddhist |
-| DONATION | 其他捐赠 | Diversity1 |
-| FINANCE | 投资亏损 | TrendingDown |
-| FINANCE | 赔偿罚款 | Gavel |
-| FINANCE | 缴税 | RequestQuote |
-| FINANCE | 贷款 | CreditScore |
-| OTHER_ABNORMAL | 其他消费 | Receipt |
-| OTHER_ABNORMAL | 意外损失 | ReportProblem |
-| INCOME | 工资收入 | Work |
-| INCOME | 奖金收入 | EmojiEvents |
-| INCOME | 外包收入 | Construction |
-| INCOME | 投资收入 | TrendingUp |
-| INCOME | 利息收入 | Percent |
-| INCOME | 礼金收入 | MarkEmailRead |
-| INCOME | 意外来钱 | Paid |
+图形语义、固有配色、缩放与品牌圆角的唯一项目正文见[UI合同第6节](development-reference/02-ui-design-reference.md#6-名称分类与真实品牌)。本合同只保留分类身份和覆盖要求，不再复制容易漂移的逐项图标表；新增内置分类仍须补共享映射，检查实际绘制路径、覆盖及重复，不改账本身份／名称／顺序。未知自建名称使用既有回退，不承诺任意用户目录图形唯一。
 
-零食水果使用 Tabler Icons 的[实心樱桃矢量](https://github.com/tabler/tabler-icons/blob/main/icons/filled/cherry.svg)，按[MIT许可](https://github.com/tabler/tabler-icons/blob/main/LICENSE)保留来源，完整许可随包保存于`app/src/main/assets/licenses/tabler-icons-LICENSE.txt`；会员皇冠及MemberGoldVip为按用户确认样式维护的应用内矢量，其他通用功能图形沿用 Material Rounded 矢量（Apache-2.0）。平台项沿用真实品牌资产，来源见[平台图标](brand-icon-sources.md)。
+旧表的外卖TakeoutDining、餐食SetMeal、樱桃／Tabler归属及其他被替换的Material图形已不代表当前渲染。原表与当时来源说明保留于[整理前快照](archive/2026-10-19-before-contract-refresh-category-system.md)；现有许可文件不因文档整理删除，也不将旧许可归属自动套到新图形。当前15项定制drawable由categoryIconResource统一分发，来源与绘制范围应沿实际资源及开发记录复核。

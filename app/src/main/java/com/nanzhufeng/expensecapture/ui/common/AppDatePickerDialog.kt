@@ -20,7 +20,7 @@ import com.nanzhufeng.expensecapture.ui.common.AppButton as Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.nanzhufeng.expensecapture.ui.common.AppSecondaryButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -174,7 +174,7 @@ fun AppDatePickerHost(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(18.dp))
                             .background(colors.cell.copy(alpha = 0.72f))
-                            .border(1.dp, colors.outline.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+
                             .padding(horizontal = 4.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -211,7 +211,7 @@ fun AppDatePickerHost(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        OutlinedButton(
+                        AppSecondaryButton(
                             onClick = state::dismiss,
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(16.dp),
