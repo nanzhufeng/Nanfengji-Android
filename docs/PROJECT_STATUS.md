@@ -8,7 +8,7 @@
 - Last verified: 2026-10-21T14:26:21.468337+08:00；v1.0.20发布门禁新执行，完整应用回归／源码编译／Lint／构建及验签通过；独立模拟器安装精确冻结包、真实CSV文件选择导入和四页截图通过，主设备及真实模型／云NOT RUN。
 - Branch: fix/screenshot-cold-start-audit；App目录ExpenseCaptureSystem，实际Git根为父目录software-dev，无upstream。
 - Code baseline: `12d4e83caad8595478a81db820cd48723b1a14cc`；Verification scope: COMMIT（813项业务／构建输入）；[发布输入清单](releases/v1.0.20-source-inputs.json)逐项核对工作树／提交，生产逻辑沿用此前checkpoint，本轮仅版本号1.0.20／code22变化。
-- Status: Active；本地完整复盘checkpoint `839e2ab`已完成；v1.0.20发布进行中，当前已冻结兼容APK并更新README截图；GitHub合入／附件回读尚待完成，不能提前称已发布。
+- Status: Active；完整复盘checkpoint `839e2ab`已完成；v1.0.20／code22通过PR31合入独立GitHub main，正式Release已发布，APK下载回读／验签匹配；[正式发布回执](releases/v1.0.20-publication.json)。主设备未更新，其他未验收边界保留。
 
 ## Current
 
@@ -28,11 +28,11 @@
 | 当前发布冻结候选 | 1.0.20／code22，SHA `0695959a7e5043a1656c70a5c45913a5f047c395d3cea711fec4582ce0495e59`，120601195 bytes；non-debuggable Release，历史兼容证书；[发布门禁](releases/v1.0.20-verification.json)。本任务独立模拟器安装后回读匹配，未安装主设备。 |
 | 前轮已装冻结应用 | 1.0.19／code21／schema33，SHA `2b80c02967cad76b41e98597333d78d1a4cc03eff98b30911b0c71b559db8baa`，120601195 bytes；non-debuggable Release，沿用历史兼容证书，不是独立生产身份。[冻结回执](../verification/date-wheel-20261020-final-work/verification.json) |
 | 最近主设备安装，2026-10-20T21:46:02+08:00 | Find N5／PKH120，已授权保数据覆盖上行包，回读精确匹配；14098账单、全部已检查业务数量／摘要、首装／CE／DE身份和5项无障碍设置保持，临时APK删除，未自动启动UI／采集／模型。[安装回执](../verification/date-wheel-overlay-20261020-work/overlay-receipt.json)。本次合同审计未重新读取手机 |
-| 最近已核验公开发布回执，2026-10-19 | v1.0.19／code21，SHA `4a58ee8f1b92d1c605c359605df657d2f086472dbba14237e20a0d7122cc1bf2`；792项应用输入、PR29源码与README四图、Release下载回读见[公开回执](releases/v1.0.19-publication.json)。不含10月20日本地增量；本轮未查询远端 |
+| 最近已核验GitHub正式发布，2026-10-21 | 私有仓库v1.0.20／code22，SHA `0695959a7e5043a1656c70a5c45913a5f047c395d3cea711fec4582ce0495e59`；PR31／标签精确指向 `e09b96c920f7ece203ff61bcc4bb174b8beabb37`，813输入和1248源码／文档快照文件匹配、当前四图及APK全量下载回读／签名通过；[发布回执](releases/v1.0.20-publication.json)。v1.0.19附件保持原样。 |
 
 ## In Progress / Blocked
 
-完整复盘与15项文档／合同／Skill本地checkpoint已完成。本轮按“打包上传GitHub”授权，升级v1.0.20／code22，重新完成发布门禁与精确冻结包模拟器截图；当前正在通过独立GitHub根的PR合入main并上传APK，未授权／执行主设备安装。
+完整复盘与15项文档／合同／Skill本地checkpoint及v1.0.20正式发布已完成；本轮仅版本号与发布文档／截图更新，未改生产逻辑、安装主设备或运行真实模型／云。原有验证缺口继续保留。
 
 ## Tests
 
@@ -58,8 +58,8 @@
 
 ## Sync & Safety
 
-- Sync checked at: 2026-10-21T00:19:12.101338+08:00；前轮代码／文档提交与813输入覆盖保留，本轮复盘变更及保真见[完整复盘摘要](contracts/project-retrospective-2026-10-21.json)；父仓库分支无upstream；2026-10-21按用户授权将本轮15项文档／合同／Skill纳入本地checkpoint（提交身份见Git历史）；未推送／发布，其他项目修改不纳入。
-- 独立GitHub源码／发布身份沿用2026-10-19回执，远端本轮NOT RUN；不能把旧PR合并称为当前WIP已同步。版本／README截图与最新主设备包分别维护。
+- Sync checked at: 2026-10-21T16:46:15.460167+08:00；独立GitHub源码PR31已合入main，版本标签／Release目标均为 `e09b96c920f7ece203ff61bcc4bb174b8beabb37`，813项输入、4截图及完整APK回读通过；本地父仓库与独立GitHub历史分开，发布后回执另作纯文档提交，不修改标签／APK。
+- GitHub仓库为private；“正式发布”指非draft／非prerelease，不代表匿名公开访问。原v1.0.19附件／标签未覆盖；当前正式发布为v1.0.20。
 - Rollback point: 前轮合同审计前全部登记文档逐字快照保存在[before-docs](../verification/contracts-unification-20261020-work/before-docs)，被精简正文另有[状态历史](archive/2026-10-20-before-contract-unification-PROJECT_STATUS.md)、[交接历史](archive/2026-10-20-before-contract-unification-CURRENT_HANDOFF.md)和[完整档案历史](archive/2026-10-20-before-contract-unification-南枫记完整开发档案.md)。不是设备降级或数据恢复授权。
 - Secrets/config risk: 私密配置只计元数据，未读值；未做全历史秘密审计。没有改全局规则、记忆、其他项目、真实账本或原图。
 
