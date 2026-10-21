@@ -56,6 +56,32 @@ class ImageImportReviewUiStateTest {
         assertEquals(listOf(addition), restored.draft.manualAdditions)
     }
 
+    @Test fun differentImportNeverInheritsThePreviousDraft() {
+        val original = ImageImportReviewUiState.from(ImportReport(0, 0, message = "batch-A"))
+            .withManualAddition(addition(22.0, "合成订单", 9, 0))
+        val different = ImportReport(0, 0, message = "batch-B")
+        val restored = checkNotNull(restoreImageImportReviewState(different, original.toSession()))
+        assertEquals(different, restored.source.baseReport)
+        assertEquals(emptyList<ImageImportReviewManualAddition>(), restored.draft.manualAdditions)
+    }
+
+    @Test fun sameImportRestoresTheDraftWhenOpeningItsReconciledReport() {
+        val original = ImageImportReviewUiState.from(ImportReport(0, 0, message = "batch-A"))
+            .withManualAddition(addition(22.0, "合成订单", 9, 0))
+        val restored = checkNotNull(restoreImageImportReviewState(original.reviewResult.report, original.toSession()))
+        assertEquals(original.draft, restored.draft)
+    }
+
+    @Test fun completedReportNeverRestoresAnOldPendingDraft() {
+        val original = ImageImportReviewUiState.from(ImportReport(0, 0, message = "batch-A"))
+            .withManualAddition(addition(22.0, "合成订单", 9, 0))
+        val completed = ImportReport(1, 1, message = "图片处理完成：已入账 1 条")
+        val restored = checkNotNull(restoreImageImportReviewState(completed, original.toSession()))
+        assertEquals(completed, restored.source.baseReport)
+        assertEquals(emptyList<ImageImportReviewManualAddition>(), restored.draft.manualAdditions)
+        assertEquals(emptyList<com.nanzhufeng.expensecapture.data.importexport.ImageImportReviewGroup>(), restored.source.unresolvedGroups)
+    }
+
     private fun addition(amount: Double, merchant: String, hour: Int, minute: Int): ImageImportReviewManualAddition {
         val event = ParsedExpenseEvent(
             amount = amount,

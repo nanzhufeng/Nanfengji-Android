@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.room.Room
 import androidx.room.withTransaction
 import com.nanzhufeng.expensecapture.data.db.AppDatabase
@@ -251,6 +252,26 @@ class ExpenseEditCategoryInteractionTest {
         disableMealBeforeOpening()
         begin()
         saveAndAssert(L1Category.FOOD, "早中晚餐")
+    }
+
+    @Test fun fullCalendarReplacesShortcutPopupAndReturnsWithoutLosingDraft() {
+        begin()
+        val originalDate = java.time.Instant.ofEpochMilli(original.timestamp)
+            .atZone(java.time.ZoneId.systemDefault()).toLocalDateTime()
+            .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+        compose.onNodeWithText(originalDate).performClick()
+        compose.mainClock.advanceTimeBy(350)
+        compose.onNodeWithText("打开完整日期选择").performClick()
+        compose.onNodeWithText("打开完整日期选择").assertDoesNotExist()
+        compose.onNodeWithTag("date-picker-card").assertExists()
+        compose.onNodeWithText("取消").performClick()
+        compose.onNodeWithTag("date-picker-card").assertDoesNotExist()
+        compose.onNodeWithText("打开完整日期选择").assertIsDisplayed().performClick()
+        compose.onNodeWithText("确认").performClick()
+        compose.onNodeWithTag("date-picker-card").assertDoesNotExist()
+        compose.onNodeWithText("打开完整日期选择").assertIsDisplayed()
+        assertEquals(0, savedCount.get())
+        assertStored(L1Category.FOOD, "早中晚餐")
     }
 
     private fun disableMealBeforeOpening() = runBlocking {

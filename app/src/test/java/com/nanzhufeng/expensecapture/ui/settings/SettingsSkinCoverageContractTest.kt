@@ -54,12 +54,16 @@ class SettingsSkinCoverageContractTest {
 
     @Test
     fun settingsDateEntrypointsUseTheSharedSkinAwareDialog() {
-        listOf("ui/settings/SettingsScreen.kt", "ui/settings/SubscriptionPlansScreen.kt").forEach { path ->
-            val source = source(path)
-            assertTrue(source.contains("showAppDatePicker("))
-            assertTrue(source.contains("appDatePickerColors()"))
-            assertFalse(source.contains("showWhiteDatePicker("))
-        }
+        val settings = source("ui/settings/SettingsScreen.kt")
+        val range = source("ui/common/AppDateRangePickerDialog.kt")
+        val subscription = source("ui/settings/SubscriptionPlansScreen.kt")
+        assertTrue(settings.contains("AppDateRangePickerDialog("))
+        assertTrue(range.contains("appDatePickerColors()"))
+        assertTrue(range.contains("AppDatePickerMonthGrid("))
+        assertTrue(subscription.contains("showAppDatePicker("))
+        assertTrue(subscription.contains("appDatePickerColors()"))
+        assertFalse(settings.contains("showWhiteDatePicker("))
+        assertFalse(subscription.contains("showWhiteDatePicker("))
     }
 
     private fun source(relativePath: String): String = File(

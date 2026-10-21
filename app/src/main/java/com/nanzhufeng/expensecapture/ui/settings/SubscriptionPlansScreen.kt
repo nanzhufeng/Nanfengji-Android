@@ -305,7 +305,7 @@ private fun SubscriptionCategoryDropdown(
         Text("分类", modifier = Modifier.padding(start = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
         Box(modifier = Modifier.weight(1f)) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(LocalAppSkinTokens.current.controlSurface).clickable { expanded = true }.padding(horizontal = 14.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(LocalAppSkinTokens.current.inputSurface).clickable { expanded = true }.padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(value, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -346,7 +346,7 @@ private fun SubscriptionDayDropdown(day: Int, onSelect: (Int) -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("每月扣款日", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
         Box(modifier = Modifier.weight(1f)) {
-            Row(modifier = Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(LocalAppSkinTokens.current.controlSurface).clickable { expanded = true }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(LocalAppSkinTokens.current.inputSurface).clickable { expanded = true }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("每月 $day 日", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                 Text("⌄", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -361,7 +361,7 @@ private fun SubscriptionDayDropdown(day: Int, onSelect: (Int) -> Unit) {
 private fun FormPickerRow(label: String, value: String, onClick: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(label, modifier = Modifier.padding(start = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
-        Row(modifier = Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp)).background(LocalAppSkinTokens.current.controlSurface).clickable(onClick = onClick).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp)).background(LocalAppSkinTokens.current.inputSurface).clickable(onClick = onClick).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(value, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
             Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

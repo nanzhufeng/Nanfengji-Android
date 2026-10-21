@@ -17,6 +17,19 @@ class ImageImportReviewEngineTest {
     private val zone = ZoneId.of("Asia/Shanghai")
     private val day = LocalDate.of(2025, 11, 30)
 
+    @Test fun reviewedCandidateDoesNotRequireAnInventedMerchant() {
+        val source = sourceWithUnresolvedTwentyThreeYuanCandidate()
+        val candidate = source.unresolvedGroups.single().candidates.single()
+        val event = candidate.event.copy(merchant = "", normalizedMerchant = "", rawText = "原图可核对：23.00元")
+        val draft = ImageImportReviewDraft(groupResolutions = mapOf(
+            source.unresolvedGroups.single().id to ImageImportReviewResolution.Adopt(candidate.id, event, true, "")
+        ))
+        val result = ImageImportReviewEngine.reconcile(source, draft)
+        assertTrue(result.canCommit)
+        assertEquals("", result.report.pendingImageEvents.single().merchant)
+        assertEquals("", result.report.pendingImageEvents.single().normalizedMerchant)
+    }
+
     @Test
     fun doesNotInferTheExactCandidateFromTheDayDifference() {
         val source = sourceWithUnresolvedTwentyThreeYuanCandidate()

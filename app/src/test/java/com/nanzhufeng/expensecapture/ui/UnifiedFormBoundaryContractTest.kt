@@ -26,7 +26,9 @@ class UnifiedFormBoundaryContractTest {
     @Test
     fun imageReviewKeepsItsSourceEvidenceGate() {
         assertFalse(review.contains("ExpenseEditScreen("))
-        assertTrue(review.contains("if (result.canCommit)"))
+        // Eligibility is now represented by a persistent disabled footer action.
+        // ImageImportReviewInteractionTest exercises the actual touch guard for invalid decisions.
+        assertTrue(review.contains("result.canCommit"))
         assertTrue(review.contains("onReviewReady(result.report)"))
         assertTrue(review.contains("打开对应原图"))
         assertTrue(review.contains("确认这笔订单"))

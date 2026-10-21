@@ -754,7 +754,7 @@ private fun GoogleSignInButton(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp),
-        shape = RoundedCornerShape(24.dp),
+        shape = com.nanzhufeng.expensecapture.ui.common.AppButtonShape,
 
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = skin.controlSurface,
@@ -807,7 +807,7 @@ private fun GoogleAccountHero(
             if (isGoogleAccount) {
                 AppSecondaryButton(
                     onClick = onManageGoogleAccount,
-                    shape = RoundedCornerShape(24.dp)
+                    shape = com.nanzhufeng.expensecapture.ui.common.AppButtonShape
                 ) { Text("管理您的 Google 账号") }
             } else {
                 Text(
@@ -1184,7 +1184,6 @@ internal fun ReadyCard(
                     SettingsActionItem(
                         key = "switch-google-account",
                         title = if (googlePickerBusy) "正在打开账号选择器…" else "切换 Google 账号",
-                        supportingText = "从此设备上的账号中重新选择",
                         enabled = !googlePickerBusy,
                         accent = SuishoujiColors.MistBlue,
                         icon = { AppIcon(Icons.Outlined.SwitchAccount, null, tint = SuishoujiColors.MistBlue, modifier = Modifier.size(30.dp)) },
@@ -1194,7 +1193,6 @@ internal fun ReadyCard(
                     SettingsActionItem(
                         key = "bind-google-account",
                         title = if (googlePickerBusy) "正在打开 Google…" else "绑定 Google 账号",
-                        supportingText = "绑定后可任选 Google 或当前方式登录",
                         enabled = !googlePickerBusy,
                         accent = SuishoujiColors.MistBlue,
                         icon = { AppIcon(Icons.Outlined.SwitchAccount, null, tint = SuishoujiColors.MistBlue, modifier = Modifier.size(30.dp)) },
@@ -1205,7 +1203,6 @@ internal fun ReadyCard(
                     SettingsActionItem(
                         key = "bind-phone-account",
                         title = "绑定手机号",
-                        supportingText = "增加手机号密码和短信验证码登录",
                         accent = SuishoujiColors.MossGreen,
                         icon = { AppIcon(Icons.Outlined.SwitchAccount, null, tint = SuishoujiColors.MossGreen, modifier = Modifier.size(30.dp)) },
                         onClick = onBindPhone
@@ -1215,7 +1212,6 @@ internal fun ReadyCard(
                     SettingsActionItem(
                         key = "sign-out-account",
                         title = "退出南枫账号",
-                        supportingText = "保留本机账本并停止自动同步",
                         showsDisclosure = false,
                         accent = SuishoujiColors.DustyRed,
                         icon = { AppIcon(Icons.AutoMirrored.Outlined.Logout, null, tint = SuishoujiColors.DustyRed, modifier = Modifier.size(30.dp)) },
@@ -1242,7 +1238,7 @@ internal fun ReadyCard(
                     Text("南枫云同步", style = MaterialTheme.typography.titleMedium)
                     Text(
                         if (state.lastSyncedAt == null) {
-                            "尚未建立云端同步版本"
+                            "尚未同步"
                         } else {
                             "上次同步：${formatSyncTime(state.lastSyncedAt)}"
                         },
@@ -1251,18 +1247,7 @@ internal fun ReadyCard(
                     )
                 }
             }
-            state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-            Text(
-                "账本变化后约 30 秒自动同步；系统每 12 小时再检查一次。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
             Button(onClick = onSync, modifier = Modifier.fillMaxWidth()) { Text("立即同步") }
-            Text(
-                "上传前会压缩并端到端加密；原图、AI Key 和系统权限不上传。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }

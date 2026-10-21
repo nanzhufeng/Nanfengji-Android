@@ -2,7 +2,6 @@ package com.nanzhufeng.expensecapture.ui.common
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -12,8 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.unit.dp
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
 
 /** Secondary actions and choices use filled surfaces; selection remains explicit. */
@@ -23,7 +20,7 @@ fun AppSecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     selected: Boolean = false,
-    shape: Shape = RoundedCornerShape(16.dp),
+    shape: Shape = AppButtonShape,
     colors: ButtonColors? = null,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit
@@ -60,10 +57,10 @@ fun AppSecondaryButton(
 @Composable
 fun appFormFieldColors() = LocalAppSkinTokens.current.let { skin ->
     OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = skin.selectionSurface(skin.primaryAccent),
-        unfocusedContainerColor = skin.controlSurface,
-        disabledContainerColor = skin.controlSurface,
-        errorContainerColor = lerp(skin.controlSurface, skin.error, 0.10f),
+        focusedContainerColor = skin.inputSurface,
+        unfocusedContainerColor = skin.inputSurface,
+        disabledContainerColor = skin.inputSurface,
+        errorContainerColor = skin.inputSurface,
         focusedBorderColor = Color.Transparent,
         unfocusedBorderColor = Color.Transparent,
         disabledBorderColor = Color.Transparent,

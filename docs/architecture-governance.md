@@ -28,6 +28,7 @@
 | 手动图片 | [ImageImportDecisionCore](../app/src/main/java/com/nanzhufeng/expensecapture/data/importexport/ImageImportDecisionCore.kt) | 原图／OCR／逐条裁决／复核；与主动原图模型入口分开，月汇总不能否决可信明细 |
 | 文件与备份 | [FullBackupRestoreCoordinator](../app/src/main/java/com/nanzhufeng/expensecapture/data/backup/FullBackupRestoreCoordinator.kt) | [文件合同](contracts/data-transfer-and-backup.md)拥有协议／保存位置／预览／恢复／回滚 |
 | 云同步 | [NanfengCloudSyncCoordinator](../app/src/main/java/com/nanzhufeng/expensecapture/data/cloud/NanfengCloudSyncCoordinator.kt) | 账号、密钥包裹、远端revision与冲突；[账号合同](contracts/accounts-and-sync.md) |
+| 图片复核状态与任务流程 | [ImageImportReviewEngine](../app/src/main/java/com/nanzhufeng/expensecapture/data/importexport/ImageImportReviewEngine.kt)／[UiState](../app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/ImageImportReviewUiState.kt)／[Screen](../app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/ImageImportReviewScreen.kt) | 引擎定义真实已处理组与提交资格；Settings只协调草稿与异步结果，MainActivityDataTransfer保留原写入入口。报告移除只清复核Store与报告内存，不删除流水／原图；[文件合同](contracts/data-transfer-and-backup.md) |
 | 后台及草稿 | [AsyncImageImportReviewDraftStore](../app/src/main/java/com/nanzhufeng/expensecapture/data/importexport/AsyncImageImportReviewDraftStore.kt) | 草稿串行IO、最新代次及失败恢复；不是正式账本 |
 | 导航与可见读取 | [AppNavigationViewModel](../app/src/main/java/com/nanzhufeng/expensecapture/viewmodel/AppNavigationViewModel.kt) | RootPageHost消费；返回保留来源，底部导航显式重置，不为动画常驻四页查询 |
 | 设置路由 | [SettingsScreen](../app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsScreen.kt) | SettingsPage及SaveableStateHolder拥有根／二级／导出状态；控件只发原业务回调 |
@@ -35,6 +36,8 @@
 | 首页图表容量与触觉 | [HomeChartLayout](../app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HomeChartLayout.kt)／[SpendingCalendarCard](../app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarCard.kt) | 当前周期共享行列容量；选中变化使用AppHapticFeedback，同柱移动不重复触发 |
 | 头图资源 | [HeaderArtworkCache](../app/src/main/java/com/nanzhufeng/expensecapture/ui/home/HeaderArtworkCache.kt) | 后台串行解码／有界LRU；HeaderArtworkContrast按实际裁切采样前景 |
 | 反馈 | [DynamicIslandWindow](../app/src/main/java/com/nanzhufeng/expensecapture/feedback/DynamicIslandWindow.kt) | 唯一提示窗口所有权、挂载和计时；[反馈合同](dynamic-island-feedback.md)，不裁决账本 |
+| 日期选择与导航 | [AppCalendarMonthHeader／AppDateJumpDialog](../app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppCalendarNavigation.kt)、[AppDateWheelPicker](../app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppDateWheelPicker.kt)、[单日Host](../app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppDatePickerDialog.kt)、[范围窗](../app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppDateRangePickerDialog.kt) | 共享固定六行／年月跳转；滚轮只导航，范围草稿只经确认应用；业务时间边界由[文件合同](contracts/data-transfer-and-backup.md#导入与导出)持有，样式由UI合同持有 |
+| 图表展示容量与图标颜色 | [SimpleCharts](../app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/SimpleCharts.kt)、[ExpenseCard](../app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseCard.kt) | 分类条形全部传入行，饼图图例13项；流水图标固有配色与金额语义色分离，不改变查询或金额算法；[UI合同](development-reference/02-ui-design-reference.md) |
 | 主题与共享UI | [AppSkin](../app/src/main/java/com/nanzhufeng/expensecapture/ui/theme/AppSkin.kt) | 令牌及共享组件，详见[UI合同](development-reference/02-ui-design-reference.md)和[暗色合同](dark-skin.md) |
 | 数据库与迁移 | [AppDatabase](../app/src/main/java/com/nanzhufeng/expensecapture/data/db/AppDatabase.kt) | schema以当前注解和完整迁移链为准，不能把旧学习增量的schema32当版本锁；32→33仅新增非唯一dedup索引 |
 
@@ -57,7 +60,7 @@
 
 ## 已知边界与技术债
 
-- 原无障碍开关随机关闭的原始触发源仍未闭环；诊断补全和一次安装后连接不能证明长期修复，证据只读[状态](PROJECT_STATUS.md)。
+- 升级前08:13／08:17／08:38三次解绑已定位为其他排错聊天对主设备执行uiautomator dump；手势清除后服务重连不代表绑定恢复。完整因果、原始证据与不外推边界只由[采集实施](one-shot-capture-implementation.md#诊断失败和可取消性)及其调查记录持有；其他历史关闭与长期稳定仍未全闭环，当前连接不作根因证明。
 - 灵动岛当前支持点岛面收回、展开暂停计时；通用UI标准要求的岛外点击收回尚无当前窗口监听实现，不把标准写成已交付能力，详见反馈合同。
 - ScreenCaptureAccessibilityService.triggerCapture仍先记录回调／触觉，再由startCapture处理繁忙；回调计数不是接纳次数。保持行为，本轮只澄清，不宣称已优化。
 - 新饮食二级分类尚未命名／实现，缺原分类的69条事故记录也不猜改，见分类合同。

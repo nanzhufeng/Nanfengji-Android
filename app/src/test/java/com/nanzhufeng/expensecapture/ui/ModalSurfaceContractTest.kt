@@ -47,7 +47,6 @@ class ModalSurfaceContractTest {
             "ui/analytics/AnalyticsScreen.kt",
             "ui/capture/CapturePanelScreen.kt",
             "ui/capture/ExpenseEditScreen.kt",
-            "ui/settings/SettingsScreen.kt",
             "ui/settings/SubscriptionPlansScreen.kt"
         ).forEach { path ->
             val source = source(path)
@@ -56,6 +55,16 @@ class ModalSurfaceContractTest {
             assertTrue("$path 必须挂载统一日期窗", source.contains("AppDatePickerHost("))
             assertFalse("$path 不得继续使用白色日期窗", source.contains("showWhiteDatePicker("))
         }
+        val range = source("ui/common/AppDateRangePickerDialog.kt")
+        val settings = source("ui/settings/SettingsScreen.kt")
+        assertTrue(settings.contains("AppDateRangePickerDialog("))
+        assertTrue(range.contains("appDatePickerColors()"))
+        assertTrue(range.contains("AppDatePickerMonthGrid("))
+        assertTrue(range.contains("DialogProperties(usePlatformDefaultWidth = false"))
+        assertTrue(range.contains("widthIn(max = 420.dp)"))
+        assertTrue(range.contains("contentAlignment = Alignment.Center"))
+        assertFalse(range.contains("android.app.DatePickerDialog"))
+
     }
 
     private fun source(relativePath: String): String =

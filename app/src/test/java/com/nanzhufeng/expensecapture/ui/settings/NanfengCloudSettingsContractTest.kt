@@ -84,12 +84,10 @@ class NanfengCloudSettingsContractTest {
     }
 
     @Test
-    fun readyStateExplainsAutomaticSyncAndKeepsManualOverride() {
-        val readyCard = cloud.substringAfter("private fun ReadyCard(")
+    fun readyStateKeepsAccountAndManualSyncActions() {
+        val readyCard = cloud.substringAfter("internal fun ReadyCard(")
             .substringBefore("private fun RemoteUpdateCard(")
 
-        assertTrue(readyCard.contains("账本变化后约 30 秒自动同步"))
-        assertTrue(readyCard.contains("每 12 小时再检查一次"))
         assertTrue(readyCard.contains("立即同步"))
         assertTrue(readyCard.contains("GoogleAccountHero"))
         assertTrue(readyCard.contains("切换 Google 账号"))

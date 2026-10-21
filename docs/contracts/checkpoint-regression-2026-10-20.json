@@ -1,0 +1,78 @@
+{
+  "status": "PASS",
+  "verifiedAt": "2026-10-20T23:04:13.431121+08:00",
+  "codeCommit": "744ef6331e3334959aa4f99b52cdf52150a7c9f9",
+  "verificationScope": "COMMIT code inputs; documentation WIP separate",
+  "inputCount": 813,
+  "codeChangedPaths": 40,
+  "newSourceFiles": [
+    "app/src/debug/java/com/nanzhufeng/expensecapture/debug/ImportReviewPreviewActivity.kt",
+    "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppCalendarNavigation.kt",
+    "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppDateRangePickerDialog.kt",
+    "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppDateWheelPicker.kt",
+    "app/src/test/java/com/nanzhufeng/expensecapture/ui/common/AppDateRangePickerInteractionTest.kt",
+    "app/src/test/java/com/nanzhufeng/expensecapture/ui/settings/ImageImportReviewInteractionTest.kt"
+  ],
+  "allSourceInputsTrackedAndByteEqual": true,
+  "tests": {
+    "tests": 1763,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "suites": 298,
+  "skippedTests": [
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.BillZipReviewReplayTest",
+      "name": "allRealCandidateGroupsKeepPrefilledFactsAndResolveIndependently",
+      "reason": ""
+    }
+  ],
+  "command": ":app:testDebugUnitTest --rerun :app:compileDebugAndroidTestKotlin :app:lintRelease :app:assembleRelease",
+  "androidTests": "SOURCE COMPILED ONLY; no connected tests",
+  "lint": {
+    "Warning": 101,
+    "Information": 5
+  },
+  "apk": {
+    "path": "verification/checkpoint-20261020-work/Nanfengji-checkpoint-744ef63.apk",
+    "sha256": "d483c44311efa1e4bb8ac93eb64cd3333ce6f1d547748a65c767609266285c9e",
+    "bytes": 120601195,
+    "versionName": "1.0.19",
+    "versionCode": 21,
+    "nonDebuggable": true,
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "signingBoundary": "Historical compatibility certificate, not independent production signing",
+    "debugPreviewAbsentFromRelease": true,
+    "installedThisTask": false
+  },
+  "priorInstalledApkSha256": "2b80c02967cad76b41e98597333d78d1a4cc03eff98b30911b0c71b559db8baa",
+  "priorInstalledPackageUnchangedByThisTask": true,
+  "candidateBoundary": "Post-checkpoint rebuild is a new candidate; installed and public APKs retain their original hashes",
+  "reused": [
+    "Full contract semantic audit2026-10-20; no duplicate comprehensive audit",
+    "Prior UI/root-cause/installation evidence at original dates"
+  ],
+  "notRun": [
+    "emulator UI",
+    "physical device",
+    "models",
+    "cloud",
+    "install",
+    "GitHub publish"
+  ],
+  "allBusinessInputsUnchanged": true,
+  "runtimeSourceEditedThisTask": false,
+  "sourceInputs": "checkpoint-source-inputs-2026-10-20.json",
+  "codeCheckpointRecord": "Local code checkpoint; docs commit follows and references this code SHA",
+  "maintenance": {
+    "status": "PASS",
+    "registeredMarkdown": 267,
+    "ownerBindings": 79,
+    "isolatedTests": 14,
+    "localLinks": 1773,
+    "diffCheck": "PASS",
+    "all813CodeCommitInputsVerified": true
+  },
+  "gitScope": "LOCAL ONLY; no push or release"
+}

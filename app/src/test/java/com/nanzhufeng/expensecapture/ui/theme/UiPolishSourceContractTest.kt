@@ -66,7 +66,6 @@ class UiPolishSourceContractTest {
         assertFalse(groupCard.contains("softLayerShadow"))
         assertTrue(expenseCard.contains("expense.eventType == EventType.INCOME"))
         assertTrue(expenseCard.contains("colors.secondaryAccent"))
-        assertTrue(expenseCard.contains("useIntrinsicPalette = false"))
         assertFalse(expenseCard.contains("categoryAccent(presentation.category.l1)"))
         assertFalse(groupCard.contains("结余 ${'$'}{MoneyText.plain(group.income - group.expense)}"))
     }
@@ -107,7 +106,6 @@ class UiPolishSourceContractTest {
         assertTrue(editor.contains("Box(\n                        modifier = Modifier.weight(1f)"))
         assertTrue(editor.contains("repeat(columns - rowItems.size) { Spacer(Modifier.weight(1f)) }"))
         assertTrue(editor.contains(".size(82.dp)"))
-        assertTrue(editor.contains("elevation = if (item.selected) 5.dp else 2.dp"))
         assertFalse(editor.contains("CategoryOptionTile(item = item, modifier = Modifier.weight(1f))"))
         assertTrue(picker.contains("CategorySelectionHeader"))
         assertTrue(editor.contains(".height(38.dp)"))

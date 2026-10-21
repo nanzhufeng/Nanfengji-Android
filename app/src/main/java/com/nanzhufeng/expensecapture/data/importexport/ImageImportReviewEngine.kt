@@ -99,7 +99,8 @@ data class ImageImportReviewManualAddition(
 data class ImageImportReviewResult(
     val report: ImportReport,
     val remainingBlockers: List<String>,
-    val canCommit: Boolean
+    val canCommit: Boolean,
+    val resolvedGroupIds: Set<String> = emptySet()
 )
 
 /** Rebuilds a review-safe source from the formal preview report, without Room access. */
@@ -360,12 +361,13 @@ object ImageImportReviewEngine {
         return ImageImportReviewResult(
             report = report,
             remainingBlockers = distinctBlockers,
-            canCommit = distinctBlockers.isEmpty()
+            canCommit = distinctBlockers.isEmpty(),
+            resolvedGroupIds = resolvedGroupIds
         )
     }
 
     private fun ParsedExpenseEvent.hasReviewableFields(): Boolean =
-        amount > 0.0 && merchant.isNotBlank() && normalizedMerchant.isNotBlank() && rawText.isNotBlank()
+        amount.isFinite() && amount > 0.0 && rawText.isNotBlank()
 
     private fun LocalDate?.displayLabel(): String = this?.toString() ?: "未知日期"
 }

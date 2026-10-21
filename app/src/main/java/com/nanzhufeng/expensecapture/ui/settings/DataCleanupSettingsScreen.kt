@@ -199,16 +199,18 @@ internal fun DataCleanupSettingsScreen(
                         }
                     }
                 }
-            }
-            Button(
-                onClick = { confirmationVisible = true },
-                enabled = selection.hasSelection && !temporaryBusy,
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onAccent),
-                contentPadding = PaddingValues(vertical = 15.dp),
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp)
-            ) {
-                Text(if (selection.hasSelection) "清除已选数据（${selectedChoices.size}项）" else "请选择需要清除的内容", fontWeight = FontWeight.SemiBold)
+                item {
+                    Button(
+                        onClick = { confirmationVisible = true },
+                        enabled = selection.hasSelection && !temporaryBusy,
+                        shape = com.nanzhufeng.expensecapture.ui.common.AppButtonShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onAccent),
+                        contentPadding = PaddingValues(vertical = 15.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp)
+                    ) {
+                        Text("清除所选", fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
         }
     }

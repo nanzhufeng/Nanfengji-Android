@@ -1,5 +1,6 @@
 package com.nanzhufeng.expensecapture.ui.common
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,6 +17,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.nanzhufeng.expensecapture.ui.theme.AppSkinTokens
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
+
+val AppButtonShape = RoundedCornerShape(percent = 50)
 
 /** All filled actions share the skin surface, including explicit semantic/category colours. */
 internal fun skinButtonColors(tokens: AppSkinTokens, requested: ButtonColors): ButtonColors {
@@ -44,7 +47,7 @@ fun AppButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: Shape = ButtonDefaults.shape,
+    shape: Shape = AppButtonShape,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
     elevation: ButtonElevation? = ButtonDefaults.buttonElevation(),
     border: BorderStroke? = null,

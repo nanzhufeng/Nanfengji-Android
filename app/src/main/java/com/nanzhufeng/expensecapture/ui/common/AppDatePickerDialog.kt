@@ -29,12 +29,18 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -114,7 +120,15 @@ fun AppDatePickerHost(
     val haptics = rememberAppHapticFeedback()
     var selectedDate by remember(state.requestId) { mutableStateOf(state.initialDate) }
     var visibleMonth by remember(state.requestId) { mutableStateOf(YearMonth.from(state.initialDate)) }
+    var jumpVisible by rememberSaveable(state.requestId) { mutableStateOf(false) }
     val today = LocalDate.now()
+
+    if (jumpVisible) {
+        AppDateJumpDialog(initialDate = visibleMonth.atDay(1), colors = colors,
+            onJump = { visibleMonth = YearMonth.from(it); jumpVisible = false },
+            onDismissRequest = { jumpVisible = false })
+        return
+    }
 
     Dialog(
         onDismissRequest = state::dismiss,
@@ -129,8 +143,9 @@ fun AppDatePickerHost(
         ) {
             Surface(
                 modifier = Modifier
+                    .widthIn(max = 420.dp)
                     .fillMaxWidth()
-                    .widthIn(max = 420.dp),
+                    .testTag("date-picker-card"),
                 shape = RoundedCornerShape(28.dp),
                 color = colors.container,
                 contentColor = colors.text,
@@ -143,7 +158,7 @@ fun AppDatePickerHost(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
                                 text = "选择日期",
                                 style = MaterialTheme.typography.titleLarge,
@@ -169,28 +184,8 @@ fun AppDatePickerHost(
                     }
 
                     Spacer(modifier = Modifier.size(14.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(colors.cell.copy(alpha = 0.72f))
-
-                            .padding(horizontal = 4.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        TextButton(onClick = { visibleMonth = visibleMonth.minusMonths(1) }) {
-                            Text("上个月", color = colors.secondaryText)
-                        }
-                        Text(
-                            text = "${visibleMonth.year}年${visibleMonth.monthValue}月",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        TextButton(onClick = { visibleMonth = visibleMonth.plusMonths(1) }) {
-                            Text("下个月", color = colors.secondaryText)
-                        }
-                    }
+                    AppCalendarMonthHeader(visibleMonth, colors,
+                        onMonthChange = { visibleMonth = it }, onJump = { jumpVisible = true })
 
                     Spacer(modifier = Modifier.size(12.dp))
                     AppDatePickerMonthGrid(
@@ -214,7 +209,7 @@ fun AppDatePickerHost(
                         AppSecondaryButton(
                             onClick = state::dismiss,
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = AppButtonShape,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.text)
                         ) {
                             Text("取消")
@@ -225,7 +220,7 @@ fun AppDatePickerHost(
                                 state.confirm(selectedDate)
                             },
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = AppButtonShape,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.accent,
                                 contentColor = colors.container
@@ -241,13 +236,17 @@ fun AppDatePickerHost(
 }
 
 @Composable
-private fun AppDatePickerMonthGrid(
+internal fun AppDatePickerMonthGrid(
     month: YearMonth,
-    selectedDate: LocalDate,
+    selectedDate: LocalDate?,
     today: LocalDate,
     colors: AppDatePickerColors,
+    rangeStart: LocalDate? = null,
+    rangeEnd: LocalDate? = null,
+    fixedSixWeeks: Boolean = true,
     onSelect: (LocalDate) -> Unit
 ) {
+    val descriptionFormatter = remember { DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA) }
     val weekLabels = listOf("一", "二", "三", "四", "五", "六", "日")
     Row(modifier = Modifier.fillMaxWidth()) {
         weekLabels.forEach { label ->
@@ -265,7 +264,7 @@ private fun AppDatePickerMonthGrid(
 
     val leadingBlankCount = month.atDay(1).dayOfWeek.value - 1
     val occupiedCellCount = leadingBlankCount + month.lengthOfMonth()
-    val visibleCellCount = ((occupiedCellCount + 6) / 7) * 7
+    val visibleCellCount = if (fixedSixWeeks) 42 else ((occupiedCellCount + 6) / 7) * 7
     val cells = List(visibleCellCount) { index ->
         val day = index - leadingBlankCount + 1
         day.takeIf { it in 1..month.lengthOfMonth() }
@@ -274,21 +273,28 @@ private fun AppDatePickerMonthGrid(
         Row(modifier = Modifier.fillMaxWidth()) {
             week.forEach { day ->
                 val date = day?.let(month::atDay)
-                val selected = date == selectedDate
+                val inRange = date != null && rangeStart != null &&
+                    !date.isBefore(rangeStart) && !date.isAfter(rangeEnd ?: rangeStart)
+                val selected = inRange || (rangeStart == null && date != null && date == selectedDate)
+                val endpoint = selected && (rangeStart == null || date == rangeStart || date == rangeEnd)
                 val isToday = date == today
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .aspectRatio(1f)
-                        .padding(3.dp),
+                        .aspectRatio(1f),
                     contentAlignment = Alignment.Center
                 ) {
                     if (date != null) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .padding(3.dp)
                                 .clip(CircleShape)
-                                .background(if (selected) colors.accent else Color.Transparent)
+                                .background(when {
+                                    endpoint -> colors.accent
+                                    inRange -> colors.accent.copy(alpha = 0.18f)
+                                    else -> Color.Transparent
+                                })
                                 .then(
                                     if (isToday && !selected) {
                                         Modifier.border(1.dp, colors.accent.copy(alpha = 0.7f), CircleShape)
@@ -296,13 +302,25 @@ private fun AppDatePickerMonthGrid(
                                         Modifier
                                     }
                                 )
+                                .semantics {
+                                    this.selected = selected
+                                    contentDescription = date.format(descriptionFormatter)
+                                    stateDescription = when {
+                                        !selected -> "未选中"
+                                        date == rangeStart && date == rangeEnd -> "开始和结束日期"
+                                        date == rangeStart -> "开始日期"
+                                        date == rangeEnd -> "结束日期"
+                                        inRange -> "范围内日期"
+                                        else -> "已选中"
+                                    }
+                                }
                                 .clickable { onSelect(date) },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = day.toString(),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = if (selected) colors.container else colors.text,
+                                color = if (endpoint) accessibleContentColor(colors.accent, Color.White, Color.Black) else colors.text,
                                 fontWeight = if (selected || isToday) FontWeight.Bold else FontWeight.Normal
                             )
                         }

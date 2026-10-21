@@ -44,7 +44,16 @@ class CaptureShortcutBindingsObserverTest {
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals("采集开关 · 未开启", label()) // No subscription while backgrounded.
             resume()
+            assertEquals("采集开关 · 未设置", label())
+            leave()
+            Settings.Secure.putString(resolver, "accessibility_gesture_targets", component.flattenToString())
+            resume()
             assertEquals("采集开关 · 已开启", label())
+            Settings.Secure.putString(resolver, "accessibility_gesture_targets", "")
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals("采集开关 · 未设置", label())
+            Settings.Secure.putString(resolver, "accessibility_gesture_targets", component.flattenToString())
+            shadowOf(Looper.getMainLooper()).idle()
             repeat(3) { leave(); resume(); assertEquals("采集开关 · 已开启", label()) }
             leave()
             Settings.Secure.putString(resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, "other.app/.Service")

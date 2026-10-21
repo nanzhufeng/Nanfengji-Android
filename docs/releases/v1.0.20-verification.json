@@ -1,0 +1,59 @@
+{
+  "status": "PASS",
+  "verifiedAt": "2026-10-21T13:54:11.355054+08:00",
+  "versionName": "1.0.20",
+  "versionCode": 22,
+  "sourceCodeBaseline": "12d4e83caad8595478a81db820cd48723b1a14cc",
+  "sourceInputs": "v1.0.20-source-inputs.json",
+  "sourceInputCount": 813,
+  "command": ":app:testDebugUnitTest --rerun :app:compileDebugAndroidTestKotlin :app:lintRelease :app:assembleRelease",
+  "tests": {
+    "tests": 1763,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "suites": 298,
+  "skippedTests": [
+    {
+      "suite": "com.nanzhufeng.expensecapture.data.importexport.BillZipReviewReplayTest",
+      "name": "allRealCandidateGroupsKeepPrefilledFactsAndResolveIndependently"
+    }
+  ],
+  "androidTests": "SOURCE COMPILE ONLY; no connected tests",
+  "lint": {
+    "Warning": 101,
+    "Information": 5
+  },
+  "apk": {
+    "path": "20261021_Nanfengji-Android_v1.0.20_CompatibilityUpdate.apk",
+    "bytes": 120601195,
+    "sha256": "0695959a7e5043a1656c70a5c45913a5f047c395d3cea711fec4582ce0495e59",
+    "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+    "nonDebuggable": true,
+    "signingIdentity": "Historical Android Debug compatibility certificate; not independent production signing"
+  },
+  "mainDeviceThisTask": "NOT RUN",
+  "realModelCloudThisTask": "NOT RUN",
+  "emulator": {
+    "avd": "NanfengjiPublish120_20261021",
+    "serial": "emulator-5596",
+    "os": "Android15/API35",
+    "viewport": "1140x2616/442dpi",
+    "fontScale": 1.0,
+    "skin": "charcoal_relief",
+    "installedApkMatchesFrozen": true,
+    "realFilePickerCsvImport": {
+      "rows": 3,
+      "spending": "CNY46.80"
+    },
+    "screenshots": [
+      "home",
+      "ledger",
+      "reports",
+      "settings"
+    ],
+    "realServices": "NOT RUN",
+    "physicalDevice": "NOT RUN"
+  }
+}

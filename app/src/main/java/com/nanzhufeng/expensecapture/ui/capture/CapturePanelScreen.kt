@@ -406,7 +406,7 @@ private fun LedgerSearchField(
             .focusRequester(focusRequester)
             .whiteCardShadow(shape)
             .clip(shape)
-            .background(colors.surface)
+            .background(colors.inputSurface)
             .padding(horizontal = 14.dp),
         decorationBox = { innerTextField ->
             Row(

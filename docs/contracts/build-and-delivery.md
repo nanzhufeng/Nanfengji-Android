@@ -8,6 +8,7 @@
 - 实际构建配置由app/build.gradle.kts持有：完整NANFENGJI_SIGNING环境变量优先，备用用户级Gradle nanfengji.signing命名空间；部分环境配置拒绝，不回退混用。私密值不入Git/文档/日志。
 - 非debuggable Release与生产证书身份分开。兼容更新必须核验现装证书，匹配显式兼容属性；不能称沿用Android Debug证书的包为独立生产签名。
 - 任何环境永久禁止connected*AndroidTest；Android测试源码可编译。主设备禁止Debug、仪器、自动部署、卸载、清数据。当前明确安装授权只允许验签Release先推送本次唯一临时路径，再保数据pm install -r --user 0，安装回读包/数据，不自动启动或改系统设置。
+- 主设备排错禁止uiautomator dump、UiAutomation／UI自动化测试会话及等价脚本包装，不得抑制或接管已有无障碍服务；界面取证使用screencap，状态使用定向只读元数据或已授权诊断Provider。具体跨项目门禁以用户级产品标准delivery-and-acceptance.md为唯一正文，历史命令不是重放授权。
 - 日常定向JVM/Room回归；交付完整单测、Android测试源码编译、Release Lint/构建。模拟器、真机、模型、云、签名、安装和远端交付分层，未执行写NOT RUN。
 - 冻结APK与构建输入后发布原字节；重建或重签是新产物，重新核验，不沿用旧SHA。
 - 共享父仓库与独立GitHub源码历史分开，逐文件证明等价；源路径使用NUL分隔Git清单。忽略规则不能排除已跟踪历史验收资产。

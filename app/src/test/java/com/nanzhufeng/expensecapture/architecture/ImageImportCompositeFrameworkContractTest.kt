@@ -25,7 +25,9 @@ class ImageImportCompositeFrameworkContractTest {
     fun resultUiShowsTieredSummaryInsteadOfWholeBatchRejection() {
         val settings = File(sourceRoot, "ui/settings/SettingsScreen.kt").readText()
 
-        assertTrue(settings.contains("已入账 ${'$'}{report.imageImportedCount}"))
+        val summary = File(sourceRoot, "ui/settings/SettingsSourceScreen.kt").readText()
+        assertTrue(settings.contains("subtitle = compactImportReportSummary(report)"))
+        assertTrue(summary.contains("已入账 ${'$'}{report.imageImportedCount}"))
         assertTrue(settings.contains("处理待复核项目"))
         assertFalse(settings.contains("本批次未写入"))
         assertFalse(settings.contains("候选未决或对账未通过"))

@@ -39,6 +39,10 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BakeryDining
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.KeyboardDoubleArrowLeft
+import androidx.compose.material.icons.rounded.FirstPage
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.CleaningServices
@@ -171,6 +175,7 @@ enum class FlatIconKind {
     CURRENCY_USD,
     CURRENCY_HKD,
     CALENDAR,
+    DATE_TODAY, DATE_YESTERDAY, DATE_DAY_BEFORE, DATE_MONTH_START,
     STATS_ALL,
     STATS_TODAY,
     STATS_WEEK,
@@ -279,6 +284,10 @@ internal fun flatIconImage(kind: FlatIconKind): ImageVector? = when (kind) {
     FlatIconKind.CURRENCY_USD -> Icons.Rounded.AttachMoney
     FlatIconKind.CURRENCY_HKD -> Icons.Rounded.CurrencyExchange
     FlatIconKind.CALENDAR -> Icons.Rounded.CalendarMonth
+    FlatIconKind.DATE_TODAY -> Icons.Rounded.Today
+    FlatIconKind.DATE_YESTERDAY -> Icons.AutoMirrored.Rounded.ArrowBack
+    FlatIconKind.DATE_DAY_BEFORE -> Icons.Rounded.KeyboardDoubleArrowLeft
+    FlatIconKind.DATE_MONTH_START -> Icons.Rounded.FirstPage
     FlatIconKind.STATS_ALL -> Icons.AutoMirrored.Rounded.ViewList
     FlatIconKind.STATS_TODAY -> Icons.Rounded.Schedule
     FlatIconKind.STATS_WEEK -> Icons.Rounded.BarChart
@@ -524,7 +533,8 @@ internal fun iconPrimaryColor(kind: FlatIconKind, fallback: Color): Color = when
     FlatIconKind.CURRENCY_CNY -> Color(0xFFE16C45)
     FlatIconKind.CURRENCY_USD -> Color(0xFF637E79)
     FlatIconKind.CURRENCY_HKD -> Color(0xFFD55C95)
-    FlatIconKind.CALENDAR -> Color(0xFF4F93DF)
+    FlatIconKind.CALENDAR, FlatIconKind.DATE_TODAY, FlatIconKind.DATE_YESTERDAY,
+    FlatIconKind.DATE_DAY_BEFORE, FlatIconKind.DATE_MONTH_START -> Color(0xFF4F93DF)
     FlatIconKind.STATS_ALL -> Color(0xFF5B87D8)
     FlatIconKind.STATS_TODAY -> Color(0xFFE06A65)
     FlatIconKind.STATS_WEEK -> Color(0xFFE0953E)
