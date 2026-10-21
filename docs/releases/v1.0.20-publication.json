@@ -1,0 +1,76 @@
+{
+  "date": "2026-10-21",
+  "checkedAt": "2026-10-21T16:46:15.460167+08:00",
+  "repository": "nanzhufeng/Nanfengji-Android",
+  "repositoryVisibility": "private",
+  "release": "https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.20",
+  "releaseId": 419245583,
+  "tag": "v1.0.20",
+  "versionName": "1.0.20",
+  "versionCode": 22,
+  "releaseCommit": "e09b96c920f7ece203ff61bcc4bb174b8beabb37",
+  "localCodeBaseline": "12d4e83caad8595478a81db820cd48723b1a14cc",
+  "sourcePr": "https://github.com/nanzhufeng/Nanfengji-Android/pull/31",
+  "publishedAt": "2026-10-21T08:44:39Z",
+  "draft": false,
+  "prerelease": false,
+  "asset": {
+    "id": 661808438,
+    "name": "20261021_Nanfengji-Android_v1.0.20_CompatibilityUpdate.apk",
+    "bytes": 120601195,
+    "sha256": "0695959a7e5043a1656c70a5c45913a5f047c395d3cea711fec4582ce0495e59",
+    "serverDigest": "sha256:0695959a7e5043a1656c70a5c45913a5f047c395d3cea711fec4582ce0495e59",
+    "downloadUrl": "https://github.com/nanzhufeng/Nanfengji-Android/releases/download/v1.0.20/20261021_Nanfengji-Android_v1.0.20_CompatibilityUpdate.apk",
+    "downloadMatchesFrozen": true,
+    "downloadSignatureMatches": true,
+    "readbackMethod": "Actual CDN HTTP206 ranges, each range and full hash checked; no local prefix seeded",
+    "downloadRanges": 116
+  },
+  "sourceSnapshotFilesMatched": 1248,
+  "sourceInputsMatch": 813,
+  "sourceInputs": "v1.0.20-source-inputs.json",
+  "readmeScreenshotsMatch": 4,
+  "tests": {
+    "executedAt": "2026-10-21T13:54:11.355054+08:00",
+    "tests": {
+      "tests": 1763,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "suites": 298,
+    "androidTest": "Source compile only; no execution",
+    "releaseLint": {
+      "Warning": 101,
+      "Information": 5
+    }
+  },
+  "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+  "signatureIdentity": "Historical Android Debug compatibility certificate; not independent production signing",
+  "debuggable": false,
+  "transport": {
+    "directFullUpload": "300-second timeout; draft reread before segmented transfer",
+    "encoding": "154 individually hashed base64-zlib pieces; reconstructed exact original frozen APK on GitHub runner",
+    "assemblyRun": "https://github.com/nanzhufeng/Nanfengji-Android/actions/runs/39567480494",
+    "conclusion": "success",
+    "temporaryPiecesRemoved": 154,
+    "helperBranchRemoved": true,
+    "finalAssetCount": 1,
+    "rebuiltOrResigned": false,
+    "networkRootCause": "UNKNOWN; direct upload and helper git push timed out, segmented uploads and Git data API succeeded"
+  },
+  "emulator": "Task-owned Android15 1140x2616/442dpi, exact frozen APK installed and pulled back; real file picker imported3 synthetic rows/CNY46.80; four current screenshots; owned AVD removed",
+  "mainDeviceInstallationThisPhase": "NOT RUN",
+  "realModelCloudThisPhase": "NOT RUN",
+  "userLedgerChangedThisPhase": false,
+  "priorV1019AssetPreserved": true,
+  "verificationGaps": [
+    "One existing private ZIP fixture absent and skipped",
+    "Original startup ANR and learning-history PARTIAL remain open",
+    "Other historical accessibility closures are not automatically explained by the three proven external UiAutomation events",
+    "Full skin/font/fold/gesture/haptic/OEM/model/cloud matrix incomplete",
+    "Avatar proxy checks actual body size after complete arrayBuffer read; runtime oversize effect untested",
+    "69 missing original category values and unnamed food subcategory/outside-island behavior remain open"
+  ],
+  "documentationBoundary": "Receipt and state updates follow exact tagged release source; no retag, rebuild, resign or app-input changes"
+}
