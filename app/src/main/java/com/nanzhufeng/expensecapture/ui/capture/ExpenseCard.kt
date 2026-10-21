@@ -147,7 +147,7 @@ fun ExpenseCard(
                         kind = iconKindForCategorySummary(presentation.category.l1, presentation.category.l2),
                         color = iconAccent,
                         modifier = Modifier.size(28.dp),
-                        useIntrinsicPalette = false
+                        useIntrinsicPalette = true
                     )
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -217,7 +217,7 @@ fun WarmChip(
     leading: String? = null
 ) {
     val colors = LocalAppSkinTokens.current
-    val shape = RoundedCornerShape(18.dp)
+    val shape = AppButtonShape
     val chipSurface = if (selected) colors.actionSurface(accent) else colors.controlSurface
     val readableAccent = colors.readableAccent(accent, chipSurface)
     Box(

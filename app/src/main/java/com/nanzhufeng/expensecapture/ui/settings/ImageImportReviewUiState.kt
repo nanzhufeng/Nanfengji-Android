@@ -52,3 +52,15 @@ internal data class ImageImportReviewUiState(
 
 internal fun shouldOfferImageImportReview(report: ImportReport): Boolean =
     report.hasImageReviewWork
+
+/** Restore only this report's draft; a different import must never inherit old decisions. */
+internal fun restoreImageImportReviewState(
+    report: ImportReport?,
+    session: ImageImportReviewDraftSession?
+): ImageImportReviewUiState? {
+    val restored = session?.let(ImageImportReviewUiState::fromSession)
+    if (report == null) return restored
+    if (report.isCompletedImageReviewReport) return ImageImportReviewUiState.from(report)
+    if (restored != null && (report == session.sourceReport || report == restored.reviewResult.report)) return restored
+    return ImageImportReviewUiState.from(report)
+}

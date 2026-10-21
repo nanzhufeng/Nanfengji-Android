@@ -153,6 +153,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDateTime
@@ -867,7 +868,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                                     onApplyImageReview = { reviewedReport ->
-                                        lifecycleScope.launch {
+                                        lifecycleScope.async {
                                             onImportProgressUpdated?.invoke("正在保存已复核的剩余项目...")
                                             try {
                                                 val restoredPendingEvidence = (
@@ -893,18 +894,29 @@ class MainActivity : ComponentActivity() {
                                                     pending = reviewedPendingEvidence
                                                 )
                                                 pendingImageEvents = emptyList()
-                                                importReportRevision++
-                                                latestImportReport = report
                                                 if (report.hasImageReviewWork) {
                                                     app.imageImportReviewDraftStore.save(withContext(Dispatchers.Default) { ImageImportReviewUiState.from(report).toSession() })
                                                 } else {
                                                     app.imageImportReviewDraftStore.clear()
                                                 }
+                                                importReportRevision++
+                                                latestImportReport = report
                                                 showIslandMessage(report.toastMessage())
+                                                report
                                             } finally {
                                                 onImportProgressUpdated?.invoke(null)
                                             }
-                                        }
+                                        }.await()
+                                    },
+                                    onDismissImportReport = {
+                                        lifecycleScope.async {
+                                            app.imageImportReviewDraftStore.clear()
+                                            importReportRevision++
+                                            latestImportReport = null
+                                            pendingImageEvents = emptyList()
+                                            pendingManualImageEvidence = emptyList()
+                                            showIslandMessage("已移除本次导入报告")
+                                        }.await()
                                     },
                                     imageImportReviewDraftStore = app.imageImportReviewDraftStore,
                                     exportDirectoryLabel = exportDirectorySettings.directoryLabel.collectAsState().value,

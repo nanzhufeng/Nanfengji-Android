@@ -475,7 +475,7 @@ fun HorizontalBarChart(
 
         val total = rows.sumOf { it.second }.takeIf { it > 0.0 } ?: 1.0
         val max = rows.maxOf { it.second }
-        rows.take(10).forEachIndexed { index, row ->
+        rows.forEachIndexed { index, row ->
             BarRow(
                 label = row.first,
                 value = row.second,

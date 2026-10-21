@@ -46,16 +46,28 @@ internal data class CaptureShortcutBindings(val gesture: Boolean?, val volumeKey
 private fun captureServiceEnabled(state: ShortcutProbeState, bindings: CaptureShortcutBindings): Boolean? =
     if (!state.supported || !state.consentAccepted || !state.enabled) false else bindings.serviceEnabled
 
-internal fun captureServiceButtonLabel(state: ShortcutProbeState, bindings: CaptureShortcutBindings): String =
-    "采集开关 · " + when (captureServiceEnabled(state, bindings)) {
-        true -> "已开启"
-        false -> "未开启"
-        null -> "状态未知"
+private fun captureShortcutAssigned(bindings: CaptureShortcutBindings): Boolean? = when {
+    bindings.gesture == true || bindings.volumeKeys == true -> true
+    bindings.gesture == false && bindings.volumeKeys == false -> false
+    else -> null
+}
+
+internal fun captureServiceButtonLabel(state: ShortcutProbeState, bindings: CaptureShortcutBindings): String {
+    val serviceEnabled = captureServiceEnabled(state, bindings)
+    val shortcutAssigned = captureShortcutAssigned(bindings)
+    val status = when {
+        serviceEnabled == false -> "未开启"
+        serviceEnabled == null -> "状态未知"
+        shortcutAssigned == false -> "未设置"
+        shortcutAssigned == null -> "状态未知"
+        !state.connected -> if (state.connectionIssue) "连接异常" else "连接中"
+        else -> "已开启"
     }
+    return "采集开关 · $status"
+}
 
 internal fun captureConfigurationLabel(state: ShortcutProbeState, bindings: CaptureShortcutBindings): String =
-    if (captureServiceEnabled(state, bindings) == true &&
-        (bindings.gesture == true || bindings.volumeKeys == true)) "已设置" else "未设置"
+    if (captureServiceEnabled(state, bindings) == true && captureShortcutAssigned(bindings) == true) "已设置" else "未设置"
 
 internal fun readCaptureShortcutBindings(context: Context): CaptureShortcutBindings {
     val component = ComponentName(context, ScreenCaptureAccessibilityService::class.java)

@@ -48,11 +48,6 @@ fun NativeFormTextField(
     val colors = LocalAppSkinTokens.current
     val currentOnValueChange = rememberUpdatedState(onValueChange)
     var focused by remember { mutableStateOf(false) }
-    val fieldSurface = when {
-        isError -> colors.selectionSurface(colors.error)
-        focused -> colors.selectionSurface(accent)
-        else -> colors.controlSurface
-    }
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -62,7 +57,11 @@ fun NativeFormTextField(
             text = label,
             modifier = Modifier.width(labelWidth),
             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-            color = if (focused) accent else colors.textSecondary,
+            color = when {
+                isError -> colors.error
+                focused -> accent
+                else -> colors.textSecondary
+            },
             fontWeight = FontWeight.SemiBold
         )
         AndroidView(
@@ -71,7 +70,7 @@ fun NativeFormTextField(
                 .height(48.dp)
                 .softLayerShadow(RoundedCornerShape(14.dp), elevation = if (focused) 6.dp else 3.dp, ambientAlpha = 0x06, spotAlpha = 0x10)
                 .clip(RoundedCornerShape(14.dp))
-                .background(fieldSurface),
+                .background(colors.inputSurface),
             factory = { context ->
                 EditText(context).apply {
                     background = null

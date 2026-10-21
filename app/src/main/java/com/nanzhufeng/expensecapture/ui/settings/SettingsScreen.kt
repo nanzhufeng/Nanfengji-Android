@@ -83,10 +83,7 @@ import com.nanzhufeng.expensecapture.ui.common.SuishoujiColors
 import com.nanzhufeng.expensecapture.ui.common.sourceAccent
 import com.nanzhufeng.expensecapture.ui.common.accessibleContentColor
 import com.nanzhufeng.expensecapture.ui.common.accessiblePreferredColor
-import com.nanzhufeng.expensecapture.ui.common.AppDatePickerHost
-import com.nanzhufeng.expensecapture.ui.common.appDatePickerColors
-import com.nanzhufeng.expensecapture.ui.common.rememberAppDatePickerState
-import com.nanzhufeng.expensecapture.ui.common.showAppDatePicker
+import com.nanzhufeng.expensecapture.ui.common.AppDateRangePickerDialog
 import com.nanzhufeng.expensecapture.ui.capture.FlatIcon
 import com.nanzhufeng.expensecapture.ui.capture.FlatIconKind
 import com.nanzhufeng.expensecapture.ui.capture.iconKindForSource
@@ -146,7 +143,8 @@ fun SettingsScreen(
     onOpenScreenshotDeletionSettings: () -> Unit,
     onOpenScreenshotBackgroundSettings: () -> Unit,
     onReanalyzeImageReview: suspend (ImportReport) -> ImportReport,
-    onApplyImageReview: (ImportReport) -> Unit,
+    onApplyImageReview: suspend (ImportReport) -> ImportReport,
+    onDismissImportReport: suspend () -> Unit,
     imageImportReviewDraftStore: AsyncImageImportReviewDraftStore,
     onExportCsv: (ExportDateRange) -> Unit,
     onExportXlsx: (ExportDateRange) -> Unit,
@@ -186,6 +184,7 @@ fun SettingsScreen(
     LaunchedEffect(page) { onRootPageChanged(page == SettingsPage.ROOT) }
     val scope = rememberCoroutineScope()
     var imageImportReviewState by remember { mutableStateOf<ImageImportReviewUiState?>(null) }
+    var imageImportReviewReanalyzing by remember { mutableStateOf(false) }
     var requestedImageReviewReport by remember { mutableStateOf<ImportReport?>(null) }
     val draftWriteFailure by imageImportReviewDraftStore.writeFailure.collectAsState()
     var imageImportReviewActionMessage by remember { mutableStateOf<String?>(null) }
@@ -208,8 +207,7 @@ fun SettingsScreen(
         try {
             val session = imageImportReviewDraftStore.load()
             imageImportReviewState = withContext(Dispatchers.Default) {
-                session?.let(ImageImportReviewUiState::fromSession)
-                    ?: (requestedImageReviewReport ?: latestImportReport)?.let(ImageImportReviewUiState::from)
+                restoreImageImportReviewState(requestedImageReviewReport ?: latestImportReport, session)
             }
             imageImportReviewState?.let { imageImportReviewDraftStore.save(it.toSession()) }
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
@@ -275,7 +273,14 @@ fun SettingsScreen(
         SettingsPage.SOURCES -> LaunchedEffect(Unit) { page = SettingsPage.ONE_SHOT_CAPTURE }
         SettingsPage.IMPORT_REPORT -> ImportReportScreen(
             report = latestImportReport,
+            operationProgressMessage = importProgressMessage,
             onOpenImageReview = openImageReview,
+            onDismissReport = {
+                onDismissImportReport()
+                imageImportReviewState = null
+                requestedImageReviewReport = null
+                page = SettingsPage.EXPORT
+            },
             onBack = { page = SettingsPage.EXPORT },
             modifier = Modifier
         )
@@ -295,25 +300,44 @@ fun SettingsScreen(
                 imageImportReviewState = updated
                 imageImportReviewDraftStore.enqueueSave(updated.toSession())
             },
-            reanalyzeMessage = draftWriteFailure ?: imageImportReviewActionMessage,
-            onReanalyze = {
+            reanalyzeMessage = draftWriteFailure ?: imageImportReviewActionMessage ?: importProgressMessage,
+            isReanalyzing = imageImportReviewReanalyzing || importProgressMessage != null,
+            onRetryDraftSave = if (draftWriteFailure != null) ({
+                imageImportReviewState?.let { imageImportReviewDraftStore.enqueueSave(it.toSession()) }
+                Unit
+            }) else null,
+            onReanalyze = reanalyze@ {
+                if (imageImportReviewReanalyzing) return@reanalyze
+                imageImportReviewReanalyzing = true
                 scope.launch {
-                    imageImportReviewActionMessage = "正在按最新规则分析全部原图..."
-                    runCatching {
-                        onReanalyzeImageReview(checkNotNull(imageImportReviewState).source.baseReport)
-                    }.onSuccess { refreshed ->
+                    imageImportReviewActionMessage = "正在重新分析原图…"
+                    try {
+                        val refreshed = onReanalyzeImageReview(checkNotNull(imageImportReviewState).source.baseReport)
                         imageImportReviewState = withContext(Dispatchers.Default) { ImageImportReviewUiState.from(refreshed) }
                         imageImportReviewDraftStore.enqueueSave(checkNotNull(imageImportReviewState).toSession())
-                        imageImportReviewActionMessage =
-                            "重新分析完成：自动通过 ${refreshed.pendingImageEvents.size} 笔，待确认 ${refreshed.imageReviewCount} 笔。"
-                    }.onFailure { error ->
-                        imageImportReviewActionMessage =
-                            "重新分析失败：${error.message?.takeIf(String::isNotBlank) ?: "无法读取原图证据"}"
-                    }
+                        imageImportReviewActionMessage = "重新分析完成，请处理剩余项目"
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
+                    } catch (_: Exception) {
+                        imageImportReviewActionMessage = "重新分析失败，复核选择已保留，请重试"
+                    } finally { imageImportReviewReanalyzing = false }
                 }
             },
             onReviewReady = { reviewedReport ->
-                onApplyImageReview(reviewedReport)
+                val savedReport = onApplyImageReview(reviewedReport)
+                imageImportReviewState = withContext(Dispatchers.Default) { ImageImportReviewUiState.from(savedReport) }
+                requestedImageReviewReport = savedReport
+                if (savedReport.hasImageReviewWork) {
+                    imageImportReviewActionMessage = "已保存可处理项目，仍有写入提醒需要复核"
+                } else {
+                    imageImportReviewState = null
+                    requestedImageReviewReport = null
+                    page = SettingsPage.EXPORT
+                }
+            },
+            onDismissReport = {
+                onDismissImportReport()
+                imageImportReviewState = null
+                requestedImageReviewReport = null
                 page = SettingsPage.EXPORT
             },
             onBack = { page = SettingsPage.EXPORT },
@@ -568,11 +592,7 @@ internal fun ImportReportCard(
     var technicalDetailsExpanded by rememberSaveable { mutableStateOf(false) }
     SettingCard(
         title = "最近导入报告",
-        subtitle = if (report.imageOutcomes.isNotEmpty()) {
-            "已入账 ${report.imageImportedCount} · 重复 ${report.imageDuplicateCount} · 待复核 ${report.imageReviewCount} · 识别失败 ${report.imageRetryableFailureCount} · 已忽略 ${report.imageIgnoredCount}"
-        } else {
-            "解析 ${report.parsedCount} 条，导入/更新 ${report.changedCount} 条，拒绝 ${report.tableRejectedCount} 行，未匹配退款 ${report.unmatchedRefundCount} 条。"
-        }
+        subtitle = compactImportReportSummary(report)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!report.hasImageReviewWork && report.message.isNotBlank()) {
@@ -969,7 +989,7 @@ private fun SettingsExportScreen(
 private enum class ExportFormat(val label: String) { CSV("CSV"), XLSX("XLSX"), IMAGE("图片") }
 
 @Composable
-private fun ExportActionsPanel(
+internal fun ExportActionsPanel(
     onExportCsv: (ExportDateRange) -> Unit,
     onExportXlsx: (ExportDateRange) -> Unit,
     onExportImage: (ExportDateRange) -> Unit,
@@ -983,8 +1003,6 @@ private fun ExportActionsPanel(
     val selectedContent = accessiblePreferredColor(skin.primaryAccent, skin.textPrimary, selectedColor)
     val actionColor = skin.actionContainer
     val actionContent = accessibleContentColor(actionColor, Color.White, Color.Black)
-    val datePickerColors = appDatePickerColors()
-    val datePickerState = rememberAppDatePickerState()
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     var selectedRange by rememberSaveable(stateSaver = listSaver<ExportDateRange, String>(
@@ -993,16 +1011,15 @@ private fun ExportActionsPanel(
     )) { mutableStateOf(ExportDateRange.all()) }
     var selectedFormat by rememberSaveable { mutableStateOf(ExportFormat.CSV) }
     val busy = operationProgressMessage != null
-    AppDatePickerHost(datePickerState, datePickerColors)
-
-    fun chooseCustomRange() {
-        datePickerState.showAppDatePicker(today) { startYear, startMonth, startDay ->
-            val start = LocalDate.of(startYear, startMonth + 1, startDay)
-            datePickerState.showAppDatePicker(start) { endYear, endMonth, endDay ->
-                val end = LocalDate.of(endYear, endMonth + 1, endDay)
-                if (!end.isBefore(start)) selectedRange = ExportDateRange.custom(start, end, zone)
-            }
-        }
+    var customRangeVisible by rememberSaveable { mutableStateOf(false) }
+    if (customRangeVisible) {
+        AppDateRangePickerDialog(
+            initialStart = selectedRange.startInclusive?.let { java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate() },
+            initialEnd = selectedRange.endExclusive?.let { java.time.Instant.ofEpochMilli(it - 1).atZone(zone).toLocalDate() },
+            today = today,
+            onRangeSelected = { start, end -> selectedRange = ExportDateRange.custom(start, end, zone) },
+            onDismissRequest = { customRangeVisible = false }
+        )
     }
 
     Column(
@@ -1026,10 +1043,10 @@ private fun ExportActionsPanel(
                     else ranges.none { (_, preset) -> preset == selectedRange }
                 FilterChip(
                     selected = selected,
-                    onClick = { if (range == null) chooseCustomRange() else selectedRange = range },
+                    onClick = { if (range == null) customRangeVisible = true else selectedRange = range },
                     enabled = !busy,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = com.nanzhufeng.expensecapture.ui.common.AppButtonShape,
                     border = null,
                     colors = FilterChipDefaults.filterChipColors(
                         containerColor = choiceColor,
@@ -1059,7 +1076,7 @@ private fun ExportActionsPanel(
                     onClick = { selectedFormat = format },
                     enabled = !busy,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = com.nanzhufeng.expensecapture.ui.common.AppButtonShape,
                     border = null,
                     colors = FilterChipDefaults.filterChipColors(
                         containerColor = choiceColor, labelColor = panelContent,
@@ -1087,7 +1104,7 @@ private fun ExportActionsPanel(
             },
             enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
+            shape = com.nanzhufeng.expensecapture.ui.common.AppButtonShape,
             colors = ButtonDefaults.buttonColors(containerColor = actionColor, contentColor = actionContent)
         ) { Text(if (busy) "正在处理…" else "导出", fontWeight = FontWeight.SemiBold) }
         operationProgressMessage?.let { OperationProgressRow(it) }

@@ -1369,6 +1369,36 @@
       "path": "docs/复盘证据/2026-10-11/README.md",
       "role": "history",
       "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-20-before-contract-unification-PROJECT_STATUS.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-20-before-contract-unification-CURRENT_HANDOFF.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-20-before-contract-unification-南枫记完整开发档案.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/contracts/audit-2026-10-20.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/contracts/checkpoint-experience-audit-2026-10-20.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
+    },
+    {
+      "path": "docs/archive/2026-10-20-before-project-retrospective-完整开发档案.md",
+      "role": "history",
+      "authority": "docs/contracts/README.md"
     }
   ],
   "source_bindings": {
@@ -1385,7 +1415,8 @@
     "capture": [
       "app/src/main/java/com/nanzhufeng/expensecapture/data/capture/ScreenCaptureAccessibilityService.kt",
       "app/src/main/java/com/nanzhufeng/expensecapture/data/capture/OneShotCaptureProcessor.kt",
-      "app/src/main/java/com/nanzhufeng/expensecapture/data/capture/CaptureServiceDiagnostics.kt"
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/capture/CaptureServiceDiagnostics.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsSourceScreen.kt"
     ],
     "model-and-learning": [
       "app/src/main/java/com/nanzhufeng/expensecapture/domain/ai/ScreenshotAiProviderRouting.kt",
@@ -1430,7 +1461,16 @@
       "app/src/main/java/com/nanzhufeng/expensecapture/ui/home/SpendingCalendarData.kt",
       "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppHapticFeedback.kt",
       "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/SuishoujiStyle.kt",
-      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppSurfaceControls.kt"
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppSurfaceControls.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppButton.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppCalendarNavigation.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppDateWheelPicker.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppDatePickerDialog.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppDateRangePickerDialog.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/common/NativeFormTextField.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseEditScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseCard.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/SimpleCharts.kt"
     ],
     "files-and-backup": [
       "app/src/main/java/com/nanzhufeng/expensecapture/MainActivityDataTransfer.kt",
@@ -1439,12 +1479,19 @@
       "app/src/main/java/com/nanzhufeng/expensecapture/data/export/RememberedExportDirectory.kt",
       "app/src/main/java/com/nanzhufeng/expensecapture/ExpenseCaptureApplication.kt",
       "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/EvidenceStorageManagementCard.kt",
-      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/DataCleanupSettingsScreen.kt"
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/DataCleanupSettingsScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/ImageImportReviewScreen.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/ImageImportReviewUiState.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/ImageImportReviewPresentation.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/importexport/ImageImportReviewEngine.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/importexport/AsyncImageImportReviewDraftStore.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/SettingsScreen.kt"
     ],
     "accounts-and-sync": [
       "app/src/main/java/com/nanzhufeng/expensecapture/data/cloud/NanfengCloudSyncCoordinator.kt",
       "app/src/main/java/com/nanzhufeng/expensecapture/data/cloud/NanfengCloudSyncPolicy.kt",
-      "app/src/main/java/com/nanzhufeng/expensecapture/data/cloud/NanfengCloudCrypto.kt"
+      "app/src/main/java/com/nanzhufeng/expensecapture/data/cloud/NanfengCloudCrypto.kt",
+      "app/src/main/java/com/nanzhufeng/expensecapture/ui/settings/NanfengCloudSettingsScreen.kt"
     ],
     "remark-category-learning": [
       "app/src/main/java/com/nanzhufeng/expensecapture/data/repository/RemarkCategoryPreference.kt",
@@ -1463,7 +1510,7 @@
       "AGENTS.md"
     ]
   },
-  "latest_semantic_audit": "docs/contracts/audit-2026-10-19.md",
+  "latest_semantic_audit": "docs/contracts/audit-2026-10-20.md",
   "live_text_guards": [
     {
       "path": "docs/product-brief.md",
@@ -1490,7 +1537,8 @@
         "设置主页只展示千问",
         "当前不取图、不识别、不入账",
         "外屏保留上下排列及原趋势比例",
-        "| 一键采集（P0）"
+        "| 一键采集（P0）",
+        "原无障碍开关随机关闭的原始触发源仍未闭环"
       ]
     },
     {
@@ -1527,7 +1575,10 @@
         "原生自动镜像箭头",
         "圆球表面 Alpha | `0.86`",
         "日历六周容量／摘要稳定预留",
-        "人物星徽会员卡"
+        "人物星徽会员卡",
+        "选项按钮继续由controlSurface提供浅灰底",
+        "年／月／日输入跳转窗",
+        "第二次点击立即应用"
       ]
     },
     {
@@ -1541,7 +1592,8 @@
     {
       "path": "docs/dark-skin.md",
       "forbidden": [
-        "流水返回／搜索圆底根据头图前景适配；其他材质页不自动加圆底。"
+        "流水返回／搜索圆底根据头图前景适配；其他材质页不自动加圆底。",
+        "分类／流水语义图标依据事件属性"
       ]
     },
     {
@@ -1568,6 +1620,13 @@
       "forbidden": [
         "| FOOD | 外卖 | TakeoutDining |",
         "| FOOD | 零食水果 | Tabler filled cherry, MIT; category_snack_fruit vector |"
+      ]
+    },
+    {
+      "path": "docs/PROJECT_STATUS.md",
+      "forbidden": [
+        "本地候选未装机；这不修复系统撤权",
+        "本轮未执行模拟器／真机视觉、未安装主设备／发布"
       ]
     }
   ]

@@ -298,7 +298,7 @@ private fun ReviewActionButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = com.nanzhufeng.expensecapture.ui.common.AppButtonShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = colors.onAccent,

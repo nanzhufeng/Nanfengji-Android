@@ -1,6 +1,16 @@
 package com.nanzhufeng.expensecapture.ui.settings
 
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.rememberCoroutineScope
+import com.nanzhufeng.expensecapture.ui.common.AppAlertDialog
+import com.nanzhufeng.expensecapture.ui.theme.AppIcon
+import kotlinx.coroutines.launch
 
 import com.nanzhufeng.expensecapture.ui.common.SecondaryPageHeader
 import com.nanzhufeng.expensecapture.ui.common.BackIconButton
@@ -68,173 +78,174 @@ internal fun ImageImportReviewScreen(
     onUpdateState: (ImageImportReviewUiState) -> Unit,
     reanalyzeMessage: String?,
     onReanalyze: () -> Unit,
-    onReviewReady: (com.nanzhufeng.expensecapture.data.importexport.ImportReport) -> Unit,
+    onReviewReady: suspend (com.nanzhufeng.expensecapture.data.importexport.ImportReport) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDismissReport: (suspend () -> Unit)? = null,
+    isReanalyzing: Boolean = false,
+    onRetryDraftSave: (() -> Unit)? = null
 ) {
     val colors = LocalAppSkinTokens.current
-    val haptics = rememberAppHapticFeedback()
+    val scope = rememberCoroutineScope()
     val result = remember(state.source, state.draft) { state.reviewResult }
-    val cards = remember(state.source, state.draft) { ImageImportReviewPresentationPolicy.cards(state.source.unresolvedGroups, state.draft) }
-    val orderCards = cards.filter { it.kind == ImageImportReviewCardKind.ORDER }
-    val noticeCards = cards.filter { it.kind == ImageImportReviewCardKind.NOTICE }
+    val pendingCards = remember(state.source, state.draft) {
+        ImageImportReviewPresentationPolicy.cards(state.source.unresolvedGroups, state.draft)
+            .filterNot { it.group.id in result.resolvedGroupIds }
+            .map { it.copy(isResolved = false) }
+    }
+    val orderCards = pendingCards.filter { it.kind == ImageImportReviewCardKind.ORDER }
+    val noticeCards = pendingCards.filter { it.kind == ImageImportReviewCardKind.NOTICE }
     val days = orderCards.mapNotNull { it.group.day }.distinct().sorted()
     val selectedDay = state.selectedDay?.takeIf { it in days } ?: days.firstOrNull()
+    val hasReviewableWork = state.source.unresolvedGroups.isNotEmpty() ||
+        state.source.parsedEntries.isNotEmpty() || state.draft.manualAdditions.isNotEmpty()
+    var undoState by remember(state.source) { mutableStateOf<ImageImportReviewUiState?>(null) }
+    var operationBusy by remember { mutableStateOf(false) }
+    var operationError by remember(state.source) { mutableStateOf<String?>(null) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var dismissConfirmation by remember { mutableStateOf(false) }
+    var reanalyzeConfirmation by remember { mutableStateOf(false) }
+    val busy = operationBusy || isReanalyzing
+    androidx.activity.compose.BackHandler(enabled = busy) {}
     val evidenceIdFor: (Int?) -> Long? = { imageIndex ->
-        imageIndex?.let { index ->
-            state.source.baseReport.imageOutcomes
-                .firstNotNullOfOrNull { outcome -> outcome.evidenceId?.takeIf { outcome.imageIndex == index } }
+        state.source.baseReport.imageOutcomes.firstNotNullOfOrNull { outcome ->
+            outcome.evidenceId?.takeIf { outcome.imageIndex == imageIndex }
         }
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SecondaryPageHeader(title = "图片订单确认", onBack = onBack)
+    fun resolve(card: ImageImportReviewCard, resolution: ImageImportReviewResolution) {
+        if (busy) return
+        undoState = state
+        val updated = state.withGroupResolution(card.group.id, resolution)
+        operationError = if (card.group.id in updated.reviewResult.resolvedGroupIds) null
+            else "该项尚未确认：缺少有效金额或原图识别依据，请核对后修改或忽略"
+        onUpdateState(updated)
+    }
 
-                Button(
-                    onClick = onReanalyze,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("按最新规则重新分析全部原图")
-                }
-                reanalyzeMessage?.let { message ->
-                    Text(
-                        message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary
-                    )
+    fun finishReport() {
+        val dismiss = onDismissReport ?: return
+        if (busy) return
+        operationBusy = true
+        operationError = null
+        scope.launch {
+            try { dismiss() }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (_: Exception) { operationError = "移除报告失败，请重试；现有流水和原图未作更改" }
+            finally { operationBusy = false }
+        }
+    }
+
+    if (dismissConfirmation) AppAlertDialog(
+        containerColor = colors.modalSurface,
+        onDismissRequest = { dismissConfirmation = false },
+        title = { Text("结束并移除本次报告？") },
+        text = { Text("未保存的确认和未处理候选将放弃。已经入账的流水及原图会保留。") },
+        confirmButton = { TextButton(onClick = { dismissConfirmation = false; finishReport() }) { Text("结束并移除") } },
+        dismissButton = { TextButton(onClick = { dismissConfirmation = false }) { Text("继续复核") } }
+    )
+    if (reanalyzeConfirmation) AppAlertDialog(
+        containerColor = colors.modalSurface,
+        onDismissRequest = { reanalyzeConfirmation = false },
+        title = { Text("重新分析原图？") },
+        text = { Text("将重新识别本批原图，并重置尚未保存的复核选择。") },
+        confirmButton = { TextButton(onClick = { reanalyzeConfirmation = false; onReanalyze() }) { Text("重新分析") } },
+        dismissButton = { TextButton(onClick = { reanalyzeConfirmation = false }) { Text("取消") } }
+    )
+
+    Column(modifier = modifier.fillMaxSize()) {
+        SecondaryPageHeader(
+            title = "图片导入复核", onBack = onBack, backEnabled = !busy,
+            modifier = Modifier.padding(horizontal = 16.dp),
+            trailingContent = {
+                Box {
+                    IconButton(onClick = { menuOpen = true }, enabled = !busy) {
+                        AppIcon(Icons.Default.MoreVert, contentDescription = "复核更多操作")
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(text = { Text("重新分析原图") }, onClick = { menuOpen = false; reanalyzeConfirmation = true })
+                        if (onDismissReport != null) DropdownMenuItem(text = { Text("结束并移除本次报告") }, onClick = { menuOpen = false; dismissConfirmation = true })
+                    }
                 }
             }
+        )
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("待确认订单 ${orderCards.size} · 核对提醒 ${noticeCards.size}",
+                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.textPrimary)
+            Text(if (hasReviewableWork) "本次已处理 ${result.resolvedGroupIds.size} 项 · 尚未统一保存" else "没有待复核项目",
+                style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
         }
-        item {
-            GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        "待确认订单 ${orderCards.count { !it.isResolved }} · 核对提醒 ${noticeCards.count { !it.isResolved }}",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.textPrimary
-                    )
-                    Text(
-                        "订单信息已按识别结果填好，可直接确认或修改；没有可靠订单候选的项目只保留为提醒。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary
-                    )
-                }
-            }
-        }
-        if (days.isNotEmpty()) {
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (days.isNotEmpty()) item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(days, key = LocalDate::toString) { day ->
-                        val selected = day == selectedDay
-                        AppSecondaryButton(
-                            onClick = { onSelectDay(day) },
-                            modifier = Modifier.widthIn(min = 88.dp),
-                            selected = selected
-                        ) { Text(day.toString().takeLast(5)) }
+                        AppSecondaryButton(onClick = { if (!busy) onSelectDay(day) }, selected = day == selectedDay,
+                            enabled = !busy, modifier = Modifier.widthIn(min = 88.dp)) { Text(day.toString().takeLast(5)) }
                     }
                 }
             }
-        }
-        val datedOrders = orderCards.filter { it.group.day == selectedDay }
-        if (datedOrders.isNotEmpty()) {
-            item {
-                Text(
-                    "$selectedDay · 待确认订单",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.textPrimary
-                )
+            if (orderCards.isNotEmpty()) item {
+                Text(selectedDay?.let { "$it · 待确认订单" } ?: "待确认订单",
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
-            items(datedOrders, key = { it.group.id }) { card ->
-                ReviewOrderCard(
-                    card = card,
-                    evidenceId = evidenceIdFor(card.group.imageIndex),
-                    onOpenImageEvidence = onOpenImageEvidence,
-                    onResolve = { resolution ->
-                        onUpdateState(state.withGroupResolution(card.group.id, resolution))
-                    }
-                )
+            items(orderCards.filter { it.group.day == selectedDay || it.group.day == null }, key = { it.group.id }) { card ->
+                ReviewOrderCard(card, evidenceIdFor(card.group.imageIndex), onOpenImageEvidence,
+                    onResolve = { resolve(card, it) }, enabled = !busy)
             }
-        }
-        val undatedOrders = orderCards.filter { it.group.day == null }
-        if (undatedOrders.isNotEmpty()) {
-            item {
-                Text(
-                    "日期待确认的订单",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.textPrimary
-                )
-            }
-            items(undatedOrders, key = { it.group.id }) { card ->
-                ReviewOrderCard(
-                    card = card,
-                    evidenceId = evidenceIdFor(card.group.imageIndex),
-                    onOpenImageEvidence = onOpenImageEvidence,
-                    onResolve = { resolution ->
-                        onUpdateState(state.withGroupResolution(card.group.id, resolution))
-                    }
-                )
-            }
-        }
-        if (noticeCards.isNotEmpty()) {
-            item {
-                Text(
-                    "核对提醒",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.textPrimary
-                )
+            if (noticeCards.isNotEmpty()) item {
+                Text("核对提醒", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
             items(noticeCards, key = { it.group.id }) { card ->
-                ReviewNoticeCard(
-                    card = card,
-                    evidenceId = evidenceIdFor(card.group.imageIndex),
-                    onOpenImageEvidence = onOpenImageEvidence,
-                    onResolve = { resolution ->
-                        onUpdateState(state.withGroupResolution(card.group.id, resolution))
-                    }
-                )
+                ReviewNoticeCard(card, evidenceIdFor(card.group.imageIndex), onOpenImageEvidence,
+                    onResolve = { resolve(card, it) }, enabled = !busy)
             }
-        }
-        if (state.draft.manualAdditions.isNotEmpty()) {
-            item {
-                StagedManualAdditionsCard(
-                    additions = state.draft.manualAdditions,
-                    onRemove = { additionId -> onUpdateState(state.withoutManualAddition(additionId)) }
-                )
+            if (state.draft.manualAdditions.isNotEmpty()) item {
+                StagedManualAdditionsCard(state.draft.manualAdditions,
+                    onRemove = { if (!busy) onUpdateState(state.withoutManualAddition(it)) })
             }
-        }
-        item {
-            if (result.canCommit) {
-                Button(
-                    onClick = {
-                        haptics.perform(AppHapticEvent.CONFIRM)
-                        onReviewReady(result.report)
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        if (result.report.pendingImageEvents.isEmpty()) "完成处理（无新增流水）"
-                        else "保存已确认的 ${result.report.pendingImageEvents.size} 条"
-                    )
+            if (pendingCards.isEmpty()) item {
+                GlassCard(Modifier.fillMaxWidth()) {
+                    Text(if (hasReviewableWork) "待处理项已全部完成" else "本批图片已处理完成", Modifier.padding(18.dp),
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 }
-            } else {
-                Text(
-                    "确认全部订单并处理核对提醒后，即可统一保存。",
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.textSecondary
-                )
             }
-            BackIconButton(onClick = onBack, contentDescription = "返回最近导入报告")
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            (operationError ?: reanalyzeMessage)?.let { Text(it, style = MaterialTheme.typography.bodySmall,
+                color = if (operationError != null) colors.error else colors.textSecondary) }
+            if (onRetryDraftSave != null && !busy) TextButton(onClick = onRetryDraftSave) { Text("重试保存草稿") }
+            if (undoState != null && !busy) {
+                TextButton(onClick = {
+                    val previous = undoState ?: return@TextButton
+                    undoState = null
+                    operationError = null
+                    onUpdateState(previous)
+                }) { Text("撤销上次处理") }
+            }
+            if (!result.canCommit) Text(
+                if (pendingCards.isNotEmpty()) "还有 ${pendingCards.size} 项未处理，完成后即可保存"
+                else result.remainingBlockers.firstOrNull().orEmpty(),
+                style = MaterialTheme.typography.bodySmall, color = colors.textSecondary
+            )
+            Button(
+                enabled = (result.canCommit || !hasReviewableWork) && !busy,
+                onClick = {
+                    if (operationBusy || isReanalyzing) return@Button
+                    if (!hasReviewableWork) { onBack(); return@Button }
+                    operationBusy = true
+                    operationError = null
+                    scope.launch {
+                        try { onReviewReady(result.report) }
+                        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                        catch (_: Exception) { operationError = "保存失败，复核选择已保留，请重试" }
+                        finally { operationBusy = false }
+                    }
+                }, modifier = Modifier.fillMaxWidth()
+            ) { Text(if (busy) "正在处理…" else if (hasReviewableWork) "保存并完成" else "返回导入与导出") }
         }
     }
 }
@@ -244,7 +255,8 @@ private fun ReviewOrderCard(
     card: ImageImportReviewCard,
     evidenceId: Long?,
     onOpenImageEvidence: (Long) -> Unit,
-    onResolve: (ImageImportReviewResolution) -> Unit
+    onResolve: (ImageImportReviewResolution) -> Unit,
+    enabled: Boolean = true
 ) {
     val colors = LocalAppSkinTokens.current
     val haptics = rememberAppHapticFeedback()
@@ -278,7 +290,7 @@ private fun ReviewOrderCard(
     val selectedCandidate = card.group.candidates.firstOrNull { it.id == selectedCandidateId } ?: initialCandidate
     val selectedDate = LocalDate.ofEpochDay(selectedDateEpochDay)
     val selectedL1 = runCatching { L1Category.valueOf(selectedL1Name) }.getOrDefault(initialEvent.l1Category)
-    val amount = amountText.toDoubleOrNull()?.takeIf { it > 0.0 }
+    val amount = amountText.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
     val time = runCatching { LocalTime.parse(timeText) }.getOrNull()
     val canConfirm = amount != null && time != null
     val datePickerState = rememberAppDatePickerState()
@@ -341,7 +353,7 @@ private fun ReviewOrderCard(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     items(card.group.candidates, key = { it.id }) { candidate ->
                         val selected = candidate.id == selectedCandidateId
-                        AppSecondaryButton(
+                        AppSecondaryButton(enabled = enabled,
                             onClick = { applyCandidate(candidate) },
                             selected = selected
                         ) {
@@ -358,7 +370,7 @@ private fun ReviewOrderCard(
                     inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL,
                     isError = amountText.isNotBlank() && amount == null
                 )
-                AppSecondaryButton(
+                AppSecondaryButton(enabled = enabled,
                     onClick = {
                         datePickerState.showAppDatePicker(selectedDate) { year, month, day ->
                             selectedDateEpochDay = LocalDate.of(year, month + 1, day).toEpochDay()
@@ -379,7 +391,7 @@ private fun ReviewOrderCard(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     items(CategoryCatalog.expenseL1Categories, key = { it.name }) { category ->
                         val selected = category == selectedL1
-                        AppSecondaryButton(
+                        AppSecondaryButton(enabled = enabled,
                             onClick = {
                                 selectedL1Name = category.name
                                 selectedL2 = CategoryCatalog.defaultL2(category)
@@ -394,7 +406,7 @@ private fun ReviewOrderCard(
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         items(l2Options, key = { it }) { option ->
                             val selected = option == selectedL2
-                            AppSecondaryButton(
+                            AppSecondaryButton(enabled = enabled,
                                 onClick = { selectedL2 = option },
                                 selected = selected
                             ) { Text(option) }
@@ -404,18 +416,18 @@ private fun ReviewOrderCard(
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (evidenceId != null) {
-                    AppSecondaryButton(
+                    AppSecondaryButton(enabled = enabled,
                         onClick = { onOpenImageEvidence(evidenceId) },
                         modifier = Modifier.weight(1f)
                     ) { Text("打开对应原图") }
                 }
-                AppSecondaryButton(
+                AppSecondaryButton(enabled = enabled,
                     onClick = { editing = !editing },
                     modifier = Modifier.weight(1f)
                 ) { Text(if (editing) "收起修改" else "修改信息") }
             }
             Button(
-                enabled = canConfirm,
+                enabled = canConfirm && enabled,
                 onClick = {
                     val baseEvent = selectedCandidate.event
                     val reviewedEvent = baseEvent.copy(
@@ -439,7 +451,7 @@ private fun ReviewOrderCard(
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text(if (card.isResolved) "更新这笔订单" else "确认这笔订单") }
-            TextButton(
+            TextButton(enabled = enabled,
                 onClick = {
                     haptics.perform(AppHapticEvent.REJECT)
                     onResolve(ImageImportReviewResolution.Reject(true, "用户确认不导入此候选"))
@@ -455,7 +467,8 @@ private fun ReviewNoticeCard(
     card: ImageImportReviewCard,
     evidenceId: Long?,
     onOpenImageEvidence: (Long) -> Unit,
-    onResolve: (ImageImportReviewResolution) -> Unit
+    onResolve: (ImageImportReviewResolution) -> Unit,
+    enabled: Boolean = true
 ) {
     val colors = LocalAppSkinTokens.current
     val haptics = rememberAppHapticFeedback()
@@ -486,12 +499,13 @@ private fun ReviewNoticeCard(
                 Text("已处理", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = colors.primaryAccent)
             }
             if (evidenceId != null) {
-                AppSecondaryButton(
+                AppSecondaryButton(enabled = enabled,
                     onClick = { onOpenImageEvidence(evidenceId) },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("打开对应原图") }
             }
             Button(
+                enabled = enabled,
                 onClick = {
                     haptics.perform(AppHapticEvent.REJECT)
                     onResolve(ImageImportReviewResolution.Reject(true, "用户已核对提醒"))

@@ -1,0 +1,175 @@
+{
+  "status": "PASS",
+  "startedDate": "2026-10-20",
+  "completedAt": "2026-10-21T00:22:21.777659+08:00",
+  "project": "南枫记 / ExpenseCaptureSystem",
+  "head": "4ee560e6efdcc87495c38d9ede204f6c0060f287",
+  "codeBaseline": "744ef6331e3334959aa4f99b52cdf52150a7c9f9",
+  "verificationScope": "WORKTREE documentation and Skills; immutable COMMIT application inputs",
+  "branch": "fix/screenshot-cold-start-audit",
+  "firstPartyInventory": {
+    "files": 1246,
+    "firstPartyTextScanned": 1189,
+    "sourceFileCounts": {
+      "androidTest": 25,
+      "debug": 16,
+      "main": 367,
+      "test": 299,
+      "testDebug": 3
+    },
+    "annotationCountsBySourceSet": {
+      "androidTest": 136,
+      "test": 1744,
+      "testDebug": 16
+    },
+    "syntaxFindings": [],
+    "currentCommitCount": 254,
+    "allRefsCommitCount": 255
+  },
+  "staticLocalTestAnnotations": 1760,
+  "staticAndroidTestAnnotations": 136,
+  "formatChecks": {
+    "xml": 55,
+    "json": 123,
+    "errors": 0
+  },
+  "pythonAst": 8,
+  "shellSyntax": 3,
+  "privateConfigsMetadataOnly": 2,
+  "privateValuesRead": false,
+  "trackedProjectPaths": 1890,
+  "trackedHistoricalValidationPaths": 646,
+  "localRefs": 41,
+  "representativeCommitStats": 13,
+  "independentPublicationGit": {
+    "path": "/tmp/nfj-pub19-512df31a/repository",
+    "available": true,
+    "remoteFetchedThisTask": false,
+    "gitRoot": "/private/tmp/nfj-pub19-512df31a/repository",
+    "head": "211bcc2982615d251efb2bc91b2058f66bdb1556",
+    "currentCount": 71,
+    "allRefsCount": 76
+  },
+  "semanticReview": "14 authorities,79 owner bindings and major production paths; complete structural scan, not every-line code or every historical patch audit",
+  "registeredMarkdown": 268,
+  "localLinksChecked": 1886,
+  "anchorsChecked": 35,
+  "maintenanceTests": {
+    "run": 14,
+    "failures": 0,
+    "errors": 0
+  },
+  "skillValidation": {
+    "status": "PASS",
+    "skills": [
+      {
+        "path": ".agents/skills/debug-nanfengji/SKILL.md",
+        "status": "PASS",
+        "name": "debug-nanfengji",
+        "lines": 33,
+        "uiMetadataAndDiscoveryUnchanged": true
+      },
+      {
+        "path": ".agents/skills/develop-nanfengji/SKILL.md",
+        "status": "PASS",
+        "name": "develop-nanfengji",
+        "lines": 33,
+        "uiMetadataAndDiscoveryUnchanged": true
+      },
+      {
+        "path": ".agents/skills/review-nanfengji-code/SKILL.md",
+        "status": "PASS",
+        "name": "review-nanfengji-code",
+        "lines": 36,
+        "uiMetadataAndDiscoveryUnchanged": true
+      },
+      {
+        "path": ".agents/skills/sync-nanfengji-docs/SKILL.md",
+        "status": "PASS",
+        "name": "sync-nanfengji-docs",
+        "lines": 53,
+        "uiMetadataAndDiscoveryUnchanged": true
+      },
+      {
+        "path": ".agents/skills/test-nanfengji/SKILL.md",
+        "status": "PASS",
+        "name": "test-nanfengji",
+        "lines": 35,
+        "uiMetadataAndDiscoveryUnchanged": true
+      }
+    ],
+    "yamlParser": "System Ruby/Psych safe_load; no packages installed",
+    "standardPythonQuickValidate": "UNAVAILABLE: both existing Python runtimes lack PyYAML; actual YAML parsing, name/description, fields, UI prompt and policy validated independently",
+    "globalSkillsChanged": false
+  },
+  "runtimeBuildInputsChecked": 813,
+  "runtimeBuildInputsChanged": [],
+  "existingHistoricalMarkdownUnchanged": 232,
+  "changedFiles": [
+    ".agents/skills/debug-nanfengji/SKILL.md",
+    ".agents/skills/develop-nanfengji/SKILL.md",
+    ".agents/skills/review-nanfengji-code/SKILL.md",
+    ".agents/skills/sync-nanfengji-docs/SKILL.md",
+    ".agents/skills/test-nanfengji/SKILL.md",
+    "AGENTS.md",
+    "docs/CURRENT_HANDOFF.md",
+    "docs/PROJECT_STATUS.md",
+    "docs/contracts/README.md",
+    "docs/contracts/accounts-and-sync.md",
+    "docs/contracts/registry.json",
+    "docs/南枫记完整开发档案.md",
+    "docs/可迁移开发经验.md"
+  ],
+  "newFiles": [
+    "docs/archive/2026-10-20-before-project-retrospective-完整开发档案.md",
+    "docs/contracts/project-retrospective-2026-10-21.json"
+  ],
+  "archiveBodyLines": 245,
+  "archiveBodyBytes": 36704,
+  "conflictsAndFindings": [
+    {
+      "item": "Prior current archive was route-only; full body requested",
+      "handling": "Expanded15 topics with source and history; preserved old text"
+    },
+    {
+      "item": "Old numeric/code/installed/public snapshots can be conflated",
+      "handling": "Dated source scan and reused test/installation/publication records kept separate"
+    },
+    {
+      "item": "Previous9 semantic findings",
+      "handling": "Current inputs and sources rechecked; earlier audit reused with original dates"
+    },
+    {
+      "item": "Avatar response actual size checked after full arrayBuffer",
+      "handling": "Code-confirmed boundary recorded in account contract/state/archive; runtime impact not verified; no code fix"
+    }
+  ],
+  "businessTestsReused": {
+    "record": "docs/contracts/checkpoint-regression-2026-10-20.json",
+    "verifiedAt": "2026-10-20T23:04:13.431121+08:00",
+    "suites": 298,
+    "tests": 1763,
+    "passed": 1762,
+    "skipped": 1,
+    "failures": 0,
+    "errors": 0,
+    "rerunThisTask": false
+  },
+  "newApplicationBuildOrTests": false,
+  "devicesModelsCloudDeployment": false,
+  "gitCommitPushRelease": false,
+  "globalSkillsRulesMemoryWrites": false,
+  "workflowAudit": "No hard errors; existing global soft-size/UI metadata hints left outside project scope",
+  "rollback": "verification/project-retrospective-20261020-work/before and dated archived prior complete-development document",
+  "unconfirmed": [
+    "Original learning history PARTIAL",
+    "Original startupANR and other historical service closures",
+    "Missing original categories69 and new food category not yet specified/implemented",
+    "Outside-island collapse not implemented",
+    "Full skin/font/device/fold/gesture/haptic/OEM/service matrix incomplete",
+    "Avatar oversized-body deployed behavior and memory impact NOT RUN",
+    "C new compilation, TypeScript execution, SQL deployment NOT RUN",
+    "Remote refs not fetched; local independent publication history is not current remote proof",
+    "Existing large files, exportSchema=false and release filtering/force-cleanup debt"
+  ]
+}

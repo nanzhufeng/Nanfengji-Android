@@ -167,6 +167,7 @@ fun ExpenseEditScreen(
     }
     var entryType by rememberSaveable(draftKey) { mutableStateOf(draft.eventType.toEditEntryType()) }
     var activeSheet by rememberSaveable(draftKey) { mutableStateOf<EditSheet?>(null) }
+    val editorDatePickerState = rememberAppDatePickerState()
     var saveInProgress by remember(draftKey) { mutableStateOf(false) }
     var saveError by rememberSaveable(draftKey) { mutableStateOf<String?>(null) }
     var hiddenFromDefaultViews by rememberSaveable(draftKey) { mutableStateOf(draft.hiddenFromDefaultViews) }
@@ -484,7 +485,8 @@ fun ExpenseEditScreen(
         }
     }
 
-    activeSheet?.let { sheet ->
+    AppDatePickerHost(editorDatePickerState, appDatePickerColors())
+    activeSheet?.takeUnless { it == EditSheet.DATE && editorDatePickerState.visible }?.let { sheet ->
         LaunchedEffect(sheet) { sheetBackdropVisible = true }
         val closeSheet: () -> Unit = {
             if (sheetBackdropVisible) {
@@ -609,7 +611,7 @@ fun ExpenseEditScreen(
                 )
                 EditSheet.DATE -> DatePickerSheet(
                     value = selectedDate,
-                    accent = SuishoujiColors.MistBlue,
+                    accent = colors.primaryAccent,
                     onValueChange = {
                         haptics.perform(AppHapticEvent.CONFIRM)
                         selectedDate = it
@@ -617,6 +619,15 @@ fun ExpenseEditScreen(
                     },
                     onTimeValueChange = {
                         selectedDate = it
+                    },
+                    onOpenCalendar = {
+                        editorDatePickerState.showAppDatePicker(
+                            LedgerEditDateTime.parseDisplay(selectedDate)?.toLocalDate() ?: LocalDate.now()
+                        ) { year, month, day ->
+                            selectedDate = LedgerEditDateTime.withDatePreservingTime(
+                                selectedDate, LocalDate.of(year, month + 1, day)
+                            )
+                        }
                     }
                 )
             }
@@ -802,7 +813,7 @@ private fun KeyboardEditText(
                 .height(if (minLines > 1) 108.dp else 54.dp)
                 .softLayerShadow(RoundedCornerShape(14.dp), elevation = if (focused) 6.dp else 4.dp, ambientAlpha = 0x08, spotAlpha = 0x12)
                 .clip(RoundedCornerShape(14.dp))
-                .background(if (focused) colors.selectionSurface(accent) else colors.controlSurface),
+                .background(colors.inputSurface),
             factory = { context ->
                 EditText(context).apply {
                     background = null
@@ -1083,7 +1094,7 @@ private fun EditFieldRow(
                 .height(48.dp)
                 .softLayerShadow(RoundedCornerShape(14.dp), elevation = 3.dp, ambientAlpha = 0x05, spotAlpha = 0x0F)
                 .clip(RoundedCornerShape(14.dp))
-                .background(colors.controlSurface)
+                .background(colors.inputSurface)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(9.dp)
@@ -1300,22 +1311,11 @@ private fun CategoryOptionTile(item: IconTileSpec, modifier: Modifier = Modifier
     Column(
         modifier = modifier
             .size(82.dp)
-            .softLayerShadow(
-                shape,
-                elevation = if (item.selected) 5.dp else 2.dp,
-                ambientAlpha = if (item.selected) 0x04 else 0x02,
-                spotAlpha = if (item.selected) 0x0C else 0x05
-            )
+            .then(if (item.selected) Modifier.softLayerShadow(
+                shape, elevation = 5.dp, ambientAlpha = 0x04, spotAlpha = 0x0C
+            ) else Modifier)
             .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0.00f to if (item.selected) colors.selectionSurface(accent) else colors.controlSurface,
-                        0.54f to if (item.selected) colors.selectionSurface(accent) else colors.controlSurface,
-                        1.00f to if (item.selected) colors.selectionSurface(accent) else colors.controlSurface
-                    )
-                )
-            )
+            .background(if (item.selected) colors.selectionSurface(accent) else Color.Transparent)
             .clickable(onClick = item.onClick)
             .padding(horizontal = 4.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1453,20 +1453,13 @@ private fun DatePickerSheet(
     value: String,
     accent: Color,
     onValueChange: (String) -> Unit,
-    onTimeValueChange: (String) -> Unit
+    onTimeValueChange: (String) -> Unit,
+    onOpenCalendar: () -> Unit
 ) {
     val colors = LocalAppSkinTokens.current
-    val datePickerColors = appDatePickerColors()
-    val datePickerState = rememberAppDatePickerState()
     val selectedDateTime = LedgerEditDateTime.parseDisplay(value)
     val selected = selectedDateTime?.toLocalDate() ?: LocalDate.now()
     val selectedTime = selectedDateTime?.toLocalTime() ?: LocalTime.now().withSecond(0).withNano(0)
-    AppDatePickerHost(datePickerState, datePickerColors)
-    fun openSystemPicker() {
-        datePickerState.showAppDatePicker(selected) { year, month, day ->
-            onValueChange(LedgerEditDateTime.withDatePreservingTime(value, LocalDate.of(year, month + 1, day)))
-        }
-    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1483,7 +1476,7 @@ private fun DatePickerSheet(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            FlatIcon(kind = FlatIconKind.CALENDAR, color = accent, modifier = Modifier.size(24.dp))
+            FlatIcon(kind = FlatIconKind.CALENDAR, color = accent, modifier = Modifier.size(24.dp), useIntrinsicPalette = false)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(value, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary, fontWeight = FontWeight.Bold)
                 Text("${selected.year}年${selected.monthValue}月${selected.dayOfMonth}日 ${selectedTime.format(DateTimeFormatter.ofPattern("HH:mm:ss"))}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
@@ -1500,24 +1493,24 @@ private fun DatePickerSheet(
         val today = LocalDate.now()
         FourColumnIconGrid(
             items = listOf(
-                "今天" to today,
-                "昨天" to today.minusDays(1),
-                "前天" to today.minusDays(2),
-                "本月1日" to today.withDayOfMonth(1)
-            ).map { (label, date) ->
+                Triple("今天", today, FlatIconKind.DATE_TODAY),
+                Triple("昨天", today.minusDays(1), FlatIconKind.DATE_YESTERDAY),
+                Triple("前天", today.minusDays(2), FlatIconKind.DATE_DAY_BEFORE),
+                Triple("本月1日", today.withDayOfMonth(1), FlatIconKind.DATE_MONTH_START)
+            ).map { (label, date, icon) ->
                 val text = LedgerEditDateTime.withDatePreservingTime(value, date)
                 IconTileSpec(
                     label = label,
                     mark = "日",
                     accent = accent,
                     selected = value == text,
-                    iconKind = FlatIconKind.CALENDAR,
+                    iconKind = icon,
                     onClick = { onValueChange(text) }
                 )
             }
         )
         Button(
-            onClick = { openSystemPicker() },
+            onClick = onOpenCalendar,
             modifier = Modifier.fillMaxWidth().height(48.dp),
             colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = com.nanzhufeng.expensecapture.ui.common.accessibleContentColor(accent, androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color.Black))
         ) {
@@ -1934,28 +1927,11 @@ private fun IconOptionTile(
     val shape = RoundedCornerShape(18.dp)
     Box(
         modifier = modifier
-            .softLayerShadow(
-                shape,
-                elevation = if (selected) 7.dp else 2.dp,
-                ambientAlpha = if (selected) 0x05 else 0x02,
-                spotAlpha = if (selected) 0x11 else 0x08
-            )
+            .then(if (selected) Modifier.softLayerShadow(
+                shape, elevation = 7.dp, ambientAlpha = 0x05, spotAlpha = 0x11
+            ) else Modifier)
             .clip(shape)
-            .background(
-                brush = if (selected) {
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            colors.selectionSurface(resolvedAccent),
-                            colors.selectionSurface(resolvedAccent)
-                        )
-                    )
-                } else {
-                    Brush.verticalGradient(
-                        colors = listOf(colors.controlSurface, colors.controlSurface)
-                    )
-                },
-                shape = shape
-            )
+            .background(if (selected) colors.selectionSurface(resolvedAccent) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 7.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
@@ -1969,7 +1945,9 @@ private fun IconOptionTile(
                     .size(40.dp),
                 contentAlignment = Alignment.Center
             ) {
-                FlatIcon(kind = iconKind, color = resolvedAccent, modifier = Modifier.size(34.dp))
+                FlatIcon(kind = iconKind, color = resolvedAccent, modifier = Modifier.size(34.dp),
+                    useIntrinsicPalette = iconKind !in setOf(FlatIconKind.DATE_TODAY,
+                        FlatIconKind.DATE_YESTERDAY, FlatIconKind.DATE_DAY_BEFORE, FlatIconKind.DATE_MONTH_START))
             }
             Text(
                 label,

@@ -11,9 +11,9 @@
 
 参考时默认继承经过验证的产品原则、架构所有权、设计方法和验收标准；南枫记专属的信息架构、六皮肤名称、精确色值和业务规则只能作为样本，不能不加判断地复制到其他产品。
 
-## 界面预览（v1.0.19）
+## 当前版本界面预览（v1.0.20）
 
-以下四页来自 v1.0.19/code21 的同一冻结 Release 兼容包，使用本轮独立 Android 15 模拟器，1140 × 2616 / 442dpi、标准字体、玄岩浮影皮肤。通过实际表格导入入口导入同一份 3 条合成账本，总支出 46.80 元；未登录，不含真实消费或账号数据。截图只证明对应模拟器页面，不能代替物理手势、触觉、长期 OEM 或真实模型／云验收。[截图与候选说明](docs/screenshots/README.md)。
+以下四页来自 v1.0.20/code22 同一冻结、非 debuggable Release 兼容包：本次独立 Android 15 模拟器，1140 × 2616 / 442dpi、标准字体、玄岩浮影皮肤。通过实际表格导入入口导入 3 条合成账本，总支出 46.80 元；未登录，不含真实消费或账号数据。模拟器页面不代表物理手势、长期 OEM 或真实模型／云验收。[截图与候选说明](docs/screenshots/README.md)。
 
 | 首页 | 流水 |
 |---|---|
@@ -88,4 +88,4 @@ app/build/outputs/apk/nanfeng/日期_南枫记-Android_v当前版本_正式版.a
 
 `verification/` 与 `artifacts/` 只属于本机验收层，不进入 GitHub 源码快照；公开仓库中的回归依据以测试代码、脱敏夹具和项目文档为准。
 
-本地中文兼容更新包对应的本次GitHub附件为 `20261019_Nanfengji-Android_v1.0.19_CompatibilityUpdate.apk`，沿用历史兼容证书；非debuggable Release与独立生产签名身份分别说明。
+本地中文兼容更新包对应的本次GitHub附件为 `20261021_Nanfengji-Android_v1.0.20_CompatibilityUpdate.apk`，沿用历史兼容证书；非debuggable Release与独立生产签名身份分别说明。

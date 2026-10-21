@@ -36,7 +36,7 @@
 
 每次新增/修改规则：确认领域→修改唯一正文→更新来源和相邻入口→登记历史/状态边界→运行[合同检查](../../.agents/skills/sync-nanfengji-docs/scripts/check_contract_registry.py)和文档链接/业务输入检查。新增Markdown须在[registry.json](registry.json)登记类型和权威路径。检查保证结构/已知冲突短语不回流，不能代替语义或业务测试。
 
-[本地checkpoint增量沉淀](checkpoint-experience-audit-2026-10-18.md)与[最终回归](checkpoint-regression-2026-10-18.json)单独记录提交与验证，不取代领域正文。[最近语义审计](audit-2026-10-19.md)记录已修正冲突、源码依据、范围、验证与未确认项；[2026-10-18审计](audit-2026-10-18.md)、[2026-10-17审计](audit-2026-10-17.md)与[2026-10-12审计](audit-2026-10-12.md)保留历史，不能替代当前复查。
+[本地checkpoint增量沉淀](checkpoint-experience-audit-2026-10-18.md)与[最终回归](checkpoint-regression-2026-10-18.json)单独记录提交与验证，不取代领域正文。[最近语义审计](audit-2026-10-20.md)记录已修正冲突、源码依据、范围、验证与未确认项；[2026-10-19审计](audit-2026-10-19.md)、[2026-10-18审计](audit-2026-10-18.md)、[2026-10-17审计](audit-2026-10-17.md)与[2026-10-12审计](audit-2026-10-12.md)保留历史，不能替代当前复查。
 
 registry中的source_bindings只绑定当前所有者文件，不证明其中行为正确；latest_semantic_audit只指向已注册历史记录。所有contract／rule必须归属现行owner，自身为权威；其他authority不得终止于history或形成引用环。
 
@@ -44,4 +44,6 @@ registry中的source_bindings只绑定当前所有者文件，不证明其中行
 
 检查顺序：先运行检查工具的隔离测试，再运行check_contract_registry.py，最后validate_docs.py --check-anchors并传适用source-inputs清单和全部注册Markdown。锚点检查覆盖ATX标题、重复标题后缀及HTML id，跳过代码块示例；不验证引用式链接、外部链接或自然语言事实。
 
-当前代码固化见[2026-10-19增量checkpoint](checkpoint-experience-audit-2026-10-19.md)及[最终回归](checkpoint-regression-2026-10-19.json)；它们登记已完成增量和验证，不产生新的业务规则。
+当前代码固化见[2026-10-20增量checkpoint](checkpoint-experience-audit-2026-10-20.md)、[813项输入](checkpoint-source-inputs-2026-10-20.json)及[最终回归](checkpoint-regression-2026-10-20.json)；原[2026-10-19 checkpoint](checkpoint-experience-audit-2026-10-19.md)保留日期。这些记录不产生第二套业务规则，也不授权重复装机或发布。
+
+2026-10-20启动、21日完成的[完整项目复盘](../南枫记完整开发档案.md)与[结构化摘要](project-retrospective-2026-10-21.json)覆盖当前代码／文档／配置／测试和两套本地Git历史；本次仅文档／Skill，应用门禁复用原时间。档案记录实现和证据，不成为另一份业务规范。

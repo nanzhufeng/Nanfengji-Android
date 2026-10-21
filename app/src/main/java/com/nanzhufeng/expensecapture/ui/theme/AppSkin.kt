@@ -398,7 +398,7 @@ private fun skinTokens(
     textOnHeavy = Color(0xFFFFFBF7),
     outline = lerp(surface, textPrimary, 0.10f),
     divider = lerp(surface, textPrimary, 0.07f),
-    inputSurface = surfaceRaised,
+    inputSurface = Color.White,
     modalSurface = surfaceRaised,
     // 模态遮罩必须保持中性灰黑，不能让酒红、绿色或棕色皮肤染到背景压暗层。
     scrim = Color(0xFF303236).copy(alpha = 0.42f),

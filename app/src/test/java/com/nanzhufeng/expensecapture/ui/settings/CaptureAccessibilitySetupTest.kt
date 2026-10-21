@@ -144,11 +144,23 @@ class CaptureAccessibilitySetupTest {
     @Test fun serviceButtonShowsActualSwitchInsteadOfNavigationOrStaleConnectionState() {
         val on = CaptureShortcutBindings(true, false, true)
         val off = on.copy(serviceEnabled = false)
-        assertEquals("采集开关 · 已开启", captureServiceButtonLabel(waiting, on))
+        assertEquals("采集开关 · 已开启", captureServiceButtonLabel(waiting.copy(connected = true), on))
         assertEquals("采集开关 · 未开启", captureServiceButtonLabel(waiting.copy(connected = true), off))
         assertEquals("未设置", captureConfigurationLabel(waiting.copy(connected = true), off))
         assertEquals("采集开关 · 未开启", captureServiceButtonLabel(waiting.copy(enabled = false), on))
         assertEquals("采集开关 · 未开启", captureServiceButtonLabel(waiting.copy(consentAccepted = false), on))
         assertEquals("采集开关 · 状态未知", captureServiceButtonLabel(waiting.copy(connected = true), on.copy(serviceEnabled = null)))
     }
+    @Test fun authorizedServiceWithoutEitherShortcutNeverClaimsEnabled() {
+        val state = waiting.copy(connected = true)
+        assertEquals("采集开关 · 未设置", captureServiceButtonLabel(state, CaptureShortcutBindings(false, false, true)))
+    }
+
+    @Test fun configuredButDisconnectedReportsConnectionInsteadOfEnabled() {
+        val bindings = CaptureShortcutBindings(true, false, true)
+        assertEquals("采集开关 · 连接中", captureServiceButtonLabel(waiting, bindings))
+        assertEquals("采集开关 · 连接异常", captureServiceButtonLabel(waiting.copy(connectionIssue = true), bindings))
+        assertEquals("采集开关 · 已开启", captureServiceButtonLabel(waiting.copy(connected = true), bindings))
+    }
+
 }
