@@ -5,7 +5,7 @@
 
 ## Verified
 
-- Release v1.0.21 local gates, 2026-10-29T14:44:38.392885+08:00：当前828输入仅较10月28日已验中性炭黑版升级版本至1.0.21/code23；1810项（1809通过、1既有跳过），Android测试源码仅编译、Release Lint／构建／兼容验签通过。SHA `573537efa8cc79a0b10692651e6df62d0a97cc3065d5a3f201d1ce33dc2eed02`；独立Android15安装回读匹配，正常导入3条合成数据，当前首页／流水／导出截图见README。发布准备中，主手机仍为10月28日已装1.0.20候选，本轮未覆盖。[发布验证](releases/v1.0.21-verification.json)。
+- Release v1.0.21 local gates, 2026-10-29T14:44:38.392885+08:00：当前828输入仅较10月28日已验中性炭黑版升级版本至1.0.21/code23；1810项（1809通过、1既有跳过），Android测试源码仅编译、Release Lint／构建／兼容验签通过。SHA `573537efa8cc79a0b10692651e6df62d0a97cc3065d5a3f201d1ce33dc2eed02`；独立Android15安装回读匹配，正常导入3条合成数据，当前首页／流水／导出截图见README。已通过PR33合入GitHub main并正式发布v1.0.21；唯一APK完整下载回读通过，临时片段与上传辅助分支已清理。仓库为private；主手机仍为10月28日已装1.0.20候选，本轮未覆盖。[发布回执](releases/v1.0.21-publication.json)。[发布验证](releases/v1.0.21-verification.json)。
 
 - Latest palette correction: 2026-10-28用户反馈暗色偏蓝后，按参考图将暗色承载面改为中性炭黑／灰，强调改暖杏；保留明暗层级、品牌及业务语义色。仅AppSkin暗色配方变化，828输入、1810测试（1809通过、1既有跳过）、Android测试源码仅编译、Release构建／Lint／兼容验签通过；导出及原生弹窗组件渲染复核通过，未新增模拟器或主设备UI验收。最终SHA `11588c6044c35be9769b2c9c552922f32e1f5bf5ea34d964d8737225698438c3`，沿用同一暗色任务当前覆盖授权，已于2026-10-28T19:31:14.450503+08:00保数据覆盖Find N5。14116笔及全部已审计业务摘要、数据身份和5项无障碍设置保持，8项核对通过，临时APK已清理；采集授权／手势保持，服务绑定未显示（安装前后相同）。[色相修正回执](../verification/dark-neutral-hue-20261028-work/verification.json)／[安装回执](../verification/dark-neutral-hue-20261028-work/phone/overlay-receipt.json)。
 
@@ -98,7 +98,7 @@
 - Sync checked at: 2026-10-25T13:29:52.454623+08:00；代码checkpoint `d2a94bcb179796e954a5946e264942f956d231d1`已提交，文档由随后独立checkpoint纳入；仅本地，未推送／发布／查询远端。823项输入与原已验最终候选一致，父仓库其他项目修改保留。状态记录代码基线，不追逐状态文档自身提交SHA。
 
 - 历史同步检查（2026-10-23T12:31:02.610748+08:00）：快捷修复主设备覆盖已核验，源码LOCAL ONLY；本轮排行改动为LOCAL ONLY、未提交／推送／发布，主设备覆盖保真已核对，父仓库其他修改保持；已发布v1.0.20仍为原PR31／标签／冻结SHA，本轮不复用发布回执证明新候选。
-- GitHub仓库为private；“正式发布”指非draft／非prerelease，不代表匿名公开访问。原v1.0.19附件／标签未覆盖；当前正式发布为v1.0.20。
+- GitHub仓库为private；“正式发布”指非draft／非prerelease，不代表匿名公开访问。原v1.0.19附件／标签未覆盖；当前正式发布为v1.0.21。
 - Rollback point: 前轮合同审计前全部登记文档逐字快照保存在[before-docs](../verification/contracts-unification-20261020-work/before-docs)，被精简正文另有[状态历史](archive/2026-10-20-before-contract-unification-PROJECT_STATUS.md)、[交接历史](archive/2026-10-20-before-contract-unification-CURRENT_HANDOFF.md)和[完整档案历史](archive/2026-10-20-before-contract-unification-南枫记完整开发档案.md)。不是设备降级或数据恢复授权。
 - Secrets/config risk: 私密配置只计元数据，未读值；未做全历史秘密审计。没有改全局规则、记忆、其他项目、真实账本或原图。
 

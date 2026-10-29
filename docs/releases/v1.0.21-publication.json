@@ -1,0 +1,59 @@
+{
+  "date": "2026-10-29",
+  "checkedAt": "2026-10-29T14:59:41.796947+08:00",
+  "repository": "nanzhufeng/Nanfengji-Android",
+  "repositoryVisibility": "private",
+  "release": "https://github.com/nanzhufeng/Nanfengji-Android/releases/tag/v1.0.21",
+  "releaseId": 427543462,
+  "tag": "v1.0.21",
+  "versionName": "1.0.21",
+  "versionCode": 23,
+  "releaseCommit": "be550469c6e42fe9738584b126d83ff93c39c237",
+  "sourcePr": "https://github.com/nanzhufeng/Nanfengji-Android/pull/33",
+  "publishedAt": "2026-10-29T06:59:07Z",
+  "draft": false,
+  "prerelease": false,
+  "asset": {
+    "id": 687659435,
+    "name": "20261029_Nanfengji-Android_v1.0.21_CompatibilityUpdate.apk",
+    "bytes": 120683683,
+    "sha256": "573537efa8cc79a0b10692651e6df62d0a97cc3065d5a3f201d1ce33dc2eed02",
+    "serverDigest": "sha256:573537efa8cc79a0b10692651e6df62d0a97cc3065d5a3f201d1ce33dc2eed02",
+    "downloadUrl": "https://github.com/nanzhufeng/Nanfengji-Android/releases/download/v1.0.21/20261029_Nanfengji-Android_v1.0.21_CompatibilityUpdate.apk",
+    "downloadMatchesFrozen": true,
+    "readbackExecution": "GitHub hosted Ubuntu runner downloaded complete remote asset and hashed it; not a local full download"
+  },
+  "sourceSnapshotFilesMatched": 1275,
+  "sourceInputsMatched": 828,
+  "readmeScreenshotsMatched": 3,
+  "tests": {
+    "tests": 1810,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+  "signatureIdentity": "Historical compatibility certificate; not independent production identity",
+  "debuggable": false,
+  "transport": {
+    "directUpload": "180 second timeout; no completed asset",
+    "fullChunks": "stopped after repeated transport failures",
+    "deltaBytes": 3220371,
+    "deltaParts": 33,
+    "localReconstructionHashVerified": true,
+    "remoteFullDownloadVerified": true,
+    "assemblyRun": "https://github.com/nanzhufeng/Nanfengji-Android/actions/runs/40832353920",
+    "runConclusion": "Failure only during staging cleanup after payload and remote full download passed; cleanup subsequently completed through API",
+    "temporaryPartsRemaining": 0,
+    "helperBranchRemoved": true,
+    "rebuiltOrResigned": false
+  },
+  "mainDeviceInstallationThisPhase": "NOT_RUN",
+  "realModelCloudThisPhase": "NOT_RUN",
+  "priorV1020AssetPreserved": true,
+  "verificationGaps": [
+    "One existing private fixture skipped",
+    "Three simulator pages do not cover all skins/fonts/fold/gestures/OEM/models/cloud",
+    "Prior startup ANR and learning-history PARTIAL remain recorded"
+  ]
+}
