@@ -5,19 +5,19 @@
 
 ## Verified
 
-- Release v1.0.21 local gates, 2026-10-29T14:44:38.392885+08:00：当前828输入仅较10月28日已验中性炭黑版升级版本至1.0.21/code23；1810项（1809通过、1既有跳过），Android测试源码仅编译、Release Lint／构建／兼容验签通过。SHA `573537efa8cc79a0b10692651e6df62d0a97cc3065d5a3f201d1ce33dc2eed02`；独立Android15安装回读匹配，正常导入3条合成数据，当前首页／流水／导出截图见README。发布准备中，主手机仍为10月28日已装1.0.20候选，本轮未覆盖。[发布验证](releases/v1.0.21-verification.json)。
+- Release v1.0.21 local gates, 2026-10-29T14:44:38.392885+08:00：当前828输入仅较10月28日已验中性炭黑版升级版本至1.0.21/code23；1810项（1809通过、1既有跳过），Android测试源码仅编译、Release Lint／构建／兼容验签通过。SHA `573537efa8cc79a0b10692651e6df62d0a97cc3065d5a3f201d1ce33dc2eed02`；独立Android15安装回读匹配，正常导入3条合成数据，当前首页／流水／导出截图见README。已通过PR33合入GitHub main并正式发布v1.0.21；唯一APK完整下载回读通过，临时片段与上传辅助分支已清理。仓库为private；主手机仍为10月28日已装1.0.20候选，本轮未覆盖。[发布回执](releases/v1.0.21-publication.json)。[发布验证](releases/v1.0.21-verification.json)。
 
 - Latest palette correction: 2026-10-28用户反馈暗色偏蓝后，按参考图将暗色承载面改为中性炭黑／灰，强调改暖杏；保留明暗层级、品牌及业务语义色。仅AppSkin暗色配方变化，828输入、1810测试（1809通过、1既有跳过）、Android测试源码仅编译、Release构建／Lint／兼容验签通过；导出及原生弹窗组件渲染复核通过，未新增模拟器或主设备UI验收。最终SHA `11588c6044c35be9769b2c9c552922f32e1f5bf5ea34d964d8737225698438c3`，沿用同一暗色任务当前覆盖授权，已于2026-10-28T19:31:14.450503+08:00保数据覆盖Find N5。14116笔及全部已审计业务摘要、数据身份和5项无障碍设置保持，8项核对通过，临时APK已清理；采集授权／手势保持，服务绑定未显示（安装前后相同）。[色相修正回执](../verification/dark-neutral-hue-20261028-work/verification.json)／[安装回执](../verification/dark-neutral-hue-20261028-work/phone/overlay-receipt.json)。
 
 - Previous blue-gray candidate local UI verification: 2026-10-28T18:47:18.421132+08:00；暗色层级最终WORKTREE共828输入，1810项测试（1809通过、1既有跳过），Android测试源码仅编译、Debug／Release构建、Lint及兼容验签通过。最终SHA `7357045e69fb7036421d4bd2722f0fa3507e43dfc046976982f1ae46a4570b21`；隔离模拟器首页／导出目视通过、12笔合成数据保持，原生验证弹窗由真实控件渲染与交互回归覆盖。主手机已于2026-10-28T19:26:50.654763+08:00按当前明确授权保数据覆盖；14116笔及全部已审计业务摘要、数据身份和5项无障碍设置保持，8项检查通过，临时APK清理。[安装回执](../verification/dark-skin-polish-20261028-work/phone/overlay-receipt.json)。[暗色回执](../verification/dark-skin-polish-20261028-work/verification.json)。
 
-- Last verified: 2026-10-28T14:57:21.401572+08:00；本轮“一键采集／图片导入”来源拆分的WORKTREE共825项输入；1807项测试（1806通过、1既有跳过）、Android测试源码仅编译、Release Lint／构建／历史兼容证书验签通过。候选SHA `3110079fa7008eca1528a90f9a91a4ddb3b6513fa43597c102cf124db29dbbe4`，1.0.20／code22已保数据覆盖Find N5；14116笔保持，15笔来源IMAGE→ONE_SHOT_CAPTURE，除对应更新时间外所有账单字段逐笔保持，17项覆盖／核对检查通过，临时APK已清理。[本轮回执](../verification/capture-source-separation-20261028-work/verification.json)／[安装核对](../verification/capture-source-separation-20261028-work/phone/overlay-receipt.json)。
+- Previous capture-source device verification: 2026-10-28T14:57:21.401572+08:00；本轮“一键采集／图片导入”来源拆分的WORKTREE共825项输入；1807项测试（1806通过、1既有跳过）、Android测试源码仅编译、Release Lint／构建／历史兼容证书验签通过。候选SHA `3110079fa7008eca1528a90f9a91a4ddb3b6513fa43597c102cf124db29dbbe4`，1.0.20／code22已保数据覆盖Find N5；14116笔保持，15笔来源IMAGE→ONE_SHOT_CAPTURE，除对应更新时间外所有账单字段逐笔保持，17项覆盖／核对检查通过，临时APK已清理。[本轮回执](../verification/capture-source-separation-20261028-work/verification.json)／[安装核对](../verification/capture-source-separation-20261028-work/phone/overlay-receipt.json)。
 
 - 合同复查：2026-10-25；本轮仅文档／注册信息，应用验证时间仍为下行原回执。冲突与覆盖见[合同审计](contracts/audit-2026-10-25.md)，早期阶段原文见[复查前快照](archive/2026-10-25-before-contract-unification-PROJECT_STATUS.md)。
 
 - 上轮主设备候选验证: 2026-10-25T13:03:06.638360+08:00；最终候选SHA `8f580ffca674fcebfc9325744f58c3100e9ef5b45947d765815f3c6cb5ded288`、823输入，完整1802项（1801通过／1既有跳过）、Android测试源码仅编译、Release门禁通过；保数据覆盖前后14110笔及已检查摘要／身份／设置保持。删除用户拒绝的功能审阅入口／弹窗，采集代码与已验46d74一致。[构建](../verification/capture-final-20261025-work/build.json)／[覆盖](../verification/capture-final-20261025-work/phone/overlay-receipt.json)。
 - Branch: fix/screenshot-cold-start-audit；App目录ExpenseCaptureSystem，实际Git根为父目录software-dev，无upstream。
-- Code baseline: `804fa7ed4c5e0cef08648a55f0f9cdbecf5e2832`；Verification scope: WORKTREE；本轮来源拆分与证据限定的历史修正在工作区，825项输入见[冻结清单](../verification/capture-source-separation-20261028-work/audited-source-inputs.json)，未提交／推送／发布。原10月25日业务checkpoint及当时823项已验输入仍由[checkpoint回执](contracts/checkpoint-regression-2026-10-25.json)保留。
+- Code baseline: GitHub发布源码 `be550469c6e42fe9738584b126d83ff93c39c237`（PR33／v1.0.21）；本地父仓库基线 `804fa7ed4c5e0cef08648a55f0f9cdbecf5e2832`，当前WORKTREE的828项应用输入与[发布清单](releases/v1.0.21-source-inputs.json)一致。独立GitHub与父仓库历史不混用；本地未提交修改保持。
 - Status: Active；10月25日前轮采集修复已按用户调整后的验收标准完成：12平台有用户实测通过，去哪儿／携程由用户明确接受代码检查与本地公共链路回归，未冒充真机实测。[矩阵](../verification/capture-final-20261025-work/platform-matrix.json)。历史ANR／学习PARTIAL／长期OEM等缺口保留；代码已提交本地checkpoint，未推送／发布。
 
 ## Current
@@ -45,7 +45,7 @@
 | 历史主设备安装，2026-10-22T15:41:49.508258+08:00 | Find N5／PKH120，按本轮明确授权从1.0.19／code21保数据覆盖到上行单笔排行候选；回读APK／证书精确匹配，14101账单、全部本次已检查业务数量／摘要、首装／CE／DE身份及5项无障碍设置保持；临时APK已删除，未自动启动UI／采集／模型。[主设备覆盖回执](../verification/single-expense-ranking-overlay-20261022-work/overlay-receipt.json)。安装保真不等于真机业务／触感验收。 |
 | 前轮已装冻结应用 | 1.0.19／code21／schema33，SHA `2b80c02967cad76b41e98597333d78d1a4cc03eff98b30911b0c71b559db8baa`，120601195 bytes；non-debuggable Release，沿用历史兼容证书，不是独立生产身份。[冻结回执](../verification/date-wheel-20261020-final-work/verification.json) |
 | 历史主设备安装，2026-10-20T21:46:02+08:00 | Find N5／PKH120，已授权保数据覆盖上行包，回读精确匹配；14098账单、全部已检查业务数量／摘要、首装／CE／DE身份和5项无障碍设置保持，临时APK删除，未自动启动UI／采集／模型。[安装回执](../verification/date-wheel-overlay-20261020-work/overlay-receipt.json)。本次合同审计未重新读取手机 |
-| 最近已核验GitHub正式发布，2026-10-21 | 私有仓库v1.0.20／code22，SHA `0695959a7e5043a1656c70a5c45913a5f047c395d3cea711fec4582ce0495e59`；PR31／标签精确指向 `e09b96c920f7ece203ff61bcc4bb174b8beabb37`，813输入和1248源码／文档快照文件匹配、当前四图及APK全量下载回读／签名通过；[发布回执](releases/v1.0.20-publication.json)。v1.0.19附件保持原样。 |
+| 历史GitHub正式发布，2026-10-21 | 私有仓库v1.0.20／code22，SHA `0695959a7e5043a1656c70a5c45913a5f047c395d3cea711fec4582ce0495e59`；PR31／标签精确指向 `e09b96c920f7ece203ff61bcc4bb174b8beabb37`，813输入和1248源码／文档快照文件匹配、当前四图及APK全量下载回读／签名通过；[发布回执](releases/v1.0.20-publication.json)。v1.0.19附件保持原样。 |
 
 ## In Progress / Blocked
 
@@ -57,7 +57,7 @@
 
 - 2026-10-28 WORKTREE：1807项（1806通过／1既有跳过），Android测试源码仅编译、Release Lint／构建／历史兼容验签通过；[回执](../verification/capture-source-separation-20261028-work/verification.json)／[完整日志](../verification/capture-source-separation-20261028-work/audited-full-build.log)。真实Room覆盖入口区分、去重、历史来源限定／幂等／保护、旧学习兼容、备份往返、私有回执与失败回滚。主设备同签名Release保数据覆盖及逐笔来源／字段／数量／已检查设置核对通过；未跑本候选模拟器UI、主设备UI自动化／真实新采集手势或真实模型。
 
-本轮新执行Git输入／索引／提交保真、维护工具及全量文档门禁；[增量固化](contracts/checkpoint-experience-audit-2026-10-25.md)明确新执行与复用。下表旧阶段保留原日期；最新应用门禁以Verified的10月25日最终候选为准。本轮合同检查见[审计](contracts/audit-2026-10-25.md)，未重跑应用门禁或设备。
+本轮新执行Git输入／索引／提交保真、维护工具及全量文档门禁；[增量固化](contracts/checkpoint-experience-audit-2026-10-25.md)明确新执行与复用。下表旧阶段保留原日期；最新应用门禁以Verified的v1.0.21发布回执为准。本轮合同检查见[审计](contracts/audit-2026-10-25.md)，未重跑应用门禁或设备。
 
 | 范围 | 结论与原时间 |
 | --- | --- |
@@ -98,7 +98,7 @@
 - Sync checked at: 2026-10-25T13:29:52.454623+08:00；代码checkpoint `d2a94bcb179796e954a5946e264942f956d231d1`已提交，文档由随后独立checkpoint纳入；仅本地，未推送／发布／查询远端。823项输入与原已验最终候选一致，父仓库其他项目修改保留。状态记录代码基线，不追逐状态文档自身提交SHA。
 
 - 历史同步检查（2026-10-23T12:31:02.610748+08:00）：快捷修复主设备覆盖已核验，源码LOCAL ONLY；本轮排行改动为LOCAL ONLY、未提交／推送／发布，主设备覆盖保真已核对，父仓库其他修改保持；已发布v1.0.20仍为原PR31／标签／冻结SHA，本轮不复用发布回执证明新候选。
-- GitHub仓库为private；“正式发布”指非draft／非prerelease，不代表匿名公开访问。原v1.0.19附件／标签未覆盖；当前正式发布为v1.0.20。
+- GitHub仓库为private；“正式发布”指非draft／非prerelease，不代表匿名公开访问。原v1.0.19附件／标签未覆盖；当前正式发布为v1.0.21。
 - Rollback point: 前轮合同审计前全部登记文档逐字快照保存在[before-docs](../verification/contracts-unification-20261020-work/before-docs)，被精简正文另有[状态历史](archive/2026-10-20-before-contract-unification-PROJECT_STATUS.md)、[交接历史](archive/2026-10-20-before-contract-unification-CURRENT_HANDOFF.md)和[完整档案历史](archive/2026-10-20-before-contract-unification-南枫记完整开发档案.md)。不是设备降级或数据恢复授权。
 - Secrets/config risk: 私密配置只计元数据，未读值；未做全历史秘密审计。没有改全局规则、记忆、其他项目、真实账本或原图。
 

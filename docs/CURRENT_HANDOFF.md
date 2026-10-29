@@ -3,9 +3,9 @@
 
 # Current Handoff
 
-## 当前：v1.0.21发布
+## 当前完成：v1.0.21正式发布
 
-用户2026-10-29明确要求打包上传GitHub。当前发布候选为1.0.21/code23，SHA `573537efa8cc79a0b10692651e6df62d0a97cc3065d5a3f201d1ce33dc2eed02`，828输入与完整1810项门禁通过；源码由独立GitHub main构建发布快照，不推共享父仓库历史。已核验冻结包并以3条合成数据生成当前炭黑截图，准备PR合入main及正式Release；未覆盖主手机，不重建／重签冻结包。状态与证据见[项目状态](PROJECT_STATUS.md)和[发布验证](releases/v1.0.21-verification.json)。
+用户2026-10-29明确要求打包上传GitHub。当前发布候选为1.0.21/code23，SHA `573537efa8cc79a0b10692651e6df62d0a97cc3065d5a3f201d1ce33dc2eed02`，828输入与完整1810项门禁通过；源码由独立GitHub main构建发布快照，不推共享父仓库历史。已核验冻结包并以3条合成数据生成当前炭黑截图，PR33已合入main，正式Release已发布；唯一APK完整远端下载回读通过，临时片段与上传辅助分支已清理。发布链接与传输边界见[发布回执](releases/v1.0.21-publication.json)。未覆盖主手机，不重建／重签冻结包。状态与证据见[项目状态](PROJECT_STATUS.md)和[发布验证](releases/v1.0.21-verification.json)。
 
 ## 当前完成：中性炭黑色相
 
