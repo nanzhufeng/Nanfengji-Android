@@ -13,6 +13,8 @@ interface LedgerQueryRepository {
     fun observePage(query: LedgerQuery, pageRequest: LedgerPageRequest): Flow<LedgerPage>
     fun observeWindow(query: LedgerQuery, request: LedgerWindowRequest): Flow<LedgerPage> =
         error("Live ledger windows are not supported by this repository")
+    fun observeExpenseRanking(query: LedgerQuery, request: ExpenseRankingRequest): Flow<ExpenseRankingPage> =
+        error("Expense ranking is not supported by this repository")
     fun observeSummary(query: LedgerQuery): Flow<LedgerSummary>
     fun observeBuckets(
         query: LedgerQuery,

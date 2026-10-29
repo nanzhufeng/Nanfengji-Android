@@ -5,6 +5,9 @@ import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.model.ParsedExpenseEvent
 
 interface LedgerMutationService {
+    /** Only generic IMAGE rows with exclusive, original one-shot evidence; preserve user corrections. */
+    suspend fun reconcileOneShotCaptureSources(): Int = 0
+
     suspend fun repairCategoryMigration(batch: CategoryMigrationRecoveryBatch): CategoryMigrationRecoveryResult =
         CategoryMigrationRecoveryResult.Rejected("分类迁移恢复尚未就绪")
     suspend fun undoCategoryMigrationRepair(batchId: String): CategoryMigrationRecoveryResult =

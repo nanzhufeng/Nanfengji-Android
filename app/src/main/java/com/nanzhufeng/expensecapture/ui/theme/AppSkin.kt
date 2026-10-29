@@ -19,20 +19,20 @@ enum class HeaderMaterial {
 }
 
 /** Weaken only the shared backdrop tint; foreground actions and numbers use original tokens. */
-internal fun AppSkinTokens.forMutedPageBackground(): AppSkinTokens = copy(
-    background = lerp(if (isDark) Color(0xFF161616) else Color(0xFFF7F7F7), background, pageBackdropTintRetention),
-    backgroundTop = lerp(if (isDark) Color(0xFF1B1B1B) else Color(0xFFE5E5E5), backgroundTop, pageBackdropTintRetention),
-    backgroundWatermark = lerp(if (isDark) Color(0xFF3C3C3C) else Color.White, backgroundWatermark, pageBackdropTintRetention)
+internal fun AppSkinTokens.forMutedPageBackground(): AppSkinTokens = if (isDark) this else copy(
+    background = lerp(Color(0xFFF7F7F7), background, pageBackdropTintRetention),
+    backgroundTop = lerp(Color(0xFFE5E5E5), backgroundTop, pageBackdropTintRetention),
+    backgroundWatermark = lerp(Color.White, backgroundWatermark, pageBackdropTintRetention)
 )
 
-/** Neutral card carriers; preserve every action, text, number and semantic accent. */
-internal fun AppSkinTokens.forHomeCardSurfaces(): AppSkinTokens = copy(
-    surface = if (isDark) Color(0xFF252525) else Color.White,
-    surfaceRaised = if (isDark) Color(0xFF2C2C2C) else Color(0xFFFAFAFA),
-    calendarSurface = if (isDark) Color(0xFF252525) else Color.White,
-    calendarCell = if (isDark) Color(0xFF282828) else Color(0xFFFDFDFD),
-    outline = if (isDark) Color(0xFF414141) else Color(0xFFE8E8E8),
-    divider = if (isDark) Color(0xFF3D3D3D) else Color(0xFFEEEEEE)
+/** Light carriers stay neutral white; dark consumers preserve their distinct semantic levels. */
+internal fun AppSkinTokens.forHomeCardSurfaces(): AppSkinTokens = if (isDark) this else copy(
+    surface = Color.White,
+    surfaceRaised = Color(0xFFFAFAFA),
+    calendarSurface = Color.White,
+    calendarCell = Color(0xFFFDFDFD),
+    outline = Color(0xFFE8E8E8),
+    divider = Color(0xFFEEEEEE)
 )
 
 @Immutable
@@ -76,10 +76,10 @@ data class AppSkinTokens(
 ) {
     /** Controls separate from white cards through luminance, without perimeter strokes. */
     val controlSurface: Color
-        get() = if (isDark) surfaceRaised else Color(0xFFF1F1F0)
+        get() = if (isDark) inputSurface else Color(0xFFF1F1F0)
 
     fun selectionSurface(accent: Color): Color =
-        lerp(controlSurface, accent, if (isDark) 0.24f else 0.16f)
+        lerp(controlSurface, accent, if (isDark) 0.28f else 0.16f)
 
     /** Filled controls have their own dark surface; readable accents remain for small labels. */
     fun actionSurface(accent: Color): Color = when {
@@ -320,34 +320,34 @@ enum class AppSkin(
 }
 
 private fun darkSkinTokens() = AppSkinTokens(
-    background = Color(0xFF171A1F),
-    backgroundTop = Color(0xFF242A32),
-    backgroundWatermark = Color(0xFF68717C),
+    background = Color(0xFF1E1E1E),
+    backgroundTop = Color(0xFF292929),
+    backgroundWatermark = Color(0xFF707070),
     backgroundWatermarkAlpha = 0.10f,
-    entryBackground = Color(0xFF1C2026),
-    entrySurface = Color(0xFF252A31),
-    surface = Color(0xFF23272E),
-    surfaceRaised = Color(0xFF2D333C),
-    calendarSurface = Color(0xFF23272E),
-    heavySurface = Color(0xFF101318),
-    primaryAccent = Color(0xFFA7BACB),
-    secondaryAccent = Color(0xFFD9A386),
-    centerAction = Color(0xFF3C4C5B),
-    textPrimary = Color(0xFFE8E6E2),
-    textSecondary = Color(0xFFADB3BD),
-    textOnHeavy = Color(0xFFE8E6E2),
-    outline = Color(0xFF4A535F),
-    divider = Color(0xFF343B45),
-    inputSurface = Color(0xFF2D333C),
-    modalSurface = Color(0xFF2D333C),
+    entryBackground = Color(0xFF242424),
+    entrySurface = Color(0xFF3B3B3B),
+    surface = Color(0xFF383838),
+    surfaceRaised = Color(0xFF424242),
+    calendarSurface = Color(0xFF3C3C3C),
+    heavySurface = Color(0xFF161616),
+    primaryAccent = Color(0xFFE8C4A8),
+    secondaryAccent = Color(0xFFE4B899),
+    centerAction = Color(0xFF505050),
+    textPrimary = Color(0xFFF2F2F2),
+    textSecondary = Color(0xFFD0D0D0),
+    textOnHeavy = Color(0xFFF2F2F2),
+    outline = Color(0xFF777777),
+    divider = Color(0xFF626262),
+    inputSurface = Color(0xFF585858),
+    modalSurface = Color(0xFF505050),
     scrim = Color.Black.copy(alpha = 0.60f),
-    calendarCell = Color(0xFF303740),
-    calendarSelected = Color(0xFF303D4A),
-    navContainer = Color(0xFF161A20),
-    navSelected = Color(0xFF3C4C5B),
-    success = Color(0xFFA8BECA),
-    warning = Color(0xFFD6B684),
-    error = Color(0xFFE6A09D),
+    calendarCell = Color(0xFF484848),
+    calendarSelected = Color(0xFF55504A),
+    navContainer = Color(0xFF262626),
+    navSelected = Color(0xFF505050),
+    success = Color(0xFFA9D3BE),
+    warning = Color(0xFFE8C28A),
+    error = Color(0xFFF0ABA6),
     chartPalette = listOf(
         Color(0xFFD99D90), Color(0xFFD5B080), Color(0xFF9DB3A7), Color(0xFFC3A0CD),
         Color(0xFF96AFD3), Color(0xFFB3A3D2), Color(0xFFD1A1B7), Color(0xFF91B1C7),
@@ -358,8 +358,8 @@ private fun darkSkinTokens() = AppSkinTokens(
     backgroundDecorationAlpha = 0.025f,
     isDark = true,
     onAccent = Color(0xFF27221D),
-    decorativeSurface = Color(0xFF343B45),
-    actionContainer = Color(0xFF3C4C5B),
+    decorativeSurface = Color(0xFF4B4B4B),
+    actionContainer = Color(0xFF505050),
     pageBackdropTintRetention = 0.06f
 )
 

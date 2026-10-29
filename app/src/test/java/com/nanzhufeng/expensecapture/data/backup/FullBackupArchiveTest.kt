@@ -21,10 +21,12 @@ class FullBackupArchiveTest {
     @Test fun oneShotWindowEvidenceAndOriginalSurviveFullBackupRoundTrip() = runTest {
         val base = FullBackupFixtures.complete(imageFile("one-shot-window"))
         val snapshot = base.copy(
+            expenses = base.expenses.map { it.copy(source = "ONE_SHOT_CAPTURE") },
             screenshotEvidence = base.screenshotEvidence.map { it.copy(sourceKind = "ONE_SHOT_WINDOW") },
             assets = base.assets.map { it.copy(source = "ONE_SHOT_WINDOW") }
         )
         val restored = FullBackupArchive.readFromBytes(FullBackupArchive.writeToBytes(snapshot))
+        assertEquals(snapshot.expenses, restored.expenses)
         assertEquals(snapshot.screenshotEvidence, restored.screenshotEvidence)
         assertEquals(snapshot.assets.map { it.source }, restored.assets.map { it.source })
         assertTrue(restored.assets.all { it.source == "ONE_SHOT_WINDOW" })
@@ -106,6 +108,7 @@ class FullBackupArchiveTest {
         assertEquals(snapshot.expenses, restored.expenses)
         assertTrue(restored.expenses.all { it.userRemark == "" })
         assertEquals(snapshot.notificationEvidence, restored.notificationEvidence)
+        assertEquals(snapshot.expenses, restored.expenses)
         assertEquals(snapshot.screenshotEvidence, restored.screenshotEvidence)
         val screenshotJson = zipEntryText(bytes, "data/screenshot-evidence.jsonl")
         assertFalse(screenshotJson.contains("content://ignored-device-local"))

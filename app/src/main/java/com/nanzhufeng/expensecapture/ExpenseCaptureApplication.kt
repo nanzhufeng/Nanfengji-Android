@@ -357,6 +357,9 @@ class ExpenseCaptureApplication : Application(), com.nanzhufeng.expensecapture.d
             },
             mutationGate = ledgerMutationGate,
             categoryCatalogProvider = categoryRepository::currentRuntimeCatalog,
+            auditOneShotSourcesWhenEmpty = { !filesDir.resolve(com.nanzhufeng.expensecapture.data.recovery.CaptureSourceReconciliationReceipt.FILE_NAME).exists() },
+            onOneShotSourcesReconciled = com.nanzhufeng.expensecapture.data.recovery.CaptureSourceReconciliationReceipt(
+                filesDir.resolve(com.nanzhufeng.expensecapture.data.recovery.CaptureSourceReconciliationReceipt.FILE_NAME))::record,
             categoryRecoveryUndoLog = com.nanzhufeng.expensecapture.data.recovery.CategoryRecoveryUndoLog(filesDir.resolve("category-recovery-undo"))
         )
         dataClearCoordinator = DataClearCoordinator(
@@ -499,6 +502,14 @@ class ExpenseCaptureApplication : Application(), com.nanzhufeng.expensecapture.d
             }
         )
         if (Application.getProcessName() == packageName) oneShotRecovery = correctionLearningScope.launch {
+            runCatching {
+                val count = ledgerMutations.reconcileOneShotCaptureSources()
+                com.nanzhufeng.expensecapture.data.recovery.CaptureSourceReconciliationReceipt(
+                    filesDir.resolve(com.nanzhufeng.expensecapture.data.recovery.CaptureSourceReconciliationReceipt.FILE_NAME)).confirmCommitted { database.expenseDao().listAll() }
+                count
+            }
+                .onSuccess { count -> Log.i("NanfengOneShot", "capture source reconciliation updated=$count") }
+                .onFailure { Log.w("NanfengOneShot", "capture source reconciliation deferred") }
             runCatching { screenshotEvidenceCoordinator.recoverInterruptedWindowCaptures() }
                 .onFailure { Log.w("NanfengOneShot", "interrupted evidence recovery deferred") }
         }

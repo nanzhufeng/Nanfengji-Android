@@ -20,7 +20,7 @@
 
 通知解析／证据代码仅保留兼容，Release manifest没有注册系统通知监听器；不把代码文件存在称为实时通知采集已启用。
 
-主动快捷操作→目标应用窗口→私有原图/pending身份→原图模型→证据协调/唯一订单裁决→账本写入或重复/非交易/完整复核。主动采集不使用相册发现、UsageEvents准入或本地OCR交易字段兜底。手动图片列表仍有独立OCR解析/逐条导入路径，两者不得混用准入门槛。
+主动快捷操作→[实施合同](one-shot-capture-implementation.md)定义的默认窗口或初始无窗口单次屏幕→私有原图/pending身份→原图模型→证据协调/唯一订单裁决→账本写入或重复/非交易/完整复核。主动采集不使用相册发现、UsageEvents准入或本地OCR交易字段兜底。手动图片列表仍有独立OCR解析/逐条导入路径，两者不得混用准入门槛。
 
 分类使用当前运行目录与来源有效学习；保存通过LedgerMutationService，读取通过LedgerQueryRepository。日期、交易日汇率、备注及证据关联各有唯一所有者。当前角色地图见[架构治理](architecture-governance.md)，模型和人工确认见[模型合同](screenshot-model-recording-contract.md)。
 

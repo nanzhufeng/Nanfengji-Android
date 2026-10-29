@@ -16,7 +16,9 @@
 | 编辑分类草稿 | [ExpenseEditScreen](../app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseEditScreen.kt) | 状态容器按草稿身份、收支选择分开；按最新目录验证稳定key，历史未变引用保留；[分类合同](category-system.md) |
 | 分类展示 | [CategoryPresentation](../app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/CategoryPresentation.kt) | 各入口共用名称与图标；[UI合同](development-reference/02-ui-design-reference.md) |
 | 模型订单裁决 | [ScreenshotEvidenceCoordinator](../app/src/main/java/com/nanzhufeng/expensecapture/data/screenshot/ScreenshotEvidenceCoordinator.kt) | 主动采集、证据和复核，经唯一订单裁决后写账；[模型合同](screenshot-model-recording-contract.md) |
-| 窗口采集 | [ScreenCaptureAccessibilityService](../app/src/main/java/com/nanzhufeng/expensecapture/data/capture/ScreenCaptureAccessibilityService.kt) | 系统快捷回调→窗口原图→处理器；[实施合同](one-shot-capture-implementation.md) |
+| 系统快捷入口 | [CaptureShortcutActivity](../app/src/main/java/com/nanzhufeng/expensecapture/data/capture/CaptureShortcutActivity.kt) | 受系统权限保护的同名alias保留目标身份，NoDisplay单次分发到当前服务，不排队／补授权／自启 |
+| 主动取图与会话分支 | [ScreenCaptureAccessibilityService](../app/src/main/java/com/nanzhufeng/expensecapture/data/capture/ScreenCaptureAccessibilityService.kt)／[AccessibilityWindowCapture](../app/src/main/java/com/nanzhufeng/expensecapture/data/capture/AccessibilityWindowCapture.kt)／[SingleShotScreenRequest](../app/src/main/java/com/nanzhufeng/expensecapture/data/capture/SingleShotScreenRequest.kt) | 服务在等待前确定初始目标；适配器拥有默认窗口和初始无窗口的单次屏幕分支、前后快照及资源释放，请求拥有单次消耗和过期。准入与安全边界只由[实施合同](one-shot-capture-implementation.md)持有 |
+| 交易日期精度与最终分类准入 | [ScreenshotTransactionTimestamp](../app/src/main/java/com/nanzhufeng/expensecapture/data/screenshot/ScreenshotTransactionTimestamp.kt)／[ScreenshotOrderDecision](../app/src/main/java/com/nanzhufeng/expensecapture/data/screenshot/ScreenshotOrderDecision.kt) | 解析保留时间来源，最终裁决区分缺分类、缺时间与非法时间；[模型合同](screenshot-model-recording-contract.md)持有条件，不在输入适配器另建默认规则 |
 | 采集会话 | [OneShotCaptureProcessor](../app/src/main/java/com/nanzhufeng/expensecapture/data/capture/OneShotCaptureProcessor.kt) | 同意、pending身份、取消、超时和恢复；不复活相册自动发现 |
 | 快捷状态与诊断 | [ShortcutProbe](../app/src/main/java/com/nanzhufeng/expensecapture/data/capture/ShortcutProbe.kt) | 应用选择／系统授权／连接／回调分别表达；持久诊断由CaptureServiceDiagnostics持有 |
 | 模型服务 | [ScreenshotAiEnrichmentCoordinator](../app/src/main/java/com/nanzhufeng/expensecapture/data/ai/ScreenshotAiEnrichmentCoordinator.kt) | 候选串行、完整响应预算与缓存；服务目录和已存配置由SecureScreenshotAiSettings持有 |
@@ -38,6 +40,7 @@
 | 反馈 | [DynamicIslandWindow](../app/src/main/java/com/nanzhufeng/expensecapture/feedback/DynamicIslandWindow.kt) | 唯一提示窗口所有权、挂载和计时；[反馈合同](dynamic-island-feedback.md)，不裁决账本 |
 | 日期选择与导航 | [AppCalendarMonthHeader／AppDateJumpDialog](../app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppCalendarNavigation.kt)、[AppDateWheelPicker](../app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppDateWheelPicker.kt)、[单日Host](../app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppDatePickerDialog.kt)、[范围窗](../app/src/main/java/com/nanzhufeng/expensecapture/ui/common/AppDateRangePickerDialog.kt) | 共享固定六行／年月跳转；滚轮只导航，范围草稿只经确认应用；业务时间边界由[文件合同](contracts/data-transfer-and-backup.md#导入与导出)持有，样式由UI合同持有 |
 | 图表展示容量与图标颜色 | [SimpleCharts](../app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/SimpleCharts.kt)、[ExpenseCard](../app/src/main/java/com/nanzhufeng/expensecapture/ui/capture/ExpenseCard.kt) | 分类条形全部传入行，饼图图例13项；流水图标固有配色与金额语义色分离，不改变查询或金额算法；[UI合同](development-reference/02-ui-design-reference.md) |
+| 单笔消费排行 | [LedgerQueryRepository](../app/src/main/java/com/nanzhufeng/expensecapture/data/repository/LedgerQueryRepository.kt)／[ExpenseRanking](../app/src/main/java/com/nanzhufeng/expensecapture/data/repository/ExpenseRanking.kt)、[AnalyticsViewModel](../app/src/main/java/com/nanzhufeng/expensecapture/viewmodel/AnalyticsViewModel.kt)／[ExpenseRankingList](../app/src/main/java/com/nanzhufeng/expensecapture/ui/analytics/ExpenseRankingList.kt) | 统一读取按退款后实付及锁定汇率在SQLite全局排序，再有界分页；UI只格式化／导航，草稿编辑仍由既有所有者提交；规则见[UI合同](development-reference/02-ui-design-reference.md#9-日历趋势和比例) |
 | 主题与共享UI | [AppSkin](../app/src/main/java/com/nanzhufeng/expensecapture/ui/theme/AppSkin.kt) | 令牌及共享组件，详见[UI合同](development-reference/02-ui-design-reference.md)和[暗色合同](dark-skin.md) |
 | 数据库与迁移 | [AppDatabase](../app/src/main/java/com/nanzhufeng/expensecapture/data/db/AppDatabase.kt) | schema以当前注解和完整迁移链为准，不能把旧学习增量的schema32当版本锁；32→33仅新增非唯一dedup索引 |
 
@@ -46,7 +49,7 @@
 | 入口 | 标准化／裁决边界 | 写入或保真 |
 |---|---|---|
 | 手工、编辑、批量分类 | 用户明确输入，分类目录和备注合同 | LedgerMutationService；人工决定不被学习覆盖 |
-| 一键采集 | 系统快捷→唯一窗口→私有原图→模型候选→唯一裁决 | 正常写入／重复／非交易／完整待核对，绝非P0计数入口 |
+| 一键采集 | 系统快捷→默认窗口或符合实施合同的单次屏幕→私有原图→模型候选→唯一裁决 | 两种取图都汇入原会话与写账链；正常写入／重复／非交易／完整待核对，绝非P0计数入口 |
 | 手动图片 | OCR和图片类型分流，只提供证据 | 逐条写入、重复跳过、失败／月日差异单独复核 |
 | CSV／XLSX | 可回导协议与第三方原始分类分开 | 保真字段、精确兼容及统一写入，不以当前自动规则覆盖已确认分类 |
 | 通知兼容（实时入口未启用） | 解析／证据代码保留，Release manifest未注册监听器 | 不接收新系统通知；历史通知规则不提供重新启用授权 |

@@ -112,6 +112,15 @@ class RoomLedgerQueryRepository internal constructor(
         observeEffectiveCategoryWindow(query, request)
     }
 
+    override fun observeExpenseRanking(
+        query: LedgerQuery,
+        request: ExpenseRankingRequest
+    ): Flow<ExpenseRankingPage> = observeWithVisibility(query) { scopedQuery ->
+        dataSource.observePage(LedgerQuerySql.expenseRanking(scopedQuery, request)).map { rows ->
+            ExpenseRankingPage(items = rows.take(request.limit), hasNext = rows.size > request.limit)
+        }
+    }
+
     override fun observeSummary(query: LedgerQuery): Flow<LedgerSummary> = observeWithVisibility(query) { scopedQuery ->
         observeSummaryFor(scopedQuery)
     }

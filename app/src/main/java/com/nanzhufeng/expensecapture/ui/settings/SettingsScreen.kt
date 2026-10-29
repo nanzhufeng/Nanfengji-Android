@@ -996,9 +996,10 @@ internal fun ExportActionsPanel(
     operationProgressMessage: String?
 ) {
     val skin = LocalAppSkinTokens.current
-    val panelColor = Color.White
+    val panelColor = if (skin.isDark) skin.surface else Color.White
     val panelContent = accessibleContentColor(panelColor, skin.textPrimary, Color.Black)
     val choiceColor = skin.controlSurface
+    val choiceContent = accessibleContentColor(choiceColor, skin.textPrimary, Color.Black)
     val selectedColor = skin.selectionSurface(SuishoujiColors.WarmOrange)
     val selectedContent = accessiblePreferredColor(skin.primaryAccent, skin.textPrimary, selectedColor)
     val actionColor = skin.actionContainer
@@ -1050,7 +1051,7 @@ internal fun ExportActionsPanel(
                     border = null,
                     colors = FilterChipDefaults.filterChipColors(
                         containerColor = choiceColor,
-                        labelColor = panelContent,
+                        labelColor = choiceContent,
                         selectedContainerColor = selectedColor,
                         selectedLabelColor = selectedContent
                     ),
@@ -1079,7 +1080,7 @@ internal fun ExportActionsPanel(
                     shape = com.nanzhufeng.expensecapture.ui.common.AppButtonShape,
                     border = null,
                     colors = FilterChipDefaults.filterChipColors(
-                        containerColor = choiceColor, labelColor = panelContent,
+                        containerColor = choiceColor, labelColor = choiceContent,
                         selectedContainerColor = selectedColor, selectedLabelColor = selectedContent
                     ),
                     label = {

@@ -12,6 +12,38 @@ class ShortcutProbeManifestTest {
         isNamespaceAware = true
     }.newDocumentBuilder().parse(File("src/main/$path"))
 
+    @Test fun `system shortcut retains its old identity independently of the worker service`() {
+        val manifest = xml("AndroidManifest.xml")
+        val aliases = manifest.getElementsByTagName("activity-alias")
+        val alias = (0 until aliases.length).map { aliases.item(it) as Element }
+            .singleOrNull { it.getAttributeNS(android, "name") == ".data.capture.ScreenCaptureAccessibilityService" }
+        assertNotNull("The existing shortcut identity must also resolve to an independent system target", alias)
+        assertEquals(".data.capture.CaptureShortcutActivity", alias!!.getAttributeNS(android, "targetActivity"))
+        assertEquals("android.permission.BIND_ACCESSIBILITY_SERVICE", alias.getAttributeNS(android, "permission"))
+        assertEquals("true", alias.getAttributeNS(android, "exported"))
+        assertEquals("@bool/screen_capture_service_supported", alias.getAttributeNS(android, "enabled"))
+        val categories = alias.getElementsByTagName("category")
+        assertTrue((0 until categories.length).any {
+            (categories.item(it) as Element).getAttributeNS(android, "name") == "android.intent.category.ACCESSIBILITY_SHORTCUT_TARGET"
+        })
+        val metadata = alias.getElementsByTagName("meta-data").item(0) as Element
+        assertEquals("android.accessibilityshortcut.target", metadata.getAttributeNS(android, "name"))
+        val config = xml("res/xml/screen_capture_accessibility_service.xml").documentElement
+        assertFalse("The platform deletes button-service targets on transient unbind",
+            config.getAttributeNS(android, "accessibilityFlags").contains("flagRequestAccessibilityButton"))
+    }
+
+    @Test fun `system shortcut cannot bring the ledger task in front of the capture source`() {
+        val activities = xml("AndroidManifest.xml").getElementsByTagName("activity")
+        val shortcut = (0 until activities.length).map { activities.item(it) as Element }
+            .single { it.getAttributeNS(android, "name") == ".data.capture.CaptureShortcutActivity" }
+        // NoDisplay hides a window, not its task. NEW_TASK must not reuse MainActivity's affinity.
+        assertTrue("An absent affinity inherits the ledger task", shortcut.hasAttributeNS(android, "taskAffinity"))
+        assertEquals("", shortcut.getAttributeNS(android, "taskAffinity"))
+        assertEquals("true", shortcut.getAttributeNS(android, "excludeFromRecents"))
+        assertEquals("@android:style/Theme.NoDisplay", shortcut.getAttributeNS(android, "theme"))
+    }
+
     @Test fun `capture service cannot intercept touchscreen input or inject replacement clicks`() {
         val services = xml("AndroidManifest.xml").getElementsByTagName("service")
         val service = (0 until services.length).map { services.item(it) as Element }
@@ -21,7 +53,7 @@ class ShortcutProbeManifestTest {
         assertEquals("@bool/screen_capture_service_supported", service.getAttributeNS(android, "enabled"))
         val config = xml("res/xml/screen_capture_accessibility_service.xml").documentElement
         val flags = config.getAttributeNS(android, "accessibilityFlags")
-        assertTrue(flags.contains("flagRequestAccessibilityButton"))
+        assertFalse(flags.contains("flagRequestAccessibilityButton"))
         assertTrue(flags.contains("flagRetrieveInteractiveWindows"))
         assertFalse(flags.contains("flagRequestTouchExplorationMode"))
         assertFalse(flags.contains("flagRequestMultiFingerGestures"))

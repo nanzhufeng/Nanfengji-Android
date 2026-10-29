@@ -52,6 +52,10 @@ class ExpenseRepositoryImplTest {
     }
 
     private class FakeExpenseDao : ExpenseDao {
+        override suspend fun pendingOneShotSourceReconciliationCount(): Int = 0
+        override suspend fun reconcileOneShotCaptureSources(updatedAt: Long): Int =
+            error("来源修正由真实 Room 回归覆盖")
+
         val existing = mutableListOf<ExpenseEntity>()
         var recentLimit: Int? = null
         var listedAll = false

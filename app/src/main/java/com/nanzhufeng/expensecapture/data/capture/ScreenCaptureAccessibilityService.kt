@@ -45,6 +45,7 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
     private var feedbackJob: Job? = null
     private var captureJob: Job? = null
     private var captureEpoch = 0L
+    private var foregroundRevision = 0L
     private val captureIsland by lazy { com.nanzhufeng.expensecapture.feedback.DynamicIslandWindow(this) }
     private val captureOwner = Any()
     private val settingsNavigator by lazy { CaptureSettingsNavigator(this) }
@@ -61,15 +62,34 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
         if (captureJob?.isActive == true) return
         probe.captureAccepted()
         val epoch = ++captureEpoch
+        val revision = foregroundRevision
         val canCommit = { active && captureEpoch == epoch && probe.state.value.enabled && probe.state.value.consentAccepted }
         captureJob = feedbackScope.launch {
             try {
                 probe.captureStatus(true, "采集中")
-                captureIsland.show(captureOwner, com.nanzhufeng.expensecapture.feedback.CaptureIslandFeedback.processing(
-                    CaptureProcessingStage.SAVING_EVIDENCE, ::cancelCapture), durationMillis = 0)
+                val adapter = AccessibilityWindowCapture(this@ScreenCaptureAccessibilityService)
+                var missingWindow: MissingApplicationWindow? = null
+                val initialTarget = try { adapter.target(displayId) } catch (missing: MissingApplicationWindow) {
+                    missingWindow = missing
+                    null
+                }
+                // Lock the actual target before the NoDisplay shortcut returns to the source Activity.
+                check(expectedTarget == null || initialTarget == expectedTarget) { "页面已变化，请重试" }
+                captureIsland.close()
+                delay(120)
+                ensureActive()
+                check(canCommit()) { "采集已取消" }
                 val captureStarted = System.nanoTime()
                 val capturedAt = System.currentTimeMillis()
-                val bytes = AccessibilityWindowCapture(this@ScreenCaptureAccessibilityService).capture(displayId, expectedTarget)
+                val bytes = if (initialTarget != null) {
+                    // A normal Activity resume event is not a target change. Compare window facts instead.
+                    adapter.capture(displayId, initialTarget)
+                } else {
+                    // Only a target missing at the initial snapshot may use the single-screen path.
+                    adapter.captureCurrentScreen(checkNotNull(missingWindow).request) {
+                        canCommit() && foregroundRevision == revision
+                    }
+                }
                 android.util.Log.i("NanfengCaptureTiming", "stage=window_capture durationMs=${(System.nanoTime() - captureStarted) / 1_000_000}")
                 probe.windowCaptured()
                 ensureActive()
@@ -128,6 +148,9 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
     public override fun onServiceConnected() {
         super.onServiceConnected()
         active = true
+        CaptureShortcutConnection.connect(this) { displayId ->
+            triggerCapture(displayId, "stable-system-shortcut")
+        }
         recordDiagnostic(CaptureServiceEvent.SERVICE_CONNECTED)
         android.util.Log.i("NanfengOneShot", "service-connected")
         ObservedCaptureConnection.connect(this, ObservedCaptureGate(
@@ -269,6 +292,8 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            event.packageName != null && event.packageName.toString() != packageName) foregroundRevision++
         // Structural event only: never inspect page nodes or text for listener recovery.
         if (!probe.state.value.connected && probe.state.value.connectionIssue) scheduleControllerRecovery()
     }
@@ -310,6 +335,7 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
     private fun disconnect() {
         android.util.Log.i("NanfengOneShot", "service-disconnected active=$active")
         active = false
+        CaptureShortcutConnection.disconnect(this)
         cancelControllerRecovery()
         ObservedCaptureConnection.disconnect(this)
         CaptureSettingsNavigation.disconnect(settingsNavigator)

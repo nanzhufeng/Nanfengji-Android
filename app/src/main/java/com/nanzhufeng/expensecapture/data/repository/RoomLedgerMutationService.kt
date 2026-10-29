@@ -66,7 +66,9 @@ class RoomLedgerMutationService(
     private val correctionScope: kotlinx.coroutines.CoroutineScope? = null,
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val categoryCatalogProvider: suspend () -> com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog? = { null },
-    private val categoryRecoveryUndoLog: com.nanzhufeng.expensecapture.data.recovery.CategoryRecoveryUndoLog? = null
+    private val categoryRecoveryUndoLog: com.nanzhufeng.expensecapture.data.recovery.CategoryRecoveryUndoLog? = null,
+    private val onOneShotSourcesReconciled: (List<ExpenseEntity>, List<ExpenseEntity>, Int) -> Unit = { _, _, _ -> },
+    private val auditOneShotSourcesWhenEmpty: () -> Boolean = { false }
 ) : LedgerMutationService {
     override suspend fun repairCategoryMigration(batch: com.nanzhufeng.expensecapture.domain.ledger.mutation.CategoryMigrationRecoveryBatch) = withContext(Dispatchers.IO) {
         mutationGate.withWritePermit {
@@ -284,6 +286,18 @@ class RoomLedgerMutationService(
             appliedMemoryId = categorized.appliedMemoryId
         ))
         LedgerMutationResult.Created(insertedId)
+    }
+
+    override suspend fun reconcileOneShotCaptureSources(): Int = mutationGate.withWritePermit {
+        if (expenseDao.pendingOneShotSourceReconciliationCount() == 0 && !auditOneShotSourcesWhenEmpty()) return@withWritePermit 0
+        transactionRunner.run {
+            val before = expenseDao.listAll()
+            val count = expenseDao.reconcileOneShotCaptureSources(nowMillis())
+            val after = expenseDao.listAll()
+            com.nanzhufeng.expensecapture.data.recovery.CaptureSourceReconciliationReceipt.verify(before, after, count)
+            onOneShotSourcesReconciled(before, after, count)
+            count
+        }
     }
 
     override suspend fun repairAutomaticExpense(

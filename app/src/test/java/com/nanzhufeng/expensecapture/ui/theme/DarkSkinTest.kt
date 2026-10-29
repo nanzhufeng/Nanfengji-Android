@@ -90,4 +90,19 @@ class DarkSkinTest {
 
     private fun contrast(a: Color, b: Color): Float =
         (maxOf(a.luminance(), b.luminance()) + 0.05f) / (minOf(a.luminance(), b.luminance()) + 0.05f)
+    @Test fun darkModuleCarriersAndControlsHaveDistinctReadableLevelsAtActualConsumers() {
+        val page = tokens.forMutedPageBackground()
+        val home = tokens.forHomeCardSurfaces()
+        assertTrue("普通模块与页面底混在一起", contrast(home.surface, page.background) >= 1.4f)
+        assertTrue("主要模块与页面底混在一起", contrast(home.calendarSurface, page.background) >= 1.5f)
+        assertTrue("控件与模块承载面混在一起", contrast(tokens.controlSurface, tokens.surface) >= 1.5f)
+        assertTrue("弹窗与页面缺少抬升", contrast(tokens.modalSurface, page.background) >= 1.8f)
+        assertTrue(contrast(tokens.textPrimary, tokens.controlSurface) >= 4.5f)
+        assertTrue(contrast(tokens.textSecondary, tokens.inputSurface) >= 4.5f)
+        val scheme = appColorScheme(tokens)
+        val levels = listOf(scheme.surfaceContainerLowest, scheme.surfaceContainerLow,
+            scheme.surfaceContainer, scheme.surfaceContainerHigh, scheme.surfaceContainerHighest)
+        assertTrue("Material容器层级没有逐级抬升", levels.zipWithNext().all { (a, b) -> a.luminance() < b.luminance() })
+    }
+
 }

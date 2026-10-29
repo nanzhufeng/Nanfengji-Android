@@ -37,6 +37,7 @@ class CapturePanelUiStateTest {
             listOf(
                 LedgerSourceStatus(SourceType.MANUAL, 1, 3L),
                 LedgerSourceStatus(SourceType.IMAGE, 1, 2L),
+                LedgerSourceStatus(SourceType.ONE_SHOT_CAPTURE, 2, 4L),
                 LedgerSourceStatus(SourceType.XLSX, 1, 1L)
             )
         )
@@ -45,7 +46,7 @@ class CapturePanelUiStateTest {
         val state = capturePanelUiStates(sourceStatuses, setups).first()
 
         assertEquals(
-            listOf(SourceType.CSV, SourceType.IMAGE, SourceType.MANUAL),
+            listOf(SourceType.ONE_SHOT_CAPTURE, SourceType.CSV, SourceType.IMAGE, SourceType.MANUAL),
             state.sourceStatuses.recordMethodStatuses().map { it.source }
         )
         assertTrue(state.notificationSourceSetups.isEmpty())

@@ -50,7 +50,8 @@ fun iconKindForSource(source: SourceType): FlatIconKind = when (source) {
     SourceType.TAOBAO -> FlatIconKind.TAOBAO
     SourceType.PINDUODUO -> FlatIconKind.PINDUODUO
     SourceType.CSV, SourceType.XLSX -> FlatIconKind.TABLE_FILE
-    SourceType.IMAGE -> FlatIconKind.CALENDAR
+    SourceType.ONE_SHOT_CAPTURE -> FlatIconKind.SHIELD
+    SourceType.IMAGE -> FlatIconKind.IMAGE_IMPORT
     SourceType.SUBSCRIPTION_PLAN -> FlatIconKind.AI_KNOT
     SourceType.UNKNOWN -> FlatIconKind.OTHER
 }

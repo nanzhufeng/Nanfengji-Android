@@ -11,7 +11,10 @@ import kotlin.math.abs
 internal enum class ScreenshotTransactionTimeSource(val priority: Int) {
     CAPTURED_AT(0),
     EXPECTED_TIME(1),
-    ORDER_TIME(2)
+    ORDER_DATE_INFERRED_YEAR(1),
+    ORDER_TIME_INFERRED_YEAR(2),
+    ORDER_DATE(2),
+    ORDER_TIME(3)
 }
 
 internal data class ScreenshotTransactionTimestamp(
@@ -26,10 +29,51 @@ internal fun String.extractScreenshotTransactionTimestamp(
     labeledFullDateTime()?.let { value ->
         return ScreenshotTransactionTimestamp(value.atZone(zoneId).toInstant().toEpochMilli(), ScreenshotTransactionTimeSource.ORDER_TIME)
     }
+    labeledDateOnly()?.let { date ->
+        val captureClock = java.time.Instant.ofEpochMilli(capturedAt).atZone(zoneId).toLocalTime().withNano(0)
+        return ScreenshotTransactionTimestamp(date.atTime(captureClock).atZone(zoneId).toInstant().toEpochMilli(),
+            ScreenshotTransactionTimeSource.ORDER_DATE)
+    }
+    labeledMonthDay(capturedAt, zoneId)?.let { return it }
     expectedMonthDayTime(capturedAt, zoneId)?.let { value ->
         return ScreenshotTransactionTimestamp(value.atZone(zoneId).toInstant().toEpochMilli(), ScreenshotTransactionTimeSource.EXPECTED_TIME)
     }
     return ScreenshotTransactionTimestamp(capturedAt, ScreenshotTransactionTimeSource.CAPTURED_AT)
+}
+
+/** Model dates use the same parser, retaining date precision instead of inventing an exact order time. */
+internal fun String.modelTransactionTimestamp(capturedAt: Long, yearVisible: Boolean? = null): ScreenshotTransactionTimestamp? {
+    val visibleText = if (yearVisible == false) replaceFirst(Regex("^\\s*\\d{4}[-/.年]"), "") else this
+    return "交易时间：$visibleText".extractScreenshotTransactionTimestamp(capturedAt).takeIf {
+        it.source in setOf(ScreenshotTransactionTimeSource.ORDER_TIME, ScreenshotTransactionTimeSource.ORDER_DATE) ||
+            (yearVisible != true && it.source in setOf(ScreenshotTransactionTimeSource.ORDER_TIME_INFERRED_YEAR,
+                ScreenshotTransactionTimeSource.ORDER_DATE_INFERRED_YEAR))
+    }
+}
+
+private fun String.labeledMonthDay(capturedAt: Long, zoneId: ZoneId): ScreenshotTransactionTimestamp? {
+    val match = Regex(
+        "(?:下单时间|支付时间|付款时间|转账时间|交易时间|交易日期|支付日期|付款日期)\\s*(?:[:：|｜]\\s*)?(\\d{1,2})[-/.月](\\d{1,2})日?(?:[ T]+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?)?[ \\t]*(?=\\r?\\n|$)"
+    ).find(this) ?: return null
+    val recording = java.time.Instant.ofEpochMilli(capturedAt).atZone(zoneId)
+    return try {
+        val date = LocalDate.of(recording.year, match.groupValues[1].toInt(), match.groupValues[2].toInt())
+        val hasClock = match.groupValues[3].isNotEmpty()
+        val clock = if (hasClock) java.time.LocalTime.of(match.groupValues[3].toInt(),
+            match.groupValues[4].toInt(), match.groupValues[5].toIntOrNull() ?: 0)
+            else recording.toLocalTime().withNano(0)
+        ScreenshotTransactionTimestamp(date.atTime(clock).atZone(zoneId).toInstant().toEpochMilli(),
+            if (hasClock) ScreenshotTransactionTimeSource.ORDER_TIME_INFERRED_YEAR else ScreenshotTransactionTimeSource.ORDER_DATE_INFERRED_YEAR)
+    } catch (_: DateTimeException) { null }
+}
+
+private fun String.labeledDateOnly(): LocalDate? {
+    val match = Regex(
+        "(?:下单时间|支付时间|付款时间|转账时间|交易时间|交易日期|支付日期|付款日期)\\s*(?:[:：|｜]\\s*)?(\\d{4})[-/.年](\\d{1,2})[-/.月](\\d{1,2})日?[ \\t]*(?=\\r?\\n|$)"
+    ).find(this) ?: return null
+    return try {
+        LocalDate.of(match.groupValues[1].toInt(), match.groupValues[2].toInt(), match.groupValues[3].toInt())
+    } catch (_: DateTimeException) { null }
 }
 
 private fun String.labeledFullDateTime(): LocalDateTime? {

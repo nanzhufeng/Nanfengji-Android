@@ -195,7 +195,7 @@ fun GlassCard(
                         listOf(
                             colors.surface,
                             colors.surface,
-                            colors.surfaceRaised
+                            if (colors.isDark) androidx.compose.ui.graphics.lerp(colors.surface, colors.surfaceRaised, 0.30f) else colors.surfaceRaised
                         )
                     ),
                     shape = shape
@@ -329,6 +329,7 @@ fun sourceAccent(source: SourceType): Color = when (source) {
     SourceType.TAOBAO -> Color(0xFFE08B3E)
     SourceType.PINDUODUO -> Color(0xFFE75C6D)
     SourceType.CSV, SourceType.XLSX -> SuishoujiColors.WarmOrange
+    SourceType.ONE_SHOT_CAPTURE -> SuishoujiColors.MossGreen
     SourceType.IMAGE -> SuishoujiColors.MistBlue
     SourceType.SUBSCRIPTION_PLAN -> Color(0xFFB96ADC)
     SourceType.UNKNOWN -> Color(0xFF8A7A70)

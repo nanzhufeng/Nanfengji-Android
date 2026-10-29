@@ -39,6 +39,18 @@ class ScreenshotPipelineAuditProvider : ContentProvider() {
         CategoryRecoveryReadPolicy.requireAllowed(Binder.getCallingUid(), Process.myUid())
         val app = context?.applicationContext as? ExpenseCaptureApplication
             ?: error("ExpenseCaptureApplication unavailable")
+        if (URI_MATCHER.match(uri) == CAPTURE_RESULT_DIAGNOSIS) {
+            require(projection == null && selection == null && selectionArgs == null && sortOrder == null)
+            // Bounded, metadata-only results, including detached/deleted links. No OCR, amount,
+            // merchant, model body or image; never mistake an older linked result for a new capture.
+            return app.database.openHelper.readableDatabase.query("""
+                SELECT e.id AS evidenceId, e.capturedAt, e.decision, e.linkedExpenseId,
+                    x.id AS existingLedgerId, x.timestamp AS transactionTimestamp,
+                    x.source, x.eventType, x.hiddenFromDefaultViews, x.includedInSpending
+                FROM screenshot_evidence e LEFT JOIN expenses x ON x.id = e.linkedExpenseId
+                WHERE e.sourceKind = 'ONE_SHOT_WINDOW' ORDER BY e.id DESC LIMIT 20
+            """.trimIndent())
+        }
         if (URI_MATCHER.match(uri) == CAPTURE_SERVICE_DIAGNOSIS) {
             require(projection == null && selection == null && selectionArgs == null && sortOrder == null)
             return MatrixCursor(arrayOf("at", "uptime", "pid", "event", "authorized", "gesture", "volume", "connected", "enabled", "consent")).apply {
@@ -161,7 +173,15 @@ class ScreenshotPipelineAuditProvider : ContentProvider() {
             allActiveCorrections.size,
             nearMerchantCorrectionCount,
             learnedCategory,
-            persistedCategory
+            persistedCategory,
+            expense?.id,
+            evidence.capturedAt,
+            expense?.timestamp,
+            summary?.timeSource,
+            expense?.source?.name,
+            expense?.eventType?.name,
+            expense?.hiddenFromDefaultViews,
+            expense?.includedInSpending
         ))
         cursor
     }
@@ -210,9 +230,14 @@ class ScreenshotPipelineAuditProvider : ContentProvider() {
 
     /** 私有只读事故取证流，不执行恢复、分类或其他账本写入。 */
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
-        require(URI_MATCHER.match(uri) == CATEGORY_RECOVERY_EVIDENCE && mode == "r") { "Unsupported audit file" }
+        require(URI_MATCHER.match(uri) in setOf(CATEGORY_RECOVERY_EVIDENCE, CAPTURE_SOURCE_RECONCILIATION) && mode == "r") { "Unsupported audit file" }
         CategoryRecoveryReadPolicy.requireAllowed(Binder.getCallingUid(), Process.myUid())
         val app = context?.applicationContext as? ExpenseCaptureApplication ?: error("Application unavailable")
+        if (URI_MATCHER.match(uri) == CAPTURE_SOURCE_RECONCILIATION) {
+            return ParcelFileDescriptor.open(app.filesDir.resolve(
+                com.nanzhufeng.expensecapture.data.recovery.CaptureSourceReconciliationReceipt.FILE_NAME),
+                ParcelFileDescriptor.MODE_READ_ONLY)
+        }
         val pipe = ParcelFileDescriptor.createReliablePipe()
         Thread({
             try {
@@ -247,11 +272,15 @@ class ScreenshotPipelineAuditProvider : ContentProvider() {
     ): Int = throw UnsupportedOperationException("Screenshot pipeline audit is read-only")
 
     private companion object {
+        const val CAPTURE_SOURCE_RECONCILIATION = 9
+        const val CAPTURE_RESULT_DIAGNOSIS = 8
         const val CAPTURE_SERVICE_DIAGNOSIS = 7
         const val MODEL_CONFIG_DIAGNOSIS = 6
         const val HTTP_DIAGNOSIS = 5
         const val STAGE = 1
         val URI_MATCHER = UriMatcher(UriMatcher.NO_MATCH).apply {
+            addURI("com.nanzhufeng.expensecapture.audit", "capture-source/reconciliation", CAPTURE_SOURCE_RECONCILIATION)
+            addURI("com.nanzhufeng.expensecapture.audit", "capture-result/recent", CAPTURE_RESULT_DIAGNOSIS)
             addURI("com.nanzhufeng.expensecapture.audit", "capture-service/recent", CAPTURE_SERVICE_DIAGNOSIS)
             addURI("com.nanzhufeng.expensecapture.audit", "stage", STAGE)
             addURI("com.nanzhufeng.expensecapture.audit", "http-diagnosis/recent", HTTP_DIAGNOSIS)
@@ -285,7 +314,15 @@ class ScreenshotPipelineAuditProvider : ContentProvider() {
             "totalActiveCorrectionCount",
             "nearMerchantCorrectionCount",
             "learnedCategory",
-            "persistedCategory"
+            "persistedCategory",
+            "ledgerId",
+            "capturedAt",
+            "transactionTimestamp",
+            "timeSource",
+            "source",
+            "eventType",
+            "hiddenFromDefaultViews",
+            "includedInSpending"
         )
         val USAGE_DIAGNOSIS_COLUMNS = arrayOf(
             "providerId",

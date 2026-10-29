@@ -55,6 +55,24 @@ internal object LedgerQuerySql {
         return builder.finish("ORDER BY timestamp DESC, id DESC LIMIT ?", request.limit + 1)
     }
 
+    /** Sort the full filtered ledger before LIMIT; never sort a chronological page in memory. */
+    fun expenseRanking(query: LedgerQuery, request: ExpenseRankingRequest): LedgerSqlStatement {
+        require(query.effectiveCategory == null) { "Expense ranking has no effective-category filter" }
+        val builder = WhereBuilder("SELECT * FROM expenses WHERE 1 = 1")
+        builder.appendQuery(query.copy(
+            eventTypes = setOf(com.nanzhufeng.expensecapture.domain.model.EventType.EXPENSE),
+            includedInSpending = true
+        ))
+        // Same locked-rate and net-spending semantics as LedgerQueryAggregation.
+        builder.append("rateStatus = 'RESOLVED' AND cnyRate > 0 AND cnyRate <= 1.7976931348623157E308")
+        builder.append("MAX(amount - MAX(refundAmount, 0), 0) > 0")
+        val direction = if (request.sort == ExpenseRankingSort.HIGHEST_FIRST) "DESC" else "ASC"
+        return builder.finish(
+            "ORDER BY (MAX(amount - MAX(refundAmount, 0), 0) * cnyRate) $direction, timestamp DESC, id DESC LIMIT ? OFFSET ?",
+            request.limit + 1, request.offset
+        )
+    }
+
     fun amountFacts(query: LedgerQuery): LedgerSqlStatement {
         val builder = WhereBuilder(
             "SELECT id, amount, refundAmount, timestamp, region, eventType, " +

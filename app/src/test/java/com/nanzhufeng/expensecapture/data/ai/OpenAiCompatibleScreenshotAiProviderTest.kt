@@ -13,6 +13,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OpenAiCompatibleScreenshotAiProviderTest {
+    @Test fun providerPreservesYearVisibilityRatherThanTurningGuessedYearIntoEvidence() = kotlinx.coroutines.runBlocking {
+        val fields = kotlinx.serialization.json.JsonPrimitive("""{"eventType":"EXPENSE","amount":11.9,"transactionTime":"2024-10-24 11:01:05","transactionYearVisible":false}""")
+        val provider = OpenAiCompatibleScreenshotAiProvider(ScreenshotAiProviderId.DEEPSEEK) { url ->
+            FakeAiConnection(url) { 200 to """{"choices":[{"finish_reason":"stop","message":{"content":$fields}}]}""" }
+        }
+        val result = provider.analyze(
+            com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderConfig(ScreenshotAiProviderId.DEEPSEEK, true, "https://fixture.invalid", "year-fixture"),
+            "fixture", com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiRequest("fixture", "test", "test", "", "fixture", imageDataUrl = "data:image/png;base64,fixture"))
+        assertTrue(result is com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult.Success)
+        val candidate = (result as com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult.Success).candidate
+        assertEquals(false, candidate.transactionYearVisible)
+        assertEquals("2024-10-24 11:01:05", candidate.transactionTimeText)
+    }
+
     @Test fun explicitAbnormalCompletionCannotBecomeUsableBillEvenWithValidJson() = kotlinx.coroutines.runBlocking {
         for (reason in listOf("error", "tool_calls", "function_call", "length", "content_filter")) {
             val provider = OpenAiCompatibleScreenshotAiProvider(ScreenshotAiProviderId.DEEPSEEK) { url ->

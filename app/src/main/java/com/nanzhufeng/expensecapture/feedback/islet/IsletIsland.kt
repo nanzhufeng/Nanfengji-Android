@@ -136,7 +136,7 @@ fun IsletIsland(notice: IslandNotice, geometry: CutoutGeometry, visible: Boolean
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 notice.actions.take(2).forEachIndexed { index, action ->
                                     TextButton(onClick = action.invoke, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = com.nanzhufeng.expensecapture.ui.common.AppButtonShape,
                                         colors = ButtonDefaults.textButtonColors(containerColor = if (index == 0) accent.copy(alpha = .17f) else Color(0xFF202226), contentColor = if (index == 0) accent else Color.White),
                                         contentPadding = PaddingValues(horizontal = 4.dp)
                                     ) { Text(action.label, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1) }

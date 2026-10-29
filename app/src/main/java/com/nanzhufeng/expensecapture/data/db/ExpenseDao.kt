@@ -14,8 +14,25 @@ import com.nanzhufeng.expensecapture.domain.model.Region
 import com.nanzhufeng.expensecapture.domain.model.SourceType
 import kotlinx.coroutines.flow.Flow
 
+private const val ONE_SHOT_SOURCE_REPAIR_WHERE = """source = 'IMAGE' AND userCorrected = 0 AND correctionLearningPending = 0
+          AND EXISTS (
+            SELECT 1 FROM screenshot_evidence e WHERE e.linkedExpenseId = expenses.id
+              AND e.sourceKind = 'ONE_SHOT_WINDOW' AND e.decision = 'IMPORTED'
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM screenshot_evidence e WHERE e.linkedExpenseId = expenses.id
+              AND e.sourceKind != 'ONE_SHOT_WINDOW' AND e.decision = 'IMPORTED'
+          )"""
+
 @Dao
 interface ExpenseDao {
+    @Query("SELECT COUNT(*) FROM expenses WHERE " + ONE_SHOT_SOURCE_REPAIR_WHERE)
+    suspend fun pendingOneShotSourceReconciliationCount(): Int
+
+    /** Atomic source-only correction, gated by exclusive original capture evidence. */
+    @Query("UPDATE expenses SET source = 'ONE_SHOT_CAPTURE', updatedAt = :updatedAt WHERE " + ONE_SHOT_SOURCE_REPAIR_WHERE)
+    suspend fun reconcileOneShotCaptureSources(updatedAt: Long): Int
+
     @Query("SELECT COUNT(*) FROM expenses")
     suspend fun countAll(): Int
 

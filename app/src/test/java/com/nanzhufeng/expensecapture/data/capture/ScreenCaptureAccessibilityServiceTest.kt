@@ -34,9 +34,80 @@ class ShortcutProbeTestApplication : Application(), ShortcutProbeOwner {
     override val shortcutProbe by lazy { createShortcutProbe(this) }
 }
 
+class DirectScreenCaptureTestApplication : Application(), ShortcutProbeOwner, OneShotCaptureOwner {
+    override val shortcutProbe by lazy { createShortcutProbe(this) }
+    override val oneShotCaptureProcessor: OneShotCaptureProcessor
+        get() = error("Protected screenshot must not reach recognition")
+    override fun presentOneShotReview(taskKey: String, issue: String?) = error("No evidence captured")
+}
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = ShortcutProbeTestApplication::class)
 class ScreenCaptureAccessibilityServiceTest {
+    @Test
+    @Config(application = DirectScreenCaptureTestApplication::class, shadows = [SingleShotScreenshotShadow::class])
+    fun `shortcut return event on same window is allowed but actual window replacement is rejected`() {
+        val probe = (RuntimeEnvironment.getApplication() as DirectScreenCaptureTestApplication).shortcutProbe
+        fun window(id: Int) = android.view.accessibility.AccessibilityWindowInfo.obtain().also {
+            shadowOf(it).apply {
+                setId(id); setType(android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION)
+                setLayer(0); setDisplayId(0); setActive(true); setFocused(true)
+                setBoundsInScreen(android.graphics.Rect(0, 0, 1140, 2616))
+                setRoot(android.view.accessibility.AccessibilityNodeInfo.obtain().apply { packageName = "example.order" })
+            }
+        }
+        for (replaced in listOf(false, true)) {
+            probe.acceptAndEnable()
+            val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+            SingleShotScreenshotShadow.windowCalls = 0
+            SingleShotScreenshotShadow.calls = 0
+            try {
+                val service = lifecycle.get()
+                shadowOf(service).setWindowsOnDisplay(0, listOf(window(7401)))
+                service.onServiceConnected()
+                assertTrue(CaptureShortcutConnection.request(0))
+                if (replaced) shadowOf(service).setWindowsOnDisplay(0, listOf(window(7402)))
+                // NoDisplay shortcut finishes; the same source Activity resumes and emits a state event.
+                service.onAccessibilityEvent(AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED).apply {
+                    packageName = "example.order"
+                })
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+                assertEquals("Only an actual target replacement should block capture", if (replaced) 0 else 1,
+                    SingleShotScreenshotShadow.windowCalls)
+                assertEquals("Known windows must never use screen fallback", 0, SingleShotScreenshotShadow.calls)
+                assertEquals(if (replaced) "页面已变化，请重试" else "此页面受系统保护，无法采集", probe.state.value.lastCaptureMessage)
+            } finally { lifecycle.destroy() }
+        }
+    }
+
+    @Test
+    @Config(application = DirectScreenCaptureTestApplication::class, shadows = [SingleShotScreenshotShadow::class])
+    fun `explicit system shortcut captures missing-window screen without a second tap and never captures from background events`() {
+        val probe = (RuntimeEnvironment.getApplication() as DirectScreenCaptureTestApplication).shortcutProbe
+        probe.acceptAndEnable()
+        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        SingleShotScreenshotShadow.calls = 0
+        try {
+            val service = lifecycle.get()
+            shadowOf(service).setWindowsOnDisplay(0, emptyList())
+            service.onServiceConnected()
+            service.onAccessibilityEvent(AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOWS_CHANGED))
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+            assertEquals(0, SingleShotScreenshotShadow.calls)
+            assertTrue(CaptureShortcutConnection.request(Display.DEFAULT_DISPLAY))
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+            assertEquals("One gesture must request exactly one screenshot without another confirmation", 1, SingleShotScreenshotShadow.calls)
+            assertEquals("此页面受系统保护，无法采集", probe.state.value.lastCaptureMessage)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(35))
+            assertEquals("No delayed or automatic retry", 1, SingleShotScreenshotShadow.calls)
+            assertTrue(CaptureShortcutConnection.request(Display.DEFAULT_DISPLAY))
+            probe.disable()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+            assertEquals("Disabling before pixels arrive cancels the request", 1, SingleShotScreenshotShadow.calls)
+            assertFalse(CaptureShortcutConnection.request(Display.DEFAULT_DISPLAY))
+        } finally { lifecycle.destroy() }
+    }
+
     @Test
     @Config(shadows = [TransientShortcutControllerShadow::class])
     fun `transient controller failure recovers shortcuts without toggling user choice`() {

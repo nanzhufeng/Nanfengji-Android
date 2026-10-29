@@ -1,0 +1,36 @@
+{
+  "date": "2026-10-29",
+  "verifiedAt": "2026-10-29T14:44:38.392885+08:00",
+  "versionName": "1.0.21",
+  "versionCode": 23,
+  "tests": {
+    "tests": 1810,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "sourceInputs": 828,
+  "sha256": "573537efa8cc79a0b10692651e6df62d0a97cc3065d5a3f201d1ce33dc2eed02",
+  "bytes": 120683683,
+  "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+  "signatureIdentity": "Historical compatibility certificate; not independent production identity",
+  "nonDebuggable": true,
+  "androidTest": "COMPILED_ONLY_NO_CONNECTED_TESTS",
+  "mainDevice": "NOT_RUN_THIS_RELEASE_PHASE",
+  "scope": "Release candidate local gates; repository publication recorded separately",
+  "sourceInputsFile": "v1.0.21-source-inputs.json",
+  "emulator": {
+    "platform": "Android15",
+    "viewport": "720x1600/280dpi",
+    "skin": "Neutral charcoal dark",
+    "installedApkReadbackMatches": true,
+    "normalCsvImportRows": 3,
+    "totalSpendingCny": "46.80",
+    "screenshots": {
+      "home.png": "6974e18930b586ce9a51b684f5e0ae30dbb21d69eeeb689ff9f2d78086a970a4",
+      "ledger.png": "19543591e0dff83a5aebbd9979d9e0dc6d95b93662a3dc6f39e0a301bfb3d3fb",
+      "export.png": "f4c7c103e493caa2264fa083d7cb40c3092a3b20f23908b69d3161f9387a207a"
+    },
+    "visualReview": "PASS_THREE_CURRENT_PAGES"
+  }
+}

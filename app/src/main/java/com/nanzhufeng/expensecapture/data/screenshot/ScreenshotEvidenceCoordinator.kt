@@ -120,9 +120,11 @@ class ScreenshotEvidenceCoordinator(
         historicalOrders: List<HistoricalOrderFacts>,
         aiCandidate: ScreenshotAiFieldCandidate?,
         categoryCatalog: CategoryRuntimeCatalog,
-        modelFailureReason: String? = null
+        modelFailureReason: String? = null,
+        sourceKind: EvidenceAssetSource = EvidenceAssetSource.AUTO_SCREENSHOT
     ): ScreenshotAnalysisResult {
         val firstPass = analyze(candidates, capturedAt, historicalOrders, aiCandidate, categoryCatalog, modelFailureReason)
+            .withInputSource(sourceKind)
         // 模型先从原图取得商户、商品、金额等交易事实；随后用这些事实匹配用户已修正的分类。
         // 命中后必须重新进入同一个裁决核心，让修正学习成为最终分类的最高优先级，绝不只当提示词参考。
         val preferenceProbe = firstPass.orderDecision.eventDecisions.singleOrNull()?.event
@@ -334,7 +336,7 @@ class ScreenshotEvidenceCoordinator(
         if (evidence.sourceKind != EvidenceAssetSource.ONE_SHOT_WINDOW ||
             evidence.decision != ScreenshotCaptureDecision.REQUIRES_REVIEW || evidence.linkedExpenseId != null) return@withWritePermit null
         persistence.updateEvidence(evidence.copy(decisionReason = reason))
-        createScreenshotReviewTask(evidence.id, CaptureReviewSuggestion(CaptureReviewDraft(),
+        createScreenshotReviewTask(evidence.id, CaptureReviewSuggestion(CaptureReviewDraft(sourceType = SourceType.ONE_SHOT_CAPTURE),
             listOf(CaptureReviewIssue(CaptureReviewIssueCode.MODEL_FAILURE, reason))))
     }
 
@@ -376,14 +378,15 @@ class ScreenshotEvidenceCoordinator(
             )
         }
         timed("dedup_history_decode")
-        val analysis = if (sourceKind == EvidenceAssetSource.AUTO_SCREENSHOT || modelRequired) {
+        val parsedAnalysis = if (sourceKind == EvidenceAssetSource.AUTO_SCREENSHOT || modelRequired) {
             analyzeAutomaticCapture(
                 recognizedCandidates,
                 capturedAt,
                 historicalOrders,
                 aiCandidate,
                 categoryCatalog,
-                modelFailureReason
+                modelFailureReason,
+                sourceKind
             )
         } else {
             analyze(
@@ -395,6 +398,7 @@ class ScreenshotEvidenceCoordinator(
                 modelFailureReason
             )
         }
+        val analysis = parsedAnalysis.withInputSource(sourceKind)
         timed("order_analysis")
         val hasAiStructuredFields = recognizedCandidates.any { recognized ->
             recognized.origin.recognizerKind == com.nanzhufeng.expensecapture.data.importexport.OcrRecognizerKind.AI &&
@@ -516,13 +520,14 @@ class ScreenshotEvidenceCoordinator(
                                 analysis.orderDecision.facts?.timeSource == ScreenshotTransactionTimeSource.ORDER_TIME
                         )
                     }
-                    if (eventDecision.repairMatchedExpense) {
+                    val repaired = if (eventDecision.repairMatchedExpense) {
                         historicalRows.firstOrNull { it.id == eventDecision.matchedEvidenceId }
-                            ?.let { matched -> persistence.repairLinkedAutomaticExpense(matched, eventDecision.event) }
-                    }
+                            ?.let { matched -> persistence.repairLinkedAutomaticExpense(matched, eventDecision.event) } == true
+                    } else false
                     NotificationLedgerWriteResult(
                         expenseId = eventDecision.matchedExpenseId ?: 0L,
-                        inserted = false
+                        inserted = false,
+                        repairedExisting = repaired
                     )
                 }
                 ScreenshotLedgerAction.REVIEW_REQUIRED,
@@ -642,6 +647,7 @@ class ScreenshotEvidenceCoordinator(
 
     private fun ScreenshotAnalysisResult.categoryDecisionOrigin(): String = when {
         "personal-category-learning" in orderDecision.trace.acceptedEvidence -> "PERSONAL_LEARNING_APPLIED"
+        "unclassified-category" in orderDecision.trace.acceptedEvidence -> "UNCLASSIFIED_CATEGORY"
         "model-authoritative" in orderDecision.trace.acceptedEvidence -> "MODEL_CATEGORY_FALLBACK"
         else -> "NON_MODEL_CATEGORY"
     }
@@ -808,4 +814,20 @@ class ScreenshotEvidenceCoordinator(
 
     private fun String.normalizeCaptureLabels(): String =
         replace('費', '费').replace('計', '计')
+}
+
+/** Resolve only the generic fallback after order identity/platform adjudication. */
+private fun ScreenshotAnalysisResult.withInputSource(kind: EvidenceAssetSource): ScreenshotAnalysisResult {
+    if (kind != EvidenceAssetSource.ONE_SHOT_WINDOW) return this
+    fun SourceType.resolved() = if (this == SourceType.IMAGE || this == SourceType.UNKNOWN) SourceType.ONE_SHOT_CAPTURE else this
+    fun ParsedExpenseEvent.resolved() = copy(sourceType = sourceType.resolved())
+    val suggestion = orderDecision.reviewSuggestion
+    return copy(
+        event = event?.resolved(),
+        additionalEvents = additionalEvents.map { it.resolved() },
+        orderDecision = orderDecision.copy(
+            eventDecisions = orderDecision.eventDecisions.map { it.copy(event = it.event.resolved()) },
+            reviewSuggestion = suggestion?.copy(draft = suggestion.draft.copy(sourceType = suggestion.draft.sourceType.resolved()))
+        )
+    )
 }

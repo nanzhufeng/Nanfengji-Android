@@ -88,7 +88,9 @@ data class ScreenshotAiFieldCandidate(
     /** 模型按备注规则生成的最终展示值；与用于分类学习的 productName 分开。 */
     val ledgerRemark: String? = null,
     /** Optional strongest order identity, never a recording prerequisite. */
-    val orderId: String? = null
+    val orderId: String? = null,
+    /** Whether the year is actually visible; false forbids a model-invented year. Null reads legacy results. */
+    val transactionYearVisible: Boolean? = null
 )
 
 data class ScreenshotAiUsage(
