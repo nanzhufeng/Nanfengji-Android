@@ -85,6 +85,32 @@
             android:name=".ui.capture.review.CaptureReviewPromptReceiver"
             android:exported="false" />
 
+        <activity
+            android:name=".data.capture.CaptureShortcutActivity"
+            android:enabled="@bool/screen_capture_service_supported"
+            android:exported="false"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <!-- Keep the saved shortcut ComponentName while separating the activity target from
+             the service. A transient service unbind must not delete the user's shortcut. -->
+        <activity-alias
+            android:name=".data.capture.ScreenCaptureAccessibilityService"
+            android:targetActivity=".data.capture.CaptureShortcutActivity"
+            android:enabled="@bool/screen_capture_service_supported"
+            android:exported="true"
+            android:label="@string/screen_capture_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.ACCESSIBILITY_SHORTCUT_TARGET" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityshortcut.target"
+                android:resource="@xml/capture_shortcut_target" />
+        </activity-alias>
+
         <service
             android:name=".data.capture.ScreenCaptureAccessibilityService"
             android:enabled="@bool/screen_capture_service_supported"

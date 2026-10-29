@@ -142,4 +142,14 @@ internal fun appColorScheme(tokens: AppSkinTokens): ColorScheme =
         onError = if (tokens.isDark) tokens.onAccent else Color.White,
         scrim = tokens.scrim,
         surfaceTint = Color.Transparent
-    )
+    ).let { scheme ->
+        if (!tokens.isDark) scheme else scheme.copy(
+            surfaceDim = tokens.background,
+            surfaceBright = tokens.inputSurface,
+            surfaceContainerLowest = tokens.background,
+            surfaceContainerLow = tokens.surface,
+            surfaceContainer = tokens.surfaceRaised,
+            surfaceContainerHigh = tokens.modalSurface,
+            surfaceContainerHighest = tokens.inputSurface
+        )
+    }

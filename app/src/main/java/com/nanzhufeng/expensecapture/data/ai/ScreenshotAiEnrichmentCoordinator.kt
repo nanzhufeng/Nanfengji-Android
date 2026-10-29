@@ -19,6 +19,7 @@ import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiProviderResult
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiRequest
 import com.nanzhufeng.expensecapture.domain.ai.ScreenshotAiTask
 import com.nanzhufeng.expensecapture.data.screenshot.ScreenshotMerchantTextRoleClassifier
+import com.nanzhufeng.expensecapture.data.screenshot.modelTransactionTimestamp
 import com.nanzhufeng.expensecapture.domain.engine.LedgerRemarkComposer
 import com.nanzhufeng.expensecapture.domain.model.CategoryRuntimeCatalog
 import kotlinx.serialization.encodeToString
@@ -28,7 +29,7 @@ import java.security.MessageDigest
 
 private const val AI_APPLICATION_ID = "nanfengji-android"
 private const val SCREENSHOT_TASK_TYPE = "screenshot_capture"
-private const val PROMPT_VERSION = com.nanzhufeng.expensecapture.domain.engine.ModelLedgerRemarkRules.VERSION
+private const val PROMPT_VERSION = com.nanzhufeng.expensecapture.domain.engine.ModelLedgerRemarkRules.VERSION + "-date-precision-v2-visible-year"
 private const val AI_LOG_TAG = "NanfengScreenshotAi"
 
 /** 模型结构化结果的唯一跨层载体；不要把类型字段重新解析成 OCR 文本。 */
@@ -353,6 +354,7 @@ internal object ScreenshotAiCandidateUsefulness {
         if (catalog.canonicalAutomaticChoice(candidate.categoryHint?.let(catalog::resolveLabel)) == null) add("分类")
         if (candidate.eventType !in setOf("EXPENSE", "INCOME", "REFUND", "TRANSFER", "REPAYMENT")) add("收支类型")
         if (LedgerRemarkComposer.compose(candidate.ledgerRemark).isBlank()) add("备注")
+        if (!candidate.transactionTimeText.isNullOrBlank() && candidate.transactionTimeText.modelTransactionTimestamp(System.currentTimeMillis(), candidate.transactionYearVisible) == null) add("交易时间")
     }
 
     fun isComplete(candidate: ScreenshotAiFieldCandidate, catalog: CategoryRuntimeCatalog): Boolean =

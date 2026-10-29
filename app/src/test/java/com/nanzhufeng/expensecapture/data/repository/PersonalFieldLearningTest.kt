@@ -41,6 +41,25 @@ class PersonalFieldLearningTest {
             assertEquals(SourceType.TAOBAO, rows.single { it.id != id }.source)
         }
     }
+    @Test fun genericInputChannelCorrectionDoesNotRewriteNextManualImageSource() = runTest {
+        fixture { db, service, id ->
+            service.saveEditorDraft(draft(id).copy(source = SourceType.ONE_SHOT_CAPTURE))
+            service.recordAutomaticEvent(incoming(), AutomaticEventPolicy.PROVEN_DISTINCT_ORDER)
+            assertEquals(SourceType.IMAGE, db.expenseDao().listAll().single { it.id != id }.source)
+        }
+    }
+
+    @Test fun specificPlatformLearningFromNewCaptureSourceStillAppliesToNextCapture() = runTest {
+        fixture { db, service, id ->
+            val original = requireNotNull(db.expenseDao().findById(id))
+            db.expenseDao().update(original.copy(source = SourceType.ONE_SHOT_CAPTURE))
+            service.saveEditorDraft(draft(id).copy(source = SourceType.TAOBAO))
+            service.recordAutomaticEvent(incoming().copy(sourceType = SourceType.ONE_SHOT_CAPTURE),
+                AutomaticEventPolicy.PROVEN_DISTINCT_ORDER)
+            assertEquals(SourceType.TAOBAO, db.expenseDao().listAll().single { it.id != id }.source)
+        }
+    }
+
     @Test fun currencyOnlyCorrectionAppliesWithoutChangingNominalAmount() = runTest {
         fixture { db, service, id ->
             service.saveEditorDraft(draft(id).copy(region = Region.US))

@@ -1411,7 +1411,8 @@ private fun SourcePicker(
         SourceType.TAOBAO,
         SourceType.PINDUODUO,
         SourceType.CSV,
-        SourceType.IMAGE
+        SourceType.IMAGE,
+        SourceType.ONE_SHOT_CAPTURE
     )
     IconTileSheetGrid(
         title = "平台",

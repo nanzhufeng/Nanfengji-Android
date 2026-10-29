@@ -12,7 +12,7 @@ internal fun screenshotResponseFormat(provider: ScreenshotAiProviderId, model: S
     }
     val stringFields = listOf("eventType", "merchant", "transactionTime", "platform", "categoryHint",
         "productName", "ledgerRemark", "orderId", "paymentMethod", "rationale")
-    val fields = stringFields + listOf("amount", "merchantAliases")
+    val fields = stringFields + listOf("amount", "merchantAliases", "transactionYearVisible")
     return buildJsonObject {
         put("type", "json_schema")
         put("json_schema", buildJsonObject {
@@ -26,6 +26,7 @@ internal fun screenshotResponseFormat(provider: ScreenshotAiProviderId, model: S
                     stringFields.forEach { field -> put(field, buildJsonObject {
                         put("type", buildJsonArray { add("string"); add("null") })
                     }) }
+                    put("transactionYearVisible", buildJsonObject { put("type", buildJsonArray { add("boolean"); add("null") }) })
                     put("amount", buildJsonObject { put("type", buildJsonArray { add("number"); add("null") }) })
                     put("merchantAliases", buildJsonObject {
                         put("type", "array")

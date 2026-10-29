@@ -43,15 +43,16 @@ internal suspend fun resolvePersonalFieldPreference(
         return candidates.filter { it.second == best }.map { it.first }.distinct().singleOrNull()
     }
     val source = unique { row -> row.correctedSource?.takeIf {
-        row.originalSource == event.sourceType && it != row.originalSource && it.isAutomaticLearningSource()
+        row.originalSource.matchesFieldLearningSource(event.sourceType) && it != row.originalSource && it.isAutomaticLearningSource() &&
+            (!it.isGenericImageInput() || it == event.sourceType)
     } }
     val currency = unique { row -> row.correctedCurrencyCode?.takeIf {
-        row.originalSource == event.sourceType && row.originalCurrencyCode == event.currencyCode &&
+        row.originalSource.matchesFieldLearningSource(event.sourceType) && row.originalCurrencyCode == event.currencyCode &&
             it != row.originalCurrencyCode && it in setOf("CNY", "USD", "HKD")
     } }
     val remark = unique { row -> row.correctedRemark?.takeIf {
         row.originalRemark != null && row.originalRemark != it &&
-            row.originalSource == event.sourceType && row.originalCurrencyCode == event.currencyCode &&
+            row.originalSource.matchesFieldLearningSource(event.sourceType) && row.originalCurrencyCode == event.currencyCode &&
             semantic == row.safeProductSemantic &&
             row.originalRemark == event.userRemark.orEmpty() && safeRemarkNumbers(it, event)
     } }
@@ -64,3 +65,8 @@ internal fun safeRemarkNumbers(remark: String, event: ParsedExpenseEvent): Boole
     val present = numbers.findAll(event.ledgerNote + " " + event.userRemark.orEmpty()).map { it.value }.toSet()
     return numbers.findAll(remark).all { it.value in present }
 }
+
+// Generic source names split by input channel; keep existing merchant/product learning compatible.
+private fun SourceType.isGenericImageInput() = this == SourceType.IMAGE || this == SourceType.ONE_SHOT_CAPTURE
+private fun SourceType?.matchesFieldLearningSource(current: SourceType) =
+    this == current || (this?.isGenericImageInput() == true && current.isGenericImageInput())

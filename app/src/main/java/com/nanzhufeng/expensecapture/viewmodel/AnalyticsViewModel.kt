@@ -3,6 +3,9 @@ package com.nanzhufeng.expensecapture.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nanzhufeng.expensecapture.data.repository.LedgerBucket
+import com.nanzhufeng.expensecapture.data.repository.ExpenseRankingPage
+import com.nanzhufeng.expensecapture.data.repository.ExpenseRankingRequest
+import com.nanzhufeng.expensecapture.data.repository.ExpenseRankingSort
 import com.nanzhufeng.expensecapture.data.repository.LedgerBucketDimension
 import com.nanzhufeng.expensecapture.data.repository.LedgerQueryRepository
 import com.nanzhufeng.expensecapture.data.repository.LedgerSummary
@@ -42,7 +45,8 @@ enum class ReportRange(val label: String) {
 
 enum class ChartMode(val label: String) {
     PIE("饼图"),
-    BAR("条形图")
+    BAR("条形图"),
+    RANKING("单笔排行")
 }
 
 enum class BarMode(val label: String, val shortLabel: String) {
@@ -70,6 +74,8 @@ data class AnalyticsUiState(
     val merchantRanking: List<Pair<String, Double>> = emptyList(),
     val sourceRanking: List<Pair<String, Double>> = emptyList(),
     val currencyDistribution: List<Pair<String, Double>> = emptyList(),
+    val rankingRequest: ExpenseRankingRequest = ExpenseRankingRequest(),
+    val rankingPage: ExpenseRankingPage = ExpenseRankingPage(emptyList(), false),
     val errorMessage: String? = null
 ) {
     fun detailQuery(mode: BarMode, label: String): LedgerQuery = when (mode) {
@@ -101,13 +107,22 @@ private data class AnalyticsRangeSelection(
 private data class AnalyticsBuckets(
     val summary: LedgerSummary,
     val days: List<LedgerBucket>,
-    val dimension: List<LedgerBucket>
+    val dimension: List<LedgerBucket>,
+    val ranking: ExpenseRankingPage? = null
 )
 
 private data class AnalyticsRequest(
     val selection: AnalyticsRangeSelection,
     val barMode: BarMode,
-    val today: LocalDate
+    val today: LocalDate,
+    val ranking: ExpenseRankingRequest? = null,
+    val revision: Int = 0
+)
+
+private data class AnalyticsRankingSelection(
+    val enabled: Boolean = false,
+    val request: ExpenseRankingRequest = ExpenseRankingRequest(),
+    val revision: Int = 0
 )
 
 private sealed interface AnalyticsRead {
@@ -130,6 +145,7 @@ class AnalyticsViewModel(
 ) : ViewModel() {
     private val selection = MutableStateFlow(AnalyticsRangeSelection(ReportRange.ALL, "", ""))
     private val barModes = MutableStateFlow(BarMode.CATEGORY)
+    private val rankingSelection = MutableStateFlow(AnalyticsRankingSelection())
     private val _uiState = MutableStateFlow(AnalyticsUiState())
     val uiState: StateFlow<AnalyticsUiState> = _uiState.asStateFlow()
 
@@ -140,8 +156,8 @@ class AnalyticsViewModel(
         viewModelScope.launch(dispatcher) {
             active.flatMapLatest { visible ->
                 if (!visible) return@flatMapLatest kotlinx.coroutines.flow.emptyFlow<AnalyticsRead>()
-                combine(selection, barModes, currentDates) { range, barMode, currentDate ->
-                    AnalyticsRequest(range, barMode, currentDate)
+                combine(selection, barModes, currentDates, rankingSelection) { range, barMode, currentDate, ranking ->
+                    AnalyticsRequest(range, barMode, currentDate, ranking.request.takeIf { ranking.enabled }, ranking.revision)
                 }.distinctUntilChanged().flatMapLatest(::observeRequest)
             }.collect(::applyRead)
         }
@@ -157,12 +173,56 @@ class AnalyticsViewModel(
             customEnd = customEnd,
             errorMessage = null
         )
+        changeRankingRequest(rankingSelection.value.request.copy(offset = 0))
         selection.value = next
     }
 
     fun updateChartMode(mode: ChartMode) {
-        _uiState.value = _uiState.value.copy(chartMode = mode)
+        val changedReadPath = (mode == ChartMode.RANKING) != rankingSelection.value.enabled
+        _uiState.value = _uiState.value.copy(
+            chartMode = mode,
+            status = if (changedReadPath) AnalyticsReadStatus.LOADING else _uiState.value.status,
+            errorMessage = null
+        )
+        rankingSelection.value = rankingSelection.value.copy(enabled = mode == ChartMode.RANKING)
     }
+
+    fun retryRanking() {
+        if (rankingSelection.value.enabled) {
+            _uiState.value = _uiState.value.copy(status = AnalyticsReadStatus.LOADING, errorMessage = null)
+            rankingSelection.value = rankingSelection.value.copy(revision = rankingSelection.value.revision + 1)
+        }
+    }
+
+    fun updateRankingSort(sort: ExpenseRankingSort) {
+        if (sort != rankingSelection.value.request.sort) {
+            changeRankingRequest(ExpenseRankingRequest(sort = sort))
+        }
+    }
+
+    fun previousRankingPage() {
+        val request = rankingSelection.value.request
+        if (rankingSelection.value.enabled && _uiState.value.status != AnalyticsReadStatus.LOADING && request.offset > 0) {
+            changeRankingRequest(request.copy(offset = (request.offset - request.limit).coerceAtLeast(0)))
+        }
+    }
+
+    fun nextRankingPage() {
+        val request = rankingSelection.value.request
+        if (rankingSelection.value.enabled && _uiState.value.status != AnalyticsReadStatus.LOADING && _uiState.value.rankingPage.hasNext) {
+            changeRankingRequest(request.copy(offset = request.offset + request.limit))
+        }
+    }
+
+    private fun changeRankingRequest(request: ExpenseRankingRequest) {
+        if (request == rankingSelection.value.request) return
+        _uiState.value = _uiState.value.copy(rankingRequest = request, status = AnalyticsReadStatus.LOADING, errorMessage = null)
+        rankingSelection.value = rankingSelection.value.copy(request = request)
+    }
+
+    private fun isCurrent(request: AnalyticsRequest): Boolean =
+        request.selection == selection.value && request.barMode == barModes.value && request.revision == rankingSelection.value.revision &&
+            request.ranking == rankingSelection.value.request.takeIf { rankingSelection.value.enabled }
 
     fun updateBarMode(mode: BarMode) {
         _uiState.value = _uiState.value.copy(barMode = mode)
@@ -171,6 +231,11 @@ class AnalyticsViewModel(
 
     private fun observeRequest(request: AnalyticsRequest): Flow<AnalyticsRead> {
         val query = request.selection.toQuery(request.today, zoneId)
+        if (request.ranking != null) {
+            return combine(repository.observeSummary(query), repository.observeExpenseRanking(query, request.ranking)) { summary, page ->
+                AnalyticsRead.Success(request, query, AnalyticsBuckets(summary, emptyList(), emptyList(), page)) as AnalyticsRead
+            }.catch { emit(AnalyticsRead.Failure(request, it)) }
+        }
         return combine(
             repository.observeSummary(query),
             repository.observeBuckets(query, LedgerBucketDimension.DAY, zoneId),
@@ -191,8 +256,13 @@ class AnalyticsViewModel(
     private fun applyRead(read: AnalyticsRead) {
         when (read) {
             is AnalyticsRead.Success -> {
-                if (read.request.selection != selection.value || read.request.barMode != barModes.value) return
+                if (!isCurrent(read.request)) return
                 val data = read.data
+                if (data.ranking?.items?.isEmpty() == true && (read.request.ranking?.offset ?: 0) > 0) {
+                    val request = requireNotNull(read.request.ranking)
+                    changeRankingRequest(request.copy(offset = (request.offset - request.limit).coerceAtLeast(0)))
+                    return
+                }
                 val categoryRows = if (read.request.barMode == BarMode.CATEGORY) data.dimension.mapNotNull { bucket ->
                     runCatching { L1Category.valueOf(bucket.key).label }.getOrNull()?.let { it to bucket.spendingCny }
                 } else emptyList()
@@ -206,7 +276,7 @@ class AnalyticsViewModel(
                     Region.entries.firstOrNull { it.name == bucket.key }?.analyticsLabel()?.let { it to bucket.spendingCny }
                 } else emptyList()
                 _uiState.value = _uiState.value.copy(
-                    status = if (data.summary.recordCount == 0) AnalyticsReadStatus.EMPTY else AnalyticsReadStatus.READY,
+                    status = if (data.ranking?.items?.isEmpty() ?: (data.summary.recordCount == 0)) AnalyticsReadStatus.EMPTY else AnalyticsReadStatus.READY,
                     query = read.query,
                     range = read.request.selection.range,
                     customStart = read.request.selection.customStart,
@@ -220,11 +290,13 @@ class AnalyticsViewModel(
                     merchantRanking = merchantRows,
                     sourceRanking = sourceRows,
                     currencyDistribution = currencyRows,
+                    rankingRequest = rankingSelection.value.request,
+                    rankingPage = data.ranking ?: ExpenseRankingPage(emptyList(), false),
                     errorMessage = null
                 )
             }
             is AnalyticsRead.Failure -> if (
-                read.request.selection == selection.value && read.request.barMode == barModes.value
+                isCurrent(read.request)
             ) {
                 _uiState.value = _uiState.value.copy(
                     status = AnalyticsReadStatus.ERROR,

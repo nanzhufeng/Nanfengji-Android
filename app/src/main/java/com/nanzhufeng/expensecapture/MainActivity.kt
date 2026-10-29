@@ -17,7 +17,6 @@ import android.os.CancellationSignal
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
-import android.widget.EditText
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -133,6 +132,7 @@ import com.nanzhufeng.expensecapture.ui.settings.canLeaveBackupRestore
 import com.nanzhufeng.expensecapture.ui.settings.tableImportMimeTypes
 import com.nanzhufeng.expensecapture.ui.settings.SubscriptionPlansScreen
 import com.nanzhufeng.expensecapture.ui.theme.ExpenseCaptureTheme
+import com.nanzhufeng.expensecapture.ui.theme.AppSkin
 import com.nanzhufeng.expensecapture.viewmodel.CategoryManagerViewModel
 import com.nanzhufeng.expensecapture.viewmodel.AppNavigationViewModel
 import com.nanzhufeng.expensecapture.viewmodel.AppCurrentDateClock
@@ -759,6 +759,11 @@ class MainActivity : ComponentActivity() {
                                     state = analyticsState,
                                     onRangeChange = analyticsViewModel::updateRange,
                                     onChartModeChange = analyticsViewModel::updateChartMode,
+                                    onRankingSortChange = analyticsViewModel::updateRankingSort,
+                                    onPreviousRankingPage = analyticsViewModel::previousRankingPage,
+                                    onNextRankingPage = analyticsViewModel::nextRankingPage,
+                                    onRetryRanking = analyticsViewModel::retryRanking,
+                                    onOpenExpense = { navigationViewModel.openEditor(it.toEditorDraft()) },
                                     onBarModeChange = analyticsViewModel::updateBarMode,
                                     onOpenDetail = navigationViewModel::openReportDetail,
                                     onCreateExpense = {
@@ -962,7 +967,7 @@ class MainActivity : ComponentActivity() {
                                     onOpenSubscriptions = navigationViewModel::openSubscriptionManager,
                                     privateLedgerVisibility = privateLedgerVisibility,
                                     onRequestPrivateLedgerAccess = {
-                                        authenticatePrivateLedger {
+                                        authenticatePrivateLedger(selectedSkin) {
                                             app.privateLedgerAccess.unlock()
                                         }
                                     },
@@ -1716,16 +1721,17 @@ class MainActivity : ComponentActivity() {
         return enabledListeners.contains(packageName)
     }
 
-    private fun authenticatePrivateLedger(onAuthenticated: () -> Unit) {
+    private fun authenticatePrivateLedger(skin: AppSkin, onAuthenticated: () -> Unit) {
         val app = application as ExpenseCaptureApplication
         if (app.privateLedgerTotp.configured) {
-            AlertDialog.Builder(this)
+            val dialogContext = com.nanzhufeng.expensecapture.ui.theme.appSkinDialogContext(this, skin.tokens)
+            AlertDialog.Builder(dialogContext)
                 .setTitle("验证显示")
                 .setItems(arrayOf("系统验证", "Google Authenticator")) { _, selected ->
                     if (selected == 0) authenticatePrivateLedgerWithDevice(onAuthenticated)
-                    else promptPrivateLedgerTotp(app, onAuthenticated)
+                    else promptPrivateLedgerTotp(app, skin, onAuthenticated)
                 }
-                .show()
+                .show().also { com.nanzhufeng.expensecapture.ui.theme.centerAppSkinDialogTitle(it) }
             return
         }
         authenticatePrivateLedgerWithDevice(onAuthenticated)
@@ -1767,14 +1773,16 @@ class MainActivity : ComponentActivity() {
 
     private fun promptPrivateLedgerTotp(
         app: ExpenseCaptureApplication,
+        skin: AppSkin,
         onAuthenticated: () -> Unit
     ) {
-        val codeInput = EditText(this).apply {
+        val dialogContext = com.nanzhufeng.expensecapture.ui.theme.appSkinDialogContext(this, skin.tokens)
+        val codeInput = com.nanzhufeng.expensecapture.ui.theme.appSkinDialogInput(dialogContext, skin.tokens).apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
             hint = "请输入6位动态码"
             gravity = Gravity.CENTER
         }
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(dialogContext)
             .setTitle("Google Authenticator 验证")
             .setView(codeInput)
             .setNegativeButton("取消", null)
@@ -1782,6 +1790,7 @@ class MainActivity : ComponentActivity() {
             .create()
             .also { dialog ->
                 dialog.setOnShowListener {
+                    com.nanzhufeng.expensecapture.ui.theme.centerAppSkinDialogTitle(dialog)
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         if (app.privateLedgerTotp.verify(codeInput.text.toString())) {
                             dialog.dismiss()

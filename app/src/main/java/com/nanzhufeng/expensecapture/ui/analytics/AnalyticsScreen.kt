@@ -34,8 +34,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.height
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
 import com.nanzhufeng.expensecapture.ui.home.AppSkinHeaderArtwork
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinVisualRecipe
 import com.nanzhufeng.expensecapture.ui.common.MaterialPageHeader
@@ -52,6 +50,7 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nanzhufeng.expensecapture.data.repository.ExpenseRankingSort
 import com.nanzhufeng.expensecapture.data.db.ExpenseEntity
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerPageDirection
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerQuery
@@ -70,7 +69,6 @@ import com.nanzhufeng.expensecapture.ui.common.appDatePickerColors
 import com.nanzhufeng.expensecapture.ui.common.rememberAppDatePickerState
 import com.nanzhufeng.expensecapture.ui.common.showAppDatePicker
 import com.nanzhufeng.expensecapture.ui.theme.LocalAppSkinTokens
-import com.nanzhufeng.expensecapture.ui.presentation.MoneyText
 import com.nanzhufeng.expensecapture.viewmodel.AnalyticsUiState
 import com.nanzhufeng.expensecapture.viewmodel.AnalyticsReadStatus
 import com.nanzhufeng.expensecapture.viewmodel.BarMode
@@ -97,7 +95,12 @@ fun AnalyticsScreen(
     onBarModeChange: (BarMode) -> Unit,
     onOpenDetail: (ReportDrilldown) -> Unit,
     onCreateExpense: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRankingSortChange: (ExpenseRankingSort) -> Unit = {},
+    onPreviousRankingPage: () -> Unit = {},
+    onNextRankingPage: () -> Unit = {},
+    onRetryRanking: () -> Unit = {},
+    onOpenExpense: (ExpenseEntity) -> Unit = {}
 ) {
     val colors = LocalAppSkinTokens.current
     val recipe = LocalAppSkinVisualRecipe.current
@@ -132,6 +135,15 @@ fun AnalyticsScreen(
     val customEnd = state.customEnd
     val chartMode = state.chartMode
     val barMode = state.barMode
+    val contentScroll = rememberScrollState()
+    var lastRankingScrollKey by rememberSaveable { mutableStateOf("") }
+    val rankingScrollKey = "${state.rankingRequest.sort}:${state.rankingRequest.offset}:$range:$customStart:$customEnd"
+    LaunchedEffect(chartMode, rankingScrollKey) {
+        if (chartMode == ChartMode.RANKING && rankingScrollKey != lastRankingScrollKey) {
+            contentScroll.scrollTo(0)
+            lastRankingScrollKey = rankingScrollKey
+        }
+    }
 
     Box(
         modifier = modifier
@@ -145,28 +157,18 @@ fun AnalyticsScreen(
             modifier = Modifier.fillMaxSize().blur(radius = sheetBackdropBlur, edgeTreatment = BlurredEdgeTreatment.Unbounded)
         ) {
             Column(Modifier.onSizeChanged { heroHeight = it.height }) {
-                    MaterialPageHeader(title = "图表", onBack = onBack, circleBackButton = true) {
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                            .semantics { contentDescription = "查看总支出明细" }
-                            .clickable { onOpenDetail(ReportDrilldown("总支出明细", state.query)) }) {
-                            Text("支出", style = MaterialTheme.typography.labelSmall,
-                                color = androidx.compose.material3.LocalContentColor.current.copy(alpha = 0.82f))
-                            Text(if (state.status == AnalyticsReadStatus.LOADING) "—" else MoneyText.cny(state.totalCny),
-                                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                                color = androidx.compose.material3.LocalContentColor.current)
-                        }
-                    }
+                MaterialPageHeader(title = chartMode.label, onBack = onBack, circleBackButton = true) {}
             }
             Column(
                 modifier = Modifier.weight(1f).fillMaxWidth()
                     .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                     .background(colors.surface)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(contentScroll)
                     .padding(horizontal = 20.dp).padding(top = 18.dp, bottom = 64.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 when (state.status) {
-                    AnalyticsReadStatus.LOADING -> Text("正在更新图表…", color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    AnalyticsReadStatus.LOADING -> Text(if (chartMode == ChartMode.RANKING) "正在更新排行…" else "正在更新图表…", color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
                     AnalyticsReadStatus.ERROR -> Text(state.errorMessage ?: "图表读取失败", color = colors.error, style = MaterialTheme.typography.bodySmall)
                     AnalyticsReadStatus.READY, AnalyticsReadStatus.EMPTY -> Unit
                 }
@@ -182,6 +184,10 @@ fun AnalyticsScreen(
                             title = barMode.label, rows = chartRows, onCreateExpense = onCreateExpense,
                             onRowClick = { label -> onOpenDetail(ReportDrilldown("$label 明细", state.detailQuery(barMode, label))) }
                         )
+                        ChartMode.RANKING -> ExpenseRankingList(
+                            state = state, onOpenExpense = onOpenExpense,
+                            onPrevious = onPreviousRankingPage, onNext = onNextRankingPage, onRetry = onRetryRanking
+                        )
                     }
                 }
             }
@@ -190,7 +196,8 @@ fun AnalyticsScreen(
         ReportBottomFilterBar(
             range = reportRangeLabel(range, customStart, customEnd),
             chartMode = chartMode.label,
-            dimension = barMode.shortLabel,
+            dimension = if (chartMode == ChartMode.RANKING) state.rankingRequest.sort.label else barMode.shortLabel,
+            ranking = chartMode == ChartMode.RANKING,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .blur(
@@ -221,6 +228,8 @@ fun AnalyticsScreen(
                 barMode = barMode,
                 customStart = customStart,
                 customEnd = customEnd,
+                rankingSort = state.rankingRequest.sort,
+                onRankingSort = { onRankingSortChange(it); dismissSheet() },
                 sheetState = filterSheetState,
                 onDismiss = dismissSheet,
                 onRange = {
@@ -247,6 +256,7 @@ private fun ReportBottomFilterBar(
     range: String,
     chartMode: String,
     dimension: String,
+    ranking: Boolean,
     modifier: Modifier = Modifier,
     onOpen: (ReportFilterSheet) -> Unit
 ) {
@@ -260,7 +270,7 @@ private fun ReportBottomFilterBar(
                 onOpen(ReportFilterSheet.CHART)
             },
             FilterBarItemSpec("dimension", dimension, SuishoujiColors.MistBlue) {
-                onOpen(ReportFilterSheet.DIMENSION)
+                onOpen(if (ranking) ReportFilterSheet.SORT else ReportFilterSheet.DIMENSION)
             }
         )
     )
@@ -275,6 +285,8 @@ private fun ReportFilterSheet(
     barMode: BarMode,
     customStart: String,
     customEnd: String,
+    rankingSort: ExpenseRankingSort,
+    onRankingSort: (ExpenseRankingSort) -> Unit,
     sheetState: SheetState,
     onDismiss: () -> Unit,
     onRange: (ReportRange) -> Unit,
@@ -326,6 +338,9 @@ private fun ReportFilterSheet(
                 ReportFilterSheet.CHART -> ChartMode.entries.forEach { item ->
                     ReportSheetOption(item.label, item == chartMode, chartModeAccent(item), iconKindForChartMode(item)) { onChartMode(item) }
                 }
+                ReportFilterSheet.SORT -> ExpenseRankingSort.entries.forEach { item ->
+                    ReportSheetOption(item.label, item == rankingSort, colors.primaryAccent, FlatIconKind.STATS_ALL) { onRankingSort(item) }
+                }
                 ReportFilterSheet.DIMENSION -> BarMode.entries.filterNot { it == BarMode.MERCHANT }.forEach { item ->
                     ReportSheetOption(item.label, item == barMode, barModeAccent(item), iconKindForBarMode(item)) { onBarMode(item) }
                 }
@@ -352,7 +367,7 @@ private fun ReportSheetOption(
 private fun reportSheetAccent(sheet: ReportFilterSheet): Color = when (sheet) {
     ReportFilterSheet.RANGE -> SuishoujiColors.WarmOrange
     ReportFilterSheet.CHART -> SuishoujiColors.MossGreen
-    ReportFilterSheet.DIMENSION -> SuishoujiColors.MistBlue
+    ReportFilterSheet.DIMENSION, ReportFilterSheet.SORT -> SuishoujiColors.MistBlue
 }
 
 private fun reportRangeLabel(range: ReportRange, customStart: String, customEnd: String): String {
@@ -365,8 +380,9 @@ private fun reportRangeLabel(range: ReportRange, customStart: String, customEnd:
 
 private enum class ReportFilterSheet(val title: String) {
     RANGE("时间范围"),
-    CHART("图表类型"),
-    DIMENSION("统计维度")
+    CHART("展示方式"),
+    DIMENSION("统计维度"),
+    SORT("金额排序")
 }
 
 @Composable
@@ -418,11 +434,13 @@ internal fun ReportDetailLoadTrigger(
 private fun chartModeMark(mode: ChartMode): String = when (mode) {
     ChartMode.PIE -> "图"
     ChartMode.BAR -> "条"
+    ChartMode.RANKING -> "榜"
 }
 
 private fun chartModeAccent(mode: ChartMode): Color = when (mode) {
     ChartMode.PIE -> SuishoujiColors.MossGreen
     ChartMode.BAR -> SuishoujiColors.MistBlue
+    ChartMode.RANKING -> SuishoujiColors.WarmOrange
 }
 
 private fun barModeMark(mode: BarMode): String = when (mode) {
@@ -460,7 +478,11 @@ private fun iconKindForReportRange(range: ReportRange): FlatIconKind = iconKindF
 )
 
 private fun iconKindForChartMode(mode: ChartMode): FlatIconKind = iconKindForSelection(
-    if (mode == ChartMode.PIE) SelectionIconKey.PIE else SelectionIconKey.BAR
+    when (mode) {
+        ChartMode.PIE -> SelectionIconKey.PIE
+        ChartMode.BAR -> SelectionIconKey.BAR
+        ChartMode.RANKING -> SelectionIconKey.ALL
+    }
 )
 
 private fun iconKindForBarMode(mode: BarMode): FlatIconKind = iconKindForSelection(

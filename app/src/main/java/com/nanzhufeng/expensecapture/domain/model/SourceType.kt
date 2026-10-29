@@ -14,5 +14,6 @@ enum class SourceType {
     IMAGE,
     MANUAL,
     SUBSCRIPTION_PLAN,
-    UNKNOWN
+    UNKNOWN,
+    ONE_SHOT_CAPTURE
 }

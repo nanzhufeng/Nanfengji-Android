@@ -792,7 +792,7 @@ object FullBackupArchive {
 
     private val L1_CATEGORIES = com.nanzhufeng.expensecapture.domain.model.L1Category.entries.map { it.name }.toSet()
     private val REGIONS = setOf("CN", "US", "HK")
-    private val SOURCES = setOf("ALIPAY", "WECHAT_PAY", "BANK_CARD", "CREDIT_CARD", "JD_BAITIAO", "MEITUAN_MONTHLY_PAY", "TAOBAO", "PINDUODUO", "CSV", "XLSX", "IMAGE", "MANUAL", "SUBSCRIPTION_PLAN", "UNKNOWN")
+    private val SOURCES = com.nanzhufeng.expensecapture.domain.model.SourceType.entries.map { it.name }.toSet()
     private val EVENT_TYPES = setOf("EXPENSE", "REPAYMENT", "REFUND", "TRANSFER", "INCOME", "ABNORMAL")
     private val CADENCES = setOf("MONTHLY", "YEARLY")
     private val NOTIFICATION_DECISIONS = setOf("IMPORTED", "DUPLICATE", "REQUIRES_REVIEW", "REJECTED_PENDING", "REJECTED_FAILURE")

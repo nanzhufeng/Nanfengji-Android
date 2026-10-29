@@ -11,17 +11,15 @@
 
 参考时默认继承经过验证的产品原则、架构所有权、设计方法和验收标准；南枫记专属的信息架构、六皮肤名称、精确色值和业务规则只能作为样本，不能不加判断地复制到其他产品。
 
-## 当前版本界面预览（v1.0.20）
+## v1.0.21 界面预览（2026-10-29）
 
-以下四页来自 v1.0.20/code22 同一冻结、非 debuggable Release 兼容包：本次独立 Android 15 模拟器，1140 × 2616 / 442dpi、标准字体、玄岩浮影皮肤。通过实际表格导入入口导入 3 条合成账本，总支出 46.80 元；未登录，不含真实消费或账号数据。模拟器页面不代表物理手势、长期 OEM 或真实模型／云验收。[截图与候选说明](docs/screenshots/README.md)。
+当前中性炭黑皮肤，页面、卡片、控件与弹窗通过明暗层次区分。一键采集和手动图片导入分别标记，已识别的具体平台名称保持。
 
-| 首页 | 流水 |
-|---|---|
-| ![南枫记首页](docs/screenshots/home.png) | ![南枫记流水](docs/screenshots/ledger.png) |
+以下截图来自 v1.0.21/code23 冻结 Release 在独立 Android 15 模拟器上的真实页面，720 × 1600 / 280dpi、标准字体。通过正常文件选择导入3条合成账单，总支出46.80元；未登录、不含真实消费或账号。模拟器截图不代表主设备手势、长期OEM或真实模型／云验收。[截图与候选说明](docs/screenshots/README.md)。
 
-| 图表 | 设置 |
-|---|---|
-| ![南枫记图表](docs/screenshots/reports.png) | ![南枫记设置](docs/screenshots/settings.png) |
+| 首页 | 流水 | 导入与导出 |
+|---|---|---|
+| ![南枫记炭黑首页](docs/screenshots/home.png) | ![南枫记炭黑流水](docs/screenshots/ledger.png) | ![南枫记炭黑导入导出](docs/screenshots/export.png) |
 
 ## 技术栈
 
@@ -84,8 +82,8 @@ app/build/outputs/apk/nanfeng/日期_南枫记-Android_v当前版本_正式版.a
 
 ## 隐私与验证资产
 
-真实账单图片、包含真实消费数据的设备截图、验收数据库、签名密钥、本机配置、构建缓存和 APK 均不会进入源码提交。README 中的脱敏截图必须注明对应版本／候选；当前四图绑定本次冻结候选，历史截图说明保留在Git中，不能用同版本号推定其他候选等价。正式 APK 通过 GitHub Release 单独发布。
+真实账单图片、包含真实消费数据的设备截图、验收数据库、签名密钥、本机配置、构建缓存和 APK 均不会进入源码提交。README 中的脱敏截图必须注明对应版本／候选；当前三图绑定本次冻结候选，历史截图说明保留在Git中，不能用同版本号推定其他候选等价。正式 APK 通过 GitHub Release 单独发布。
 
 `verification/` 与 `artifacts/` 只属于本机验收层，不进入 GitHub 源码快照；公开仓库中的回归依据以测试代码、脱敏夹具和项目文档为准。
 
-本地中文兼容更新包对应的本次GitHub附件为 `20261021_Nanfengji-Android_v1.0.20_CompatibilityUpdate.apk`，沿用历史兼容证书；非debuggable Release与独立生产签名身份分别说明。
+本地中文兼容更新包对应的本次GitHub附件为 `20261029_Nanfengji-Android_v1.0.21_CompatibilityUpdate.apk`，沿用历史兼容证书；非debuggable Release与独立生产签名身份分别说明。

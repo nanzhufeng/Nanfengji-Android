@@ -57,6 +57,7 @@ internal data class HistoricalOrderFacts(
     // Immutable, per-capture facts: reuse parsing across learning's two decision passes.
     val decodedSummary by lazy { ScreenshotAnalysisSummaryCodec.decode(analysisSummary) }
     val orderIdentity by lazy { ScreenshotOrderEvidence.from(rawText, parsedAmount) }
+    val orderId: String? get() = decodedSummary?.resolvedFacts?.orderId ?: orderIdentity?.orderId
 }
 
 internal data class ResolvedOrderFacts(
@@ -200,7 +201,7 @@ internal object ScreenshotOrderDecisionCore {
                     ScreenshotMerchantTextRoleClassifier.canBecomeMerchant(event.merchant) &&
                     pageEvidence.platform?.value?.sourceType
                         ?.let { platformSource ->
-                            event.sourceType == SourceType.IMAGE || event.sourceType == platformSource
+                            event.sourceType in setOf(SourceType.IMAGE, SourceType.ONE_SHOT_CAPTURE) || event.sourceType == platformSource
                         } != false
             }
         val contributions = buildList {
@@ -712,13 +713,24 @@ internal object ScreenshotOrderDecisionCore {
                 .mapNotNull { input.categoryCatalog.canonicalAutomaticChoice(it.choice) }
                 .distinct().singleOrNull()
         }
-        val category = input.categoryCatalog.canonicalAutomaticChoice(input.personalPreference) ?: modelCategory ?: semanticCategory
+        val specificCategory = input.categoryCatalog.canonicalAutomaticChoice(input.personalPreference) ?: modelCategory ?: semanticCategory
         val eventType = input.personalEventType?.takeUnless { it == EventType.ABNORMAL } ?: candidate?.eventType?.let { value ->
             EventType.entries.firstOrNull { it.name == value && it != EventType.ABNORMAL }
         }
+        // Explicit user policy: known transactions may be recorded before their category is known.
+        // Keep this fallback in the final decision owner, after learned/model/semantic categories.
+        // It cannot fill money, direction, content, remark or a missing/invalid transaction time,
+        // and must resolve the actual enabled Other category (including a user rename).
+        val unclassifiedCategory = if (specificCategory == null && candidate != null &&
+            fields?.transactionTimestamp != null &&
+            com.nanzhufeng.expensecapture.data.ai.ScreenshotAiCandidateUsefulness.missingFields(
+                candidate.copy(eventType = eventType?.name), input.categoryCatalog) == listOf("分类")) {
+            input.categoryCatalog.canonicalChoice(CategoryChoice(L1Category.OTHER_ABNORMAL, "其他消费"))
+        } else null
+        val category = specificCategory ?: unclassifiedCategory
         // 回退调用的历史错误只说明当时不完整；个人偏好补齐分类后，按最终字段重新判定。
         // 仍要求金额、收支方向和可用模型交易内容，不用本地猜测补造交易事实。
-        val unresolvedModelFailure = !input.modelFailureReason.isNullOrBlank() &&
+        val unresolvedModelFailure = unclassifiedCategory == null && !input.modelFailureReason.isNullOrBlank() &&
             (candidate == null || !com.nanzhufeng.expensecapture.data.ai.ScreenshotAiCandidateUsefulness.isComplete(
                 candidate.copy(categoryHint = category?.let { "${it.l1.label}/${it.l2}" }, eventType = eventType?.name),
                 input.categoryCatalog
@@ -726,6 +738,7 @@ internal object ScreenshotOrderDecisionCore {
         val hasTransactionContent = merchant.isNotBlank() || !candidate?.productName.isNullOrBlank() ||
             !candidate?.ledgerRemark.isNullOrBlank()
         if (amount == null || category == null || eventType == null || !hasTransactionContent ||
+            (!candidate?.transactionTimeText.isNullOrBlank() && fields?.transactionTimestamp == null) ||
             unresolvedModelFailure) {
             return ScreenshotOrderDecisionResult(
                 rawText, null, emptyList(), ScreenshotLedgerAction.REVIEW_REQUIRED,
@@ -769,6 +782,7 @@ internal object ScreenshotOrderDecisionCore {
             ScreenshotDecisionTrace(
                 acceptedEvidence = listOfNotNull(
                     "model-authoritative",
+                    "unclassified-category".takeIf { unclassifiedCategory != null },
                     "personal-category-learning".takeIf { input.categoryCatalog.canonicalAutomaticChoice(input.personalPreference) != null }
                 ),
                 historyComparisons = comparisons
@@ -797,7 +811,10 @@ internal object ScreenshotOrderDecisionCore {
             matchedExpenseId = duplicate?.linkedExpenseId,
             repairMatchedExpense = duplicate?.linkedExpenseId != null &&
                 duplicate.repairEligible &&
-                facts.timeSource == ScreenshotTransactionTimeSource.ORDER_TIME &&
+                (facts.timeSource == ScreenshotTransactionTimeSource.ORDER_TIME ||
+                    (facts.timeSource == ScreenshotTransactionTimeSource.ORDER_DATE &&
+                        duplicate.decodedSummary?.timeSource == ScreenshotTransactionTimeSource.CAPTURED_AT.name &&
+                        facts.orderId != null && facts.orderId == duplicate.orderId)) &&
                 duplicate.parsedAmount?.let { abs(it - facts.settlementAmount) <= AMOUNT_TOLERANCE } == true &&
                 duplicate.parsedMerchant?.let(MerchantNormalizer::normalize) == facts.normalizedMerchant,
             provenDistinctOrder = duplicate == null && comparisons.none { it.result == INSUFFICIENT }
@@ -1205,8 +1222,7 @@ internal object ScreenshotOrderDecisionCore {
             // 当成字段有效性的门槛。
             amount = amount?.let(::abs)?.takeIf { it.isFinite() && it > 0.0 },
             transactionTimestamp = transactionTimeText
-                ?.let { value -> "交易时间：$value".extractScreenshotTransactionTimestamp(capturedAt) }
-                ?.takeIf { timestamp -> timestamp.source == ScreenshotTransactionTimeSource.ORDER_TIME },
+                ?.modelTransactionTimestamp(capturedAt, transactionYearVisible),
             platform = platform?.toScreenshotPlatform(),
             category = categoryHint?.let(categoryCatalog::resolveLabel),
             ledgerNote = LedgerRemarkComposer.compose(productName ?: remark)
@@ -1243,8 +1259,7 @@ internal object ScreenshotOrderDecisionCore {
             ?.let(::abs)
             ?.takeIf { it > 0.0 }
         val transactionTimestamp = valueAfter("交易时间")
-            ?.let { value -> "交易时间：$value".extractScreenshotTransactionTimestamp(capturedAt) }
-            ?.takeIf { timestamp -> timestamp.source == ScreenshotTransactionTimeSource.ORDER_TIME }
+            ?.modelTransactionTimestamp(capturedAt)
         val platform = valueAfter("平台")?.toScreenshotPlatform()
         val category = valueAfter("分类建议")?.let(categoryCatalog::resolveLabel)
         val ledgerNote = LedgerRemarkComposer.compose(valueAfter("备注"))
@@ -1281,7 +1296,7 @@ internal object ScreenshotOrderDecisionCore {
         historical: HistoricalOrderFacts
     ): ScreenshotHistoryComparison {
         val previousIdentity = historical.orderIdentity
-        val previousOrderId = previousIdentity?.orderId
+        val previousOrderId = historical.orderId
         if (current.orderId != null && previousOrderId != null) {
             return if (current.orderId == previousOrderId) {
                 comparison(historical, SAME_ORDER, "same-order-id")

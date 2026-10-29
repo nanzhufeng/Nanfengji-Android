@@ -41,7 +41,7 @@ data class SourceStatus(
 
 fun List<SourceStatus>.recordMethodStatuses(): List<SourceStatus> {
     val bySource = associateBy { it.source }
-    return listOf(SourceType.CSV, SourceType.IMAGE, SourceType.MANUAL)
+    return listOf(SourceType.ONE_SHOT_CAPTURE, SourceType.CSV, SourceType.IMAGE, SourceType.MANUAL)
         .mapNotNull(bySource::get)
 }
 
@@ -49,6 +49,7 @@ private fun SourceType.recordMode(): String = when (this) {
     SourceType.ALIPAY, SourceType.WECHAT_PAY, SourceType.BANK_CARD, SourceType.CREDIT_CARD -> "通知读取 / CSV"
     SourceType.JD_BAITIAO, SourceType.MEITUAN_MONTHLY_PAY -> "消费计入，还款排除"
     SourceType.CSV, SourceType.XLSX -> "CSV / XLSX"
+    SourceType.ONE_SHOT_CAPTURE -> "主动采集"
     SourceType.IMAGE -> "OCR 识别"
     SourceType.MANUAL -> "手动录入"
     SourceType.SUBSCRIPTION_PLAN -> "自动扣款计划"
@@ -68,6 +69,7 @@ private fun buildSourceStatuses(rows: List<LedgerSourceStatus>): List<SourceStat
         SourceType.MEITUAN_MONTHLY_PAY,
         SourceType.CSV,
         SourceType.IMAGE,
+        SourceType.ONE_SHOT_CAPTURE,
         SourceType.MANUAL
     ).map { source ->
         val sourceRows = grouped[source].orEmpty()

@@ -31,6 +31,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -267,6 +268,7 @@ internal class OpenAiCompatibleScreenshotAiProvider(
             merchantAliases = candidateRoot.stringListAt("merchantAliases"),
             amount = candidateRoot.numberAt("amount"),
             transactionTimeText = candidateRoot.stringAt("transactionTime"),
+            transactionYearVisible = (candidateRoot["transactionYearVisible"] as? JsonPrimitive)?.booleanOrNull,
             platform = candidateRoot.stringAt("platform"),
             categoryHint = candidateRoot.stringAt("categoryHint"),
             productName = candidateRoot.stringAt("productName") ?: candidateRoot.stringAt("remark"),
@@ -397,12 +399,14 @@ internal class OpenAiCompatibleScreenshotAiProvider(
         下方“用户修正学习规则”是分类最高优先级：先识别原图的商户和商品/服务，再匹配强制规则；匹配时 categoryHint 必须采用用户选择。
         未命中强制规则时，必须从修正样本归纳商品/服务语义与分类之间的规律，选取与原图最相近的用户分类直接填入 categoryHint；不能因为没有完全相同的商户或商品就要求用户重新选择。只有原图无法识别任何交易商品/服务语义时才可填 null；不匹配时不得生搬硬套。
         不要输出候选列表。确实无法确认的字段才填 null。
+        transactionYearVisible 标明原图是否明确出现年份：有年份为 true，仅有月日为 false，无交易日期为 null。没有年份时 transactionTime 只返回 MM-DD HH:mm:ss 或 MM-DD，禁止推测或补写年份，应用统一补本年。即使你误补了年份，transactionYearVisible 也必须按原图实际可见信息填写 false。
+        transactionTime 必须提取原图明确展示的交易／支付日期与时间。完整时间用 YYYY-MM-DD HH:mm:ss；只有年月日时用 YYYY-MM-DD，不能因为缺时分秒而丢掉日期。不要补造时分秒，不用状态栏时间、采集时间、预计送达时间替代交易日期。原图完全没有交易日期才填 null；缺少的时分秒由应用按本次录入时刻补齐。
         orderId 只填写原图明确显示的完整交易或支付订单号，不把门店编号、车牌、电话、优惠码当订单号；没有就填 null，不能因此拒绝录入。
         用户修正学习规则：
         $personalContext
         eventType 必须为 EXPENSE、INCOME、REFUND、TRANSFER、REPAYMENT 之一，无法确认填 null。非交易截图返回 NOT_TRANSACTION，其他字段填 null。
         只返回 JSON：
-        {"eventType":string|null,"merchant":string|null,"merchantAliases":array,"amount":number|null,"transactionTime":string|null,"platform":string|null,"categoryHint":string|null,"productName":string|null,"ledgerRemark":string|null,"orderId":string|null,"paymentMethod":string|null,"rationale":string|null}
+        {"eventType":string|null,"merchant":string|null,"merchantAliases":array,"amount":number|null,"transactionTime":string|null,"transactionYearVisible":boolean|null,"platform":string|null,"categoryHint":string|null,"productName":string|null,"ledgerRemark":string|null,"orderId":string|null,"paymentMethod":string|null,"rationale":string|null}
     """.trimIndent()
 
     private fun learningPromptFor(request: LedgerLearningAiRequest): String = """

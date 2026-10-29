@@ -15,11 +15,21 @@ import java.io.ByteArrayOutputStream
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** On-demand platform adapter. Never traverses page text or falls back to a whole-display capture. */
+/** On-demand platform adapter. Display capture is limited to a single active user shortcut. */
 @RequiresApi(34)
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class AccessibilityWindowCapture(private val service: AccessibilityService) {
     internal fun target(displayId: Int): WindowCaptureTarget {
+        val snapshot = snapshot(displayId)
+        return WindowCaptureTargetPolicy.select(snapshot.windows, displayId) ?: run {
+            if (screenCaptureAllowed(snapshot)) {
+                throw MissingApplicationWindow(SingleShotScreenRequest(snapshot, SystemClock.uptimeMillis() + 5_000))
+            }
+            error("当前页面状态无法安全采集")
+        }
+    }
+
+    private fun snapshot(displayId: Int): ScreenCaptureSnapshot {
         check(!service.getSystemService(KeyguardManager::class.java).isKeyguardLocked) { "请先解锁手机" }
         val display = service.getSystemService(DisplayManager::class.java).getDisplay(displayId)
         check(display != null && display.isValid && display.state == Display.STATE_ON &&
@@ -39,23 +49,46 @@ internal class AccessibilityWindowCapture(private val service: AccessibilityServ
             WindowCaptureTarget(window.id, displayId, pkg, window.type, window.isActive,
                 window.isFocused, window.layer, bounds.left, bounds.top, bounds.right, bounds.bottom, display.rotation, regions)
         }
-        return WindowCaptureTargetPolicy.select(windows, displayId) ?: run {
-            // Structural diagnostics only: never log package names, page text or screenshots.
-            android.util.Log.w("NanfengOneShot", "window-selection-rejected display=$displayId windows=" +
-                windows.joinToString(";") { "type=${it.type},named=${it.packageName.isNotBlank()}," +
-                    "active=${it.active},focused=${it.focused},layer=${it.layer}," +
-                    "bounds=${it.left},${it.top},${it.right},${it.bottom},regions=${it.regions}" })
-            error("当前页面状态无法安全采集")
+        val size = android.graphics.Point().also(display::getRealSize)
+        return ScreenCaptureSnapshot(displayId, display.rotation, size.x, size.y, windows)
+    }
+
+    private fun withoutOwnNotice(snapshot: ScreenCaptureSnapshot) = snapshot.copy(windows = snapshot.windows
+        .filterNot { it.type == 4 && it.packageName == service.packageName }
+        .sortedBy { it.layer }.mapIndexed { index, window -> window.copy(layer = index) })
+
+    private fun screenCaptureAllowed(snapshot: ScreenCaptureSnapshot): Boolean =
+        snapshot.windows.none { it.type == 1 || it.type == 2 ||
+            (it.type == 3 && it.bottom - it.top > snapshot.height / 3) }
+
+    suspend fun captureCurrentScreen(request: SingleShotScreenRequest, stillCurrent: () -> Boolean): ByteArray {
+        request.consume(SystemClock.uptimeMillis())
+        val expected = withoutOwnNotice(request.snapshot)
+        fun validate() {
+            check(stillCurrent()) { "页面已变化，请重试" }
+            val current = snapshot(expected.displayId)
+            check(screenCaptureAllowed(current) && withoutOwnNotice(current) == expected) { "页面已变化，请重试" }
+            check(current.windows.none { it.type == 4 && it.packageName == service.packageName }) { "提示未收起，请重试" }
+        }
+        validate()
+        return captureBitmap(::validate) { callback ->
+            service.takeScreenshot(expected.displayId, service.mainExecutor, callback)
         }
     }
 
     suspend fun capture(displayId: Int, expectedTarget: WindowCaptureTarget? = null): ByteArray {
         val before = target(displayId)
         check(expectedTarget == null || before == expectedTarget) { "页面已变化，请重试" }
+        return captureBitmap({ check(runCatching { target(displayId) }.getOrNull() == before) { "页面已变化，请重试" } }) { callback ->
+            service.takeScreenshotOfWindow(before.id, service.mainExecutor, callback)
+        }
+    }
+
+    private suspend fun captureBitmap(validate: () -> Unit, request: (AccessibilityService.TakeScreenshotCallback) -> Unit): ByteArray {
         val requestedAt = SystemClock.uptimeMillis()
         val bitmap = withTimeout(5_000) {
             suspendCancellableCoroutine<Bitmap> { continuation ->
-                service.takeScreenshotOfWindow(before.id, service.mainExecutor,
+                request(
                     object : AccessibilityService.TakeScreenshotCallback {
                         override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
                             val buffer = result.hardwareBuffer
@@ -63,7 +96,8 @@ internal class AccessibilityWindowCapture(private val service: AccessibilityServ
                             var copy: Bitmap? = null
                             try {
                                 if (!continuation.isActive) return
-                                check(target(displayId) == before && result.timestamp >= requestedAt) { "页面已变化，请重试" }
+                                validate()
+                                check(result.timestamp >= requestedAt) { "页面已变化，请重试" }
                                 check(buffer.width.toLong() * buffer.height <= 12_000_000L) { "页面过大，无法采集" }
                                 wrapped = Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
                                 copy = wrapped?.copy(Bitmap.Config.ARGB_8888, false) ?: error("无法读取页面图像")

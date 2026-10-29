@@ -839,6 +839,10 @@ class RoomLedgerMutationServiceTest {
     private class FakeExpenseDao(
         private val calls: MutableList<String>
     ) : ExpenseDao {
+        override suspend fun pendingOneShotSourceReconciliationCount(): Int = 0
+        override suspend fun reconcileOneShotCaptureSources(updatedAt: Long): Int =
+            error("来源修正由真实 Room 回归覆盖")
+
         val inserted = mutableListOf<ExpenseEntity>()
         val existing = mutableListOf<ExpenseEntity>()
 

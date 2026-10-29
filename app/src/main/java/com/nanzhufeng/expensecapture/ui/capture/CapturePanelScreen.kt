@@ -1199,6 +1199,7 @@ private fun ledgerSourceOptions(): List<SourceType> = listOf(
     SourceType.PINDUODUO,
     SourceType.CSV,
     SourceType.IMAGE,
+    SourceType.ONE_SHOT_CAPTURE,
     SourceType.MANUAL
 )
 
