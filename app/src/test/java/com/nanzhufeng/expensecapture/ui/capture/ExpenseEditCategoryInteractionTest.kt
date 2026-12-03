@@ -9,6 +9,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
@@ -206,9 +208,34 @@ class ExpenseEditCategoryInteractionTest {
         saveAndAssert(L1Category.FOOD, "配送餐食")
     }
 
+    @Test fun editingWholeAmountCanEnterCentsAndLongPressClearsOnlyTheDraft() {
+        begin(amount = 21.0)
+        compose.onNodeWithText("21.00").performClick()
+        compose.onNodeWithText(".").performClick()
+        compose.onNodeWithText("4").performClick()
+        compose.onNodeWithText("21.4").assertIsDisplayed()
+        compose.onNodeWithText("⌫").performClick()
+        compose.onNodeWithText("21.").assertIsDisplayed()
+        compose.onNodeWithText("⌫").performTouchInput { longClick() }
+        compose.onNodeWithText("0.00").assertIsDisplayed()
+        assertEquals(21.0, runBlocking { database.expenseDao().listAll().single().amount }, 0.0)
+        listOf(".", "5", "0", "+", ".", "2", "5", "-", ".", "1", "0").forEach {
+            compose.onNodeWithText(it).performClick()
+        }
+        compose.onNodeWithText("完成").performClick()
+        compose.onNodeWithText("0.65").assertIsDisplayed()
+        compose.onNodeWithText("保存").performScrollTo().performClick()
+        awaitSaved()
+        assertEquals(0.65, runBlocking { database.expenseDao().listAll().single().amount }, 0.0)
+    }
+
     @Test fun newManualEntrySavesItsSelectedCategoryWithoutChangingExistingRows() {
         begin(newEntry = true)
         chooseSecondary("饮食消费 · 早中晚餐", "外卖")
+        compose.onNodeWithText("21.20").performClick()
+        listOf("+", ".", "5", "0", "-", ".", "2", "5").forEach {
+            compose.onNodeWithText(it).performClick()
+        }
         compose.onNodeWithText("保存").performScrollTo().performClick()
         awaitSaved()
         val rows = runBlocking { database.expenseDao().listAll() }
@@ -219,7 +246,7 @@ class ExpenseEditCategoryInteractionTest {
         assertEquals("外卖", created.l2Category)
         assertEquals(EventType.EXPENSE, created.eventType)
         assertEquals(SourceType.MANUAL, created.source)
-        assertEquals(21.20, created.amount, 0.0)
+        assertEquals(21.45, created.amount, 0.0)
     }
 
     @Test fun restoringAnIncomeGroupKeepsThePreviousExpenseSelection() {
@@ -286,9 +313,10 @@ class ExpenseEditCategoryInteractionTest {
         type: EventType = EventType.EXPENSE,
         restoration: StateRestorationTester? = null,
         useFallbackCatalog: Boolean = false,
-        newEntry: Boolean = false
+        newEntry: Boolean = false,
+        amount: Double = 21.20
     ) {
-        val seed = ExpenseEntity(amount = 21.20, merchant = "测试餐厅", normalizedMerchant = "测试餐厅",
+        val seed = ExpenseEntity(amount = amount, merchant = "测试餐厅", normalizedMerchant = "测试餐厅",
             rawText = "本地合成证据", userRemark = "午饭", l1Category = l1, l2Category = l2,
             region = Region.CN, timestamp = 1_700_000_000_000L, source = SourceType.IMAGE,
             confidence = 0.9, eventType = type, includedInSpending = type.includedInSpending,

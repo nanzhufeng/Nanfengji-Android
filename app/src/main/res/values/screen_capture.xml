@@ -1,5 +1,6 @@
 <resources>
     <bool name="screen_capture_service_supported">false</bool>
+    <string name="screen_capture_shortcut_label">南枫记采集快捷方式</string>
     <string name="screen_capture_service_label">南枫记一键采集</string>
-    <string name="screen_capture_accessibility_description">主动触发后采集当前页面，图像私有保存并发送给已配置的模型识别。仅在你打开快捷设置时协助进入设置页，不代选权限，不操作账单页面，不修改系统相册。可随时关闭。</string>
+    <string name="screen_capture_accessibility_description">此服务只负责采集授权。设置双指上划时，请单独选择“南枫记采集快捷方式”。主动触发后采集当前页面，图像私有保存并发送给已配置的模型识别。仅在你打开快捷设置时协助进入设置页，不代选权限，不操作账单页面，不修改系统相册。可随时关闭。</string>
 </resources>

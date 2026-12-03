@@ -4,6 +4,7 @@ import com.nanzhufeng.expensecapture.data.db.ExpenseEntity
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerCursor
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerPageRequest
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerQuery
+import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.model.Region
 import com.nanzhufeng.expensecapture.domain.model.SourceType
 import java.time.ZoneId
@@ -64,6 +65,7 @@ enum class LedgerBucketDimension {
     QUARTER,
     YEAR,
     CATEGORY,
+    SUBCATEGORY,
     MERCHANT,
     SOURCE,
     CURRENCY
@@ -77,7 +79,8 @@ data class LedgerBucket(
     val incomeCny: Double,
     val startInclusive: Long? = null,
     val endExclusive: Long? = null,
-    val pendingForeignRateCount: Int = 0
+    val pendingForeignRateCount: Int = 0,
+    val subcategory: CategoryChoice? = null
 )
 
 data class LedgerSourceStatus(

@@ -33,6 +33,16 @@ class ShortcutProbeManifestTest {
             config.getAttributeNS(android, "accessibilityFlags").contains("flagRequestAccessibilityButton"))
     }
 
+    @Test fun `shortcut activity and service authorization have distinct component identities`() {
+        val manifest = xml("AndroidManifest.xml")
+        fun names(tag: String): Set<String> {
+            val nodes = manifest.getElementsByTagName(tag)
+            return (0 until nodes.length).map { (nodes.item(it) as Element).getAttributeNS(android, "name") }.toSet()
+        }
+        assertTrue("A shared identity opens the shortcut page instead of the service permission page",
+            names("activity-alias").intersect(names("service")).isEmpty())
+    }
+
     @Test fun `system shortcut cannot bring the ledger task in front of the capture source`() {
         val activities = xml("AndroidManifest.xml").getElementsByTagName("activity")
         val shortcut = (0 until activities.length).map { activities.item(it) as Element }
@@ -47,7 +57,7 @@ class ShortcutProbeManifestTest {
     @Test fun `capture service cannot intercept touchscreen input or inject replacement clicks`() {
         val services = xml("AndroidManifest.xml").getElementsByTagName("service")
         val service = (0 until services.length).map { services.item(it) as Element }
-            .find { it.getAttributeNS(android, "name") == ".data.capture.ScreenCaptureAccessibilityService" }
+            .find { it.getAttributeNS(android, "name") == ".data.capture.CaptureWorkerAccessibilityService" }
         assertNotNull("Capture requires a system-bound shortcut service", service)
         assertEquals("android.permission.BIND_ACCESSIBILITY_SERVICE", service!!.getAttributeNS(android, "permission"))
         assertEquals("@bool/screen_capture_service_supported", service.getAttributeNS(android, "enabled"))

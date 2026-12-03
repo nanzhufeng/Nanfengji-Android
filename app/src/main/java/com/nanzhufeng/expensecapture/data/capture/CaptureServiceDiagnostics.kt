@@ -55,23 +55,10 @@ internal class CaptureServiceDiagnostics(private val context: Context) : AutoClo
                     CaptureServiceEvent.SERVICE_CONNECTED -> connected = true
                     else -> Unit
                 }
-                val component = ComponentName(context, ScreenCaptureAccessibilityService::class.java)
-                fun selected(key: String): Boolean? = runCatching {
-                    Settings.Secure.getString(resolver, key).orEmpty().split(':')
-                        .mapNotNull(ComponentName::unflattenFromString).any { it == component }
-                }.getOrNull()
-                val selected = selected(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-                val master = runCatching {
-                    Settings.Secure.getInt(resolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
-                }.getOrNull()
-                val authorized = when {
-                    selected == false || master == false -> false
-                    selected == true && master == true -> true
-                    else -> null
-                }
+                val access = readCaptureSystemAccess(context)
                 val choice = context.getSharedPreferences("system_shortcut_probe", Context.MODE_PRIVATE)
-                val row = CaptureServiceSnapshot(event, authorized, selected("accessibility_gesture_targets"),
-                    connected, choice.getBoolean("enabled", false), selected("accessibility_shortcut_target_service"),
+                val row = CaptureServiceSnapshot(event, access.serviceEnabled, access.gesture,
+                    connected, choice.getBoolean("enabled", false), access.volumeKeys,
                     choice.getBoolean("consent_v2", false), System.currentTimeMillis(), SystemClock.elapsedRealtime(), Process.myPid())
                 val rows = snapshots()
                 // Other applications can update the same list. Retain only our own changes.

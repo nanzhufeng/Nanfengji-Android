@@ -37,8 +37,7 @@ class ReleaseDeliveryContractTest {
         val screenshotPaths = listOf(
             "docs/screenshots/home.png",
             "docs/screenshots/ledger.png",
-            "docs/screenshots/reports.png",
-            "docs/screenshots/settings.png",
+            "docs/screenshots/export.png",
         )
 
         screenshotPaths.forEach { relativePath ->

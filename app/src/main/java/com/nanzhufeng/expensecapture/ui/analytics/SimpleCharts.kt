@@ -453,13 +453,20 @@ private fun SelectedPieSummary(
     }
 }
 
+data class BarChartRow(
+    val label: String,
+    val value: Double,
+    val subtitle: String? = null,
+    val onClick: () -> Unit
+)
+
 @Composable
 fun HorizontalBarChart(
     title: String,
-    rows: List<Pair<String, Double>>,
-    onRowClick: (String) -> Unit = {},
+    rows: List<BarChartRow>,
     onCreateExpense: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    emptyMessage: String? = null
 ) {
     val colors = LocalAppSkinTokens.current
     val chartPalette = colors.chartPalette
@@ -469,20 +476,22 @@ fun HorizontalBarChart(
     ) {
         Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
         if (rows.isEmpty()) {
-            EmptyChart(onCreateExpense)
+            if (emptyMessage == null) EmptyChart(onCreateExpense)
+            else Text(emptyMessage, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
             return@Column
         }
 
-        val total = rows.sumOf { it.second }.takeIf { it > 0.0 } ?: 1.0
-        val max = rows.maxOf { it.second }
+        val total = rows.sumOf { it.value }.takeIf { it > 0.0 } ?: 1.0
+        val max = rows.maxOf { it.value }
         rows.forEachIndexed { index, row ->
             BarRow(
-                label = row.first,
-                value = row.second,
-                percent = row.second / total,
-                fraction = chartBarFraction(row.second, max),
+                label = row.label,
+                value = row.value,
+                subtitle = row.subtitle,
+                percent = row.value / total,
+                fraction = chartBarFraction(row.value, max),
                 color = chartPalette[index % chartPalette.size],
-                onClick = { onRowClick(row.first) }
+                onClick = row.onClick
             )
         }
     }
@@ -554,6 +563,7 @@ private fun LegendRows(
 private fun BarRow(
     label: String,
     value: Double,
+    subtitle: String?,
     percent: Double,
     fraction: Float,
     color: Color,
@@ -562,7 +572,12 @@ private fun BarRow(
     val colors = LocalAppSkinTokens.current
     PressableColumn(onClick = onClick) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
+                if (subtitle != null) {
+                    Text(subtitle, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                }
+            }
             Text(MoneyText.cny(value), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
         }
         Box(

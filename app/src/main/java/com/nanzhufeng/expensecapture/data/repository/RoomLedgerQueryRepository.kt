@@ -136,7 +136,8 @@ class RoomLedgerQueryRepository internal constructor(
                     LedgerQueryAggregation.summaryFromCategoryFacts(
                         LedgerQueryAggregation.filterEffectiveCategory(
                             facts,
-                            requireNotNull(query.effectiveCategory)
+                            requireNotNull(query.effectiveCategory),
+                            query.effectiveSubcategory
                         )
                     )
                 }
@@ -157,12 +158,13 @@ class RoomLedgerQueryRepository internal constructor(
         zoneId: ZoneId
     ): Flow<List<LedgerBucket>> {
         val needsCategoryFacts = dimension == LedgerBucketDimension.CATEGORY ||
+            dimension == LedgerBucketDimension.SUBCATEGORY ||
             dimension == LedgerBucketDimension.MERCHANT || query.effectiveCategory != null
         return if (needsCategoryFacts) {
             dataSource.observeCategoryFacts(LedgerQuerySql.categoryFacts(query)).map { rawFacts ->
                 withContext(computationDispatcher) {
                     val facts = query.effectiveCategory?.let { category ->
-                        LedgerQueryAggregation.filterEffectiveCategory(rawFacts, category)
+                        LedgerQueryAggregation.filterEffectiveCategory(rawFacts, category, query.effectiveSubcategory)
                     } ?: rawFacts
                     LedgerQueryAggregation.buckets(facts, dimension, zoneId)
                 }
@@ -197,7 +199,8 @@ class RoomLedgerQueryRepository internal constructor(
                 selectEffectivePage(
                     facts = LedgerQueryAggregation.filterEffectiveCategory(
                         facts,
-                        requireNotNull(query.effectiveCategory)
+                        requireNotNull(query.effectiveCategory),
+                        query.effectiveSubcategory
                     ),
                     request = request
                 )
@@ -220,7 +223,8 @@ class RoomLedgerQueryRepository internal constructor(
                 } ?: facts
                 val selected = LedgerQueryAggregation.filterEffectiveCategory(
                     scoped,
-                    requireNotNull(query.effectiveCategory)
+                    requireNotNull(query.effectiveCategory),
+                    query.effectiveSubcategory
                 ).take(request.limit + 1)
                 PageSelection(
                     ids = selected.take(request.limit).map(LedgerCategoryFact::id),

@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], application = Application::class)
 class CaptureServiceDiagnosticsTest {
     private val app get() = RuntimeEnvironment.getApplication()
-    private val component get() = ComponentName(app, ScreenCaptureAccessibilityService::class.java).flattenToString()
+    private val component get() = ComponentName(app, CaptureWorkerAccessibilityService::class.java).flattenToString()
 
     @Test fun `system revocation survives recorder recreation without changing permission or user choice`() {
         val probe = createShortcutProbe(app)

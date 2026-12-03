@@ -4,6 +4,7 @@ import com.nanzhufeng.expensecapture.data.db.LedgerAmountFact
 import com.nanzhufeng.expensecapture.data.db.LedgerCategoryFact
 import com.nanzhufeng.expensecapture.data.db.LedgerSummaryRow
 import com.nanzhufeng.expensecapture.data.db.RateStatus
+import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.model.CategoryClassifier
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.L1Category
@@ -48,8 +49,12 @@ internal object LedgerQueryAggregation {
 
     fun filterEffectiveCategory(
         facts: List<LedgerCategoryFact>,
-        category: L1Category
-    ): List<LedgerCategoryFact> = facts.filter { fact -> fact.effectiveCategory() == category }
+        category: L1Category,
+        subcategory: String? = null
+    ): List<LedgerCategoryFact> = facts.filter { fact ->
+        val parent = fact.effectiveCategory()
+        parent == category && (subcategory == null || fact.subcategoryWithin(parent) == subcategory)
+    }
 
     fun categoryBuckets(facts: List<LedgerCategoryFact>): List<LedgerBucket> =
         aggregateBuckets(facts) { fact -> BucketIdentity(fact.effectiveCategory().name) }
@@ -122,13 +127,14 @@ internal object LedgerQueryAggregation {
                         .sumBucketCny(),
                     startInclusive = bucket.startInclusive,
                     endExclusive = bucket.endExclusive,
-                    pendingForeignRateCount = rows.count(BucketFact::pendingForeignRate)
+                    pendingForeignRateCount = rows.count(BucketFact::pendingForeignRate),
+                    subcategory = bucket.subcategory
                 )
             }
             .sortedWith(
                 compareByDescending<LedgerBucket> { bucket ->
                     if (bucket.startInclusive != null) bucket.startInclusive.toDouble() else bucket.spendingCny
-                }.thenBy(LedgerBucket::key)
+                }.thenBy(LedgerBucket::key).thenBy { it.subcategory?.l2 }
             )
     }
 
@@ -139,6 +145,9 @@ internal object LedgerQueryAggregation {
             merchant = merchant,
             note = rawText
         ).l1
+
+    private fun LedgerCategoryFact.subcategoryWithin(parent: L1Category): String =
+        l2Category.takeIf { l1Category == parent && it.isNotBlank() }.orEmpty()
 
     private fun LedgerCategoryFact.netAmount(): Double =
         (amount - refundAmount.coerceAtLeast(0.0)).coerceAtLeast(0.0)
@@ -168,7 +177,7 @@ internal object LedgerQueryAggregation {
         LedgerBucketDimension.SOURCE -> BucketIdentity(source.name)
         LedgerBucketDimension.CURRENCY -> BucketIdentity(region.name)
         LedgerBucketDimension.CATEGORY -> BucketIdentity(l1Category.name)
-        LedgerBucketDimension.MERCHANT -> error("Merchant buckets require category facts")
+        LedgerBucketDimension.MERCHANT, LedgerBucketDimension.SUBCATEGORY -> error("$dimension requires category facts")
         else -> timeBucketIdentity(timestamp, dimension, zoneId)
     }
 
@@ -177,6 +186,10 @@ internal object LedgerQueryAggregation {
         zoneId: ZoneId
     ): BucketIdentity = when (dimension) {
         LedgerBucketDimension.CATEGORY -> BucketIdentity(effectiveCategory().name)
+        LedgerBucketDimension.SUBCATEGORY -> {
+            val parent = effectiveCategory()
+            BucketIdentity(parent.name, subcategory = CategoryChoice(parent, subcategoryWithin(parent)))
+        }
         LedgerBucketDimension.MERCHANT -> BucketIdentity(normalizedMerchant.ifBlank { merchant })
         LedgerBucketDimension.SOURCE -> BucketIdentity(source.name)
         LedgerBucketDimension.CURRENCY -> BucketIdentity(region.name)
@@ -245,7 +258,8 @@ internal object LedgerQueryAggregation {
     private data class BucketIdentity(
         val key: String,
         val startInclusive: Long? = null,
-        val endExclusive: Long? = null
+        val endExclusive: Long? = null,
+        val subcategory: CategoryChoice? = null
     )
 
     private fun List<AggregateFact>.sumAggregateCny(): Double = sumOf { it.amountCnyOrNull() ?: 0.0 }

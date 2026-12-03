@@ -11,6 +11,7 @@ import android.widget.EditText
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
@@ -82,6 +83,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -146,7 +148,11 @@ fun ExpenseEditScreen(
     val colors = LocalAppSkinTokens.current
     val haptics = rememberAppHapticFeedback()
     val draftKey = draft.expenseId ?: -1L
-    var amountText by rememberSaveable(draftKey) { mutableStateOf(ExpenseAmountInputPolicy.format(draft.amount)) }
+    val isNew = draft.expenseId == null
+    var amountText by rememberSaveable(draftKey) {
+        val formatted = ExpenseAmountInputPolicy.format(draft.amount)
+        mutableStateOf(if (isNew) ExpenseAmountInputPolicy.forEditing(formatted) else formatted)
+    }
     var note by rememberSaveable(draftKey, draft.userRemark) { mutableStateOf(draft.userRemark) }
     var category by rememberSaveable(draftKey, stateSaver = com.nanzhufeng.expensecapture.ui.common.L1CategoryStateSaver) { mutableStateOf(draft.l1Category) }
     var l2Category by rememberSaveable(draftKey) {
@@ -188,7 +194,6 @@ fun ExpenseEditScreen(
     )
     val sheetBackdropBlur = 1.dp * sheetBackdropProgress
     val sheetScope = rememberCoroutineScope()
-    val isNew = draft.expenseId == null
     var amountPadVisible by rememberSaveable(draftKey) { mutableStateOf(isNew || draft.amount == 0.0) }
     val managedGroups = categoryGroups.ifEmpty { fallbackManagedCategoryGroups() }
     val currentCategories = remember(managedGroups) {
@@ -395,7 +400,10 @@ fun ExpenseEditScreen(
                     AmountInputField(
                 value = amountText,
                 focused = amountPadVisible,
-                onFocus = { amountPadVisible = true },
+                onFocus = {
+                    if (!amountPadVisible) amountText = ExpenseAmountInputPolicy.forEditing(amountText)
+                    amountPadVisible = true
+                },
                 accent = entryAccent,
                     )
 
@@ -708,6 +716,12 @@ private fun AmountNumberPad(
 ) {
     val colors = LocalAppSkinTokens.current
     val haptics = rememberAppHapticFeedback()
+    fun updateValue(next: String) {
+        if (next != value) {
+            haptics.perform(AppHapticEvent.KEY_PRESS)
+            onValueChange(next)
+        }
+    }
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(22.dp))
@@ -727,6 +741,7 @@ private fun AmountNumberPad(
                         label = key,
                         accent = accent,
                         modifier = Modifier.weight(1f),
+                        onLongClick = if (key == "⌫") ({ updateValue("") }) else null,
                         onClick = {
                             if (key == "完成") {
                                 haptics.perform(AppHapticEvent.CONFIRM)
@@ -737,10 +752,7 @@ private fun AmountNumberPad(
                                     "清空" -> ""
                                     else -> ExpenseAmountInputPolicy.append(value, key)
                                 }
-                                if (nextValue != value) {
-                                    haptics.perform(AppHapticEvent.KEY_PRESS)
-                                    onValueChange(nextValue)
-                                }
+                                updateValue(nextValue)
                             }
                         }
                     )
@@ -750,11 +762,13 @@ private fun AmountNumberPad(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NumberPadKey(
     label: String,
     accent: Color,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val colors = LocalAppSkinTokens.current
@@ -777,7 +791,13 @@ private fun NumberPadKey(
             .height(48.dp)
             .clip(RoundedCornerShape(13.dp))
             .background(background)
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                role = Role.Button,
+                onClickLabel = if (isBackspace) "删除一位" else null,
+                onLongClickLabel = if (onLongClick != null) "清空金额" else null,
+                onLongClick = onLongClick,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Text(

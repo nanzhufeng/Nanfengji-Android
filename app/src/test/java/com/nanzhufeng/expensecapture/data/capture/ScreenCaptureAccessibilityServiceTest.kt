@@ -43,7 +43,27 @@ class DirectScreenCaptureTestApplication : Application(), ShortcutProbeOwner, On
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = ShortcutProbeTestApplication::class)
-class ScreenCaptureAccessibilityServiceTest {
+class CaptureWorkerAccessibilityServiceTest {
+    @org.junit.Before fun authorizeWorker() {
+        val app = RuntimeEnvironment.getApplication()
+        android.provider.Settings.Secure.putInt(app.contentResolver, android.provider.Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+        android.provider.Settings.Secure.putString(app.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            CaptureComponents.service(app).flattenToString())
+    }
+
+    @Test fun `system revocation rejects callbacks before asynchronous unbind`() {
+        val app = RuntimeEnvironment.getApplication() as ShortcutProbeOwner
+        app.shortcutProbe.acceptAndEnable()
+        val lifecycle = Robolectric.buildService(CaptureWorkerAccessibilityService::class.java).create()
+        try {
+            lifecycle.get().onServiceConnected()
+            android.provider.Settings.Secure.putString(RuntimeEnvironment.getApplication().contentResolver,
+                android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, "")
+            assertFalse(CaptureShortcutConnection.request(0))
+            assertEquals(0, app.shortcutProbe.state.value.callbackCount)
+        } finally { lifecycle.destroy() }
+    }
+
     @Test
     @Config(application = DirectScreenCaptureTestApplication::class, shadows = [SingleShotScreenshotShadow::class])
     fun `shortcut return event on same window is allowed but actual window replacement is rejected`() {
@@ -58,7 +78,7 @@ class ScreenCaptureAccessibilityServiceTest {
         }
         for (replaced in listOf(false, true)) {
             probe.acceptAndEnable()
-            val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+            val lifecycle = Robolectric.buildService(CaptureWorkerAccessibilityService::class.java).create()
             SingleShotScreenshotShadow.windowCalls = 0
             SingleShotScreenshotShadow.calls = 0
             try {
@@ -85,7 +105,7 @@ class ScreenCaptureAccessibilityServiceTest {
     fun `explicit system shortcut captures missing-window screen without a second tap and never captures from background events`() {
         val probe = (RuntimeEnvironment.getApplication() as DirectScreenCaptureTestApplication).shortcutProbe
         probe.acceptAndEnable()
-        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val lifecycle = Robolectric.buildService(CaptureWorkerAccessibilityService::class.java).create()
         SingleShotScreenshotShadow.calls = 0
         try {
             val service = lifecycle.get()
@@ -114,7 +134,7 @@ class ScreenCaptureAccessibilityServiceTest {
         val app = RuntimeEnvironment.getApplication() as ShortcutProbeTestApplication
         val probe = app.shortcutProbe
         probe.acceptAndEnable()
-        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val lifecycle = Robolectric.buildService(CaptureWorkerAccessibilityService::class.java).create()
         val service = lifecycle.get()
         try {
             TransientShortcutControllerShadow.failuresRemaining = 1
@@ -139,7 +159,7 @@ class ScreenCaptureAccessibilityServiceTest {
     fun `controller recovery stops while explicitly disabled and resumes after enabling`() {
         val probe = (RuntimeEnvironment.getApplication() as ShortcutProbeTestApplication).shortcutProbe
         probe.acceptAndEnable()
-        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val lifecycle = Robolectric.buildService(CaptureWorkerAccessibilityService::class.java).create()
         val service = lifecycle.get()
         try {
             TransientShortcutControllerShadow.failuresRemaining = 1
@@ -162,7 +182,7 @@ class ScreenCaptureAccessibilityServiceTest {
     fun `destroy cancels pending controller recovery`() {
         val probe = (RuntimeEnvironment.getApplication() as ShortcutProbeTestApplication).shortcutProbe
         probe.acceptAndEnable()
-        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val lifecycle = Robolectric.buildService(CaptureWorkerAccessibilityService::class.java).create()
         TransientShortcutControllerShadow.failuresRemaining = 1
         try {
             lifecycle.get().onServiceConnected()
@@ -178,7 +198,7 @@ class ScreenCaptureAccessibilityServiceTest {
     fun `persistent controller failure has bounded retries and later window activity recovers`() {
         val probe = (RuntimeEnvironment.getApplication() as ShortcutProbeTestApplication).shortcutProbe
         probe.acceptAndEnable()
-        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val lifecycle = Robolectric.buildService(CaptureWorkerAccessibilityService::class.java).create()
         val service = lifecycle.get()
         try {
             TransientShortcutControllerShadow.failuresRemaining = 100
@@ -204,7 +224,7 @@ class ScreenCaptureAccessibilityServiceTest {
     @Test fun `display changes keep exactly one usable shortcut callback`() {
         val probe = (RuntimeEnvironment.getApplication() as ShortcutProbeTestApplication).shortcutProbe
         probe.acceptAndEnable()
-        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val lifecycle = Robolectric.buildService(CaptureWorkerAccessibilityService::class.java).create()
         val service = lifecycle.get()
         try {
             service.onServiceConnected()
@@ -224,7 +244,7 @@ class ScreenCaptureAccessibilityServiceTest {
         val app = RuntimeEnvironment.getApplication() as ShortcutProbeTestApplication
         val probe = app.shortcutProbe
         probe.acceptAndEnable()
-        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val lifecycle = Robolectric.buildService(CaptureWorkerAccessibilityService::class.java).create()
         val service = lifecycle.get()
         service.onServiceConnected()
         service.onServiceConnected()
@@ -251,7 +271,7 @@ class ScreenCaptureAccessibilityServiceTest {
     @Test fun `interrupt stops feedback but keeps the bound shortcut service usable`() {
         val probe = (RuntimeEnvironment.getApplication() as ShortcutProbeTestApplication).shortcutProbe
         probe.acceptAndEnable()
-        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val lifecycle = Robolectric.buildService(CaptureWorkerAccessibilityService::class.java).create()
         val service = lifecycle.get()
         service.onServiceConnected()
         val controller = service.getAccessibilityButtonController(Display.DEFAULT_DISPLAY)
@@ -270,7 +290,7 @@ class ScreenCaptureAccessibilityServiceTest {
     @Test fun `status bar island requires consent and closes when service is disabled`() {
         val app = RuntimeEnvironment.getApplication() as ShortcutProbeTestApplication
         val probe = app.shortcutProbe
-        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val lifecycle = Robolectric.buildService(CaptureWorkerAccessibilityService::class.java).create()
         val service = lifecycle.get()
         service.onServiceConnected()
         assertNull(com.nanzhufeng.expensecapture.feedback.AccessibilityIslandBridge.contextOrNull())
@@ -308,7 +328,7 @@ class ScreenCaptureAccessibilityServiceTest {
         val app = RuntimeEnvironment.getApplication() as ShortcutProbeTestApplication
         val probe = app.shortcutProbe
         probe.acceptAndEnable()
-        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val lifecycle = Robolectric.buildService(CaptureWorkerAccessibilityService::class.java).create()
         val service = lifecycle.get()
         service.onServiceConnected()
         try {
@@ -333,7 +353,7 @@ class ScreenCaptureAccessibilityServiceTest {
         val app = RuntimeEnvironment.getApplication() as ShortcutProbeTestApplication
         val probe = app.shortcutProbe
         probe.acceptAndEnable()
-        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val lifecycle = Robolectric.buildService(CaptureWorkerAccessibilityService::class.java).create()
         val service = lifecycle.get()
         service.onServiceConnected()
         try {

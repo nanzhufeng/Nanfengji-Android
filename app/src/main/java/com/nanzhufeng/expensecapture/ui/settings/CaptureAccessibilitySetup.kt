@@ -7,7 +7,7 @@ import android.os.Bundle
 import android.os.Build
 import android.provider.Settings
 import com.nanzhufeng.expensecapture.data.capture.CaptureSettingsNavigation
-import com.nanzhufeng.expensecapture.data.capture.ScreenCaptureAccessibilityService
+import com.nanzhufeng.expensecapture.data.capture.*
 import com.nanzhufeng.expensecapture.data.capture.ShortcutProbeState
 
 internal data class CaptureSetupHint(val title: String, val instruction: String, val action: String)
@@ -41,51 +41,15 @@ internal fun captureSetupHint(state: ShortcutProbeState): CaptureSetupHint = whe
 
 internal enum class CaptureSettingsDestination { SERVICE, NAVIGATING, LIST, UNAVAILABLE }
 
-internal data class CaptureShortcutBindings(val gesture: Boolean?, val volumeKeys: Boolean?, val serviceEnabled: Boolean? = null)
+internal typealias CaptureShortcutBindings = CaptureSystemAccess
 
-private fun captureServiceEnabled(state: ShortcutProbeState, bindings: CaptureShortcutBindings): Boolean? =
-    if (!state.supported || !state.consentAccepted || !state.enabled) false else bindings.serviceEnabled
-
-private fun captureShortcutAssigned(bindings: CaptureShortcutBindings): Boolean? = when {
-    bindings.gesture == true || bindings.volumeKeys == true -> true
-    bindings.gesture == false && bindings.volumeKeys == false -> false
-    else -> null
-}
-
-internal fun captureServiceButtonLabel(state: ShortcutProbeState, bindings: CaptureShortcutBindings): String {
-    val serviceEnabled = captureServiceEnabled(state, bindings)
-    val shortcutAssigned = captureShortcutAssigned(bindings)
-    val status = when {
-        serviceEnabled == false -> "未开启"
-        serviceEnabled == null -> "状态未知"
-        shortcutAssigned == false -> "未设置"
-        shortcutAssigned == null -> "状态未知"
-        !state.connected -> if (state.connectionIssue) "连接异常" else "连接中"
-        else -> "已开启"
-    }
-    return "采集开关 · $status"
-}
+internal fun captureServiceButtonLabel(state: ShortcutProbeState, bindings: CaptureShortcutBindings): String =
+    "一键采集 · ${captureAvailability(state, bindings).title}"
 
 internal fun captureConfigurationLabel(state: ShortcutProbeState, bindings: CaptureShortcutBindings): String =
-    if (captureServiceEnabled(state, bindings) == true && captureShortcutAssigned(bindings) == true) "已设置" else "未设置"
+    captureAvailability(state, bindings).title
 
-internal fun readCaptureShortcutBindings(context: Context): CaptureShortcutBindings {
-    val component = ComponentName(context, ScreenCaptureAccessibilityService::class.java)
-    fun selected(key: String): Boolean? = runCatching {
-        Settings.Secure.getString(context.contentResolver, key).orEmpty().split(':')
-            .mapNotNull(ComponentName::unflattenFromString).any { it == component }
-    }.getOrNull()
-    val selectedService = selected(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-    val accessibilityEnabled = runCatching {
-        Settings.Secure.getInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
-    }.getOrNull()
-    val serviceEnabled = when {
-        selectedService == false || accessibilityEnabled == false -> false
-        selectedService == true && accessibilityEnabled == true -> true
-        else -> null
-    }
-    return CaptureShortcutBindings(selected("accessibility_gesture_targets"), selected("accessibility_shortcut_target_service"), serviceEnabled)
-}
+internal fun readCaptureShortcutBindings(context: Context): CaptureShortcutBindings = readCaptureSystemAccess(context)
 
 private fun settingsDisplayId(context: Context): Int =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) runCatching { context.display?.displayId }.getOrNull() ?: 0
@@ -97,7 +61,7 @@ internal fun openCaptureShortcutSettings(
     navigate: () -> Boolean = { CaptureSettingsNavigation.open(displayId = settingsDisplayId(context)) },
     launch: (Intent) -> Unit = { context.startActivity(it) }
 ): Boolean {
-    val target = ComponentName(context, ScreenCaptureAccessibilityService::class.java).flattenToString()
+    val target = CaptureComponents.shortcut(context).flattenToString()
     val intent = Intent("android.settings.ACCESSIBILITY_SHORTCUT_SETTINGS")
         .putExtra(":settings:show_fragment_args", Bundle().apply { putStringArray("targets", arrayOf(target)) })
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -109,7 +73,7 @@ internal fun openCaptureAccessibilitySettings(
     context: Context,
     launch: (Intent) -> Unit = { context.startActivity(it) }
 ): CaptureSettingsDestination {
-    val component = ComponentName(context, ScreenCaptureAccessibilityService::class.java)
+    val component = CaptureComponents.service(context)
     val details = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
         .putExtra(Intent.EXTRA_COMPONENT_NAME, component.flattenToString())
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

@@ -5,7 +5,8 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.provider.Settings
-import com.nanzhufeng.expensecapture.data.capture.ScreenCaptureAccessibilityService
+import com.nanzhufeng.expensecapture.data.capture.CaptureWorkerAccessibilityService
+import com.nanzhufeng.expensecapture.data.capture.CaptureComponents
 import com.nanzhufeng.expensecapture.data.capture.ShortcutProbeDisplay
 import com.nanzhufeng.expensecapture.data.capture.ShortcutProbeState
 import org.junit.Assert.*
@@ -70,7 +71,7 @@ class CaptureAccessibilitySetupTest {
         assertEquals(CaptureSettingsDestination.SERVICE, openCaptureAccessibilitySettings(context) { launched += it })
         val intent = launched.single()
         assertEquals("android.settings.ACCESSIBILITY_DETAILS_SETTINGS", intent.action)
-        assertEquals(ComponentName(context, ScreenCaptureAccessibilityService::class.java).flattenToString(),
+        assertEquals(ComponentName(context, CaptureWorkerAccessibilityService::class.java).flattenToString(),
             intent.getStringExtra(Intent.EXTRA_COMPONENT_NAME))
     }
 
@@ -95,7 +96,7 @@ class CaptureAccessibilitySetupTest {
         val launched = mutableListOf<Intent>()
         assertTrue(openCaptureShortcutSettings(context, navigate = { fail("Should use direct editor"); false }) { launched += it })
         assertEquals("android.settings.ACCESSIBILITY_SHORTCUT_SETTINGS", launched.single().action)
-        assertArrayEquals(arrayOf(ComponentName(context, ScreenCaptureAccessibilityService::class.java).flattenToString()),
+        assertArrayEquals(arrayOf(CaptureComponents.shortcut(context).flattenToString()),
             launched.single().getBundleExtra(":settings:show_fragment_args")!!.getStringArray("targets"))
     }
 
@@ -112,26 +113,28 @@ class CaptureAccessibilitySetupTest {
 
     @Test fun readsEachActualBindingAndDoesNotCountAnotherServiceAsOurs() {
         val context = RuntimeEnvironment.getApplication()
-        val component = ComponentName(context, ScreenCaptureAccessibilityService::class.java)
-        Settings.Secure.putString(context.contentResolver, "accessibility_gesture_targets", component.flattenToString())
+        val component = CaptureComponents.shortcut(context)
+        Settings.Secure.putString(context.contentResolver, "accessibility_gesture_targets", CaptureComponents.shortcut(context).flattenToString())
         Settings.Secure.putString(context.contentResolver, "accessibility_shortcut_target_service", "other.app/.Service")
         assertEquals(CaptureShortcutBindings(true, false, false), readCaptureShortcutBindings(context))
         Settings.Secure.putString(context.contentResolver, "accessibility_shortcut_target_service", component.flattenToShortString())
         assertEquals(CaptureShortcutBindings(true, true, false), readCaptureShortcutBindings(context))
     }
 
-    @Test fun configuredStatusRequiresConsentAndARealSelectedShortcut() {
-        assertEquals("未设置", captureConfigurationLabel(waiting, CaptureShortcutBindings(false, false, true)))
-        assertEquals("已设置", captureConfigurationLabel(waiting, CaptureShortcutBindings(true, false, true)))
-        assertEquals("已设置", captureConfigurationLabel(waiting, CaptureShortcutBindings(false, true, true)))
-        assertEquals("未设置", captureConfigurationLabel(waiting, CaptureShortcutBindings(true, true, false)))
-        assertEquals("未设置", captureConfigurationLabel(waiting.copy(enabled = false), CaptureShortcutBindings(true, true, true)))
-        assertEquals("未设置", captureConfigurationLabel(waiting.copy(consentAccepted = false), CaptureShortcutBindings(true, true, true)))
+    @Test fun configuredStatusRequiresConsentConnectionAuthorizationAndARealSelectedShortcut() {
+        val connected = waiting.copy(connected = true)
+        assertEquals("待设置触发方式", captureConfigurationLabel(connected, CaptureShortcutBindings(false, false, true)))
+        assertEquals("已开启", captureConfigurationLabel(connected, CaptureShortcutBindings(true, false, true)))
+        assertEquals("已开启", captureConfigurationLabel(connected, CaptureShortcutBindings(false, true, true)))
+        assertEquals("服务未连接", captureConfigurationLabel(waiting, CaptureShortcutBindings(true, true, true)))
+        assertEquals("待授权", captureConfigurationLabel(connected, CaptureShortcutBindings(true, true, false)))
+        assertEquals("已关闭", captureConfigurationLabel(connected.copy(enabled = false), CaptureShortcutBindings(true, true, true)))
+        assertEquals("已关闭", captureConfigurationLabel(connected.copy(consentAccepted = false), CaptureShortcutBindings(true, true, true)))
     }
 
     @Test fun selectedServiceIsOffWhenSystemAccessibilityIsOff() {
         val context = RuntimeEnvironment.getApplication()
-        val component = ComponentName(context, ScreenCaptureAccessibilityService::class.java)
+        val component = ComponentName(context, CaptureWorkerAccessibilityService::class.java)
         Settings.Secure.putString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, component.flattenToString())
         Settings.Secure.putInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0)
         assertEquals(false, readCaptureShortcutBindings(context).serviceEnabled)
@@ -144,23 +147,23 @@ class CaptureAccessibilitySetupTest {
     @Test fun serviceButtonShowsActualSwitchInsteadOfNavigationOrStaleConnectionState() {
         val on = CaptureShortcutBindings(true, false, true)
         val off = on.copy(serviceEnabled = false)
-        assertEquals("采集开关 · 已开启", captureServiceButtonLabel(waiting.copy(connected = true), on))
-        assertEquals("采集开关 · 未开启", captureServiceButtonLabel(waiting.copy(connected = true), off))
-        assertEquals("未设置", captureConfigurationLabel(waiting.copy(connected = true), off))
-        assertEquals("采集开关 · 未开启", captureServiceButtonLabel(waiting.copy(enabled = false), on))
-        assertEquals("采集开关 · 未开启", captureServiceButtonLabel(waiting.copy(consentAccepted = false), on))
-        assertEquals("采集开关 · 状态未知", captureServiceButtonLabel(waiting.copy(connected = true), on.copy(serviceEnabled = null)))
+        assertEquals("一键采集 · 已开启", captureServiceButtonLabel(waiting.copy(connected = true), on))
+        assertEquals("一键采集 · 待授权", captureServiceButtonLabel(waiting.copy(connected = true), off))
+        assertEquals("待授权", captureConfigurationLabel(waiting.copy(connected = true), off))
+        assertEquals("一键采集 · 已关闭", captureServiceButtonLabel(waiting.copy(enabled = false), on))
+        assertEquals("一键采集 · 已关闭", captureServiceButtonLabel(waiting.copy(consentAccepted = false), on))
+        assertEquals("一键采集 · 状态待确认", captureServiceButtonLabel(waiting.copy(connected = true), on.copy(serviceEnabled = null)))
     }
     @Test fun authorizedServiceWithoutEitherShortcutNeverClaimsEnabled() {
         val state = waiting.copy(connected = true)
-        assertEquals("采集开关 · 未设置", captureServiceButtonLabel(state, CaptureShortcutBindings(false, false, true)))
+        assertEquals("一键采集 · 待设置触发方式", captureServiceButtonLabel(state, CaptureShortcutBindings(false, false, true)))
     }
 
     @Test fun configuredButDisconnectedReportsConnectionInsteadOfEnabled() {
         val bindings = CaptureShortcutBindings(true, false, true)
-        assertEquals("采集开关 · 连接中", captureServiceButtonLabel(waiting, bindings))
-        assertEquals("采集开关 · 连接异常", captureServiceButtonLabel(waiting.copy(connectionIssue = true), bindings))
-        assertEquals("采集开关 · 已开启", captureServiceButtonLabel(waiting.copy(connected = true), bindings))
+        assertEquals("一键采集 · 服务未连接", captureServiceButtonLabel(waiting, bindings))
+        assertEquals("一键采集 · 服务未连接", captureServiceButtonLabel(waiting.copy(connectionIssue = true), bindings))
+        assertEquals("一键采集 · 已开启", captureServiceButtonLabel(waiting.copy(connected = true), bindings))
     }
 
 }

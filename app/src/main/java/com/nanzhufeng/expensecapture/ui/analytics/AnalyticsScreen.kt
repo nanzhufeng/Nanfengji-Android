@@ -176,14 +176,44 @@ fun AnalyticsScreen(
                     val chartRows = reportRowsFor(state, barMode)
                     when (mode) {
                         ChartMode.PIE -> DonutChart(
-                            title = "${barMode.shortLabel}支出", total = state.totalCny, rows = chartRows,
+                            title = if (barMode == BarMode.CATEGORY) "分类支出" else "${barMode.shortLabel}支出", total = state.totalCny, rows = chartRows,
                             onCreateExpense = onCreateExpense,
                             onRowClick = { label -> onOpenDetail(ReportDrilldown("$label 明细", state.detailQuery(barMode, label))) }
                         )
-                        ChartMode.BAR -> HorizontalBarChart(
-                            title = barMode.label, rows = chartRows, onCreateExpense = onCreateExpense,
-                            onRowClick = { label -> onOpenDetail(ReportDrilldown("$label 明细", state.detailQuery(barMode, label))) }
-                        )
+                        ChartMode.BAR -> if (state.status == AnalyticsReadStatus.READY || state.status == AnalyticsReadStatus.EMPTY) {
+                            val rows = if (barMode == BarMode.SUBCATEGORY) {
+                                state.subcategoryDistribution.map { row ->
+                                    val parentLabel = row.category.l1.label
+                                    BarChartRow(row.label, row.amountCny, subtitle = parentLabel) {
+                                        onOpenDetail(
+                                            ReportDrilldown("$parentLabel · ${row.label}", state.detailQuery(row.category))
+                                        )
+                                    }
+                                }
+                            } else {
+                                chartRows.map { (label, amount) ->
+                                    BarChartRow(label, amount) {
+                                        onOpenDetail(ReportDrilldown("$label 明细", state.detailQuery(barMode, label)))
+                                    }
+                                }
+                            }
+                            val hasPendingRates = barMode == BarMode.SUBCATEGORY && state.pendingForeignRateCount > 0
+                            if (hasPendingRates) {
+                                Text(
+                                    "${state.pendingForeignRateCount} 笔外币待补汇率，暂不计入金额",
+                                    color = colors.textSecondary,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            HorizontalBarChart(
+                                title = barMode.label,
+                                rows = rows,
+                                onCreateExpense = onCreateExpense,
+                                emptyMessage = if (barMode == BarMode.SUBCATEGORY && state.recordCount > 0) {
+                                    "当前范围内暂无可统计的二级支出"
+                                } else null
+                            )
+                        }
                         ChartMode.RANKING -> ExpenseRankingList(
                             state = state, onOpenExpense = onOpenExpense,
                             onPrevious = onPreviousRankingPage, onNext = onNextRankingPage, onRetry = onRetryRanking
@@ -196,7 +226,11 @@ fun AnalyticsScreen(
         ReportBottomFilterBar(
             range = reportRangeLabel(range, customStart, customEnd),
             chartMode = chartMode.label,
-            dimension = if (chartMode == ChartMode.RANKING) state.rankingRequest.sort.label else barMode.shortLabel,
+            dimension = when {
+                chartMode == ChartMode.RANKING -> state.rankingRequest.sort.label
+                chartMode == ChartMode.PIE && barMode == BarMode.CATEGORY -> "分类"
+                else -> barMode.shortLabel
+            },
             ranking = chartMode == ChartMode.RANKING,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -341,8 +375,11 @@ private fun ReportFilterSheet(
                 ReportFilterSheet.SORT -> ExpenseRankingSort.entries.forEach { item ->
                     ReportSheetOption(item.label, item == rankingSort, colors.primaryAccent, FlatIconKind.STATS_ALL) { onRankingSort(item) }
                 }
-                ReportFilterSheet.DIMENSION -> BarMode.entries.filterNot { it == BarMode.MERCHANT }.forEach { item ->
-                    ReportSheetOption(item.label, item == barMode, barModeAccent(item), iconKindForBarMode(item)) { onBarMode(item) }
+                ReportFilterSheet.DIMENSION -> BarMode.entries.filter { item ->
+                    item != BarMode.MERCHANT && (item != BarMode.SUBCATEGORY || chartMode == ChartMode.BAR)
+                }.forEach { item ->
+                    val label = if (item == BarMode.CATEGORY && chartMode == ChartMode.PIE) "分类排行" else item.label
+                    ReportSheetOption(label, item == barMode, barModeAccent(item), iconKindForBarMode(item)) { onBarMode(item) }
                 }
             }
         }
@@ -444,14 +481,14 @@ private fun chartModeAccent(mode: ChartMode): Color = when (mode) {
 }
 
 private fun barModeMark(mode: BarMode): String = when (mode) {
-    BarMode.CATEGORY -> "类"
+    BarMode.CATEGORY, BarMode.SUBCATEGORY -> "类"
     BarMode.MERCHANT -> "商"
     BarMode.SOURCE -> "源"
     BarMode.CURRENCY -> "币"
 }
 
 private fun barModeAccent(mode: BarMode): Color = when (mode) {
-    BarMode.CATEGORY -> SuishoujiColors.MistBlue
+    BarMode.CATEGORY, BarMode.SUBCATEGORY -> SuishoujiColors.MistBlue
     BarMode.MERCHANT -> SuishoujiColors.WarmOrange
     BarMode.SOURCE -> SuishoujiColors.MossGreen
     BarMode.CURRENCY -> SuishoujiColors.SoftPurple
@@ -487,7 +524,7 @@ private fun iconKindForChartMode(mode: ChartMode): FlatIconKind = iconKindForSel
 
 private fun iconKindForBarMode(mode: BarMode): FlatIconKind = iconKindForSelection(
     when (mode) {
-        BarMode.CATEGORY -> SelectionIconKey.CATEGORY
+        BarMode.CATEGORY, BarMode.SUBCATEGORY -> SelectionIconKey.CATEGORY
         BarMode.MERCHANT -> SelectionIconKey.MERCHANT
         BarMode.SOURCE -> SelectionIconKey.PLATFORM
         BarMode.CURRENCY -> SelectionIconKey.CURRENCY
@@ -505,6 +542,7 @@ private fun reportRangeAccent(range: ReportRange): Color = when (range) {
 
 private fun reportRowsFor(state: AnalyticsUiState, mode: BarMode): List<Pair<String, Double>> = when (mode) {
     BarMode.CATEGORY -> state.categoryDistribution
+    BarMode.SUBCATEGORY -> emptyList()
     BarMode.MERCHANT -> state.merchantRanking
     BarMode.SOURCE -> state.sourceRanking
     BarMode.CURRENCY -> state.currencyDistribution

@@ -161,10 +161,15 @@ internal object LedgerQuerySql {
                 }
             appendEnumSet("region", query.regions.map { it.name })
             query.effectiveCategory?.let { category ->
-                append(
-                    "(l1Category = ? OR l1Category = 'OTHER_ABNORMAL' OR l2Category = '')",
-                    category.name
-                )
+                when (val child = query.effectiveSubcategory) {
+                    null -> append(
+                        "(l1Category = ? OR l1Category = 'OTHER_ABNORMAL' OR l2Category = '')",
+                        category.name
+                    )
+                    // Unspecified children may belong to a parent inferred from a historical record.
+                    "" -> Unit
+                    else -> append("l1Category = ? AND l2Category = ?", category.name, child)
+                }
             }
         }
 

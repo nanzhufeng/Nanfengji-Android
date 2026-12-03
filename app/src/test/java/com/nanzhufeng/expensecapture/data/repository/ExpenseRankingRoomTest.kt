@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.room.Room
 import com.nanzhufeng.expensecapture.data.db.AppDatabase
 import com.nanzhufeng.expensecapture.data.db.ExpenseEntity
+import com.nanzhufeng.expensecapture.data.db.RateStatus
+import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerPageRequest
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerQuery
 import com.nanzhufeng.expensecapture.domain.model.*
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +84,47 @@ class ExpenseRankingRoomTest {
         assertEquals(listOf(2L,1L), guarded.observeExpenseRanking(LedgerQuery(), ExpenseRankingRequest()).first().items.map { it.id })
         visibility.value = com.nanzhufeng.expensecapture.domain.ledger.query.LedgerVisibility.DEFAULT
         assertEquals(listOf(1L), guarded.observeExpenseRanking(forged, ExpenseRankingRequest()).first().items.map { it.id })
+    }
+
+    @Test fun subcategoryRanksAcrossParentsAndMatchesTheFilteredBillList() = runBlocking {
+        val sharedName = "同名子类"
+        val rows = listOf(
+            expense(1, 100.0, 11).copy(l2Category = sharedName, refundAmount = 40.0),
+            expense(2, 20.0, 12).copy(
+                l2Category = sharedName, region = Region.US, currencyCode = "USD", cnyRate = 7.0,
+                rateStatus = RateStatus.RESOLVED
+            ),
+            expense(3, 80.0, 13).copy(l1Category = L1Category.TRANSPORT, l2Category = sharedName),
+            expense(4, 30.0, 14).copy(l2Category = " "),
+            expense(5, 500.0, 15).copy(l2Category = sharedName, hiddenFromDefaultViews = true),
+            expense(6, 900.0, 20).copy(l2Category = sharedName),
+            expense(7, 50.0, 16).copy(l2Category = sharedName, includedInSpending = false),
+            expense(8, 50.0, 17).copy(l2Category = sharedName, eventType = EventType.INCOME)
+        )
+        rows.forEach { db.expenseDao().insert(it) }
+        val query = LedgerQuery(
+            startInclusive = 10, endExclusive = 20,
+            eventTypes = setOf(EventType.EXPENSE), includedInSpending = true
+        )
+        val ranked = repository.observeBuckets(query, LedgerBucketDimension.SUBCATEGORY).first()
+        assertEquals(
+            listOf(
+                CategoryChoice(L1Category.FOOD, sharedName) to 200.0,
+                CategoryChoice(L1Category.TRANSPORT, sharedName) to 80.0,
+                CategoryChoice(L1Category.FOOD, "") to 30.0
+            ),
+            ranked.map { it.subcategory to it.spendingCny }
+        )
+        assertEquals(
+            repository.observeSummary(query).first().spendingCny,
+            ranked.sumOf { it.spendingCny }, 0.001
+        )
+        val detail = query.copy(effectiveCategory = L1Category.FOOD, effectiveSubcategory = sharedName)
+        assertEquals(listOf(2L, 1L), repository.observePage(detail, LedgerPageRequest()).first().items.map { it.id })
+        assertEquals(listOf(2L, 1L), repository.observeWindow(detail, LedgerWindowRequest()).first().items.map { it.id })
+        assertEquals(200.0, repository.observeSummary(detail).first().spendingCny, 0.001)
+        val unspecified = detail.copy(effectiveSubcategory = "")
+        assertEquals(listOf(4L), repository.observePage(unspecified, LedgerPageRequest()).first().items.map { it.id })
     }
 
     private fun expense(id: Long, amount: Double, time: Long) = ExpenseEntity(

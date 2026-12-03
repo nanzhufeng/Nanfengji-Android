@@ -16,7 +16,7 @@ import androidx.annotation.RequiresApi
 
 /** System-bound active capture. Window access is restricted to an explicit shortcut session. */
 @RequiresApi(34)
-class ScreenCaptureAccessibilityService : AccessibilityService() {
+class CaptureWorkerAccessibilityService : AccessibilityService() {
     private fun recordDiagnostic(event: CaptureServiceEvent) {
         runCatching {
             (application as? com.nanzhufeng.expensecapture.ExpenseCaptureApplication)?.captureServiceDiagnostics?.record(event)
@@ -63,11 +63,12 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
         probe.captureAccepted()
         val epoch = ++captureEpoch
         val revision = foregroundRevision
-        val canCommit = { active && captureEpoch == epoch && probe.state.value.enabled && probe.state.value.consentAccepted }
+        val canCommit = { active && captureEpoch == epoch && probe.state.value.enabled && probe.state.value.consentAccepted &&
+            readCaptureSystemAccess(this).serviceEnabled == true }
         captureJob = feedbackScope.launch {
             try {
                 probe.captureStatus(true, "采集中")
-                val adapter = AccessibilityWindowCapture(this@ScreenCaptureAccessibilityService)
+                val adapter = AccessibilityWindowCapture(this@CaptureWorkerAccessibilityService)
                 var missingWindow: MissingApplicationWindow? = null
                 val initialTarget = try { adapter.target(displayId) } catch (missing: MissingApplicationWindow) {
                     missingWindow = missing
@@ -116,7 +117,7 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
                     captureIsland.show(captureOwner, com.nanzhufeng.expensecapture.feedback.CaptureIslandFeedback.completed(
                         result, edit = { id ->
                             captureIsland.dismiss(captureOwner)
-                            startActivity(android.content.Intent(this@ScreenCaptureAccessibilityService,
+                            startActivity(android.content.Intent(this@CaptureWorkerAccessibilityService,
                                 com.nanzhufeng.expensecapture.MainActivity::class.java)
                                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
                                 .putExtra(com.nanzhufeng.expensecapture.MainActivity.EXTRA_CAPTURE_EXPENSE_ID, id))
@@ -148,7 +149,11 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
     public override fun onServiceConnected() {
         super.onServiceConnected()
         active = true
-        CaptureShortcutConnection.connect(this) { displayId ->
+        CaptureShortcutConnection.connect(this, stop = {
+            cancelCapture()
+            disconnect()
+            disableSelf()
+        }) { displayId ->
             triggerCapture(displayId, "stable-system-shortcut")
         }
         recordDiagnostic(CaptureServiceEvent.SERVICE_CONNECTED)
@@ -176,7 +181,7 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
                 if (!state.enabled || !state.consentAccepted) {
                     cancelControllerRecovery()
                     cancelCapture()
-                    AccessibilityIslandBridge.dismissWindows(this@ScreenCaptureAccessibilityService)
+                    AccessibilityIslandBridge.dismissWindows(this@CaptureWorkerAccessibilityService)
                 } else if (!state.connected && state.connectionIssue) {
                     scheduleControllerRecovery()
                 }
@@ -194,7 +199,8 @@ class ScreenCaptureAccessibilityService : AccessibilityService() {
         recordDiagnostic(CaptureServiceEvent.SHORTCUT_RECEIVED)
         lastShortcutAt = android.os.SystemClock.uptimeMillis()
         val token = connectionToken
-        if (token == null || !active || !probe.onShortcut(token, displayId, System.currentTimeMillis())) {
+        if (token == null || !active || readCaptureSystemAccess(this).serviceEnabled != true ||
+            !probe.onShortcut(token, displayId, System.currentTimeMillis())) {
             lastShortcutDecision = "listener_or_choice_unavailable"
             return false
         }
