@@ -94,13 +94,14 @@
             android:theme="@android:style/Theme.NoDisplay" />
 
         <!-- Keep the saved shortcut ComponentName while separating the activity target from
-             the service. A transient service unbind must not delete the user's shortcut. -->
+             the service. The worker MUST have a distinct component identity, otherwise vendor
+             Settings resolves service authorization to this activity shortcut instead. -->
         <activity-alias
             android:name=".data.capture.ScreenCaptureAccessibilityService"
             android:targetActivity=".data.capture.CaptureShortcutActivity"
             android:enabled="@bool/screen_capture_service_supported"
             android:exported="true"
-            android:label="@string/screen_capture_service_label"
+            android:label="@string/screen_capture_shortcut_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -112,7 +113,7 @@
         </activity-alias>
 
         <service
-            android:name=".data.capture.ScreenCaptureAccessibilityService"
+            android:name=".data.capture.CaptureWorkerAccessibilityService"
             android:enabled="@bool/screen_capture_service_supported"
             android:exported="true"
             android:label="@string/screen_capture_service_label"

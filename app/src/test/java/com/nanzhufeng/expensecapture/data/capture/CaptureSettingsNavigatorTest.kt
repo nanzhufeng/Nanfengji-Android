@@ -90,18 +90,18 @@ class CaptureSettingsNavigatorTest {
         assertEquals(listOf(AccessibilityNodeInfo.ACTION_CLICK), shadowOf(downloaded).performedActions)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400))
         assertEquals(1, shadowOf(downloaded).performedActions.size)
-        val appRow = node("南枫记一键采集", title = true, clickable = true)
+        val appRow = node("南枫记采集快捷方式", title = true, clickable = true)
         shadowOf(service).setRootInActiveWindow(page(appRow))
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
         assertEquals(listOf(AccessibilityNodeInfo.ACTION_CLICK), shadowOf(appRow).performedActions)
         val shortcutRow = node("快捷启用", title = true, clickable = true)
         val permission = node("允许", clickable = true, checkable = true)
-        shadowOf(service).setRootInActiveWindow(page(node("南枫记一键采集"), shortcutRow, permission))
+        shadowOf(service).setRootInActiveWindow(page(node("南枫记采集快捷方式"), shortcutRow, permission))
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
         assertEquals(listOf(AccessibilityNodeInfo.ACTION_CLICK), shadowOf(shortcutRow).performedActions)
         val volume = node("音量键", title = true, clickable = true, checkable = true)
         val gesture = node("双指向上滑动", title = true, clickable = true, checkable = true)
-        shadowOf(service).setRootInActiveWindow(page(node("“南枫记一键采集”快捷方式"), volume, gesture))
+        shadowOf(service).setRootInActiveWindow(page(node("“南枫记采集快捷方式”快捷方式"), volume, gesture))
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(8))
         assertEquals(listOf(CaptureSettingsNavigation.Result.OPENED), results)
         assertTrue(shadowOf(permission).performedActions.isEmpty())
@@ -117,7 +117,7 @@ class CaptureSettingsNavigatorTest {
             val service = lifecycle.get()
             val navigator = CaptureSettingsNavigator(service)
             val results = mutableListOf<CaptureSettingsNavigation.Result>()
-            val appRow = node("南枫记一键采集", title = true, clickable = true)
+            val appRow = node("南枫记采集快捷方式", title = true, clickable = true)
             shadowOf(service).setRootInActiveWindow(page(appRow))
             navigator.start { results += it }
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(800))
@@ -125,7 +125,7 @@ class CaptureSettingsNavigatorTest {
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1200))
             assertEquals("ACTION_CLICK true is not proof that Settings navigated", 2,
                 shadowOf(appRow).performedActions.size)
-            shadowOf(service).setRootInActiveWindow(page(node("“南枫记一键采集”快捷方式"),
+            shadowOf(service).setRootInActiveWindow(page(node("“南枫记采集快捷方式”快捷方式"),
                 node("音量键", title = true, checkable = true),
                 node("双指向上滑动", title = true, checkable = true)))
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(8))
@@ -140,8 +140,8 @@ class CaptureSettingsNavigatorTest {
             try {
                 val service = lifecycle.get()
                 val navigator = CaptureSettingsNavigator(service)
-                val row = node("南枫记一键采集", title = true, clickable = true)
-                val hiddenOldRow = node("南枫记一键采集", title = true, clickable = true).apply {
+                val row = node("南枫记采集快捷方式", title = true, clickable = true)
+                val hiddenOldRow = node("南枫记采集快捷方式", title = true, clickable = true).apply {
                     isVisibleToUser = false
                 }
                 row.setBoundsInScreen(Rect(0, 0, width, 140))
@@ -166,13 +166,13 @@ class CaptureSettingsNavigatorTest {
             val service = lifecycle.get()
             val navigator = CaptureSettingsNavigator(service)
             val results = mutableListOf<CaptureSettingsNavigation.Result>()
-            val row = node("南枫记一键采集", title = true, clickable = true)
+            val row = node("南枫记采集快捷方式", title = true, clickable = true)
             val source = page(row)
             shadowOf(service).setRootInActiveWindow(source)
             navigator.start { results += it }
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
             val shortcuts = node("快捷启用", title = true, clickable = true)
-            shadowOf(service).setRootInActiveWindow(page(node("南枫记一键采集"), shortcuts))
+            shadowOf(service).setRootInActiveWindow(page(node("南枫记采集快捷方式"), shortcuts))
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
             assertTrue(shadowOf(shortcuts).performedActions.isEmpty())
             shadowOf(service).setRootInActiveWindow(source)
@@ -188,11 +188,11 @@ class CaptureSettingsNavigatorTest {
             val service = lifecycle.get()
             val navigator = CaptureSettingsNavigator(service)
             val results = mutableListOf<CaptureSettingsNavigation.Result>()
-            val oldRow = node("南枫记一键采集", title = true, clickable = true)
+            val oldRow = node("南枫记采集快捷方式", title = true, clickable = true)
             shadowOf(service).setRootInActiveWindow(page(oldRow))
             navigator.start { results += it }
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(800))
-            val currentRow = node("南枫记一键采集", title = true, clickable = true)
+            val currentRow = node("南枫记采集快捷方式", title = true, clickable = true)
             shadowOf(service).setRootInActiveWindow(page(currentRow))
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(8))
             assertEquals(1, shadowOf(oldRow).performedActions.size)
@@ -210,7 +210,7 @@ class CaptureSettingsNavigatorTest {
             val service = lifecycle.get()
             val navigator = CaptureSettingsNavigator(service)
             val results = mutableListOf<CaptureSettingsNavigation.Result>()
-            val row = node("南枫记一键采集", title = true, clickable = true)
+            val row = node("南枫记采集快捷方式", title = true, clickable = true)
             shadowOf(row).setOnPerformActionListener { _, _ -> false }
             shadowOf(service).setRootInActiveWindow(page(row))
             navigator.start { results += it }
@@ -231,7 +231,7 @@ class CaptureSettingsNavigatorTest {
         shadowOf(service).setRootInActiveWindow(null)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400))
         assertTrue(results.isEmpty())
-        val appRow = node("南枫记一键采集", title = true, clickable = true)
+        val appRow = node("南枫记采集快捷方式", title = true, clickable = true)
         shadowOf(service).setRootInActiveWindow(page(appRow))
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
         assertEquals(listOf(AccessibilityNodeInfo.ACTION_CLICK), shadowOf(appRow).performedActions)
@@ -245,13 +245,13 @@ class CaptureSettingsNavigatorTest {
             val service = lifecycle.get()
             val navigator = CaptureSettingsNavigator(service)
             val results = mutableListOf<CaptureSettingsNavigation.Result>()
-            val appRow = node("南枫记一键采集", title = true, clickable = true)
+            val appRow = node("南枫记采集快捷方式", title = true, clickable = true)
             val downloadedPage = page(appRow)
             shadowOf(service).setRootInActiveWindow(downloadedPage)
             navigator.start { results += it }
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
             val shortcut = node("快捷启用", title = true, clickable = true)
-            shadowOf(service).setRootInActiveWindow(page(node("南枫记一键采集"), shortcut))
+            shadowOf(service).setRootInActiveWindow(page(node("南枫记采集快捷方式"), shortcut))
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
             assertEquals(1, shadowOf(shortcut).performedActions.size)
 
@@ -286,7 +286,7 @@ class CaptureSettingsNavigatorTest {
                 shadowOf(service).setRootInActiveWindow(accessibilityPage)
                 navigator.start(destination) { results += it }
                 shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
-                val appRow = node("南枫记一键采集", title = true, clickable = true)
+                val appRow = node(if (destination == CaptureSettingsNavigation.Destination.SERVICE) "南枫记一键采集" else "南枫记采集快捷方式", title = true, clickable = true)
                 shadowOf(service).setRootInActiveWindow(page(appRow))
                 shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
                 assertEquals(1, shadowOf(appRow).performedActions.size)
@@ -331,8 +331,8 @@ class CaptureSettingsNavigatorTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
         assertEquals(listOf(CaptureSettingsNavigation.Result.UNAVAILABLE), results)
         assertTrue(shadowOf(permission).performedActions.isEmpty())
-        val first = node("南枫记一键采集", title = true, clickable = true)
-        val second = node("南枫记一键采集", title = true, clickable = true)
+        val first = node("南枫记采集快捷方式", title = true, clickable = true)
+        val second = node("南枫记采集快捷方式", title = true, clickable = true)
         shadowOf(service).setRootInActiveWindow(page(first, second))
         navigator.start { results += it }
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))

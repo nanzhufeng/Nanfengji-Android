@@ -51,8 +51,7 @@ fi
 screenshots=(
   docs/screenshots/home.png
   docs/screenshots/ledger.png
-  docs/screenshots/reports.png
-  docs/screenshots/settings.png
+  docs/screenshots/export.png
 )
 
 for screenshot in "${screenshots[@]}"; do

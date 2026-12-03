@@ -9,6 +9,7 @@ import com.nanzhufeng.expensecapture.data.repository.LedgerSourceStatus
 import com.nanzhufeng.expensecapture.data.repository.LedgerSummary
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerPageRequest
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerQuery
+import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.Region
@@ -122,6 +123,39 @@ class AnalyticsViewModelTest {
     }
 
     @Test
+    fun subcategorySelectionKeepsDateAndReturnsToFirstLevelInPie() = runTest {
+        val repository = FakeAnalyticsRepository()
+        val viewModel = AnalyticsViewModel(
+            repository, zone, flowOf(today), StandardTestDispatcher(testScheduler)
+        )
+        viewModel.updateRange(ReportRange.MONTH)
+        viewModel.updateBarMode(BarMode.SUBCATEGORY)
+        advanceUntilIdle()
+        val firstLevel = viewModel.uiState.value
+        assertEquals(BarMode.CATEGORY, firstLevel.barMode)
+
+        viewModel.updateChartMode(ChartMode.BAR)
+        viewModel.updateBarMode(BarMode.SUBCATEGORY)
+        advanceUntilIdle()
+        val secondLevel = viewModel.uiState.value
+        assertEquals(BarMode.SUBCATEGORY, secondLevel.barMode)
+        assertEquals(firstLevel.query, secondLevel.query)
+        val row = secondLevel.subcategoryDistribution.single()
+        assertEquals("外卖", row.label)
+        val detail = secondLevel.detailQuery(row.category)
+        assertEquals(L1Category.FOOD, detail.effectiveCategory)
+        assertEquals("外卖", detail.effectiveSubcategory)
+        assertEquals(firstLevel.query.startInclusive, detail.startInclusive)
+
+        viewModel.updateChartMode(ChartMode.PIE)
+        advanceUntilIdle()
+        val pie = viewModel.uiState.value
+        assertEquals(BarMode.CATEGORY, pie.barMode)
+        assertEquals(firstLevel.categoryDistribution, pie.categoryDistribution)
+        assertTrue(pie.subcategoryDistribution.isEmpty())
+    }
+
+    @Test
     fun relativeRangeRebuildsWhenTheSharedAppDateCrossesMidnight() = runTest {
         val repository = FakeAnalyticsRepository()
         val currentDates = MutableStateFlow(today)
@@ -164,6 +198,10 @@ class AnalyticsViewModelTest {
                         bucket(L1Category.SHOPPING.name, 86.6),
                         bucket(L1Category.FOOD.name, 35.0),
                         bucket(L1Category.TRANSPORT.name, 30.0)
+                    )
+                    LedgerBucketDimension.SUBCATEGORY -> listOf(
+                        bucket(L1Category.FOOD.name, 35.0).copy(subcategory = CategoryChoice(L1Category.FOOD, "外卖")),
+                        bucket(L1Category.FOOD.name, 0.0).copy(subcategory = CategoryChoice(L1Category.FOOD, "烟酒茶"))
                     )
                     LedgerBucketDimension.MERCHANT -> (1..12).map { bucket("商户$it", 21.0 - it) }
                     LedgerBucketDimension.SOURCE -> listOf(bucket(SourceType.ALIPAY.name, 151.6))

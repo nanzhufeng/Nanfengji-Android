@@ -1,0 +1,26 @@
+{
+  "buildDate": "2026-11-16",
+  "publicationVerificationDate": "2026-12-03",
+  "package": "com.nanzhufeng.expensecapture",
+  "versionName": "1.0.25",
+  "versionCode": 27,
+  "sourceInputs": 831,
+  "archiveBuildBaseline": "804fa7ed4c5e0cef08648a55f0f9cdbecf5e2832",
+  "archiveBuildScope": "WORKTREE",
+  "sha256": "bd4fb73e78f0eb63b074618e5ee1dd97c2ee3f459b7ed1743e84a9f1dc2cd324",
+  "bytes": 120717019,
+  "certificateSha256": "0f89bc92cb127895e6881cda9d3c3c641e0efc0f39a9728eedf2585f8e12fdf3",
+  "signatureIdentity": "Historical compatibility certificate (CN=Android Debug), carried over from v1.0.21",
+  "debuggable": false,
+  "tests": {
+    "tests": 1824,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "androidTestSourcesCompiled": true,
+  "releaseLintAndBuildPassed": true,
+  "priorMainDeviceInstalledByteMatch": true,
+  "mainDeviceInstallationDuringPublication": "NOT_RUN",
+  "realModelCloudDuringPublication": "NOT_RUN"
+}

@@ -78,8 +78,8 @@ android {
         applicationId = "com.nanzhufeng.expensecapture"
         minSdk = 29
         targetSdk = 35
-        versionCode = 23
-        versionName = "1.0.21"
+        versionCode = 27
+        versionName = "1.0.25"
 
         buildConfigField(
             "String",

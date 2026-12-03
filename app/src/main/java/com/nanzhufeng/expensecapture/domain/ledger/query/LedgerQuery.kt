@@ -18,8 +18,14 @@ data class LedgerQuery(
     val effectiveCategory: L1Category? = null,
     /** 仅由 [PrivateLedgerAccessController] 注入，界面筛选不得自行绕过。 */
     val visibility: LedgerVisibility = LedgerVisibility.DEFAULT,
-    val sort: LedgerSort = LedgerSort.NEWEST_FIRST
-)
+    val sort: LedgerSort = LedgerSort.NEWEST_FIRST,
+    /** Exact subcategory within [effectiveCategory]. Empty means this record has no reliable subcategory. */
+    val effectiveSubcategory: String? = null
+) {
+    init {
+        require(effectiveSubcategory == null || effectiveCategory != null)
+    }
+}
 
 enum class LedgerVisibility {
     /** 默认应用视图：排除用户从列表移除的流水。 */

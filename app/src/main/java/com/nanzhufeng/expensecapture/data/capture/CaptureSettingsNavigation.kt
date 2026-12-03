@@ -81,7 +81,9 @@ internal class CaptureSettingsNavigator(private val service: AccessibilityServic
     private var nodeCount = 0
     private var finalResult = CaptureSettingsNavigation.Result.IDLE
     fun diagnosticSummary(): String = "settingsNavigation destination=$destination result=$finalResult display=$targetDisplayId step=$observedStep observation=$observation nodes=$nodeCount actions=$actionCount target=$targetDescription trace=${trace.joinToString(",")}"
-    private val serviceLabel get() = service.getString(com.nanzhufeng.expensecapture.R.string.screen_capture_service_label)
+    private val serviceLabel get() = service.getString(if (destination == CaptureSettingsNavigation.Destination.SERVICE)
+        com.nanzhufeng.expensecapture.R.string.screen_capture_service_label
+        else com.nanzhufeng.expensecapture.R.string.screen_capture_shortcut_label)
     private val poll = Runnable {
         try { inspect() } catch (_: RuntimeException) { finish(CaptureSettingsNavigation.Result.UNAVAILABLE) }
     }

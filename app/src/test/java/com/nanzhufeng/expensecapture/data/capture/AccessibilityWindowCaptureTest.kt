@@ -27,7 +27,7 @@ import java.util.concurrent.Executor
 class AccessibilityWindowCaptureTest {
     @Test @Config(shadows = [SingleShotScreenshotShadow::class])
     fun `removing own feedback overlay may renumber layers without changing the target screen`() = runBlocking {
-        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val lifecycle = Robolectric.buildService(CaptureWorkerAccessibilityService::class.java).create()
         SingleShotScreenshotShadow.calls = 0
         try {
             val service = lifecycle.get()
@@ -48,7 +48,7 @@ class AccessibilityWindowCaptureTest {
     }
     @Test @Config(shadows = [SingleShotScreenshotShadow::class])
     fun `one active shortcut calls display API once and protected screenshot failure remains a failure`() = runBlocking {
-        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val lifecycle = Robolectric.buildService(CaptureWorkerAccessibilityService::class.java).create()
         SingleShotScreenshotShadow.calls = 0
         try {
             val service = lifecycle.get()
@@ -65,7 +65,7 @@ class AccessibilityWindowCaptureTest {
 
     @Test @Config(shadows = [SingleShotScreenshotShadow::class])
     fun `navigation and lock after shortcut never call screenshot API`() = runBlocking {
-        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val lifecycle = Robolectric.buildService(CaptureWorkerAccessibilityService::class.java).create()
         SingleShotScreenshotShadow.calls = 0
         try {
             val service = lifecycle.get()
@@ -81,7 +81,7 @@ class AccessibilityWindowCaptureTest {
         } finally { lifecycle.destroy() }
     }
     @Test fun `missing application window offers single screen capture but keyboard never does`() {
-        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val lifecycle = Robolectric.buildService(CaptureWorkerAccessibilityService::class.java).create()
         try {
             val service = lifecycle.get()
             val status = window(14, "example.system", Rect(0, 0, 1140, 50), false, 2,
@@ -123,7 +123,7 @@ class AccessibilityWindowCaptureTest {
         }
 
     @Test fun `actual window adapter selects order behind named bottom corner caption`() {
-        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val lifecycle = Robolectric.buildService(CaptureWorkerAccessibilityService::class.java).create()
         try {
             val service = lifecycle.get()
             val app = window(12, "example.order", Rect(0, 0, 2248, 2480), true, 0)
@@ -137,7 +137,7 @@ class AccessibilityWindowCaptureTest {
     }
 
     @Test fun `actual adapter still rejects keyboard full width strip and second application`() {
-        val lifecycle = Robolectric.buildService(ScreenCaptureAccessibilityService::class.java).create()
+        val lifecycle = Robolectric.buildService(CaptureWorkerAccessibilityService::class.java).create()
         try {
             val service = lifecycle.get()
             val unsafe = listOf(

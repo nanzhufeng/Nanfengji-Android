@@ -133,6 +133,12 @@ internal fun AboutScreen(
                             )
                             HorizontalDivider(color = colors.divider.copy(alpha = 0.72f))
                             AboutSection(
+                                title = "功能审阅",
+                                body = "二级分类支出排行 · 建议保留\n入口：图表 → 条形图 → 二级分类",
+                                note = "与一级分类共用现有菜单，可直接比较子类支出并核对账单。"
+                            )
+                            HorizontalDivider(color = colors.divider.copy(alpha = 0.72f))
+                            AboutSection(
                                 title = "开发者信息",
                                 body = "开发者：席瑞\n联系邮箱：nanzhufeng.studio@gmail.com",
                                 bodyColor = colors.textPrimary,
@@ -154,7 +160,8 @@ private fun AboutSection(
     body: String,
     bodyColor: Color? = null,
     linkText: String? = null,
-    footerText: String? = null
+    footerText: String? = null,
+    note: String? = null
 ) {
     val colors = LocalAppSkinTokens.current
     val uriHandler = LocalUriHandler.current
@@ -184,6 +191,9 @@ private fun AboutSection(
                 style = bodyStyle,
                 color = bodyColor ?: colors.textSecondary
             )
+        }
+        if (note != null) {
+            Text(note, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
         }
         if (linkText != null) {
             val clipboard = LocalClipboardManager.current

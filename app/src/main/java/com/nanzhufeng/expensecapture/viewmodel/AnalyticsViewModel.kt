@@ -12,6 +12,7 @@ import com.nanzhufeng.expensecapture.data.repository.LedgerSummary
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerDateRanges
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerQuery
 import com.nanzhufeng.expensecapture.domain.ledger.query.LedgerRangePreset
+import com.nanzhufeng.expensecapture.domain.model.CategoryChoice
 import com.nanzhufeng.expensecapture.domain.model.EventType
 import com.nanzhufeng.expensecapture.domain.model.L1Category
 import com.nanzhufeng.expensecapture.domain.model.Region
@@ -50,10 +51,15 @@ enum class ChartMode(val label: String) {
 }
 
 enum class BarMode(val label: String, val shortLabel: String) {
-    CATEGORY("分类排行", "分类"),
+    CATEGORY("一级分类", "一级分类"),
+    SUBCATEGORY("二级分类", "二级分类"),
     MERCHANT("历史交易分组", "交易分组"),
     SOURCE("平台排行", "平台"),
     CURRENCY("币种排行", "币种")
+}
+
+data class SubcategorySpending(val category: CategoryChoice, val amountCny: Double) {
+    val label: String get() = category.l2.ifEmpty { "未细分" }
 }
 
 enum class AnalyticsReadStatus { LOADING, READY, EMPTY, ERROR }
@@ -71,6 +77,7 @@ data class AnalyticsUiState(
     val pendingForeignRateCount: Int = 0,
     val dailyTrend: List<Pair<String, Double>> = emptyList(),
     val categoryDistribution: List<Pair<String, Double>> = emptyList(),
+    val subcategoryDistribution: List<SubcategorySpending> = emptyList(),
     val merchantRanking: List<Pair<String, Double>> = emptyList(),
     val sourceRanking: List<Pair<String, Double>> = emptyList(),
     val currencyDistribution: List<Pair<String, Double>> = emptyList(),
@@ -80,10 +87,14 @@ data class AnalyticsUiState(
 ) {
     fun detailQuery(mode: BarMode, label: String): LedgerQuery = when (mode) {
         BarMode.CATEGORY -> copyQuery(effectiveCategory = L1Category.fromLabel(label))
+        BarMode.SUBCATEGORY -> error("Subcategory drilldown requires a parent and child")
         BarMode.MERCHANT -> copyQuery(normalizedMerchant = label)
         BarMode.SOURCE -> copyQuery(sources = SourceType.entries.filter { it.displayLabel() == label }.toSet())
         BarMode.CURRENCY -> copyQuery(regions = Region.entries.filter { it.analyticsLabel() == label }.toSet())
     }
+
+    fun detailQuery(category: CategoryChoice): LedgerQuery =
+        query.copy(effectiveCategory = category.l1, effectiveSubcategory = category.l2)
 
     private fun copyQuery(
         sources: Set<SourceType> = query.sources,
@@ -178,13 +189,19 @@ class AnalyticsViewModel(
     }
 
     fun updateChartMode(mode: ChartMode) {
-        val changedReadPath = (mode == ChartMode.RANKING) != rankingSelection.value.enabled
+        val nextBarMode = if (mode != ChartMode.BAR && barModes.value == BarMode.SUBCATEGORY) {
+            BarMode.CATEGORY
+        } else barModes.value
+        val changedReadPath = (mode == ChartMode.RANKING) != rankingSelection.value.enabled ||
+            nextBarMode != barModes.value
         _uiState.value = _uiState.value.copy(
             chartMode = mode,
+            barMode = nextBarMode,
             status = if (changedReadPath) AnalyticsReadStatus.LOADING else _uiState.value.status,
             errorMessage = null
         )
         rankingSelection.value = rankingSelection.value.copy(enabled = mode == ChartMode.RANKING)
+        barModes.value = nextBarMode
     }
 
     fun retryRanking() {
@@ -225,7 +242,8 @@ class AnalyticsViewModel(
             request.ranking == rankingSelection.value.request.takeIf { rankingSelection.value.enabled }
 
     fun updateBarMode(mode: BarMode) {
-        _uiState.value = _uiState.value.copy(barMode = mode)
+        if (mode == barModes.value || (mode == BarMode.SUBCATEGORY && _uiState.value.chartMode != ChartMode.BAR)) return
+        _uiState.value = _uiState.value.copy(barMode = mode, status = AnalyticsReadStatus.LOADING, errorMessage = null)
         barModes.value = mode
     }
 
@@ -287,6 +305,12 @@ class AnalyticsViewModel(
                     pendingForeignRateCount = data.summary.pendingForeignRateCount,
                     dailyTrend = data.days.sortedBy(LedgerBucket::key).map { it.key.dayLabel() to it.spendingCny },
                     categoryDistribution = categoryRows,
+                    subcategoryDistribution = if (read.request.barMode == BarMode.SUBCATEGORY) {
+                        data.dimension.mapNotNull { bucket ->
+                            val category = bucket.subcategory ?: return@mapNotNull null
+                            if (bucket.spendingCny > 0.0) SubcategorySpending(category, bucket.spendingCny) else null
+                        }
+                    } else emptyList(),
                     merchantRanking = merchantRows,
                     sourceRanking = sourceRows,
                     currencyDistribution = currencyRows,
@@ -309,6 +333,7 @@ class AnalyticsViewModel(
 
 private fun BarMode.bucketDimension(): LedgerBucketDimension = when (this) {
     BarMode.CATEGORY -> LedgerBucketDimension.CATEGORY
+    BarMode.SUBCATEGORY -> LedgerBucketDimension.SUBCATEGORY
     BarMode.MERCHANT -> LedgerBucketDimension.MERCHANT
     BarMode.SOURCE -> LedgerBucketDimension.SOURCE
     BarMode.CURRENCY -> LedgerBucketDimension.CURRENCY

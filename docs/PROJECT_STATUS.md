@@ -5,6 +5,8 @@
 
 ## Verified
 
+- 2026-12-03 v1.0.25／code27 发布核验。应用输入 831 项逐文件匹配 [冻结清单](releases/v1.0.25-source-inputs.json)。11 月 16 日完整单测 1,823 通过、1 跳过，Android 测试源码编译、Release Lint 和构建通过。沿用 v1.0.21 的历史兼容证书，APK 为不可调试的 Release 构建。发布阶段复用原 APK、未操作主手机或真实模型／云服务。[验证记录](releases/v1.0.25-verification.json)与[模拟器预览](screenshots/README.md)。
+
 - Release v1.0.21 local gates, 2026-10-29T14:44:38.392885+08:00：当前828输入仅较10月28日已验中性炭黑版升级版本至1.0.21/code23；1810项（1809通过、1既有跳过），Android测试源码仅编译、Release Lint／构建／兼容验签通过。SHA `573537efa8cc79a0b10692651e6df62d0a97cc3065d5a3f201d1ce33dc2eed02`；独立Android15安装回读匹配，正常导入3条合成数据，当前首页／流水／导出截图见README。已通过PR33合入GitHub main并正式发布v1.0.21；唯一APK完整下载回读通过，临时片段与上传辅助分支已清理。仓库为private；主手机仍为10月28日已装1.0.20候选，本轮未覆盖。[发布回执](releases/v1.0.21-publication.json)。[发布验证](releases/v1.0.21-verification.json)。
 
 - Latest palette correction: 2026-10-28用户反馈暗色偏蓝后，按参考图将暗色承载面改为中性炭黑／灰，强调改暖杏；保留明暗层级、品牌及业务语义色。仅AppSkin暗色配方变化，828输入、1810测试（1809通过、1既有跳过）、Android测试源码仅编译、Release构建／Lint／兼容验签通过；导出及原生弹窗组件渲染复核通过，未新增模拟器或主设备UI验收。最终SHA `11588c6044c35be9769b2c9c552922f32e1f5bf5ea34d964d8737225698438c3`，沿用同一暗色任务当前覆盖授权，已于2026-10-28T19:31:14.450503+08:00保数据覆盖Find N5。14116笔及全部已审计业务摘要、数据身份和5项无障碍设置保持，8项核对通过，临时APK已清理；采集授权／手势保持，服务绑定未显示（安装前后相同）。[色相修正回执](../verification/dark-neutral-hue-20261028-work/verification.json)／[安装回执](../verification/dark-neutral-hue-20261028-work/phone/overlay-receipt.json)。
@@ -17,7 +19,7 @@
 
 - 上轮主设备候选验证: 2026-10-25T13:03:06.638360+08:00；最终候选SHA `8f580ffca674fcebfc9325744f58c3100e9ef5b45947d765815f3c6cb5ded288`、823输入，完整1802项（1801通过／1既有跳过）、Android测试源码仅编译、Release门禁通过；保数据覆盖前后14110笔及已检查摘要／身份／设置保持。删除用户拒绝的功能审阅入口／弹窗，采集代码与已验46d74一致。[构建](../verification/capture-final-20261025-work/build.json)／[覆盖](../verification/capture-final-20261025-work/phone/overlay-receipt.json)。
 - Branch: fix/screenshot-cold-start-audit；App目录ExpenseCaptureSystem，实际Git根为父目录software-dev，无upstream。
-- Code baseline: GitHub发布源码 `be550469c6e42fe9738584b126d83ff93c39c237`（PR33／v1.0.21）；本地父仓库基线 `804fa7ed4c5e0cef08648a55f0f9cdbecf5e2832`，当前WORKTREE的828项应用输入与[发布清单](releases/v1.0.21-source-inputs.json)一致。独立GitHub与父仓库历史不混用；本地未提交修改保持。
+- Code baseline: v1.0.25 对应 [冻结输入](releases/v1.0.25-source-inputs.json)，构建时本地父仓库 HEAD `804fa7ed4c5e0cef08648a55f0f9cdbecf5e2832`，使用工作区 831 项输入。GitHub 独立仓库按清单逐项核对。
 - Status: Active；10月25日前轮采集修复已按用户调整后的验收标准完成：12平台有用户实测通过，去哪儿／携程由用户明确接受代码检查与本地公共链路回归，未冒充真机实测。[矩阵](../verification/capture-final-20261025-work/platform-matrix.json)。历史ANR／学习PARTIAL／长期OEM等缺口保留；代码已提交本地checkpoint，未推送／发布。
 
 ## Current
